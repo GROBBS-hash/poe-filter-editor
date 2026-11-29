@@ -19,6 +19,7 @@ import Find from "./Find";
 import Tiers from "./Tiers";
 import Gear from "./Gear";
 import MyBuild from "./MyBuild";
+import Wishlist from "./Wishlist";
 import Maps from "./Maps";
 import Wealth from "./Wealth";
 import Bulk from "./Bulk";
@@ -33,14 +34,14 @@ import { HOTKEYS, keyOf, pressed } from "./hotkeys";
 /** Where the main window's look is kept (Settings writes it too). */
 export const APP_LOOK_KEY = "app.look";
 
-type Tab = "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "maps" | "atlas" | "wealth" | "bulk" | "pricecheck" | "craft" | "play" | "runs" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings";
+type Tab = "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "wishlist" | "maps" | "atlas" | "wealth" | "bulk" | "pricecheck" | "craft" | "play" | "runs" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings";
 
 /** Small line icons for the side menu. */
 /** Each page's colour: a tinted tile behind its menu icon (and page title) so the menu is easy to scan. */
 const COLOURS: Record<Tab, string> = {
   find: "#6aa8ff", tiers: "#ff8a65", presets: "#b48cff", themes: "#ff7eb6", prices: "#5fd38a",
   edits: "#4fd1c5", batch: "#ffa95a",
-  build: "#7ad0ff", gear: "#f0b45a",
+  build: "#7ad0ff", wishlist: "#7ad0ff", gear: "#f0b45a",
   maps: "#8bd67a", atlas: "#a78bfa", wealth: "#f5c542", bulk: "#f5c542", pricecheck: "#f5c542", craft: "#ff9f6b", play: "#6fd0a6", runs: "#8bd67a",
   profiles: "#9fb0c8", settings: "#9fb0c8", help: "#6aa8ff", home: "#e2b96f",
 };
@@ -57,6 +58,7 @@ const ICONS: Record<Tab, string> = {
   batch: "M4 7h13v13H4zM8 3h12v12",
   gear: "M14 3l7 7-9 9-3-3-4 4-2-2 4-4-3-3 9-9zM14 3l-2 6 3 3 6-2",
   build: "M12 3v4M12 17v4M3 12h4M17 12h4M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8",
+  wishlist: "M5 6l1.5 1.5L9 5M5 12l1.5 1.5L9 11M5 18l1.5 1.5L9 17M12 6.5h8M12 12.5h8M12 18.5h8",
   maps: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14",
   atlas: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 3v18M4 7.5l8 4.5 8-4.5",
   wealth: "M4 7h16v12H4zM4 7l2-3h12l2 3M9 12h6",
@@ -94,6 +96,7 @@ const MENU: { group: string; sub?: string; colour?: string; items: MenuItem[] }[
   ] },
   { group: "Build and gear", sub: "Your build at every stage, Act 1 to endgame, and gear for it", colour: G_PLAY, items: [
     { id: "build", name: "My build", hint: "Your Path of Building build: gems, gear and tree for every stage, Act 1 to endgame" },
+    { id: "wishlist", name: "Wishlist", hint: "Checklists towards your next build, craft or purchase: what to craft or buy next, and how close your stash is" },
     { id: "gear", name: "Unique finder", hint: "Uniques you can wear at your level that suit your skill, cheapest first, with trade links" },
     { id: "craft", name: "Crafting", hint: "What can roll on an item, and the cheapest way to get the mods you want" },
   ] },
@@ -417,6 +420,7 @@ export default function App() {
       {tab === "help" && <Help key={helpStart} start={helpStart} keys={keys} go={(t) => setTab(t as Tab)} />}
       {tab === "gear" && <Gear />}
       {tab === "build" && <MyBuild />}
+      {tab === "wishlist" && <Wishlist />}
       {tab === "maps" && <Maps />}
       {tab === "atlas" && <Atlas go={(t) => setTab(t as Tab)} />}
       {tab === "wealth" && <Wealth />}

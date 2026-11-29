@@ -1,0 +1,319 @@
+import { useEffect, useMemo, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { usePersist } from "./usePersist";
+import { CurrencyIcon, ItemIcon, useIcons } from "./icons";
+import { GUIDES, type Guide, type Kind, type WishItem, type WishPhase } from "./wishlistGuides";
+import type { WealthView, Snapshot } from "./Wealth";
+import "./wishlist.css";
+
+/** Wishlist (30 Nov 2026): checklists towards the next build, a craft or a purchase. Each list is a goal; a list made
+ *  from a guide keeps the guide's phases and craft steps. A savings bar on top compares your stash worth with what is
+ *  left to buy, and items a stash scan finds tick themselves. Kept on this PC (localStorage), no game files touched. */
+
+type SavedList = {
+  id: string;
+  name: string;
+  /** Made from this guide (its items come from wishlistGuides.ts). */
+  guide?: string;
+  /** Items you added yourself. */
+  extra: WishItem[];
+  /** Ticked boxes: "itemId" or "itemId#2" for the second of several. */
+  ticks: Record<string, boolean>;
+};
+type Found = { name: string; tab: string };
+type FindResult = { items: number; time: number; hits: Found[] };
+
+const START: SavedList[] = [
+  { id: "sebk-fireball", name: "SebK Fireball swap", guide: "sebk-fireball", extra: [], ticks: {} },
+  { id: "mastert-tendrils", name: "NerfDis Tendrils crafting", guide: "mastert-tendrils", extra: [], ticks: {} },
+];
+const OWN_PHASE = "mine";
+
+const keys = (it: WishItem) => (it.n ? Array.from({ length: it.n }, (_, i) => `${it.id}#${i + 1}`) : [it.id]);
+const guideOf = (l: SavedList): Guide | undefined => GUIDES.find((g) => g.id === l.guide);
+function phasesOf(l: SavedList): WishPhase[] {
+  const g = guideOf(l);
+  const own: WishPhase[] = l.extra.length || !g
+    ? [{ id: OWN_PHASE, title: g ? "My additions" : "To get", sub: g ? "Things you added" : "", base: !g, groups: [{ items: l.extra }] }] : [];
+  return [...(g?.phases ?? []), ...own];
+}
+const allItems = (ps: WishPhase[]) => ps.flatMap((p) => p.groups.flatMap((g) => g.items));
+const fmt = (d: number) => (d >= 100 ? Math.round(d).toLocaleString() : d >= 10 ? d.toFixed(0) : d.toFixed(1).replace(/\.0$/, ""));
+
+/** Your stash worth in divines from the last scan, and how fast it grew over the last 3 days (divines a day). */
+function worth(v: WealthView | null): { now: number; perDay: number | null; when: number } | null {
+  if (!v || v.snapshots.length === 0) return null;
+  const whole = v.snapshots.filter((s) => !s.profile);
+  const snaps: Snapshot[] = (whole.length ? whole : v.snapshots).filter((s) => s.league === v.league);
+  if (snaps.length === 0) return null;
+  const last = snaps[snaps.length - 1];
+  const div = last.divine ?? v.divine;
+  if (!div) return null;
+  const since = last.time - 3 * 86400;
+  const first = snaps.find((s) => s.time >= since) ?? last;
+  const days = (last.time - first.time) / 86400;
+  const firstDiv = first.total / (first.divine ?? div);
+  const perDay = days >= 0.5 ? (last.total / div - firstDiv) / days : null;
+  return { now: last.total / div, perDay, when: last.time };
+}
+
+export default function Wishlist() {
+  const [lists, setLists] = usePersist<SavedList[]>("wishlists", START);
+  const [activeId, setActiveId] = usePersist<string>("wishlist.active", START[0].id);
+  const list = lists.find((l) => l.id === activeId) ?? lists[0];
+  const [wealth, setWealth] = useState<WealthView | null>(null);
+  const [found, setFound] = useState<Record<string, number>>({});
+  const [scanTime, setScanTime] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const [confirm, setConfirm] = useState<"clear" | "delete" | null>(null);
+
+  useEffect(() => { invoke<WealthView>("wealth_get").then(setWealth).catch(() => {}); }, []);
+
+  const phases = useMemo(() => (list ? phasesOf(list) : []), [list]);
+  const items = useMemo(() => allItems(phases), [phases]);
+
+  // What the last stash scan saw of each item (local search of the saved scan, no network).
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const out: Record<string, number> = {};
+      let t = 0;
+      for (const it of items) {
+        if (!it.find) continue;
+        try {
+          const r = await invoke<FindResult>("wealth_find", { query: it.find });
+          t = r.time;
+          if (r.hits.length) out[it.id] = r.hits.length;
+        } catch { /* no scan yet */ }
+      }
+      if (live) { setFound(out); setScanTime(t); }
+    })();
+    return () => { live = false; };
+  }, [items]);
+
+  if (!list) return null;
+  const update = (f: (l: SavedList) => SavedList) => setLists((ls) => ls.map((l) => (l.id === list.id ? f(l) : l)));
+  /** A box is on if you ticked it, or the stash has that many. */
+  const isOn = (it: WishItem, i: number) => !!list.ticks[keys(it)[i]] || (found[it.id] ?? 0) > i;
+  const fromStash = (it: WishItem, i: number) => !list.ticks[keys(it)[i]] && (found[it.id] ?? 0) > i;
+  const toggle = (k: string) => update((l) => ({ ...l, ticks: { ...l.ticks, [k]: !l.ticks[k] } }));
+
+  const count = (ps: WishPhase[]) => {
+    let done = 0, all = 0, left = 0;
+    for (const it of allItems(ps)) keys(it).forEach((_, i) => { all++; if (isOn(it, i)) done++; else left += it.div; });
+    return { done, all, left };
+  };
+  const total = count(phases);
+  // The goal: the baseline while it's unfinished, then the next unfinished phase.
+  const base = phases.filter((p) => p.base);
+  const baseLeft = count(base);
+  const next = phases.find((p) => !p.base && count([p]).done < count([p]).all);
+  const goal = base.length && baseLeft.done < baseLeft.all
+    ? { label: guideOf(list) ? "the baseline" : "the whole list", ...baseLeft }
+    : next ? { label: next.title, ...count(phases.slice(0, phases.indexOf(next) + 1)) } : null;
+  const w = worth(wealth);
+  /** A list with no prices (a markdown crafting guide): the bar counts pieces instead of divines. */
+  const priced = items.some((it) => it.div > 0);
+
+  const newList = (guide?: Guide) => {
+    const id = `${guide?.id ?? "list"}-${Date.now().toString(36)}`;
+    setLists((ls) => [...ls, { id, name: guide?.name ?? "New wishlist", guide: guide?.id, extra: [], ticks: {} }]);
+    setActiveId(id);
+  };
+
+  return (
+    <div className="wish">
+      <div className="wish-lists">
+        {lists.map((l) => {
+          const c = Object.values(l.ticks).filter(Boolean).length;
+          return (
+            <button key={l.id} className={`wish-pill ${l.id === list.id ? "on" : ""}`} onClick={() => { setActiveId(l.id); setConfirm(null); }}>
+              {l.name} <span className="muted">· {l.id === list.id ? `${total.done}/${total.all}` : `${c}/${allItems(phasesOf(l)).reduce((a, it) => a + keys(it).length, 0)}`}</span>
+            </button>
+          );
+        })}
+        <NewList onPick={newList} />
+      </div>
+
+      <div className="card wish-goal">
+        <div className="wish-title">
+          <input className="wish-name" value={list.name} aria-label="List name"
+            onChange={(e) => update((l) => ({ ...l, name: e.target.value }))} />
+        </div>
+        {!priced ? <>
+          <div className="muted">Steps done</div>
+          <div className="wish-big">{total.done} / {total.all}</div>
+          <div className="wish-bar"><i style={{ width: `${total.all ? (total.done / total.all) * 100 : 0}%` }} /></div>
+        </> : goal ? <>
+          <div className="muted">{w ? <>Saved towards {goal.label} (your stash worth)</> : <>Left to buy for {goal.label}</>}</div>
+          <div className="wish-big">
+            {w ? <>{fmt(w.now)} / {fmt(goal.left)}</> : <>{fmt(goal.left)}</>} <CurrencyIcon id="divine" size={34} />
+          </div>
+          <div className="wish-bar"><i style={{ width: `${w && goal.left > 0 ? Math.min(100, (w.now / goal.left) * 100) : goal.left <= 0 ? 100 : 0}%` }} /></div>
+          <div className="muted wish-sub">
+            {total.done} of {total.all} pieces done
+            {w && goal.left > w.now && w.perDay && w.perDay > 0.5 && <> · at your last 3 days' farming, about {Math.ceil((goal.left - w.now) / w.perDay)} days to go</>}
+            {w && goal.left <= w.now && goal.left > 0 && <> · <b className="wish-ok">you can afford the rest now</b></>}
+            {!w && <> · scan your stash in Stash worth to see how close you are</>}
+          </div>
+        </> : <div className="wish-big wish-ok">All done!</div>}
+        {guideOf(list)?.intro && <p className="muted small wish-intro">{guideOf(list)!.intro}</p>}
+        {guideOf(list)?.introLines && <div className="wish-intro wish-notes">{guideOf(list)!.introLines!.map((l, i) => <Line key={i} text={l} />)}</div>}
+        {scanTime > 0 && <p className="muted small">Items with a <span className="wish-stash">green tick</span> were found by your last stash scan
+          ({new Date(scanTime * 1000).toLocaleString()}). Scan again in Stash worth to update them.</p>}
+      </div>
+
+      {phases.map((p) => {
+        const c = count([p]);
+        return (
+          <section key={p.id} className="wish-phase">
+            <div className="wish-ph-head">
+              <h3>{p.title}{p.sub && <span className="muted"> · {p.sub}</span>}</h3>
+              {c.all > 0 && <span className="muted small">{c.done}/{c.all}</span>}
+            </div>
+            {p.note && <p className="muted small">{p.note}</p>}
+            {p.notes && <div className="wish-notes">{p.notes.map((l, i) => <Line key={i} text={l} />)}</div>}
+            {p.groups.map((g, gi) => (
+              <div key={gi}>
+                {g.name && <div className="wish-group"><Md text={g.name} /></div>}
+                {g.notes && <div className="wish-notes">{g.notes.map((l, i) => <Line key={i} text={l} />)}</div>}
+                {g.items.map((it) => (
+                  <Row key={it.id} it={it} on={(i) => isOn(it, i)} stash={(i) => fromStash(it, i)} toggle={(i) => toggle(keys(it)[i])}
+                    found={found[it.id] ?? 0}
+                    remove={p.id === OWN_PHASE ? () => update((l) => ({ ...l, extra: l.extra.filter((x) => x.id !== it.id) })) : undefined} />
+                ))}
+              </div>
+            ))}
+            {p.id === OWN_PHASE && g_empty(p) && <p className="muted small">Nothing yet: add the first thing below.</p>}
+            {p.after && <div className="wish-after">{p.after}</div>}
+          </section>
+        );
+      })}
+
+      {adding ? <AddItem onAdd={(it) => { update((l) => ({ ...l, extra: [...l.extra, it] })); setAdding(false); }} onCancel={() => setAdding(false)} />
+        : <button onClick={() => setAdding(true)}>+ Add an item</button>}
+
+      <div className="row wish-foot">
+        {confirm === "clear" ? <>Clear every tick? <button className="danger" onClick={() => { update((l) => ({ ...l, ticks: {} })); setConfirm(null); }}>Yes, clear</button>
+          <button onClick={() => setConfirm(null)}>Keep them</button></>
+          : confirm === "delete" ? <>Delete "{list.name}"? <button className="danger" onClick={() => {
+            const rest = lists.filter((l) => l.id !== list.id);
+            setLists(rest.length ? rest : START); setActiveId((rest[0] ?? START[0]).id); setConfirm(null);
+          }}>Yes, delete</button> <button onClick={() => setConfirm(null)}>Keep it</button></>
+          : <><button className="link" onClick={() => setConfirm("clear")}>Clear all ticks</button>
+            <button className="link" onClick={() => setConfirm("delete")}>Delete this list</button></>}
+        {guideOf(list) && <span className="muted small">{guideOf(list)!.source}</span>}
+      </div>
+    </div>
+  );
+}
+const g_empty = (p: WishPhase) => p.groups.every((g) => g.items.length === 0);
+
+const KIND_CLASS: Record<Kind, string> = { unique: "k-unique", rare: "k-rare", magic: "k-magic", normal: "k-normal", gem: "k-gem", currency: "k-currency" };
+
+function Row({ it, on, stash, toggle, found, remove }: { it: WishItem; on: (i: number) => boolean; stash: (i: number) => boolean;
+  toggle: (i: number) => void; found: number; remove?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const n = it.n ?? 1;
+  const done = Array.from({ length: n }, (_, i) => on(i)).filter(Boolean).length;
+  const all = done === n;
+  return (
+    <div className={`wish-item ${all ? "done" : ""}`}>
+      <div className="wish-row">
+        <div className="wish-boxes">
+          {Array.from({ length: n }, (_, i) => (
+            <button key={i} className={`wish-box ${on(i) ? "on" : ""} ${stash(i) ? "stash" : ""}`} onClick={() => toggle(i)}
+              title={stash(i) ? "Found in your stash by the last scan" : on(i) ? "Got it (click to untick)" : "Tick when you have it"}
+              aria-label={`${it.name}${n > 1 ? ` ${i + 1}` : ""}`}>{on(i) ? "✓" : ""}</button>
+          ))}
+        </div>
+        {it.md ? <TextIcon text={it.name} /> : <ItemIcon name={it.icon} base={it.icon} size={34} />}
+        <div className="wish-grow">
+          <div className={it.md ? "wish-md" : `wish-nm ${KIND_CLASS[it.kind]}`}>{it.md ? <Md text={it.name} /> : it.name}{n > 1 && <span className="muted small"> {done} of {n}</span>}</div>
+          {it.what && <div className="muted small">{it.what}</div>}
+        </div>
+        {found > 0 ? <span className="wish-tag green" title="The last stash scan found this many">In your stash{found > 1 ? ` ×${found}` : ""}</span>
+          : it.md ? null : it.how ? <span className="wish-tag blue">Craft</span> : <span className="wish-tag gold">Buy</span>}
+        {!it.md && <span className="wish-price">{it.cost}</span>}
+        {remove && <button className="link" title="Remove from the list" onClick={remove}>×</button>}
+      </div>
+      {it.how && <>
+        <button className="link small wish-how-btn" onClick={() => setOpen(!open)}>{open ? "▾" : "▸"} How to craft it</button>
+        {open && <div className="wish-how">
+          <ol>{it.how.map(([icon, text], i) => <li key={i}><ItemIcon name={icon} base={icon} size={22} /> <span>{text}</span></li>)}</ol>
+          {it.warn && <p className="wish-warn">{it.warn}</p>}
+          {it.note && <p className="muted small">{it.note}</p>}
+        </div>}
+      </>}
+      {!it.how && it.note && <p className="muted small wish-note">{it.note}</p>}
+    </div>
+  );
+}
+
+function NewList({ onPick }: { onPick: (g?: Guide) => void }) {
+  const [open, setOpen] = useState(false);
+  if (!open) return <button className="wish-pill" onClick={() => setOpen(true)}>+ New list</button>;
+  return (
+    <span className="wish-new">
+      <button onClick={() => { onPick(); setOpen(false); }}>Empty list</button>
+      {GUIDES.map((g) => <button key={g.id} onClick={() => { onPick(g); setOpen(false); }}>From guide: {g.name}</button>)}
+      <button className="link" onClick={() => setOpen(false)}>Cancel</button>
+    </span>
+  );
+}
+
+function AddItem({ onAdd, onCancel }: { onAdd: (it: WishItem) => void; onCancel: () => void }) {
+  const [name, setName] = useState("");
+  const [cost, setCost] = useState("");
+  const [what, setWhat] = useState("");
+  const [n, setN] = useState(1);
+  const div = parseFloat(cost.replace(",", "."));
+  const ok = name.trim().length > 0;
+  const add = () => ok && onAdd({
+    id: `mine-${Date.now().toString(36)}`, icon: name.trim(), name: name.trim(), kind: "rare", n: n > 1 ? n : undefined,
+    cost: Number.isFinite(div) ? `~${fmt(div)}d` : cost.trim(), div: Number.isFinite(div) ? div : 0, what: what.trim(),
+    find: name.trim().toLowerCase(),
+  });
+  return (
+    <div className="card wish-add">
+      <h3>Add an item</h3>
+      <div className="row">
+        <ItemIcon name={name.trim()} base={name.trim()} size={34} />
+        <input className="text" style={{ flex: 2 }} placeholder="Item name, e.g. Mageblood" value={name} autoFocus
+          onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+        <input className="text" style={{ flex: 1 }} placeholder="Cost in divines" value={cost} onChange={(e) => setCost(e.target.value)} />
+        <label className="muted small">How many <input className="text wish-n" type="number" min={1} max={20} value={n}
+          onChange={(e) => setN(Math.max(1, Math.min(20, +e.target.value || 1)))} /></label>
+      </div>
+      <input className="text" placeholder="Note (which mods, which roll…)" value={what} onChange={(e) => setWhat(e.target.value)} />
+      <div className="row"><button className="primary" disabled={!ok} onClick={add}>Add</button><button onClick={onCancel}>Cancel</button>
+        <span className="muted small">Its name is also used to spot it in your stash scans.</span></div>
+    </div>
+  );
+}
+
+/** **bold** and web links in a guide's line; links open in your browser. */
+function Md({ text }: { text: string }) {
+  const parts = text.split(/(\*\*[^*]+\*\*|https?:\/\/[^\s)]+)/);
+  return <>{parts.map((t, i) => t.startsWith("**") ? <b key={i}>{t.slice(2, -2)}</b>
+    : /^https?:/.test(t) ? <button key={i} className="link wish-link" onClick={() => invoke("open_url", { url: t }).catch(() => {})}>{t.replace(/^https?:\/\/(www\.)?/, "")}</button>
+    : t)}</>;
+}
+/** One note line: list markers become bullets or numbers. */
+function Line({ text }: { text: string }) {
+  const m = text.match(/^\s*(-|\d+\.)\s+(.*)$/);
+  return <div className={m ? "wish-li" : "wish-p"}>{m && <span className="wish-mark">{m[1] === "-" ? "•" : m[1]}</span>}<span><Md text={m ? m[2] : text} /></span></div>;
+}
+
+/** Item names (6+ letters), longest first, per picture list: to find the item a guide line talks about. */
+const NAMES = new WeakMap<Record<string, string>, string[]>();
+function TextIcon({ text }: { text: string }) {
+  const icons = useIcons();
+  const hit = useMemo(() => {
+    let names = NAMES.get(icons);
+    if (!names) { names = Object.keys(icons).filter((k) => k.length >= 6).sort((a, b) => b.length - a.length); NAMES.set(icons, names); }
+    const t = text.replace(/\*\*/g, "").toLowerCase();
+    return names.find((n) => t.includes(n.toLowerCase())) ?? null;
+  }, [icons, text]);
+  return hit ? <ItemIcon name={hit} size={30} /> : <span className="wish-noicon" />;
+}
