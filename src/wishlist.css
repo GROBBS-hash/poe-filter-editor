@@ -48,7 +48,7 @@
 .wish-how ol { margin: 0; padding-left: 18px; color: var(--text-2); font-size: 13px; }
 .wish-how li { margin: 4px 0; }
 .wish-how li .item-icon { vertical-align: middle; margin-right: 4px; }
-.wish-warn { background: rgba(240, 133, 124, .1); border-left: 3px solid var(--red); color: var(--text-2); font-size: 12.5px; padding: 6px 10px; border-radius: 4px; }
+.wish-warn { background: rgba(240, 133, 124, .1); border: 1px solid rgba(240, 133, 124, .5); color: var(--text-2); font-size: 12.5px; padding: 6px 10px; border-radius: 6px; }
 .wish-note { margin: 4px 0 0 38px; }
 .wish-after { margin-top: 10px; background: rgba(98, 207, 128, .08); border: 1px solid rgba(98, 207, 128, .45); color: var(--text-2);
   border-radius: 8px; padding: 10px 12px; font-size: 13px; }
