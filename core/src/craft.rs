@@ -1099,6 +1099,67 @@ pub fn jewel_mods_in(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// The game's names for a copied identified magic or rare item's mods ("Adds 14 to 255 Lightning Damage" on a claw ->
+/// "Electrocuting"), for the filter's `HasExplicitMod`. Each line is matched to its mod family on this base, then to
+/// the tier its number falls in. None when any mod can't be named, so the filter check stays "could differ".
+pub fn gear_mod_names(text: &str) -> Option<Vec<String>> {
+    let d = data();
+    let st = start(text)?;
+    let (_, tags) = tagset(&st.base, &st.influences)?;
+    let each_influence: Vec<HashSet<String>> = INFLUENCE_TAGS.iter().filter_map(|(n, _)| Some(tagset(&st.base, &[n.to_string()])?.1)).collect();
+    let rolls = |m: &RawMod| m.src.is_empty() && (weight(m, &tags) > 0.0 || each_influence.iter().any(|t| weight(m, t) > 0.0));
+    let quality: Option<(String, f64)> = st.have.iter().find_map(|l| {
+        let mut p = l.strip_prefix("quality|")?.split('|');
+        Some((p.next()?.to_lowercase(), p.next()?.parse().ok()?))
+    });
+    let mut names = Vec::new();
+    for line in st.have.iter().filter(|l| !l.starts_with("quality|")) {
+        if line.contains("crafted|") { continue }
+        let s = shape(line);
+        let affix = if line.starts_with("prefix|") { Some("p") } else if line.starts_with("suffix|") { Some("s") } else { None };
+        // Every tier of the family this line belongs to (same wording, same prefix/suffix).
+        let first = d.mods.iter().find(|m| rolls(m) && affix.is_none_or(|a| m.gen == a) && m.text.lines().any(|l| shape(l) == s))?;
+        let mut tiers: Vec<&RawMod> = d.mods.iter().filter(|m| rolls(m) && m.gen == first.gen && m.r#type == first.r#type).collect();
+        tiers.sort_by(|a, b| b.lvl.cmp(&a.lvl));
+        // Catalyst quality raises the numbers of its kind of mod.
+        let boost = quality.as_ref().filter(|(k, _)| first.tags.iter().any(|t| k.contains(&t.replace('_', " ")) || t.contains(k.as_str()))).map(|(_, p)| 1.0 + p / 100.0).unwrap_or(1.0);
+        let v = first_number(shape_strip(line)).map(|v| (v / boost).floor());
+        let tier = match v {
+            Some(v) => tiers.iter().find(|t| t.text.lines().find(|l| shape(l) == s).and_then(first_number).is_some_and(|b| b <= v))?,
+            None => tiers.first()?,
+        };
+        names.push(tier.name.clone());
+    }
+    Some(names)
+}
+
+/// The first number anywhere in a line, the low end of a range: "Adds (13-17) to (247-286) …" -> 13, "Adds 14 to 255 …" -> 14.
+fn first_number(text: &str) -> Option<f64> {
+    let start = text.find(|c: char| c.is_ascii_digit())?;
+    let n: String = text[start..].chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+    n.parse().ok()
+}
+
+#[cfg(test)]
+mod gear_mod_tests {
+    use super::*;
+    #[test]
+    fn claw_mod_names() {
+        // 29 Nov: a Ritual claw the pop-up called hidden; NeverSink's "elemental weapon" rule shows it in game.
+        let text = "Item Class: Claws\nRarity: Rare\nDragon Bite\nEagle Claw\n--------\nClaw\nPhysical Damage: 17-69\nElemental Damage: 30-51 (augmented), 14-255 (augmented)\nCritical Strike Chance: 10.12% (augmented)\nAttacks per Second: 1.50\nWeapon Range: 1.1 metres\n--------\nRequirements:\nLevel: 59\nDex: 94\nInt: 94\n--------\nSockets: B-G-B\n--------\nItem Level: 83\n--------\n2% of Physical Attack Damage Leeched as Life (implicit)\n--------\nAdds 30 to 51 Fire Damage\nAdds 14 to 255 Lightning Damage\n35% increased Critical Strike Chance\n+38% to Global Critical Strike Multiplier\n42% increased Mana Regeneration Rate\n";
+        let n = gear_mod_names(text).expect("all named");
+        for want in ["Flaming", "Electrocuting", "of Incision", "of Destruction"] { assert!(n.contains(&want.to_string()), "{want} in {n:?}"); }
+        assert_eq!(n.len(), 5);
+        // His Blasting filter: the elemental weapon rule (3 of its mods) wins over the endgame rare hide.
+        let filter = "Show # %D5 $type->rareid $tier->weapon_ele !idmods_high\n\tIdentified True\n\tRarity Rare\n\tBaseType == \"Eagle Claw\"\n\tHasExplicitMod \"Carbonising\" \"Cremating\" \"Blasting\" \"Crystalising\" \"Entombing\" \"Polar\" \"Vapourising\" \"Electrocuting\" \"Discharging\" \"Matatl's\" \"Tacati\" \"Topotante's\" \"of the Underground\" \"Subterranean\" \"of Many\"\n\tHasExplicitMod >=4 \"Carbonising\" \"Cremating\" \"Blasting\" \"Crystalising\" \"Entombing\" \"Polar\" \"Vapourising\" \"Electrocuting\" \"Discharging\" \"of Incision\" \"of Penetrating\" \"of Destruction\" \"of Ferocity\"\n\tHasExplicitMod =0 \"Heated\" \"Smouldering\" \"Smoking\" \"Burning\" \"of Needling\" \"of Skill\"\n\tSetFontSize 45\n\nShow # %D5 $type->rareid $tier->weapon_elepure !idmods_high\n\tMirrored False\n\tCorrupted False\n\tIdentified True\n\tRarity Rare\n\tBaseType == \"Eagle Claw\"\n\tHasExplicitMod \"Carbonising\" \"Cremating\" \"Blasting\" \"Crystalising\" \"Entombing\" \"Polar\" \"Vapourising\" \"Electrocuting\" \"Discharging\" \"Matatl's\" \"Tacati\" \"Topotante's\" \"of the Underground\" \"Subterranean\" \"of Many\"\n\tHasExplicitMod >=3 \"Carbonising\" \"Cremating\" \"Blasting\" \"Crystalising\" \"Entombing\" \"Polar\" \"Vapourising\" \"Electrocuting\" \"Discharging\" \"of Incision\" \"of Penetrating\" \"of Destruction\" \"of Ferocity\"\n\tHasExplicitMod =0 \"Heated\" \"Smouldering\" \"Smoking\" \"Burning\" \"of Needling\" \"of Skill\"\n\tSetFontSize 45\n\nHide # $type->hidelayer $tier->raresendgame !utility_layer\n\tItemLevel >= 68\n\tRarity Rare\n\tClass == \"Claws\"\n\tSetFontSize 18\n";
+        let mut item = crate::item::parse_item(text).unwrap();
+        item.mod_names = Some(n);
+        let s = crate::evaluate::status(&crate::filter::parse_filter(filter), &item, Some(83), false);
+        assert_eq!((s.verdict.visibility.as_str(), s.verdict.decided_by.as_str()), ("Show", "rareid › weapon_elepure"));
+        assert!(s.verdict.uncertain.is_empty(), "{:?}", s.verdict.uncertain);
+    }
+}
+
 #[cfg(test)]
 mod jewel_mod_tests {
     use super::*;

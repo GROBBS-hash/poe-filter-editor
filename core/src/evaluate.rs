@@ -248,14 +248,16 @@ fn check(key: &str, op: &str, vals: &[String], c: &Ctx) -> Tri {
         "Scourged" | "IsVaalUnique" | "ElderMap" | "ShapedMap" | "BlightedMap" | "UberBlightedMap" | "ZanaMemory" | "Imbued"
         | "FracturedItem" | "SynthesisedItem" | "Replica" | "Foulborn" | "TransfiguredGem" =>
             if c.from_screen { Tri::Unknown } else { cmp_bool(Some(false), vals) },
-        // Jewels copied from the game: their mod names are known ("HasExplicitMod >=2 \"Shimmering\" \"Vivid\"").
+        // Identified gear and jewels copied from the game: their mod names are known ("HasExplicitMod >=2 \"Shimmering\" \"Vivid\"").
+        // Like the game: counts the item's mods whose name contains one of the words ("Tacati" matches "Tacati's").
         "HasExplicitMod" if it.mod_names.is_some() && !c.from_screen => {
             let have = it.mod_names.as_deref().unwrap_or(&[]);
             let (need, names) = match vals.first().and_then(|v| v.parse::<u32>().ok()) {
                 Some(n) => (n, &vals[1..]),
                 None => (1, vals),
             };
-            let count = names.iter().filter(|n| have.iter().any(|h| h.eq_ignore_ascii_case(n))).count() as u32;
+            let names: Vec<String> = names.iter().map(|n| n.to_lowercase()).collect();
+            let count = have.iter().filter(|h| { let h = h.to_lowercase(); names.iter().any(|n| h.contains(n.as_str())) }).count() as u32;
             let op = if op.is_empty() || op == "=" || op == "==" { if vals.first().is_some_and(|v| v.parse::<u32>().is_ok()) { op } else { ">=" } } else { op };
             cmp_num(Some(count), if op.is_empty() { "==" } else { op }, &[need.to_string()])
         }

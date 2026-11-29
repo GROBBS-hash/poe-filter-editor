@@ -390,6 +390,9 @@ fn read_item(app: &AppHandle, text: &str) -> Option<Item> {
     // Jewels: their mods by name, for "Jewels with my mods" (F2 ticks them; HasExplicitMod checks them).
     if item.item_class == "Jewels" && !item.unidentified {
         item.mod_names = Some(filter_core::craft::jewel_mods_in(text));
+    } else if matches!(item.rarity.as_str(), "Magic" | "Rare") && !item.unidentified {
+        // Identified gear: its mods by name, so NeverSink's "good mods" rules are checked, not guessed.
+        item.mod_names = filter_core::craft::gear_mod_names(text);
     }
     let state = app.state::<AppState>();
     let store = state.store.lock().unwrap();
