@@ -15,17 +15,28 @@ GETTING THERE
 - Gladiator is a Duelist ascendancy, like your Cyclone Slayer, so that character can be converted:
   respec the tree and change ascendancy. (How you change ascendancy in 3.30 is not checked yet.)
 
-THE NUMBERS (Path of Building)
-Step   Cost    Damage   Life     Casts/sec
-1      ~70d    16 m     16,400   2.6
-2      ~150d   28 m     16,400   4.4
-3      ~250d   40 m     17,800   4.4
-4      ~410d   70 m     18,700   6.3
-5      ~650d   85 m     20,100   6.3
-6      ~1800d  148 m    17,300   15.6
-(SebK's own gear: 160 m and 17,600 life.) The costs leave out his gloves, boots and jewels (not priced yet).
+THE NUMBERS (Path of Building, SebK's settings; with PoB's plain default settings damage is ~18x lower)
+Step   Cost     Damage   Life     Casts/sec
+1      ~220d    16 m     16,400   2.6
+2      ~300d    28 m     16,400   4.4
+3      ~400d    40 m     17,800   4.4
+4      ~560d    70 m     18,700   6.3
+5      ~800d    85 m     20,100   6.3
+6      ~1950d   148 m    17,300   15.6
+(SebK's own gear: 160 m and 17,600 life.) Costs include the jewels, gloves and boots below (trade, 29 Nov).
 
-STEP 1: START (~70d). Casts are slow here; push on to step 2 before juicing maps.
+THE JEWELS, GLOVES AND BOOTS (in every step, ~150d together)
+[ ] The Adorned, 90%+ roll (~47d). It powers the corrupted magic jewels.
+[ ] 5 corrupted Cobalt jewels: 6%+ life + crit multi (~6d each) and 3 corrupted Crimson ones (~3-4d each)
+[ ] 4 Medium Cluster Jewels: Assert Dominance + Towering Threat, 4 passives (~3-4d each)
+[ ] Large Cluster Jewel: Overwhelming Malice + Touch of Cruelty + Unholy Grace (~12d)
+[ ] Large Cluster Jewel: Prodigious Defence + Mage Hunter + Thaumophage (none for sale: craft it)
+[ ] 2x Foulborn Inspired Learning (~4d each)
+[ ] Enlighten level 4 (~7d)
+[ ] Gloves: life + dexterity + resistances (~10c). Keep 40+ dexterity: the claw needs 113.
+[ ] Boots: life + movement speed + "Tailwind if you have dealt a Critical Strike Recently" (one at 3d, most 46d+)
+
+STEP 1: START (~220d). Casts are slow here; push on to step 2 before juicing maps.
 [ ] The Covetous Dark with "Skills fire an additional Projectile" + the shrine-on-blind line (~25d)
 [ ] The Apostate body (~4d), The Gull helmet (~1d), Rathpith Globe (cheap)
 [ ] Dissolution of the Flesh (~1d), The Adorned, 2x Foulborn Inspired Learning, 5x The Writhing Jar

@@ -5,7 +5,7 @@
 --   luahost.exe <PoB>/runtime <repo>/tools/pob_headless/pobcalc.lua build1.xml [build2.xml ...]
 -- Prints life, DPS, EHP, resistances etc. for each build (PoB XML, not the code). Checked: matches SebK's PoB exactly.
 -- Run from PoB's src folder:  luahost <runtime> pobcalc.lua <build.xml> [more.xml ...]
-local args = { ... }
+local args = POBCALC_SETUP_ONLY and {} or { ... }
 package.path = "../runtime/lua/?.lua;../runtime/lua/?/init.lua;" .. package.path
 package.cpath = "../runtime/?.dll;" .. package.cpath
 arg = {}
@@ -50,7 +50,8 @@ dofile = function(p, ...)
   return unpack(r)
 end
 dofile("HeadlessWrapper.lua")
-local keys = { "Life", "Mana", "TotalDPS", "CombinedDPS", "FullDPS", "AverageHit", "Speed", "CritChance", "CritMultiplier",
+if POBCALC_SETUP_ONLY then return end
+local keys = { "Life", "EnergyShield", "Ward", "Mana", "TotalDPS", "CombinedDPS", "FullDPS", "AverageHit", "Speed", "CritChance", "CritMultiplier",
   "TotalEHP", "PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMaximumHitTaken", "LightningMaximumHitTaken", "ChaosMaximumHitTaken",
   "FireResist", "ColdResist", "LightningResist", "ChaosResist", "SpellBlockChance", "BlockChance", "EffectiveMovementSpeedMod", "ProjectileCount", "AreaOfEffectRadius", "AreaOfEffectRadiusMetres" }
 for _, path in ipairs(args) do
@@ -62,6 +63,8 @@ for _, path in ipairs(args) do
   local o = build.calcsTab and build.calcsTab.mainOutput
   if not o then print("no output; calcsTab=" .. tostring(build.calcsTab)) end
   local line = { "== " .. path }
+  local g = build.skillsTab.socketGroupList[build.mainSocketGroup]
+  if g and g.displayLabel then line[#line + 1] = "[" .. g.displayLabel .. "]" end
   for _, k in ipairs(keys) do
     local v = o[k]
     if type(v) == "number" then line[#line + 1] = string.format("%s=%.6g", k, v) end
