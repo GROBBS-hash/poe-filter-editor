@@ -1,6 +1,6 @@
 [package]
 name = "poe-filter-editor"
-version = "0.2.116"
+version = "0.2.117"
 edition = "2021"
 
 [lib]
