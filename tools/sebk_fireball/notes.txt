@@ -1,0 +1,56 @@
+SEBK'S LIFE-STACKING FIREBALL GLADIATOR: BUDGET LADDER (3.30 Covens)
+Made 29 Nov 2026 from SebK's PoB (pobb.in/XV1WIKD4z8pC, video "[POE 3.30] Life stacking Fireball Gladiator").
+Every step was run in Path of Building 2.69 with his own settings. The prices are what trade showed on 29 Nov.
+
+HOW IT WORKS
+- Life is your damage: Rathpith Globe gives spell damage and spell crit for every 100 life,
+  and Dissolution of the Flesh gives 30% more life. Stack life and everything grows.
+- Shrines: The Gull makes a shrine when you kill, and the claw gives a random shrine buff
+  when you blind a rare or unique. The belt gives one shrine buff all the time (with no flasks running,
+  which is why the flasks are Writhing Jars).
+- The claw is only there for its lines (shrines on blind, +1 projectile, life on hit). Fireball is a spell,
+  so the claw's own damage doesn't matter.
+
+GETTING THERE
+- Gladiator is a Duelist ascendancy, like your Cyclone Slayer, so that character can be converted:
+  respec the tree and change ascendancy. (How you change ascendancy in 3.30 is not checked yet.)
+
+THE NUMBERS (Path of Building)
+Step   Cost    Damage   Life     Casts/sec
+1      ~70d    16 m     16,400   2.6
+2      ~150d   28 m     16,400   4.4
+3      ~250d   40 m     17,800   4.4
+4      ~410d   70 m     18,700   6.3
+5      ~650d   85 m     20,100   6.3
+6      ~1800d  148 m    17,300   15.6
+(SebK's own gear: 160 m and 17,600 life.) The costs leave out his gloves, boots and jewels (not priced yet).
+
+STEP 1: START (~70d). Casts are slow here; push on to step 2 before juicing maps.
+[ ] The Covetous Dark with "Skills fire an additional Projectile" + the shrine-on-blind line (~25d)
+[ ] The Apostate body (~4d), The Gull helmet (~1d), Rathpith Globe (cheap)
+[ ] Dissolution of the Flesh (~1d), The Adorned, 2x Foulborn Inspired Learning, 5x The Writhing Jar
+[ ] Screams of the Desiccated, MASSIVE version (~0.5d). Massive beats every belt except Echoing.
+[ ] 3 Helical Rings with life + crit multi, one with chaos resistance (~10-20d each)
+[ ] Any amulet with life + crit multi (~1d)
+[ ] Gems: Enhance (not Awakened) and Increased Critical Damage in place of Greater Spell Echo
+
+STEP 2: + GREATER SPELL ECHO (~80d). Best value in the whole ladder: almost 1.7x damage.
+[ ] Greater Spell Echo in the Fireball link
+
+STEP 3: + KALANDRA'S TOUCH AND A BETTER AMULET (~100d)
+[ ] Kalandra's Touch (~17d) in place of the second ring (it copies ring 1)
+[ ] Simplex Amulet with 100%+ crit multi and 350+ life (~80d). SebK's mirrored one is only ~7% better.
+
+STEP 4: + CAST SPEED RINGS (~160d more)
+[ ] 2 Helical Rings with life, crit multi AND cast speed (~80-100d each); one with chaos resistance
+[ ] Fire resistance is 1% short here: find 1% fire resistance somewhere
+
+STEP 5: + VOICES (~245d)
+[ ] Voices with 3 passives (Large Cluster Jewel), with three magic jewels (life + crit multi, corrupted)
+
+STEP 6: + ECHOING BELT (~1150d)
+[ ] Screams of the Desiccated, ECHOING version. It roughly doubles casts but costs ~2,800 life against Massive.
+
+SKIP (PoB shows almost nothing from them)
+- Reclaimed Malevolence (~140d)
+- Level 5 Awakened Enhance (~150d each)
