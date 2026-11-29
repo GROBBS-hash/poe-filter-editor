@@ -301,12 +301,11 @@ pub fn prime(app: &AppHandle, log: &std::path::Path) {
     // The last level-up in the log may be another character's: the first bag read checks with the site.
     with_live(|l| l.char_unsure = true);
     catch_up(app, &text);
-    // Started while you're inside a map (an update, a restart) without its bags: the site still has them as you went in.
+    // Started while you're inside a map (an update, a restart): the site still has your bags as you went in. Read
+    // again even when bags were kept, since they may be another character's (29 Nov: he updated mid-map after a
+    // character switch; the kept bags were the old character's, got dropped, and the map's loot wasn't counted).
     if let Some(run) = with_store(app, |s| s.maps.current.as_ref().filter(|_| s.maps.inside).map(run_key)) {
-        let at = with_live(|l| {
-            let have = l.loot_base.as_ref().is_some_and(|(k, _)| *k == run);
-            l.zone.as_ref().filter(|z| !have && z.0 == run.0).map(|z| z.2 - utc_offset())
-        });
+        let at = with_live(|l| l.zone.as_ref().filter(|z| z.0 == run.0).map(|z| z.2 - utc_offset()));
         if let Some(at) = at { queue_loot(app, LootJob::Enter(run, at)); }
     }
     // A session still going shows straight away, not only from the next zone.
