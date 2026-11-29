@@ -98,12 +98,12 @@ const s4 = x => restoreItem(restoreItem(s3(x), 115), 127);
 const s5 = x => resocket(s4(x), 11, 2491);
 const s6 = x => belt(s5(x), ECHOING);
 const STAGES = [
-  ['Step 1: start (~220d)', s1],
-  ['Step 2: + Greater Spell Echo (~300d)', s2],
-  ['Step 3: + Kalandra and 80d amulet (~400d)', s3],
-  ['Step 4: + cast speed rings (~560d)', s4],
-  ['Step 5: + Voices (~800d)', s5],
-  ['Step 6: + Echoing belt (~1950d)', s6],
+  ['Step 1: start (~130d)', s1],
+  ['Step 2: + Greater Spell Echo (~210d, baseline)', s2],
+  ['Step 3: + Kalandra and 80d amulet (~320d)', s3],
+  ['Step 4: + cast speed rings (~400-480d)', s4],
+  ['Step 5: + Voices (~650-725d)', s5],
+  ['Step 6: + Echoing belt (~1800-1900d)', s6],
 ];
 
 // ---- stitch the steps into one PoB (each with its own gear, gems, tree copy and config) ----

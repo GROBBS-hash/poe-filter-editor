@@ -1,6 +1,12 @@
-SEBK'S LIFE-STACKING FIREBALL GLADIATOR: BUDGET LADDER (3.30 Covens)
+SEBK'S LIFE-STACKING FIREBALL GLADIATOR: SAVE, CRAFT, THEN SWAP (3.30 Covens)
 Made 29 Nov 2026 from SebK's PoB (pobb.in/XV1WIKD4z8pC, video "[POE 3.30] Life stacking Fireball Gladiator").
-Every step was run in Path of Building 2.69 with his own settings. The prices are what trade showed on 29 Nov.
+Every step was run in Path of Building 2.69 with his own settings. Prices are what trade showed on 29 Nov.
+
+THE PLAN
+- Keep playing and upgrading NerfDis (Lightning Tendrils). Put money aside and fill one stash tab with this gear.
+- Swap when the BASELINE (phases A to C below, about 210d) is all in that tab. Before that the build is slower than NerfDis.
+- Crafting saves about 90d on the way to the baseline: mainly the magic jewels and a cheaper The Adorned.
+- Buy the expensive uniques LAST: prices fall as the league goes on (the claw dropped about 75% in a week).
 
 HOW IT WORKS
 - Life is your damage: Rathpith Globe gives spell damage and spell crit for every 100 life,
@@ -11,57 +17,127 @@ HOW IT WORKS
 - The claw is only there for its lines (shrines on blind, +1 projectile, life on hit). Fireball is a spell,
   so the claw's own damage doesn't matter.
 
-GETTING THERE
-- Gladiator is a Duelist ascendancy, like your Cyclone Slayer, so that character can be converted:
-  respec the tree and change ascendancy. (How you change ascendancy in 3.30 is not checked yet.)
-
 THE NUMBERS (Path of Building, SebK's settings; with PoB's plain default settings damage is ~18x lower)
 Step   Cost     Damage   Life     Casts/sec
-1      ~220d    16 m     16,400   2.6
-2      ~300d    28 m     16,400   4.4
-3      ~400d    40 m     17,800   4.4
-4      ~560d    70 m     18,700   6.3
-5      ~800d    85 m     20,100   6.3
-6      ~1950d   148 m    17,300   15.6
-(SebK's own gear: 160 m and 17,600 life.) Costs include the jewels, gloves and boots below (trade, 29 Nov).
+1      ~130d    16 m     16,400   2.6
+2      ~210d    28 m     16,400   4.4     <- BASELINE: swap here
+3      ~320d    40 m     17,800   4.4
+4      ~400-480d 70 m    18,700   6.3     (less if you craft the rings)
+5      ~650-725d 85 m    20,100   6.3
+6      ~1800-1900d 148 m 17,300   15.6
+(SebK's own gear: 160 m and 17,600 life.) PoB numbers use a 96% The Adorned; an 80% one is ~5% less damage.
 
-THE JEWELS, GLOVES AND BOOTS (in every step, ~150d together)
-[ ] The Adorned, 90%+ roll (~47d). It powers the corrupted magic jewels.
-[ ] 5 corrupted Cobalt jewels: 6%+ life + crit multi (~6d each) and 3 corrupted Crimson ones (~3-4d each)
-[ ] 4 Medium Cluster Jewels: Assert Dominance + Towering Threat, 4 passives (~3-4d each)
+========================================================================
+PHASE A: CRAFT NOW (cheap, do it while playing NerfDis)
+========================================================================
+
+A1. EIGHT CORRUPTED MAGIC JEWELS (buying: ~35d; crafting: a few divines)
+The Adorned boosts corrupted MAGIC jewels only. They must stay magic (blue) and be corrupted.
+- 5 Cobalt Jewels: "#% increased maximum Life" (5-7%) + "+#% to Critical Strike Multiplier for Spell Damage" (12-15%).
+  (Spell crit multi only rolls on Cobalt, not Crimson.)
+- 3 Crimson Jewels: "#% increased maximum Life" + "+#% to Critical Strike Multiplier with Elemental Skills" (12-15%).
+How:
+ 1. Get plain jewels (drops, or ~10c each on trade).
+ 2. Orb of Transmutation, then Orb of Alteration until you hit EITHER life OR the crit multi.
+ 3. Orb of Augmentation to add the second mod. Wrong one? Back to Alteration.
+ 4. Got both: Vaal Orb. It stays magic about half the time (no change, or a bonus corrupted implicit): done.
+    If it turns rare or unique, it's ruined for this build: make another.
+ Corrupted implicits are a bonus only: PoB says all of them together are worth ~3% damage. Don't chase them.
+[ ] Cobalt 1  [ ] Cobalt 2  [ ] Cobalt 3  [ ] Cobalt 4  [ ] Cobalt 5
+[ ] Crimson 1 [ ] Crimson 2 [ ] Crimson 3
+
+A2. CLUSTER JEWELS (just buy; crafting them isn't cheaper)
+[ ] Large Cluster Jewel, Spell Damage, 8 passives, with MAGE HUNTER (~20c). Mage Hunter is the one that matters:
+    without this jewel damage drops ~23%. SebK's also has Prodigious Defence, which can't roll on spell clusters
+    in 3.30 (that's why none are for sale); it's worth ~12% toughness, so don't hunt it.
 [ ] Large Cluster Jewel: Overwhelming Malice + Touch of Cruelty + Unholy Grace (~12d)
-[ ] Large Cluster Jewel: Prodigious Defence + Mage Hunter + Thaumophage (none for sale: craft it)
-[ ] 2x Foulborn Inspired Learning (~4d each)
-[ ] Enlighten level 4 (~7d)
-[ ] Gloves: life + dexterity + resistances (~10c). Keep 40+ dexterity: the claw needs 113.
-[ ] Boots: life + movement speed + "Tailwind if you have dealt a Critical Strike Recently" (one at 3d, most 46d+)
+[ ] 4 Medium Cluster Jewels, Area Damage, 4 passives: Assert Dominance + Towering Threat (~3-4d each)
+    (Both notables are prefixes, and a magic jewel only holds one, so crafting them is fiddly. Buy.)
 
-STEP 1: START (~220d). Casts are slow here; push on to step 2 before juicing maps.
-[ ] The Covetous Dark with "Skills fire an additional Projectile" + the shrine-on-blind line (~25d)
-[ ] The Apostate body (~4d), The Gull helmet (~1d), Rathpith Globe (cheap)
-[ ] Dissolution of the Flesh (~1d), The Adorned, 2x Foulborn Inspired Learning, 5x The Writhing Jar
-[ ] Screams of the Desiccated, MASSIVE version (~0.5d). Massive beats every belt except Echoing.
-[ ] 3 Helical Rings with life + crit multi, one with chaos resistance (~10-20d each)
-[ ] Any amulet with life + crit multi (~1d)
-[ ] Gems: Enhance (not Awakened) and Increased Critical Damage in place of Greater Spell Echo
+A3. GEMS (level them in NerfDis's spare sockets or buy)
+[ ] Enlighten level 4 (~7d)   [ ] Pinpoint, Overloaded Intensity, Sacrifice, Increased Area of Effect, Fireball 20/20
+[ ] Spell Echo, Faster Casting, Frostblink of Wintry Blast, Lifetap, Flesh and Stone, Purity of Elements,
+    Tempest Shield, Despair, Pact of Beidat, Enhance, Immortal Call, Convocation, Automation, Meat Shield,
+    Raise Spectre x2, Minion Life, Animate Guardian (all cheap)
 
-STEP 2: + GREATER SPELL ECHO (~80d). Best value in the whole ladder: almost 1.7x damage.
-[ ] Greater Spell Echo in the Fireball link
+========================================================================
+PHASE B: CHEAP UNIQUES AND BASIC GEAR (~25d)
+========================================================================
+[ ] The Covetous Dark: "Skills fire an additional Projectile" + shrine-on-blind (~25d; you're buying this one)
+[ ] The Apostate, NOT corrupted (~4d). The corrupted "+2 AoE gems" one is ~150d for ~6% damage: skip.
+[ ] The Gull (~1d; a 45%+ shrine effect roll is ~0.6d)
+[ ] Rathpith Globe (cheap)
+[ ] Dissolution of the Flesh (~1d)
+[ ] The Adorned, 75-89% roll (~1d). The 90%+ ones are ~47d for ~5% more damage: later, if ever.
+[ ] 2x Foulborn Inspired Learning (~4d each). PoB can't count it, but it steals rare mods while mapping.
+[ ] Screams of the Desiccated, MASSIVE version (~0.5d). The version is fixed on the belt: buy the one you want.
+[ ] 5x The Writhing Jar (cheap)
+[ ] Wickerman: Shaper's Head (~0.6d), Greater Corrupted Carapace (~2d), Desert Sword (~2d), Skeleton Wheel (~0)
+[ ] Gloves: life + 40+ dexterity + resistances (~10c). The claw needs 113 dexterity.
+[ ] Boots: life + movement speed + resistances (a few chaos). Tailwind ones come later (one at 3d, most 46d+).
 
-STEP 3: + KALANDRA'S TOUCH AND A BETTER AMULET (~100d)
-[ ] Kalandra's Touch (~17d) in place of the second ring (it copies ring 1)
-[ ] Simplex Amulet with 100%+ crit multi and 350+ life (~80d). SebK's mirrored one is only ~7% better.
+========================================================================
+PHASE C: RINGS, AMULET AND GREATER SPELL ECHO (~130d)  -> BASELINE
+========================================================================
+C1. THREE CHEAP HELICAL RINGS: life + crit multi (one with chaos resistance)
+  Buy: ~10-20d each (life 90+, crit multi 30%+). Or craft, see "Crafting Helical rings" below.
+[ ] Ring 1  [ ] Ring 2 (later replaced by Kalandra's Touch)  [ ] Ring 3 with chaos resistance
 
-STEP 4: + CAST SPEED RINGS (~160d more)
-[ ] 2 Helical Rings with life, crit multi AND cast speed (~80-100d each); one with chaos resistance
+C2. AMULET
+[ ] For now: any amulet with life + crit multi (~1d)
+
+C3. GREATER SPELL ECHO (~80d): the best value buy of all, ~1.7x damage. Goes in the Fireball link.
+[ ] Greater Spell Echo
+
+>>> BASELINE REACHED: respec and swap. <<<
+- Gladiator is a Duelist ascendancy, like your Cyclone Slayer (DooDooDooDooDoo), so that character can be
+  converted: respec the tree, change ascendancy. (How ascendancy changes work in 3.30 is not checked yet.)
+
+========================================================================
+AFTER THE SWAP (upgrade from the build's own farming)
+========================================================================
+STEP 3 (~110d)
+[ ] Kalandra's Touch (~17d) in place of ring 2 (it copies ring 1)
+[ ] Simplex Amulet: life + 100%+ crit multi (~80d to buy; or craft, see below)
+[ ] Anoint it with Force of Darkness: 1 Prismatic Oil (~10d) + 2 Opalescent Oil (cheap). PoB: +13% damage.
+
+STEP 4 (~80-160d)
+[ ] 2 Helical Rings with life, crit multi AND cast speed; one with chaos resistance (~80-100d each, or craft)
 [ ] Fire resistance is 1% short here: find 1% fire resistance somewhere
 
-STEP 5: + VOICES (~245d)
-[ ] Voices with 3 passives (Large Cluster Jewel), with three magic jewels (life + crit multi, corrupted)
+STEP 5 (~245d)
+[ ] Voices with 3 passives (Large Cluster Jewel), holding three more corrupted magic jewels (make them like A1)
 
-STEP 6: + ECHOING BELT (~1150d)
-[ ] Screams of the Desiccated, ECHOING version. It roughly doubles casts but costs ~2,800 life against Massive.
+STEP 6 (~1150d)
+[ ] Screams of the Desiccated, ECHOING version. Roughly doubles casts, but ~2,800 less life than Massive.
 
 SKIP (PoB shows almost nothing from them)
 - Reclaimed Malevolence (~140d)
 - Level 5 Awakened Enhance (~150d each)
+
+========================================================================
+CRAFTING HELICAL RINGS AND THE SIMPLEX AMULET (try it, but cap your spend)
+========================================================================
+WARNING: these Heist "experimented" bases often show NEGATIVE mods on trade (e.g. -139 Strength,
+-56% crit multi, "Lose 3 Life per Enemy Hit"). I haven't found out what causes that. Test small first:
+spend 5 essences, look at what you get, and stop if negatives keep appearing.
+
+Helical Ring = 1 prefix + 4 suffixes, suffixes 50% stronger. (Bases: ~4d.)
+- Crit multi doesn't roll naturally on rings: it comes from Essence of Scorn.
+  Deafening Essence of Scorn (~16c) forces +21-25% crit multi, ~31-37% on this base.
+- Cast speed CAN roll naturally as a suffix (up to 13-16%, ~20-24% on this base).
+- Life is the only prefix you want.
+How (cast speed ring):
+ 1. Orb of Scouring the base (it's magic or rare when bought).
+ 2. Deafening Essence of Scorn, again and again, until cast speed rolls alongside the crit multi.
+ 3. No life? Bench-craft life (up to +41-55) into the empty prefix.
+    Life rolled? Bench-craft the 4th suffix instead: Strength (+26-30, ~+40 here) or a chaos-resistance hybrid.
+ 4. Optional (3.30 bench): "1 Prefix cannot be changed" (1 Divine) locks a good life roll while you re-roll suffixes.
+ Budget ~10-15d per ring. Not done by then: buy one (~80-100d).
+How (cheap life + crit ring): same, but stop as soon as life rolls (or bench it).
+
+Simplex Amulet = 1 prefix + 2 suffixes, every mod doubled. (Bases: ~4d; plain ilvl 84+: 10-30d.)
+ 1. Orb of Scouring, then Deafening Essence of Scorn (crit multi ~70-82% after doubling).
+ 2. Repeat until LIFE is the prefix. Bench the last suffix if there's room.
+ 3. Anoint Force of Darkness.
+ Budget ~10-15d. Not done: buy (~50d with 100% crit, ~80d with 100%+ crit and 350+ life).
