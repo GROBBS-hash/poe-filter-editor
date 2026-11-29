@@ -249,6 +249,42 @@ function GemPill({ g, main, fresh }: { g: PobGem; main: boolean; fresh?: boolean
 }
 
 /** The item's sockets as PoB has them ("Sockets: R-G-B B"): coloured dots, linked ones joined by a bar. */
+/** Everything PoB shows on an item, in PoB's order and colours: enchants, implicits (corruption implicits like
+ *  "Corrupted Blood cannot be inflicted on you" included), mods, crafted / fractured marked, and Corrupted in red.
+ *  29 Nov he said: "everything PoB shows is important for our build app to show". Read from the game-style copy,
+ *  which keeps implicits apart; PoB's own lines are the fallback. */
+function ItemMods({ it }: { it: PobGear }) {
+  type Row = { text: string; kind: string };
+  const sections: Row[][] = [];
+  if (it.copy) {
+    const parts = it.copy.trim().split("\n--------\n").slice(1);
+    for (const p of parts) {
+      const rows = p.split("\n").filter((l) => l.trim()).map((l): Row => {
+        const m = l.match(/^(.*) \((implicit|enchant|crafted|fractured)\)$/);
+        if (m) return { text: m[1], kind: m[2] };
+        if (l === "Corrupted" || l === "Mirrored" || l === "Split") return { text: l, kind: "corrupted" };
+        if (/^(Item Level|Quality|Limited to|Radius|Sockets): /.test(l) || / Item$/.test(l)) return { text: l, kind: "prop" };
+        return { text: l, kind: "explicit" };
+      });
+      const kept = rows.filter((r) => !r.text.startsWith("Sockets: ")); // the socket strip shows them
+      const last = sections[sections.length - 1];
+      // Quality, item level, "Limited to"… in one block, like PoB's top lines.
+      if (kept.length && kept.every((r) => r.kind === "prop") && last?.every((r) => r.kind === "prop")) last.push(...kept);
+      else if (kept.length) sections.push(kept);
+    }
+  } else if (it.lines.length) sections.push(it.lines.map((text) => ({ text, kind: "explicit" })));
+  if (sections.length === 0) return null;
+  return (
+    <div className="bv-mods" onClick={(e) => e.stopPropagation()}>
+      {sections.map((rows, i) => (
+        <div key={i} className="bv-mods-sec">
+          {rows.map((r, k) => <div key={k} className={`bv-mod ${r.kind}`} title={r.kind === "implicit" ? "Implicit" : r.kind === "enchant" ? "Enchant" : r.kind === "crafted" ? "Crafted at the bench" : r.kind === "fractured" ? "Fractured (can't be changed)" : undefined}>{r.text}</div>)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function SocketStrip({ it }: { it: PobGear }) {
   const line = (it.copy ?? "").split("\n").concat(it.lines).find((l) => l.startsWith("Sockets: "));
   if (!line) return null;
@@ -329,7 +365,6 @@ function GearDoll({ gear, groups, stage, have, onHave, later, newGems, empty }: 
   const others = gear.filter((g) => !DOLL[g.slot] && !FLASKS.includes(g.slot));
   const first = gear.find((g) => groups.some((x) => x.slot === g.slot)) ?? gear[0];
   const [pick, setPick] = useState<string | null>(null);
-  const [mods, setMods] = useState(false);
   const sel = bySlot.get(pick ?? "") ?? first;
   if (gear.length === 0) return <div className="empty">{empty}</div>;
   const gemsIn = (slot: string) => groups.filter((g) => g.slot === slot);
@@ -339,7 +374,7 @@ function GearDoll({ gear, groups, stage, have, onHave, later, newGems, empty }: 
     return (
       <button key={slot} style={style} className={`doll-cell ${it ? "" : "none"} ${it && sel?.slot === slot ? "on" : ""} ${it && have.has(haveKey(it)) ? "got" : ""}`}
         title={it ? `${slotName(slot)}: ${it.name}${it.base !== it.name ? ` (${it.base})` : ""}${n ? `\n${n} gems in it` : ""}` : `${slotName(slot)}: nothing in this stage`}
-        onClick={() => it && (setPick(slot), setMods(false))}>
+        onClick={() => it && setPick(slot)}>
         {it ? <><ItemIcon name={it.rarity === "unique" ? it.name : null} base={it.base} size={slot.startsWith("Flask") ? 34 : 44} />
           {n > 0 && <span className="doll-n">{n}</span>}
           {have.has(haveKey(it)) && <span className="doll-got">✓</span>}</>
@@ -387,8 +422,7 @@ function GearDoll({ gear, groups, stage, have, onHave, later, newGems, empty }: 
               ))}
             </div>
           ) : !sel.slot.startsWith("Flask") && <div className="muted small doll-gems">No gems in this one.</div>}
-          <button className="link small" onClick={() => setMods(!mods)}>{mods ? "Hide its mods" : "Show its mods"}</button>
-          {mods && <ul className="bv-lines">{sel.lines.map((x, k) => <li key={k}>{x}</li>)}</ul>}
+          <ItemMods it={sel} />
         </div>
       )}
     </div>
@@ -525,7 +559,7 @@ export default function BuildView({ compact = false }: { compact?: boolean }) {
           {it.copy && <PriceButton onClick={() => priceItem(it)} />}
         </div>
         {groups.length > 0 && <div className="bv-ingems" onClick={(e) => e.stopPropagation()}>{groups.map((g, i) => groupView(g, i, false))}</div>}
-        {openItem === key && <ul className="bv-lines">{it.lines.map((l, k) => <li key={k}>{l}</li>)}</ul>}
+        <ItemMods it={it} />
       </li>
     );
   };
@@ -671,6 +705,11 @@ export default function BuildView({ compact = false }: { compact?: boolean }) {
                     <span style={{ color: RARITY[j.item.rarity] ?? "#ccc" }}>{j.item.name}</span>
                     {j.item.base !== j.item.name && <span className="muted small"> {j.item.base}</span>}
                     {j.notables.length > 0 && <span className="bv-notables">{j.notables.map((n) => <span key={n} className="bv-notable">{n}</span>)}</span>}
+                    {/* A corrupted jewel's implicit (Corrupted Blood immunity, crit…) is often why the guide picked it. */}
+                    {(() => {
+                      const imp = (j.item.copy ?? "").split("\n").filter((l) => l.endsWith(" (implicit)")).map((l) => l.slice(0, -11));
+                      return imp.length > 0 && <span className="bv-notables">{imp.map((n) => <span key={n} className="bv-notable implicit" title="Implicit: needs this exact corruption">{n}</span>)}</span>;
+                    })()}
                   </span>
                   {j.node != null && s.tree && (
                     <button className="link small bv-onTree" title="Show this jewel's socket on the tree"
@@ -681,7 +720,7 @@ export default function BuildView({ compact = false }: { compact?: boolean }) {
                   {j.item.copy && <BuyButton it={j.item} stage={s.title} />}
                   {j.item.copy && <PriceButton onClick={() => priceItem(j.item)} />}
                 </div>
-                {openItem === key && <ul className="bv-lines">{j.item.lines.map((l, k) => <li key={k}>{l}</li>)}</ul>}
+                <ItemMods it={j.item} />
               </li>
             );
           })}

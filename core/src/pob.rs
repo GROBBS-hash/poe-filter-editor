@@ -478,7 +478,18 @@ fn item_gear(slot: &str, text: &str) -> Gear {
     // PoB calls items you made up "New Item": show the base instead.
     let name = if name == "New Item" { base.clone() } else { name };
     let copy = game_copy(&rarity, &name, &base, &lines);
+    // Magic items only have their full name ("Vivid Cobalt Jewel of the Elements"): the base is the copy's, for its
+    // picture and the shop.
+    let base = if rarity == "MAGIC" { copy_base(&copy).unwrap_or(base) } else { base };
     Gear { slot: slot.to_string(), rarity: rarity.to_lowercase(), name, base, lines: shown, copy }
+}
+
+/// The base a game copy names, when its class is known ("Item Class: Jewels" … "Vivid Cobalt Jewel of the Elements" -> "Cobalt Jewel").
+fn copy_base(copy: &str) -> Option<String> {
+    let mut l = copy.lines();
+    if l.next()?.trim_end() == "Item Class:" { return None }
+    let name = l.nth(1)?;
+    crate::item::base_classes().keys().filter(|k| name.replace('ö', "o").contains(&k.replace('ö', "o"))).max_by_key(|k| k.len()).cloned()
 }
 
 /// A PoB mod line without its {tags}, with "(60-80)" ranges rolled where PoB's {range:0.25} says
@@ -1232,6 +1243,12 @@ Implicits: 1
         assert_eq!(eye.lines, ["Limited to: 1", "5% increased maximum Energy Shield", "Gain 25 Energy Shield per Enemy Hit while affected by Discipline",
             "Damage Penetrates 13% Lightning Resistance while affected by Wrath", "+1 to Level of Socketed Gems while affected by Zealotry"]);
         assert!(eye.copy.starts_with("Item Class: Jewels\nRarity: Unique\nWatcher's Eye\nPrismatic Jewel\n--------\nLimited to: 1\n--------\nItem Level: 1\n"), "{}", eye.copy);
+
+        // 29 Nov, SebK's jewel: a magic jewel's base is found (picture, shop) and its corruption implicit stays an implicit.
+        let cb = item_gear("", "Rarity: MAGIC\nVivid Cobalt Jewel of the Elements\nItem Level: 74\nImplicits: 1\nCorrupted Blood cannot be inflicted on you\n\
+            +12% to Critical Strike Multiplier with Elemental Skills\n7% increased maximum Life\nCorrupted");
+        assert_eq!((cb.name.as_str(), cb.base.as_str()), ("Vivid Cobalt Jewel of the Elements", "Cobalt Jewel"));
+        assert!(cb.copy.contains("Corrupted Blood cannot be inflicted on you (implicit)") && cb.copy.ends_with("Corrupted\n"), "{}", cb.copy);
 
         let gem = Gem { name: "Arc".into(), level: 20, quality: 20, enabled: true, support: false, colour: "b".into() };
         let s = crate::trade::setup(&gem_copy(&gem), &Default::default()).unwrap();
