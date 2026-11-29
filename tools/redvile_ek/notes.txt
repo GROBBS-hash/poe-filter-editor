@@ -1,0 +1,231 @@
+Redvile's EK shrine stacker - full progression (3.30)
+Level a new Witch as Redvile's Kinetic Blast Necromancer, then switch to the Ethereal Knives shrine-stacking
+Elementalist once you have about 150-200 divines, and climb his budget list from there.
+
+HOW TO USE: pick a stage in the Tree / Items / Skills drop-downs (same names). The Configuration tab has a set per stage too.
+Levelling stages (Kinetic Blast Necromancer): Level 1-11 > 12-27 > 28-43 Normal lab > 43-60 Cruel Lab > 60-70 Merc Lab KB swap
+  > 70-80 PRE Chaos Cluster > 80-95 Chaos Cluster swap > 90+ 5-10d > 90+ 20-30d Whisper swap > 90+ 40-50d CI swap
+EK shrine stages (Elementalist): Low 200d > Mid 450d > Mid-high 700d+ > High 1500d+ > Giga weapon swap > Giga Original Sin
+
+Sources (Redvile's sheet, updated 25 Nov 2026): levelling pobb.in/3f6OilA5w4Kv; EK low pobb.in/0M1bmTSy3DyM, mid /MjMUkPJPZ2t0,
+mid-high /GzJpxEcpU4Jx, high /RJFe8O1A5p74, giga weapon swap /-45yDcBbIFAh, giga Original Sin /nemJgSVXLhUP.
+Changed: nothing in his trees, gear or gems. Added: the Perfect Guardian Turtle on every EK Raise Spectre gem (his notes say so),
+the stage names, and this guide. Left out: his "Level 28 KB optional" gem set (he says Fusillade is better until Cruel Lab).
+
+^xC8A45A########## HOW THE BUILD WORKS ##########^7
+Ethereal Knives of the Massacre with Spellblade, so the knives get the flat damage of your two claws.
+The claws are The Covetous Dark (shrine version): blinding a rare or unique gives you a random shrine buff for 15 seconds.
+The Gull makes shrines when you kill and makes shrine buffs stronger and longer; Blunderbore gives two shrine buffs all the time
+and makes them stronger again. Stack enough and you run around with several shrines at once.
+Lots of item rarity (Wondertrap on low life with Petrified Blood, Item Rarity support, later Headhunter and rarity rings/amulet):
+it's a farming build, 400% to 600%+ rarity.
+Herald stacking (Hive from Lost Unity, Ash, Ice, Thunder, Purity, Agony) with Enlighten.
+
+^xC8A45A########## GETTING THERE FROM YOUR LUMINARY ##########^7
+[ ] Make a new Witch. EK is a Witch build and your Luminary is a Scion, so this is a fresh character.
+    Keep farming on the Luminary to pay for it: the low budget EK setup is about 200 divines (150 with one claw).
+[ ] Level as Kinetic Blast Necromancer (Redvile's own levelling route, stages below).
+[ ] When you can afford the low budget setup (or the Necromancer can't keep up), switch to Elementalist:
+    respec the tree to "EK Low budget", buy the EK gear, and change ascendancy.
+    Changing ascendancy: refund every Necromancer ascendancy point (they cost more refund points than normal ones),
+    then run a Labyrinth and pick Elementalist at the ascendancy altar. Check this in game first: I couldn't confirm
+    the exact steps for 3.30.
+    Elementalist nodes in his trees: Bringer of Ruin, Farewell to Flesh, Liege of the Primordial, and the Lycia Bloodline
+    (Sinner Saint) instead of the Farrul Bloodline (Huntleader) you level with.
+[ ] Map mods to block on every EK tier: "Buffs on Players expire (30-100)% faster" and "Players cannot Regenerate Life, Mana or
+    Energy Shield" (at High budget only the first, and only for comfort). Put them in the app's Map check.
+
+^xC8A45A==== STAGE 1: LEVEL AS KINETIC BLAST NECROMANCER (Level 1-95) ====^7
+Kinetic Bolt > Kinetic Fusillade > Kinetic Blast > Kinetic Blast of Clustering (KBoC). His full levelling notes are further down.
+[ ] Before you start: mule a Ranger for Momentum, and check vendors for movement speed boots, an Iron Ring, a Goat's Horn wand, 3-links.
+[ ] Act 1: be level 12 before Merveil, two Kinetic Fusillade 3-links, Flame Wall to ignite the projectiles (shoot through the wall).
+[ ] Act 2-3: rush the wand mastery for accuracy; Spiraled Wand at 24; craft flat fire on the wand after the Solaris Temple recipe.
+[ ] Normal Lab (after level 30, after the mana mastery): Plaguebringer.
+[ ] Level 38: Immolate support first, then Greater Volley. Save 3 Alchemy Orbs for them in Act 4.
+[ ] Cruel Lab (end of Act 7): Corpse Pact and swap to Kinetic Blast. Big power spike.
+[ ] Act 10: buy Kinetic Blast of Clustering (cheap).
+[ ] Merciless Lab: Mistress of Sacrifice. Uber Lab: Farrul Bloodline > Huntleader (30% more damage).
+[ ] Maps: Overwhelming Malice medium cluster as soon as you can (under 25c); then Whispers of Infinity (twice the damage).
+[ ] 90+: unique order Whispers of Infinity > Healthy Mind > Crown of the Inward Eye > Anathema. CI swap only with 800+ ES chest,
+    Watcher's Eye Clarity ES mod and a recover-ES-on-block shield (aim for 6000+ ES, 75/75 block).
+
+^xC8A45A==== STAGE 2: EK LOW BUDGET (about 200d, 400% rarity) ====^7
+[ ] Two The Covetous Dark claws (shrine version), The Gull, Blunderbore, Asenath's Gentle Touch, Wondertrap, Marylene's Fallacy,
+    Lost Unity. Flasks: Atziri's Promise, Cinderswallow Urn, Quartz, Gold, Quicksilver.
+[ ] Jewels: Fragility (to get around the Eater altar's "20% less recovery rate per endurance charge"), Stormshroud,
+    Elegant Hubris, two Inspired Learning. Large clusters NOT mandatory: just Unholy Grace on the bottom two, buy the cheapest
+    (clusters.poetools.dev finds cheap alternatives).
+[ ] Viscera body parts (they're on the parts tab next to You): Shaper's Head, Greater Bat's Wings, Severed Scythe-hand,
+    Greater Smouldering Leg.
+[ ] Vaal Clarity for maps with reduced mana.
+Super budget: drop one claw and it's about 150d.
+
+^xC8A45A==== STAGE 3: EK MID BUDGET (about 450d, Headhunter) ====^7
+Same as low budget plus Headhunter (+ Watcher's Eye, Light of Meaning, Unnatural Instinct). Then towards high budget, in order:
+[ ] Progenesis
+[ ] Focused amulet craft
+[ ] Aurseize gloves with a curse implicit (Despair > Temporal Chains > Enfeeble) instead of Asenath's, and the explode clusters
+[ ] Herald tattoos
+
+^xC8A45A==== STAGE 4: EK MID-HIGH BUDGET (700d+, 550% rarity) ====^7
+[ ] Aurseize, Mind Clasp Focused Amulet, Le Heup of All, Headhunter, Oriath's End, Progenesis, Wine of the Prophet.
+[ ] Weapon swap: a Short Bow + Maloney's Mechanism full of Enlightens (more levels to the heralds).
+[ ] Righteous Fire of Arcane Devotion with Frostblink and the spectre in the helmet.
+[ ] Forbidden Flame / Flesh, Impossible Escape, explode clusters.
+
+^xC8A45A==== STAGE 5: EK HIGH BUDGET (1500d+, 600% rarity) ====^7
+[ ] New Aurseize, crafted rarity amulet (Honour Choker Simplex) and Despair-on-hit ring (Spirit Circle Helical), Foulborn Headhunter.
+[ ] Tree takes mana on kill + the mana efficiency mastery + a jewel for no-mana-recovery maps, so Fragility goes. Vaal Clarity at 0 mana.
+[ ] Greater Skeletal Archer's Arm instead of the Scythe-hand.
+[ ] Crafts: amulet and ring, see the bottom of these notes.
+
+^xC8A45A==== STAGE 6: EK GIGA BUDGET (3-5 mirrors) ====^7
+[ ] Weapon swap tech (3-4 mirrors): The Golden Charlatan + The Squire, claws on the swap. Fixes the lag from Eternal Conflict
+    legion freezing; almost never crashes for him.
+[ ] Original Sin setup (4-5 mirrors): Original Sin ring instead of Nimis, for even less lag.
+
+^xC8A45AWickerman progression (for the Kinetic Blast levelling stages; the EK stages carry their own parts)^7
+HEAD
+Greater Bandit Rogue's Head: (4-3)% increased Action Speed
+
+Greater Blazing Skull (any version, top 3 if cheap): When you Kill a Rare Monster, (20-30)% chance to gain one of its Modifiers for 10 seconds
+
+Greater General's Head: Gain (4-6)% of Maximum Life as Extra Maximum Energy Shield
+
+Greater Goatman's Horn (any version, top 3): Area Skills have (6-8)% chance to deal Double Damage
+
+Greater Incarnation of Dread's Head (if cheap): Gain a random Shrine Buff for (1-4) seconds when you Kill a Rare or Unique Enemy
+
+Greater Severed Rhoa Head (top 3): Every second, inflict Withered on Enemies within 6 metres for 5 seconds
+
+Greater Eater of Worlds' Head (top 3 if cheap): +(5-10)% to Quality of all Skill Gems
+
+TORSO
+Greater Maven's Orrery (best): +1 to maximum number of Sacred Wisps, +1 to number of Sacred Wisps Summoned
+
+Greater Gladiator's Heart (top 3): +(5-7) to Maximum Rage
+
+Greater Gemling Torso: (30-35)% increased Energy Shield from Equipped Body Armour
+
+ARM
+Nightmarish Book of Depravity (best): (2-3)% chance to gain an Endurance Charge on Hit
+
+Greater Inquisitor's Claw: (15-20)% increased Effect of Withered
+
+Greater Warden's Arm (before going CI): (5-7)% more Maximum Life
+
+Artificial Appendage (top 3): (15-20)% increased Area of Effect for Attacks
+
+LEG
+Greater Skeletal Tail (any version, best): Projectiles Pierce, Fork or Chain an additional time at random
+
+Greater Chitinous Leg: Enemies within 6 metres of corpses you spawned Recently have 100% reduced Life Regeneration Rate
+
+Skeleton Wheel (top 2): (10-12)% increased Attack and Cast Speed if you've used a Movement Skill Recently
+
+
+Raise Spectre: Perfect Guardian Turtle + Pain Artist (low and mid budget)
+(mid-high budget and up: Perfect Guardian Turtle + Forest Tiger)
+
+^xC8A45A########## REDVILE'S NOTES (his words) ##########^7
+LOW BUDGET 200D 400% RARITY EK CLAW (100d + 2x Covetous Claw). Build guide video: youtu.be/deWYycYXiik
+Can honestly drop 1 claw if super budget and make it 150d cuz build op
+Mods to block: Buffs on Players expire (30-100)% faster / Players cannot Regenerate Life, Mana or Energy Shield
+His viscera parts are in PoB's item list below the gear.
+Fragility is to bypass altar modifier "20% less recovery rate per endurance charge" for Eater altar, because it will limit our
+endurance charge to 4 with the resonating shrine (gives 2 max)
+Large cluster notables are NOT mandatory, just need Unholy Grace notable on the bottom 2, buy the cheapest
+Use vaal clarity when needed for mana reduced maps
+
+MID BUDGET 450d 400% rarity EK CLAW (150d + 2x claw + HH). Similar to low budget but some adjustments.
+Priority upgrades towards high budget: Progenesis -> Focused amulet craft -> replacing gloves with aurseize with curse implicit
+(Despair -> Temporal chains -> Enfeeble) and getting explode clusters -> herald tattoos
+
+MID-HIGH BUDGET 550% RARITY EK CLAW, 700+d + HH gear. His parts clip: twitch.tv/redviles/clip/SucculentKawaiiBisonSeemsGood-h3KHtu7-6AskG4sC
+
+HIGH BUDGET 600+% RARITY EK CLAW, 1500+d. Mods to block: optional "Buffs on Players expire (30-100)% faster", can do any mod but
+can block this for comfort.
+Changed quite a bit compared to mid-high budget setup, got new aurseize gloves, made rare ring + amulet for more rarity and despair
+on hit. Changed the passive tree to get mana on kill and mana efficiency mastery + jewel to help with no mana recovery maps so i can
+drop fragility jewel, need to rely on vaal clarity if you get to 0 mana
+
+GIGA HIGH BUDGET, WEAPON SWAP TECH FOR LESS LAG (500+% rarity, 3-4+ mirrors): made this setup for higher single target damage farm.
+Whole weapon swap tech solves every lag issue with eternal conflict legion freezing. Pretty much 0% chance to crash for me.
+GIGA HIGH BUDGET, Original sin setup for even less lag (4-5+ mirrors).
+
+His league start (KBoC Necromancer, for reference): day 1 10-15d pobb.in/1_unqXWx4mUW, day 2 70-80d /sX66p1JhBIxB,
+day 2+3 300-350d /c3RnEpLFYz15, day 4 450-500d /Ta7Wc50p_tfU, day 5 600d+ /drJuXJqN04Jx (Greater Incarnation of Dread's Head
+for 4 second shrines, 5 with Runegraft of the Warp; Greater Chitinous Leg for life regen reduction on enemies).
+Early uniques for a big power spike: Doedre's Tenure / Eber's Unification / 2x Valako's Sign / Rumi's Concoction / Prism Weave /
+Replica Reckless Defence.
+Levelling filter: cdrpoe's filters, pick "Level-Wander" (needs the TTS sound files from github.com/cdrg/poe1filtertts).
+
+^xC8A45AAMULET CRAFT (high budget): Double T1 rarity with T1 cast speed Simplex^7
+1. Buy a ILVL 84+ NON-INFLUENCED Simplex amulet
+2. Essence of Zeal until T1 Rarity Suffix (Roughly 1/150)
+3. If there is a prefix, annul orb to remove prefix (1/3)
+4. Craft "2 Suffix modifiers cannot be changed"
+5. Reforge drop on horticrafting bench for T1 Rarity (1/4)
+6. If you miss T1 Rarity, 1/3 annul to repeat earlier steps, if you miss again then Start over
+7. Use Dextral Suffix Catalyst and annoint
+
+^xC8A45ARING CRAFT (high budget): Despair Helical Ring^7
+1. Buy an ILVL 84+ NON-INFLUENCED Helical ring
+2. Use a hunter exalted orb to make it hunter influence
+3. Essence Zeal until T1 Suffix Rarity
+4. Annul every other mod off aside from Cast speed and Suffix Rarity
+5. Craft multimod + suffix cannot be changed
+6. You should have 4 total mods now with 1 open suffix, reforge caster for a 1/2 chance for Despair on hit
+7. There is a 1/12 chance you might get a random prefix, you will have to annul that prefix if you hit Despair as well
+8. If you miss despair, try to annul and repeat, if you miss the annul, restart over
+9. After getting despair, you should still have the multimod crafted mod, keep that and craft suffix cannot be change
+10. Reforge drop for T1 Rarity (1/4 chance), make sure you have 4 suffixes before reforging to make sure you don't get a random suffix mod
+11. If you are happy with your prefix, Remove crafted mod and craft anything you want on suffix
+12. If you want to get a higher rarity prefix, you need to risk and annul the prefix off and repeat earlier steps
+13. Use dextral suffix catalyst to finish
+
+^xC8A45AKBoC WAND CRAFT (levelling / KB stage): 6 mod mana wand^7
+1. Buy Kinetic wand with high roll mana (ideal T1, ilvl 81) and fracture orb until you hit mana. If wands on trade are 70c+, alteration
+   spam for T1 mana (about 1/100). Cheaper route: a kinetic wand with high mana + T1 attack speed/crit chance, 1/2 to hit something to resell.
+2. After fractured mana, Essence of Zeal until T1-T2 crit chance; annul a third suffix if filled, and 1 prefix if filled.
+3. Craft "suffixes cannot be changed" and reforge crit for guaranteed crit multi (1/6 for T1). 1/12 chance to brick the prefix: annul it.
+4. With 2 open prefixes, Wild Bristle Matron (1/3) in the Menagerie for the meta mod, so you can veiled exalt it.
+5. After the veiled exalt, craft % phys damage to block and you can guarantee the chaos penetration unveil.
+6. Craft spell damage + extra chaos for the 6th mod. Harvest enchant for attack speed.
+
+^xC8A45AKBoC SHIELD CRAFT (levelling / KB stage)^7
+1. Buy ilvl 84+ non-influenced Transfer-attuned Spirit Shield
+2. Essence of Loathing spam for T4+ spell damage (1/27); Screaming/Shrieking is better value on a budget
+3. Dead prefix: annul it (1/3). Filled suffixes: annul at least 1 for the Shaper exalt.
+4. Fill prefixes with crafts, Shaper exalt the suffix for 1/10 ES on Block
+5. When you hit, craft your prefix (spell block) and exalt the suffixes hoping for resistance
+Average cost about 10 times the first 4 steps.
+
+^xC8A45AKBoC DPS / DEFENCE CHECKLIST (his)^7
+Main DPS problems
+1. 10-20% quality Assassin's Mark in a blue socket for single target power charges.
+2. KBoC 10 quality, in a blue socket.
+3. Volatile Dead of Seething for more corpse consumption per second.
+4. Uber lab Farrul bloodline Huntleader (30% more damage, helps cap crit); otherwise Essence Glutton for recovery.
+5. Kinetic wand with mana + crit chance + attack speed; crafted spell damage / crit multi / chaos pen as bonus mods.
+6. Move Physical to Lightning to another damage support after you convert to chaos.
+7. Unspec elemental damage points when you go chaos cluster.
+8. Extra elemental flat damage on gear when you convert to chaos (e.g. T1 lightning on wand): do NOT use Void Manipulation.
+9. With Headhunter, do NOT use Void Manipulation either.
+10. Overwhelming Malice cluster as soon as possible (under 25c medium cluster).
+11. Mana on gloves/boots as a prefix.
+12. Anathema lets you use the Arcanist Brand triple curse setup: 70%+ more damage on the branded unit.
+13. CHECK your hit chance in game or PoB: 95%+.
+Main defence problems
+1. Attack/spell block as high as possible: high roll Rumi's Concoction and Replica Reckless Defence.
+2. Quality Bone Offering in a blue socket for more block.
+3. Endurance charge generation ASAP: Aggressive Bastion anoint, small cluster Enduring Composure, or the Jun unveil.
+4. Before CI the build is squishy: don't face tank like on stream.
+5. Use the 200% attack speed Shield Charge to dodge boss attacks.
+6. Before CI: good life + ES, more ES, Ghost Reaver for ES leech.
+7. About 5500 life + ES total to be comfy in T16 strats before CI.
+8. CI only with 800+ ES chest + Watcher's Eye Clarity ES mod + recover ES on block shield, decent block and spell block.
+9. Aim for 6000+ ES when you swap and 75/75 attack/spell block.
+Only use Shavronne's Revelation after you turn CI, or there will be mana issues.
+
+^xC8A45A########## REDVILE'S LEVELLING NOTES (from his levelling PoB) ##########^7

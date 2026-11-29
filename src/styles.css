@@ -2670,3 +2670,9 @@ button.qm-rule:hover, .qm-rule.can-open:hover { border-color: var(--gold); backg
 .pob-ask { gap: 12px; align-items: center; margin: 6px 0; }
 /* The guide's own words about its minions (28 Nov). */
 .bv-quote { margin: 0; padding: 6px 10px; border-left: 3px solid var(--gold); border-radius: 0; background: var(--gold-bg); font-size: 12.5px; display: flex; flex-direction: column; gap: 2px; }
+/* My build > Guide: the guide's notes from Path of Building (29 Nov). */
+.bv-guide { padding: 10px 14px; font-size: 13px; line-height: 1.5; color: var(--text); max-width: 980px; }
+.bv-gline { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bv-gtick { display: flex; gap: 6px; align-items: flex-start; cursor: pointer; margin: 2px 0; }
+.bv-gtick input { margin-top: 4px; }
+.bv-gtick.got span { opacity: .55; text-decoration: line-through; }

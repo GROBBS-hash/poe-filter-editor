@@ -74,6 +74,10 @@ pub struct Stage {
     /// Spectres and the Animate Guardian's gear, when this stage's gems raise them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub minions: Option<Minions>,
+    /// Wickerman parts this stage's gear set has in PoB's own Wickerman slots (Head / Body / Arm / Leg; Redvile's EK
+    /// guide keeps them there, 29 Nov). Empty: the Wickerman tab shows the notes' list (`Build.wickerman`).
+    #[serde(default)]
+    pub wickerman: Vec<WickerPart>,
 }
 
 /// A spectre in the build: PoB's monster id and its name.
@@ -238,6 +242,9 @@ pub struct Build {
     /// The Wickerman body parts the guide's notes ask for (3.30; Ruetoo's "Wickerman progression").
     #[serde(default)]
     pub wickerman: Vec<WickerPart>,
+    /// The guide's notes from PoB, as written (with PoB's ^x colour codes); My build > Guide shows them (29 Nov).
+    #[serde(default)]
+    pub notes: String,
 }
 
 /// One Wickerman body part a guide asks for, matched to the game's part (data from poedb, `tools/viscera_data.mjs`).
@@ -336,13 +343,18 @@ fn notes_wickerman(notes: &str) -> Vec<WickerPart> {
         let low = all.to_lowercase();
         let words = mod_words(&all);
         // The best part: the boss (or zone) named, how much of a version's mod the guide's words have, the slot.
-        let mut best: Option<(f64, &Viscera, &VisceraTier)> = None;
+        let mut best: Option<(f64, &Viscera, &VisceraTier, f64, bool, bool)> = None;
         for v in viscera() {
             if v.slot != sgame { continue; }
             let place: f64 = v.drops.iter().map(|d| {
                 let (boss, zone) = drop_place(d);
                 (if boss.len() >= 4 && low.contains(&boss) { 1.0 } else { 0.0 }) + (if zone.len() >= 4 && low.contains(&zone) { 0.5 } else { 0.0 })
             }).fold(0.0, f64::max);
+            // The part's own name in the guide's line (Redvile writes "Greater Skeletal Tail: …"), and its version word.
+            let lname = v.name.to_lowercase();
+            let named = if low.contains(&lname) { 1.2 } else { 0.0 };
+            let greater = low.contains(&format!("greater {lname}"));
+            let lesser = low.contains(&format!("lesser {lname}"));
             for t in &v.tiers {
                 let mw: Vec<String> = t.mods.iter().flat_map(|m| mod_words(m)).collect();
                 let hit = if mw.is_empty() { 0.0 } else { mw.iter().filter(|w| words.contains(w)).count() as f64 / mw.len() as f64 };
@@ -350,22 +362,65 @@ fn notes_wickerman(notes: &str) -> Vec<WickerPart> {
                 // Versions of one part often share the words; their numbers ("15-20" vs "8-12") tell them apart.
                 let nums = t.mods.iter().flat_map(|m| m.split(|c: char| !(c.is_ascii_digit() || c == '-' || c == '.')))
                     .filter(|n| n.len() >= 3 && n.contains('-') && n.chars().next().is_some_and(|c| c.is_ascii_digit())).any(|n| low.contains(n));
-                let score = place + hit * 1.5 + tier_bonus + if nums { 0.4 } else { 0.0 };
-                if best.is_none_or(|(s, _, _)| score > s) { best = Some((score, v, t)); }
+                let word = if (greater && matches!(t.tier.as_str(), "High" | "Uber")) || (lesser && t.tier == "Low") { 0.3 } else { 0.0 };
+                let score = place + named + hit * 1.5 + tier_bonus + word + if nums { 0.4 } else { 0.0 };
+                if best.is_none_or(|b| score > b.0) { best = Some((score, v, t, if named > 0.0 { hit } else { 1.0 }, greater, lesser)); }
             }
         }
         let mut p = WickerPart { slot: sname, when, note: text.join("\n"), ..Default::default() };
-        if let Some((_, v, t)) = best.filter(|(s, _, _)| *s >= 1.0) {
-            p.name = match t.tier.as_str() { "Low" => format!("Lesser {}", v.name), "High" => format!("Greater {}", v.name), _ => v.name.clone() };
+        if let Some((_, v, t, hit, greater, lesser)) = best.filter(|b| b.0 >= 1.0) {
+            // poedb's "Uber" versions (from pinnacle bosses) are the Greater ones in game.
+            p.name = match t.tier.as_str() { "Low" => format!("Lesser {}", v.name), "High" | "Uber" | "High1" | "High2" | "High3" => format!("Greater {}", v.name), _ => v.name.clone() };
             p.base = v.name.clone();
             p.tier = t.tier.clone();
             p.mods = t.mods.clone();
             p.drops = v.drops.clone();
             p.icon = v.icon.clone();
             p.query = t.query.clone().map(|q| serde_json::json!({ "query": q, "sort": { "price": "asc" } }));
+            // The guide names the part but its mod is none of poedb's versions (poedb misses some Greater ones, e.g.
+            // Greater Skeletal Tail): the guide's name and mod, searched by name.
+            if hit < 0.75 {
+                p.name = if greater { format!("Greater {}", v.name) } else if lesser { format!("Lesser {}", v.name) } else { v.name.clone() };
+                p.tier = String::new();
+                p.mods = vec![text[0].split_once(": ").map(|(_, m)| m).unwrap_or(&text[0]).trim().to_string()];
+                p.query = Some(serde_json::json!({ "query": { "status": { "option": "securable" }, "term": p.name }, "sort": { "price": "asc" } }));
+            }
         }
         p
     }).collect()
+}
+
+/// PoB's Wickerman slots ("Head", "Body", "Arm", "Leg") -> the guide's heading for them.
+fn wicker_slot(slot: &str) -> Option<&'static str> {
+    match slot { "Head" => Some("Head"), "Body" => Some("Torso"), "Arm" => Some("Arm"), "Leg" => Some("Leg"), _ => None }
+}
+
+/// A part in one of PoB's Wickerman slots ("Greater Skeletal Tail"), with the game's picture, drops and trade search.
+/// The mod is the PoB item's own (poedb's data misses some versions); the version comes from Lesser / Greater.
+fn slot_wicker(g: &Gear) -> WickerPart {
+    let slot = wicker_slot(&g.slot).unwrap_or("Head");
+    let (tier, base) = if let Some(b) = g.name.strip_prefix("Lesser ") { ("Low", b) }
+        else if let Some(b) = g.name.strip_prefix("Greater ") { ("High", b) } else { ("Med", g.name.as_str()) };
+    let mods: Vec<String> = g.lines.iter().filter(|l| !l.contains(": ")).cloned().collect();
+    let mut p = WickerPart { slot: slot.into(), name: g.name.clone(), base: base.into(), mods: mods.clone(), note: String::new(), ..Default::default() };
+    if let Some(v) = viscera().iter().find(|v| v.name.eq_ignore_ascii_case(base)) {
+        // The version whose mod reads like the item's own (Shaper's Head has an unnamed one and an "Uber" one),
+        // else the one Lesser / Greater says.
+        let words = mod_words(&mods.join(" "));
+        let fit = |t: &VisceraTier| { let mw: Vec<String> = t.mods.iter().flat_map(|m| mod_words(m)).collect();
+            if mw.is_empty() { 0.0 } else { mw.iter().filter(|w| words.contains(w)).count() as f64 / mw.len() as f64 } };
+        let by_mod = v.tiers.iter().map(|t| (fit(t), t)).filter(|(f, _)| *f >= 0.6).max_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, t)| t);
+        let t = by_mod.or_else(|| v.tiers.iter().find(|t| t.tier == tier)).or_else(|| (v.tiers.len() == 1).then(|| &v.tiers[0]));
+        p.tier = t.map(|t| t.tier.clone()).unwrap_or_default();
+        if p.mods.is_empty() { p.mods = t.map(|t| t.mods.clone()).unwrap_or_default(); }
+        p.drops = v.drops.clone();
+        p.icon = v.icon.clone();
+        p.query = t.and_then(|t| t.query.clone());
+    }
+    // poedb has no search for this version: ask for the part by its name, the way its other searches do.
+    let q = p.query.take().unwrap_or_else(|| serde_json::json!({ "status": { "option": "securable" }, "term": g.name }));
+    p.query = Some(serde_json::json!({ "query": q, "sort": { "price": "asc" } }));
+    p
 }
 
 fn colours() -> &'static HashMap<String, String> {
@@ -719,11 +774,13 @@ pub fn parse(xml: &str) -> Result<Build, String> {
             Some(Minions { spectres: list, spectre_gem, spectre_limit: None, guardian_gem, guardian_set, guardian, spectre_note: s_note, guardian_note: g_note })
         });
         let (abyss, gear) = split_abyss(set.map(|j| item_sets[j].1.clone()).unwrap_or_default());
+        let (wicker, gear): (Vec<Gear>, Vec<Gear>) = gear.into_iter().partition(|g| wicker_slot(&g.slot).is_some());
+        let wickerman: Vec<WickerPart> = wicker.iter().map(slot_wicker).collect();
         let mut jewels: Vec<Jewel> = tree_jewels.get(i).filter(|_| i < trees.len()).cloned().unwrap_or_default();
         jewels.extend(abyss);
         let shown = plain_title(&title);
         let title = if shown.is_empty() { format!("Setup {}", i + 1) } else { shown };
-        stages.push(Stage { title, tree, groups, gear, jewels, minions });
+        stages.push(Stage { title, tree, groups, gear, jewels, minions, wickerman });
     }
     // Gear sets no stage wears, like a Luminary's "Mercenary gear" sets (28 Nov: they showed nowhere):
     // each becomes a stage of its own, after the others, with just its gear.
@@ -732,7 +789,7 @@ pub fn parse(xml: &str) -> Result<Build, String> {
         let (jewels, gear) = split_abyss(gear.clone());
         let shown = plain_title(title);
         let title = if shown.is_empty() { format!("Gear set {}", j + 1) } else { shown };
-        stages.push(Stage { title, tree: None, groups: vec![], gear, jewels, minions: None });
+        stages.push(Stage { title, tree: None, groups: vec![], gear, jewels, minions: None, wickerman: vec![] });
     }
     // Items no gear set slot and no tree socket points at (27 Nov: he wanted a guide's alternatives shown too).
     let mut used: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -749,9 +806,11 @@ pub fn parse(xml: &str) -> Result<Build, String> {
         if let Some(m) = s.minions.as_mut() { m.spectre_limit = limit; }
     }
     let wickerman = child(root, "Notes").and_then(|n| n.text()).map(notes_wickerman).unwrap_or_default();
+    let notes = child(root, "Notes").and_then(|n| n.text()).unwrap_or("").trim().to_string();
     Ok(Build {
         alternatives,
         wickerman,
+        notes,
         class: attr(&build_el, "className").to_string(),
         ascendancy: attr(&build_el, "ascendClassName").to_string(),
         level: attr(&build_el, "level").parse().unwrap_or(1),
@@ -1092,10 +1151,47 @@ Murderous Eye Jewel
     }
 
     #[test]
+    fn wickerman_parts_in_pobs_own_slots() {
+        // Redvile's EK shrine guide (29 Nov): the parts sit in PoB's Head / Body / Arm / Leg slots, not in the notes.
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding>
+	<Build ascendClassName="Elementalist" className="Witch" level="98" targetVersion="3_0"/>
+	<Tree activeSpec="1"><Spec title="EK Low budget" treeVersion="3_30" classId="3" ascendClassId="2" nodes="1,2"/></Tree>
+	<Skills activeSkillSet="1"><SkillSet id="1" title="EK Low budget"/></Skills>
+	<Items activeItemSet="1">
+		<Item id="1">Rarity: UNIQUE
+The Gull
+Raven Mask</Item>
+		<Item id="2">Rarity: NORMAL
+Shaper's Head
+Item Level: 86
+Implicits: 1
+{unscalable}Gain Shaper's Presence for 10 seconds when you kill a Rare or Unique Enemy</Item>
+		<Item id="3">Rarity: NORMAL
+Greater Skeletal Tail
+Item Level: 82
+Implicits: 1
+{unscalable}Projectiles Pierce, Fork or Chain an additional time at random</Item>
+		<ItemSet id="1" title="EK Low budget"><Slot name="Helmet" itemId="1"/><Slot name="Head" itemId="2"/><Slot name="Leg" itemId="3"/></ItemSet>
+	</Items>
+</PathOfBuilding>"#;
+        let b = parse(xml).unwrap();
+        let s = &b.stages[0];
+        assert_eq!(s.gear.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["The Gull"]);
+        let w: Vec<(&str, &str)> = s.wickerman.iter().map(|p| (p.slot.as_str(), p.name.as_str())).collect();
+        assert_eq!(w, [("Head", "Shaper's Head"), ("Leg", "Greater Skeletal Tail")]);
+        // Shaper's Head: the version with its own mod (poedb's unnamed one), searched by that implicit.
+        assert!(s.wickerman[0].icon.contains("Viscera") && s.wickerman[0].query.as_ref().unwrap().to_string().contains("implicit.stat_1091613629"));
+        // poedb has no Greater Skeletal Tail: the item's own mod, searched by its name.
+        assert_eq!(s.wickerman[1].mods, ["Projectiles Pierce, Fork or Chain an additional time at random"]);
+        assert!(s.wickerman[1].query.as_ref().unwrap().to_string().contains("\"term\":\"Greater Skeletal Tail\""));
+    }
+
+    #[test]
     fn follows_your_act() {
         let titles = ["Act 1", "Act 2 RF Swap", "Act 3", "Act 4 First Lab", "Act 7 Right Before Staff Swap", "Act 7 Staff Swap",
             "Start of Maps", "End of Early Maps", "Mageblood No Whispers", "Animate Guardian"];
-        let st: Vec<Stage> = titles.iter().map(|t| Stage { title: t.to_string(), tree: None, groups: vec![], gear: vec![], jewels: vec![], minions: None }).collect();
+        let st: Vec<Stage> = titles.iter().map(|t| Stage { title: t.to_string(), tree: None, groups: vec![], gear: vec![], jewels: vec![], minions: None, wickerman: vec![] }).collect();
         let at = |lvl| stage_for(&st, lvl).map(|i| titles[i]);
         assert_eq!(at(5), Some("Act 1"));
         assert_eq!(at(18), Some("Act 2 RF Swap"));

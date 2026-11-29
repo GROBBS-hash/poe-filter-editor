@@ -1,7 +1,7 @@
 import { friendly } from "./errors";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import UpgradeFinder from "./UpgradeFinder";
 import { ItemIcon, useIcons } from "./icons";
 import TreeView from "./TreeView";
@@ -17,9 +17,13 @@ export type PobMinions = { spectres: { id: string; name: string; main: boolean }
   guardian_gem: PobGem | null; guardian_set: string; guardian: PobGear[];
   /** The guide's notes, word for word, where they name the spectres / the guardian's gear. */
   spectre_note?: string; guardian_note?: string };
-export type PobStage = { title: string; tree: { version: string; nodes: number[]; url: string } | null; groups: PobGroup[]; gear: PobGear[]; jewels?: PobJewel[]; minions?: PobMinions };
+export type PobStage = { title: string; tree: { version: string; nodes: number[]; url: string } | null; groups: PobGroup[]; gear: PobGear[]; jewels?: PobJewel[]; minions?: PobMinions;
+  /** Parts in PoB's own Wickerman slots for this stage (29 Nov); when empty the tab shows the notes' list. */
+  wickerman?: WickerPart[] };
 /** alternatives: items in the PoB that no stage wears (the guide's options and upgrades). */
-export type PobBuild = { class: string; ascendancy: string; level: number; stages: PobStage[]; active: number; alternatives?: PobGear[]; wickerman?: WickerPart[] };
+export type PobBuild = { class: string; ascendancy: string; level: number; stages: PobStage[]; active: number; alternatives?: PobGear[]; wickerman?: WickerPart[];
+  /** The guide's notes from Path of Building, with PoB's ^x colour codes (29 Nov). */
+  notes?: string };
 /** A Wickerman body part (3.30) the guide's notes ask for, matched to the game's part; `name` is empty when none fits. */
 export type WickerPart = { slot: string; when: string; name: string; base: string; tier: string; mods: string[]; drops: string[]; icon: string; query: unknown | null; note: string };
 export type CheckNote = { kind: "bad" | "warn" | "ok"; text: string };
@@ -115,14 +119,14 @@ function BuyButton({ it, stage }: { it: PobGear; stage?: string }) {
 /** The Wickerman tab (28 Nov, he asked: "we dont have wickerman parts on our PoB for the luminary"): the guide's parts
  *  under its own headings (Head, Arm, Torso, Leg), each with its picture, the version to look for, its mod, who drops
  *  it and Buy. The guide's own lines are under each, since it sometimes says more ("When you go melding"). */
-function WickerList({ parts, have, onHave }: { parts: WickerPart[]; have: Set<string>; onHave: (k: string) => void }) {
+function WickerList({ parts, fromSlots, have, onHave }: { parts: WickerPart[]; fromSlots: boolean; have: Set<string>; onHave: (k: string) => void }) {
   const heads: string[] = [];
   for (const p of parts) if (!heads.includes(p.slot)) heads.push(p.slot);
   const nice = (h: string) => h.charAt(0).toUpperCase() + h.slice(1).toLowerCase();
   return (
     <div className="bv-wicker">
       <div className="bv-ownerhead"><span className="muted small">
-        Body parts the guide's notes ask for. Bosses drop them; take one to the Wickerman in town or your hideout to attach it.
+        {fromSlots ? "Body parts this stage has in Path of Building's Wickerman slots." : "Body parts the guide's notes ask for."} Bosses drop them; take one to the Wickerman in town or your hideout to attach it.
         Lesser and Greater are the weaker and stronger versions of a part.</span></div>
       {heads.map((h) => (
         <div key={h} className="bv-wgroup">
@@ -140,7 +144,7 @@ function WickerList({ parts, have, onHave }: { parts: WickerPart[]; have: Set<st
                   </div>
                   {p.mods.map((m) => <div key={m} className="bv-wmod">{m}</div>)}
                   {p.drops.length > 0 && <div className="muted small">Drops from: {p.drops.join(" · ")}</div>}
-                  <div className="bv-wnote small" title="Word for word from the guide's notes in Path of Building">{p.note.split("\n").map((l, j) => <div key={j}>{l}</div>)}</div>
+                  {p.note && <div className="bv-wnote small" title="Word for word from the guide's notes in Path of Building">{p.note.split("\n").map((l, j) => <div key={j}>{l}</div>)}</div>}
                 </div>
                 {p.query != null && <WickerBuy query={p.query} />}
               </div>
@@ -148,6 +152,36 @@ function WickerList({ parts, have, onHave }: { parts: WickerPart[]; have: Set<st
           })}
         </div>
       ))}
+    </div>
+  );
+}
+
+/** The guide's notes as PoB shows them (29 Nov, so a guide's progression can be read in the app): PoB's ^xRRGGBB
+ *  colours, and a tick box on every "[ ]" line (kept with the other have-ticks). */
+function GuideNotes({ notes, have, onHave }: { notes: string; have: Set<string>; onHave: (k: string) => void }) {
+  const coloured = (line: string) => {
+    const out: ReactNode[] = [];
+    let colour: string | undefined;
+    let i = 0;
+    for (const part of line.split(/(\^x[0-9A-Fa-f]{6}|\^[0-9])/)) {
+      if (/^\^x[0-9A-Fa-f]{6}$/.test(part)) { colour = "#" + part.slice(2); continue; }
+      if (/^\^[0-9]$/.test(part)) { colour = undefined; continue; }
+      if (part) out.push(<span key={i++} style={colour ? { color: colour } : undefined}>{part}</span>);
+    }
+    return out;
+  };
+  return (
+    <div className="bv-guide">
+      {notes.split("\n").map((raw, i) => {
+        const line = raw.replace(/\t/g, "    ").replace(/\s+$/, "");
+        const m = line.match(/^(\s*)\[ \]\s*(.*)$/);
+        if (m) {
+          const k = "guide|" + m[2];
+          return <label key={i} className={`bv-gline bv-gtick ${have.has(k) ? "got" : ""}`} style={{ paddingLeft: m[1].length * 6 }}>
+            <input type="checkbox" checked={have.has(k)} onChange={() => onHave(k)} /> <span>{coloured(m[2])}</span></label>;
+        }
+        return <div key={i} className="bv-gline">{line ? coloured(line) : " "}</div>;
+      })}
     </div>
   );
 }
@@ -390,10 +424,10 @@ export default function BuildView({ compact = false }: { compact?: boolean }) {
   // A jewel picked in the list (shown on the tree) or on the tree (opened in the list).
   const [jewelNode, setJewelNode] = useState<number | null>(null);
   // Gems live under their item on the Gear tab now (21 Nov): an old "gems" choice opens Gear.
-  const [view, setView] = useState<"gear" | "jewels" | "tree" | "check" | "upgrades">(() => {
+  const [view, setView] = useState<"gear" | "jewels" | "tree" | "check" | "upgrades" | "guide">(() => {
     try {
       const v = localStorage.getItem("build.view");
-      return v === "jewels" || v === "tree" || v === "check" || v === "upgrades" ? v : "gear";
+      return v === "jewels" || v === "tree" || v === "check" || v === "upgrades" || v === "guide" ? v : "gear";
     } catch { return "gear"; }
   });
   const [openItem, setOpenItem] = useState<string | null>(null);
@@ -512,9 +546,9 @@ export default function BuildView({ compact = false }: { compact?: boolean }) {
         </span>
       </div>
       <div className="bv-tabs">
-        {(["gear", "jewels", "tree", "check", "upgrades"] as const).filter((v) => v !== "upgrades" || !compact).map((v) => (
+        {(["gear", "jewels", "tree", "check", "upgrades", "guide"] as const).filter((v) => (v !== "upgrades" || !compact) && (v !== "guide" || !!build.notes?.trim())).map((v) => (
           <button key={v} className={view === v ? "on" : ""} onClick={() => setView(v)}>{{ gear: "Gear and gems", jewels: `Jewels${jewels.length ? ` (${jewels.length})` : ""}`, tree: "Tree",
-            check: <>Check{chk && <CheckBadge c={chk} />}</>, upgrades: "Upgrades" }[v]}</button>
+            check: <>Check{chk && <CheckBadge c={chk} />}</>, upgrades: "Upgrades", guide: "Guide" }[v]}</button>
         ))}
       </div>
 
@@ -529,12 +563,13 @@ export default function BuildView({ compact = false }: { compact?: boolean }) {
         const mi = mercPick != null && mercs.some((m) => m.i === mercPick) ? mercPick : guess;
         const merc = mi != null ? build.stages[mi] : null;
         const m = s.minions;
+        const wick = s.wickerman?.length ? s.wickerman : (build.wickerman ?? []);
         const tabs = [
           { k: "you" as const, label: isMerc ? "This stage" : "You", show: true },
           { k: "merc" as const, label: "Mercenary", show: !isMerc && mercs.length > 0 },
           { k: "guardian" as const, label: "Animate Guardian", show: !!m?.guardian_gem },
           { k: "spectres" as const, label: `Spectres${m?.spectre_limit ? ` ×${m.spectre_limit}` : ""}`, show: !!m?.spectre_gem },
-          { k: "wicker" as const, label: "Wickerman", show: !isMerc && (build.wickerman?.length ?? 0) > 0 },
+          { k: "wicker" as const, label: "Wickerman", show: !isMerc && wick.length > 0 },
         ].filter((x) => x.show);
         const who = tabs.some((x) => x.k === owner) ? owner : "you";
         const spares = spareGroups((build.alternatives ?? []).filter(shown), s.gear);
@@ -546,7 +581,7 @@ export default function BuildView({ compact = false }: { compact?: boolean }) {
               <div className="bv-owners">
                 {tabs.map((x) => <button key={x.k} className={who === x.k ? "on" : ""} onClick={() => setOwner(x.k)}>{x.label}</button>)}
                 <span className="muted small bv-havecount">{who === "wicker"
-                  ? <>Have {(build.wickerman ?? []).filter((p) => have.has("wick|" + (p.name || p.note))).length} of {(build.wickerman ?? []).length}</>
+                  ? <>Have {wick.filter((p) => have.has("wick|" + (p.name || p.note))).length} of {wick.length}</>
                   : <>Have {sorted.filter((it) => have.has(haveKey(it))).length} of {sorted.length}</>}</span>
               </div>
             )}
@@ -599,7 +634,7 @@ export default function BuildView({ compact = false }: { compact?: boolean }) {
                 {m.spectres.filter((x) => !x.main).map((x) => <div key={x.id} className="bv-spectre"><span>{x.name}</span></div>)}
               </div>
             )}
-            {who === "wicker" && <WickerList parts={build.wickerman ?? []} have={have} onHave={toggleHave} />}
+            {who === "wicker" && <WickerList parts={wick} fromSlots={!!s.wickerman?.length} have={have} onHave={toggleHave} />}
             {who === "you" && spareN > 0 && (
               <div className="bv-spares">
                 <button className="bv-sparehead" onClick={() => setSpareOpen(!spareOpen)}>
@@ -654,6 +689,8 @@ export default function BuildView({ compact = false }: { compact?: boolean }) {
       )}
 
       {view === "upgrades" && !compact && <UpgradeFinder stage={stage} />}
+
+      {view === "guide" && build.notes?.trim() && <GuideNotes notes={build.notes} have={have} onHave={toggleHave} />}
 
       {view === "check" && (
         <div className="bv-check">
