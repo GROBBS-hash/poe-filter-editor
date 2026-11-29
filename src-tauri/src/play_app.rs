@@ -207,6 +207,9 @@ struct Live {
     /// Your character on pathofexile.com: (name, level). (The site stopped sending experience in Nov 2026, so there's
     /// no XP per hour any more.)
     site_char: Option<(String, u32)>,
+    /// You logged in again (character select, or after a disconnect): the character may have changed, and the log
+    /// won't say (it only names it on a level-up). The next bag read asks the site first.
+    char_unsure: bool,
     /// The menu check: smoothing, and a note for the Play tools page.
     steady: Steady,
     pause_note: String,
@@ -295,6 +298,8 @@ pub fn prime(app: &AppHandle, log: &std::path::Path) {
         }
     });
     if let Some((name, ..)) = with_live(|l| l.character.clone()) { with_store(app, |s| s.maps.character = Some(name)); }
+    // The last level-up in the log may be another character's: the first bag read checks with the site.
+    with_live(|l| l.char_unsure = true);
     catch_up(app, &text);
     // Started while you're inside a map (an update, a restart) without its bags: the site still has them as you went in.
     if let Some(run) = with_store(app, |s| s.maps.current.as_ref().filter(|_| s.maps.inside).map(run_key)) {
@@ -324,6 +329,7 @@ pub fn on_line(app: &AppHandle, line: &str) {
     if line.contains("] : ") && line.contains("remain") {
         if let Some(m) = journey::monsters_left(line) { set_left(app, Some(m)); return; }
     }
+    if journey::is_login_line(line) { with_live(|l| l.char_unsure = true); }
     let Some(mut ev) = journey::parse_line(line) else { return };
     // The log's clock is your PC's local time; lines arrive as they're written, so stamp them with the real time
     // (the timers compare against it).
@@ -1393,7 +1399,7 @@ fn start_loot_worker(app: AppHandle) {
 /// zone; waits a moment and checks it has (its lastLoginTime), trying a few times.
 fn read_bags(app: &AppHandle, at: i64) -> Result<Vec<serde_json::Value>, String> {
     let (acc, sess, poe2) = account(app).ok_or("no account")?;
-    let name = match with_live(|l| l.character.as_ref().map(|c| c.0.clone())).or_else(|| with_store(app, |s| s.maps.character.clone())) {
+    let mut name = match with_live(|l| l.character.as_ref().map(|c| c.0.clone())).or_else(|| with_store(app, |s| s.maps.character.clone())) {
         Some(n) => n,
         None => {
             let v = trade_api::characters(&acc, &sess, poe2)?;
@@ -1405,6 +1411,12 @@ fn read_bags(app: &AppHandle, at: i64) -> Result<Vec<serde_json::Value>, String>
     };
     let wait = (at + 4 - unix()).clamp(0, 10);
     thread::sleep(Duration::from_secs(wait as u64));
+    // Logged in again since the last read: maybe on another character.
+    let mut checked = false;
+    if with_live(|l| l.char_unsure) {
+        checked = true;
+        if let Some(n) = check_character(app, &acc, &sess, poe2, at, &name) { name = n; }
+    }
     let mut last = Err("not read".to_string());
     for attempt in 0..4 {
         if attempt > 0 { thread::sleep(Duration::from_secs(6)); }
@@ -1418,11 +1430,34 @@ fn read_bags(app: &AppHandle, at: i64) -> Result<Vec<serde_json::Value>, String>
                 // Saved at (or after) this zone change, allowing for clocks a little apart.
                 if saved >= at - 15 || attempt == 3 { return Ok(bags); }
                 last = Ok(bags);
+                // Still not saved at this zone change on the second try: likely another character is being played.
+                if attempt == 1 && !checked {
+                    checked = true;
+                    if let Some(n) = check_character(app, &acc, &sess, poe2, at, &name) { name = n; }
+                }
             }
             Err(e) => last = Err(e),
         }
     }
     last
+}
+
+/// Asks the site which character it saved at this zone change. When it isn't `name`, switches to it: the loot reads,
+/// deaths and level follow it, and bags read from the old one are dropped (that visit's loot can't be counted).
+/// Returns the new name, or None when it's still `name` (or the site can't tell yet).
+fn check_character(app: &AppHandle, acc: &str, sess: &str, poe2: bool, at: i64, name: &str) -> Option<String> {
+    let list = trade_api::characters(acc, sess, poe2).ok()?;
+    let (now, class, level) = loot::now_playing(&list, at)?;
+    with_live(|l| l.char_unsure = false);
+    if now == name { return None; }
+    with_live(|l| {
+        l.character = Some((now.clone(), class, level));
+        l.site_char = Some((now.clone(), level));
+        l.loot_base = None;
+    });
+    with_store(app, |s| s.maps.character = Some(now.clone()));
+    save_store(app);
+    Some(now)
 }
 
 #[tauri::command]

@@ -43,6 +43,12 @@ pub fn log_time(line: &str) -> Option<i64> {
     Some(days * 86400 + hh * 3600 + mm * 60 + ss)
 }
 
+/// The game connecting to the login server: character select, or logging back in after a disconnect. The log never
+/// says which character you picked (only level-ups name it), so after this line the app asks the site.
+pub fn is_login_line(line: &str) -> bool {
+    line.contains("login.pathofexile.com") && (line.contains("] Connected to ") || line.contains("] Async connecting to "))
+}
+
 /// Reads one Client.txt line.
 pub fn parse_line(line: &str) -> Option<PlayEvent> {
     let line = line.trim_end();
@@ -817,6 +823,15 @@ pub fn names_search(names: &[String]) -> (String, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 29 Nov: he went to character select (PeeOhEe to NerfDis); these are the only lines that show it.
+    #[test]
+    fn spots_logging_in_again() {
+        assert!(is_login_line("2026/11/29 17:15:33 206547218 890d9d12 [INFO Client 24312] Connected to mel.login.pathofexile.com in 15ms."));
+        assert!(is_login_line("2026/11/29 17:15:33 206547187 890d9dbe [INFO Client 24312] Async connecting to mel.login.pathofexile.com:20486"));
+        assert!(!is_login_line("2026/11/29 17:15:37 206551140 ca3a6b79 [INFO Client 24312] Connecting to instance server at 109.200.214.148:6112 "));
+        assert!(!is_login_line("2026/11/29 17:15:39 206553203 cffb06be [INFO Client 24312] Bob: Connected to login.pathofexile.com lol"));
+    }
 
     const T: &str = "2026/11/18 19:48:01 1234567 cff94598 [INFO Client 9876]";
 

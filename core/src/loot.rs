@@ -87,6 +87,17 @@ pub fn gained(before: &[Value], after: &[Value]) -> Vec<Value> {
     out
 }
 
+/// The character you're playing, from the site's character list: the one it saved last (`lastLoginTime` is that
+/// character's last zone change), if it saved at or after `at` (15 s allowed for clocks). (name, class, level).
+/// 29 Nov: he logged out of PeeOhEe and played NerfDis; the game's log doesn't say so, and the tracker kept reading
+/// PeeOhEe's bags, so his Sanctuary (with its Ritual reward) and Citadel came out with no loot at all.
+pub fn now_playing(chars: &Value, at: i64) -> Option<(String, String, u32)> {
+    let c = chars.as_array()?.iter().max_by_key(|c| c["lastLoginTime"].as_i64().unwrap_or(0))?;
+    let name = c["name"].as_str().unwrap_or("").to_string();
+    (c["lastLoginTime"].as_i64().unwrap_or(0) >= at - 15 && !name.is_empty())
+        .then(|| (name, c["class"].as_str().unwrap_or("").to_string(), c["level"].as_u64().unwrap_or(0) as u32))
+}
+
 /// Which kind an item is.
 pub fn kind(i: &Value) -> &'static str {
     let t = i["typeLine"].as_str().unwrap_or("");
@@ -99,7 +110,9 @@ pub fn kind(i: &Value) -> &'static str {
         // 3.30 replaced scarabs with Threads (same map device slot): they share this kind, shown as "Threads".
         _ if t.contains("Scarab") || t.ends_with(" Thread") => "scarabs",
         _ if is_map => "maps",
-        _ if ["Splinter", "Fragment", "Breachstone", "Emblem", "Invitation", "Reliquary Key", "Crest", "Sacrifice at", "Mortal ", "Divine Vessel", "Offering to the Goddess"]
+        _ if ["Splinter", "Fragment", "Breachstone", "Emblem", "Invitation", "Reliquary Key", "Crest", "Sacrifice at", "Mortal ", "Divine Vessel", "Offering to the Goddess",
+            // Ritual's own fragment, bought at the Ritual altar (29 Nov it sorted as "Other").
+            "Audience With The King", "Audience with the King"]
             .iter().any(|w| t.contains(w)) => "fragments",
         5 => "currency",
         0..=2 if i["frameType"].is_number() && (i.get("w").is_some() && i["w"].as_u64().unwrap_or(1) * i["h"].as_u64().unwrap_or(1) > 1 || i["typeLine"].as_str().is_some_and(|t| t.contains("Ring") || t.contains("Amulet") || t.contains("Belt") || t.contains("Jewel"))) => "gear",
@@ -241,6 +254,32 @@ mod tests {
         assert_eq!(unique_tier(250.0, 200.0), 1);
         assert_eq!(unique_tier(12.0, 200.0), 2);
         assert_eq!(unique_tier(1.0, 200.0), 3);
+    }
+
+    /// 29 Nov: Ritual's An Audience With The King counted as "Other"; it's a fragment (poe.ninja prices it there).
+    #[test]
+    fn ritual_fragment_is_a_fragment() {
+        let king = json!({"id": "k", "inventoryId": "MainInventory", "frameType": 0, "typeLine": "An Audience With The King",
+            "baseType": "An Audience With The King", "w": 1, "h": 1, "icon": "x.png"});
+        assert_eq!(kind(&king), "fragments");
+        let price = |_n: Option<&str>, base: &str, _k: &str| (base == "An Audience With The King").then_some(40.0);
+        let ls = lines(&gained(&[], &[king]), &price, 130.0);
+        assert_eq!((ls[0].cat.as_str(), ls[0].value), ("fragments", 40.0));
+    }
+
+    /// The character whose bags to read: the one the site saved at this zone change, not the one you had before
+    /// (his real list on 29 Nov, after switching from PeeOhEe to NerfDis).
+    #[test]
+    fn reads_the_character_you_switched_to() {
+        let chars = json!([
+            {"name": "PeeOhEe", "class": "Luminary", "level": 71, "lastLoginTime": 1795936534},
+            {"name": "NerfDis", "class": "Elementalist", "level": 95, "lastLoginTime": 1795938148},
+            {"name": "Old", "class": "Witch", "level": 90},
+        ]);
+        assert_eq!(now_playing(&chars, 1795938150), Some(("NerfDis".into(), "Elementalist".into(), 95)));
+        // Nobody saved at this zone change yet (the site is a moment behind): don't guess.
+        assert_eq!(now_playing(&chars, 1795938300), None);
+        assert_eq!(now_playing(&json!([]), 0), None);
     }
 
     #[test]
