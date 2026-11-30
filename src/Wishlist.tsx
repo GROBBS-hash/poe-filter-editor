@@ -31,6 +31,7 @@ const START: SavedList[] = [
   { id: "nerfdis-check", name: "NerfDis build check", guide: "nerfdis-check", extra: [], ticks: {} },
   { id: "tuna-flamelink", name: "Flame Link aura bot", guide: "tuna-flamelink", extra: [], ticks: {} },
   { id: "redvile-ek", name: "Redvile EK shrine", guide: "redvile-ek", extra: [], ticks: {} },
+  { id: "ruetoo-dualstrike", name: "Dual Strike Gladiator", guide: "ruetoo-dualstrike", extra: [], ticks: {} },
 ];
 const OWN_PHASE = "mine";
 

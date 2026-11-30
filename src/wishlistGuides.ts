@@ -560,6 +560,145 @@ const REDVILE_EK: Guide = {
   ],
 };
 
+/** Trade searches for gear with an energy shield floor (the trade site's ES filter). */
+const esQ = (category: string, es: number, ...filters: ReturnType<typeof st>[]) =>
+  ({ filters: { type_filters: { filters: { rarity: { option: "nonunique" }, category: { option: category } } }, armour_filters: { filters: { es: { min: es } } } },
+    stats: [{ type: "and", filters }] });
+const dualCluster = (notable: string) => ({ type: "Large Cluster Jewel", stats: [{ type: "and", filters: [
+  st("enchant.stat_3948993189", { option: 7 }), st(notable), st("explicit.stat_1152182658"), st("explicit.stat_2169345147")] }] });
+const FEED_THE_FURY = "explicit.stat_3944525413", HIT_AND_RUN = "explicit.stat_2665170385";
+const WE_WRATH = st("explicit.stat_1077131949"), WE_PRECISION = st("explicit.stat_2048747572");
+
+/** Ruetoo's Dual Strike of Ambidexterity Gladiator (his 3.30 sheet, 30 Nov 2026): his Cheap PoB piece by piece, then
+ *  what his "Swap with new Claw" and "Crit Dual Strike" PoBs change. Numbers from Path of Building 2.69 with his settings;
+ *  prices from poe.ninja and live trade searches 30 Nov (Covens). The three PoBs as one build: tools/ruetoo_dualstrike. */
+const RUETOO_DS: Guide = {
+  id: "ruetoo-dualstrike",
+  name: "Dual Strike Gladiator",
+  intro: "Ruetoo's Dual Strike of Ambidexterity Gladiator: a sword and the shrine claw, energy shield only (Chaos Inoculation), 65% block. " +
+    "Path of Building with his settings: Cheap 19m DPS and 10.4k energy shield (about 42 divines), new claw swap 33m and 12.4k (about 85d more), " +
+    "Crit 740m and 15.3k (about 675d more, most of it one belt). Needs a Duelist: your Cyclone Slayer could become a Gladiator.",
+  source: "Ruetoo's build sheet, 30 Nov: Cheap pobb.in/RXcK5z_zh9KP, Swap with new Claw /usfhUCWV69G2, Crit /FPbj0xSoNpgI. " +
+    "All three in one build: \"Ruetoo Dual Strike Gladiator (PoB code).txt\". Prices from poe.ninja and live trade searches, Covens, 30 Nov.",
+  phases: [
+    { id: "setup", title: "Setup", sub: "Before you buy",
+      groups: [{ items: [
+        { id: "duelist", icon: "", md: true, name: "A Duelist, changed to Gladiator", kind: "normal", cost: "", div: 0,
+          what: "Your Cyclone Slayer is a Duelist. Refund the ascendancy points and redo a Lab to pick Gladiator (check how it works in 3.30 first). His tree also takes a second (Bloodline) ascendancy." },
+        { id: "pob", icon: "", md: true, name: "Add his build to My build", kind: "normal", cost: "", div: 0,
+          what: "My build > Add build, paste \"Ruetoo Dual Strike Gladiator (PoB code).txt\". Pick the \"Dual Strike Cheap\" stage and respec to its tree." },
+        { id: "ci", icon: "", md: true, name: "Energy shield before Chaos Inoculation", kind: "normal", cost: "", div: 0,
+          what: "His tree takes Chaos Inoculation (life is 1). Have the energy shield gear on before you take it." },
+      ] }] },
+    { id: "cheap", title: "Phase 1", sub: "Dual Strike Cheap: 19m DPS (about 42d)", base: true,
+      after: "Baseline done: 19m DPS, 10.4k energy shield. Next is his new claw swap, which is mostly three expensive clusters.",
+      groups: [
+        { name: "Weapons and armour", items: [
+          { id: "claw", icon: "The Covetous Dark", name: "The Covetous Dark, shrine version", kind: "unique", cost: "~18d", div: 18,
+            what: "The claw: blinding a rare or unique gives you a random shrine for 15 seconds. His has 120% physical damage; a 120%+ one is ~19d.",
+            find: "covetous dark shrine",
+            buy: [{ label: "Claw: shrine", q: uq("The Covetous Dark", "Eye Gouger", st("explicit.stat_3653779134")) },
+              { label: "Claw: shrine, 120%+ physical", q: uq("The Covetous Dark", "Eye Gouger", st("explicit.stat_3653779134"), st("explicit.stat_1509134228", { min: 120 })) }] },
+          { id: "edge", icon: "Ephemeral Edge", name: "Ephemeral Edge", kind: "unique", cost: "~1d", div: 1,
+            what: "The sword: adds lightning damage equal to 15% of your energy shield. Get the 15% roll.", find: "ephemeral edge" },
+          { id: "gull", icon: "The Gull", name: "The Gull", kind: "unique", cost: "~120c", div: 0.8, what: "Helmet: makes shrines when you kill, stronger shrine buffs", find: "the gull" },
+          { id: "chest", icon: "Twilight Regalia", name: "Rare chest: +1% all max res implicit, lots of ES", kind: "rare", cost: "~2d", div: 2,
+            what: "His: Twilight Regalia with \"+1% to all maximum Resistances\" (Eater implicit), +95 ES, 137% ES, fire and cold res. 900+ ES ones start at ~2d.",
+            buy: [{ label: "Chest: max res implicit, 900+ ES", q: esQ("armour.chest", 900, st("implicit.stat_569299859")) }] },
+          { id: "gloves", icon: "Warlock Gloves", name: "Rare gloves: strike targets + Lightning Exposure", kind: "rare", cost: "~2d", div: 2,
+            what: "Must have both implicits: \"Non-Vaal Strike Skills target 2 additional nearby Enemies\" and \"Inflict Lightning Exposure on Hit\". His: 15% attack speed, ES, lightning and fire res.",
+            buy: [{ label: "Gloves: both implicits, 250+ ES, res", q: esQ("armour.gloves", 250, st("implicit.stat_1661253443"), st("implicit.stat_981753179"), st("pseudo.pseudo_total_elemental_resistance", { min: 40 })) }] },
+          { id: "boots", icon: "Warlock Boots", name: "Rare boots: energy shield, movement speed, res", kind: "rare", cost: "~1d", div: 1,
+            what: "His: Warlock Boots, 19% movement, +49 ES, 100% ES, cold and lightning res, Onslaught on kill.",
+            buy: [{ label: "Boots: 250+ ES, 15% MS, res", q: esQ("armour.boots", 250, st("explicit.stat_2250533757", { min: 15 }), st("pseudo.pseudo_total_elemental_resistance", { min: 60 })) }] },
+          { id: "amulet", icon: "Voice of the Storm", name: "Foulborn Voice of the Storm (+3% max lightning res), anointed Sione's Ambition", kind: "unique", cost: "~30c + anoint", div: 0.3,
+            what: "Lightning damage is lucky. The Foulborn \"Max Lightning\" version. Anoint Sione's Ambition.", find: "voice of the storm",
+            buy: [{ label: "Foulborn Voice of the Storm", q: { term: "Foulborn Voice of the Storm" } }] },
+          { id: "shav", icon: "Shavronne's Revelation", name: "Shavronne's Revelation", kind: "unique", cost: "~40c", div: 0.3, what: "Ring: left ring slot (+300 ES, mana regen)", find: "shavronne's revelation" },
+          { id: "rings", icon: "Topaz Ring", name: "Rare rings: lightning to attacks, elemental attack damage, res", kind: "rare", n: 2, cost: "~10-30c each", div: 0.2,
+            what: "His: Topaz Ring, adds 5-57 lightning to attacks, 42% elemental damage with attacks, +15% all res, -5 mana cost. Use them to fix your resistances.",
+            buy: [{ label: "Ring: lightning to attacks + res", q: rareQ("accessory.ring", st("explicit.stat_1754445556"), st("pseudo.pseudo_total_elemental_resistance", { min: 50 })) }] },
+          { id: "belt", icon: "Screams of the Desiccated", name: "Screams of the Desiccated, Impenetrable shrine", kind: "unique", cost: "~50c", div: 0.35,
+            what: "Belt: an Impenetrable shrine all the time while no flask is active. The tincture isn't a flask, so don't use flasks.", find: "screams of the desiccated",
+            buy: [{ label: "Screams: Impenetrable", q: uq("Screams of the Desiccated", "Leather Belt", st("explicit.stat_1451444229")) }] },
+          { id: "tincture", icon: "Prismatic Tincture", name: "Prismatic Tincture: elemental damage + penetration", kind: "magic", cost: "a few c", div: 0.05,
+            what: "His: \"of Overpowering\" (melee weapon damage penetrates 22% elemental res), 120% elemental damage with melee weapons." },
+        ] },
+        { name: "Jewels", items: [
+          { id: "stormshroud", icon: "Stormshroud", name: "Stormshroud", kind: "unique", cost: "~5d", div: 4.8, what: "Avoid shock counts for all elemental ailments", find: "stormshroud" },
+          { id: "we", icon: "Watcher's Eye", name: "Watcher's Eye: Wrath lightning penetration", kind: "unique", cost: "~4d", div: 4,
+            what: "\"Damage Penetrates 15% Lightning Resistance while affected by Wrath\". His also has life/ES/mana.", find: "watcher's eye wrath",
+            buy: [{ label: "Watcher's Eye, Wrath penetration", q: uq("Watcher's Eye", "Prismatic Jewel", WE_WRATH) }] },
+          { id: "lethal", icon: "Lethal Pride", name: "Lethal Pride (Kaom)", kind: "unique", cost: "~55c", div: 0.4,
+            what: "His is 12037 (none for sale 30 Nov): any Kaom one, then pick the notables it gives you.", find: "lethal pride",
+            buy: [{ label: "Lethal Pride", q: { name: "Lethal Pride", type: "Timeless Jewel" } }] },
+          { id: "clusters", icon: "Large Cluster Jewel", name: "Large clusters: dual wield, Hit and Run + Martial Prowess + Quick and Deadly", kind: "rare", n: 3, cost: "~90c each", div: 0.65,
+            what: "8 passives, \"12% increased Attack Damage while Dual Wielding\".",
+            buy: [{ label: "Dual wield cluster, Hit and Run", q: dualCluster(HIT_AND_RUN) }] },
+          { id: "split", icon: "Split Personality", name: "Split Personality: + Strength / energy shield", kind: "unique", n: 2, cost: "a few c", div: 0.05, what: "", find: "split personality" },
+          { id: "abyss", icon: "Murderous Eye Jewel", name: "Abyss jewels: avoid shock + ES / attributes", kind: "rare", n: 4, cost: "a few c each", div: 0.05,
+            what: "His: two Murderous Eye (fire to attacks, +33 ES, 50% avoid shock), two Ghastly Eye (+8 all attributes, 50% avoid shock)." },
+          { id: "cobalt", icon: "Cobalt Jewel", name: "Cobalt jewels: dual wield attack speed + % energy shield", kind: "rare", n: 2, cost: "~10c each", div: 0.07,
+            buy: [{ label: "Cobalt: dual wield speed + ES", q: { type: "Cobalt Jewel", stats: [{ type: "and", filters: [st("explicit.stat_4249220643"), st("explicit.stat_2482852589")] }] } }], what: "" },
+        ] },
+        { name: "Gems", items: [
+          { id: "ds", icon: "Dual Strike of Ambidexterity", name: "Dual Strike of Ambidexterity, level 21", kind: "gem", cost: "~90c", div: 0.6, level: 21, what: "The skill", find: "dual strike of ambidexterity" },
+          { id: "gms", icon: "Greater Multistrike Support", name: "Greater Multistrike", kind: "gem", cost: "~1.4d", div: 1.4, what: "", find: "greater multistrike support" },
+          { id: "gems", icon: "Wrath", name: "The other gems", kind: "gem", cost: "cheap", div: 0.3, buy: [],
+            what: "Ruthless, Damage on Full Life, Elemental Damage with Attacks, Volatility; Blade Flurry + General's Cry + Volatility + Autoexertion; Wrath, Discipline, Precision, Conductivity, Enlighten; Whirling Blades + Faster Attacks + Momentum; Frostblink; Desecrate, Sigil of Power, Steelskin + Automation" },
+        ] },
+      ] },
+    { id: "swap", title: "Phase 2", sub: "New claw swap: 33m DPS (about 85d more)",
+      note: "The same gear with his updated jewels and rings. Path of Building: the Feed the Fury clusters are the whole gain (+50% DPS, much faster attacks).",
+      groups: [{ items: [
+        { id: "ftf", icon: "Large Cluster Jewel", name: "Large clusters: dual wield, Feed the Fury + Martial Prowess + Quick and Deadly", kind: "rare", n: 3, cost: "~28d each", div: 28,
+          what: "Replace the Hit and Run ones one at a time. Only ~19 for sale on 30 Nov.",
+          buy: [{ label: "Dual wield cluster, Feed the Fury", q: dualCluster(FEED_THE_FURY) }] },
+        { id: "zana", icon: "Zana's Ingenuity", name: "Zana's Ingenuity", kind: "unique", cost: "~40c", div: 0.3, what: "Ring: replaces one rare ring (no extra crit damage taken, attack speed, res)", find: "zana's ingenuity" },
+        { id: "manifold", icon: "Manifold Ring", name: "Manifold Ring: ES + lightning to attacks + elemental attack damage", kind: "rare", cost: "~1d", div: 0.8,
+          what: "Replaces the other rare ring. His: +47 ES, 4-8 to 71-76 lightning to attacks, 42% elemental damage with attacks, +1 minimum endurance charge.",
+          buy: [{ label: "Manifold Ring, lightning to attacks", q: { type: "Manifold Ring", stats: [{ type: "and", filters: [st("explicit.stat_1754445556")] }] } }] },
+        { id: "lom", icon: "The Light of Meaning", name: "The Light of Meaning (energy shield)", kind: "unique", n: 2, cost: "~10c each", div: 0.07, what: "The 3% increased Energy Shield version", find: "light of meaning energy shield" },
+        { id: "forbidden", icon: "Forbidden Flame", name: "Forbidden Flame + Flesh: Impact", kind: "unique", cost: "none for sale 30 Nov", div: 0,
+          what: "His pair. Not counted: nobody was selling either half.", find: "forbidden impact",
+          buy: [{ label: "Flame, Impact", q: uq("Forbidden Flame", "Crimson Jewel", st("explicit.stat_2460506030", { option: 38180 })) },
+            { label: "Flesh, Impact", q: uq("Forbidden Flesh", "Cobalt Jewel", st("explicit.stat_1190333629", { option: 38180 })) }] },
+        { id: "we-prec", icon: "Watcher's Eye", name: "Watcher's Eye: + Precision attack damage (skip)", kind: "unique", cost: "~85d", div: 0,
+          what: "His has \"increased Attack Damage while affected by Precision\" too. Path of Building: only +4% DPS for ~80d more. Not counted.",
+          buy: [{ label: "Watcher's Eye, Wrath + Precision", q: uq("Watcher's Eye", "Prismatic Jewel", WE_WRATH, WE_PRECISION) }] },
+      ] }] },
+    { id: "crit", title: "Phase 3", sub: "Crit Dual Strike: 740m DPS (about 675d more)",
+      note: "A different build on the same gear: crit instead of lucky lightning. His sheet: \"800 mil dps in maps with shrines\". The Diamond shrine belt is most of the cost.",
+      groups: [
+        { name: "You", items: [
+          { id: "diamond", icon: "Screams of the Desiccated", name: "Screams of the Desiccated, Diamond shrine", kind: "unique", cost: "~600d", div: 600,
+            what: "Diamond shrine: your crits are lucky. Only ~20 for sale for divines; many are listed at a mirror.", find: "screams of the desiccated diamond",
+            buy: [{ label: "Screams: Diamond", q: uq("Screams of the Desiccated", "Leather Belt", st("explicit.stat_1962944794")) }] },
+          { id: "lethal2", icon: "Lethal Pride", name: "Lethal Pride, Kaom, 14812", kind: "unique", cost: "~28d (3 listed)", div: 28, what: "His crit seed",
+            buy: [{ label: "Lethal Pride 14812", q: uq("Lethal Pride", "Timeless Jewel", st("explicit.pseudo_timeless_jewel_kaom", { min: 14812, max: 14812 })) }] },
+          { id: "marylene", icon: "Marylene's Fallacy", name: "Marylene's Fallacy, anointed Sione's Ambition", kind: "unique", cost: "~10c + anoint", div: 0.1, what: "Amulet: replaces Voice of the Storm", find: "marylene's fallacy" },
+          { id: "morbid", icon: "Twilight Regalia", name: "Rare chest: aura effect + ES (fractured)", kind: "rare", cost: "not priced", div: 5,
+            what: "His: Twilight Regalia, fractured \"increased effect of Non-Curse Auras\", 11% physical taken as chaos, ES, res." },
+          { id: "jar", icon: "The Writhing Jar", name: "The Writhing Jar", kind: "unique", n: 3, cost: "~6c each", div: 0.04, what: "Flasks: worms to hit (blind) for shrines", find: "the writhing jar" },
+          { id: "critjewels", icon: "Cobalt Jewel", name: "Cobalt jewels: crit multiplier + ES + lightning / res", kind: "rare", n: 3, cost: "not priced", div: 1, what: "His: +12% crit multiplier, 7% ES, attack speed or lightning damage or res" },
+        ] },
+        { name: "Animate Guardian (his \"AG\" gear)", items: [
+          { id: "kingmaker", icon: "Kingmaker", name: "Kingmaker", kind: "unique", cost: "~31d", div: 31, what: "Allies near it: rarity, culling strike, +50% crit multiplier, fortification", find: "kingmaker" },
+          { id: "doppel", icon: "Doppelgänger Guise", name: "Doppelgänger Guise", kind: "unique", cost: "~4.5d", div: 4.5, what: "", find: "guise" },
+          { id: "legacy", icon: "Legacy of Fury", name: "Legacy of Fury", kind: "unique", cost: "~15c", div: 0.1, what: "", find: "legacy of fury" },
+          { id: "aghg", icon: "Leviathan Gauntlets", name: "Rare helmet + gloves: life, res (gloves with Lightning Exposure)", kind: "rare", n: 2, cost: "cheap", div: 0.5, what: "" },
+        ] },
+        { name: "Wickerman parts", items: [
+          { id: "w-head", icon: "Shaper's Head", name: "Shaper's Head (Shaper's Presence)", kind: "normal", cost: "~45c", div: 0.3, what: "",
+            buy: [{ label: "Shaper's Head", q: { type: "Shaper's Head", stats: [{ type: "and", filters: [st("implicit.stat_1091613629", { min: 1, max: 1 })] }] } }] },
+          { id: "w-body", icon: "Gladiator's Heart", name: "Gladiator's Heart", kind: "normal", cost: "~30c", div: 0.2, what: "2 Rage on melee hit", buy: [{ label: "Gladiator's Heart", q: { term: "Gladiator's Heart" } }] },
+          { id: "w-arm", icon: "Ancestor's Club", name: "Ancestor's Club", kind: "normal", cost: "~15c", div: 0.1, what: "Strike skills reach extra targets from further away", buy: [{ label: "Ancestor's Club", q: { term: "Ancestor's Club" } }] },
+          { id: "w-leg", icon: "Galvanic Tentacle", name: "Greater Galvanic Tentacle", kind: "normal", cost: "~40c", div: 0.28, what: "+3% max lightning res", buy: [{ label: "Greater Galvanic Tentacle", q: { term: "Greater Galvanic Tentacle" } }] },
+        ] },
+      ] },
+  ],
+};
+
 /** A crafting guide written as markdown: "## " a section in order, "### " a group, "- [ ]" a tick box, anything else a note.
  *  Tick ids come from the line's own words, so editing one line doesn't move the other ticks. */
 function fromMarkdown(id: string, name: string, source: string, md: string): Guide {
@@ -596,6 +735,6 @@ function fromMarkdown(id: string, name: string, source: string, md: string): Gui
   return { id, name, intro: "", introLines: intro, source, phases };
 }
 
-export const GUIDES: Guide[] = [SEBK, TUNA, REDVILE_EK,
+export const GUIDES: Guide[] = [SEBK, TUNA, REDVILE_EK, RUETOO_DS,
   fromMarkdown("mastert-tendrils", "NerfDis Tendrils crafting", "MASTER T's guide page and crafting videos (30 Nov). For the saved build \"Raise Spectre Elementalist\".", TENDRILS_MD),
   fromMarkdown("nerfdis-check", "NerfDis build check", "Research agents and Path of Building on your character, 30 Nov: what to fix, cheap damage, and the rules behind it.", CHECK_MD)];

@@ -1,0 +1,25 @@
+Ruetoo's Dual Strike of Ambidexterity Gladiator (3.30)
+Three stages from Ruetoo's build sheet (30 Nov 2026): Cheap > new claw swap > Crit with Animate Guardian.
+Pick a stage in the Tree / Items / Skills drop-downs (same names). Each has its own Configuration set too.
+
+Sources: Cheap pobb.in/RXcK5z_zh9KP, Swap with new claw pobb.in/usfhUCWV69G2 ("new updated POB"),
+Crit pobb.in/FPbj0xSoNpgI ("800 mil dps in maps with shrines, AG items in drag down menu").
+Nothing of his is changed; the stages are just put in one build.
+
+^xC8A45A########## HOW THE BUILD WORKS ##########^7
+Dual Strike of Ambidexterity: you hit with both weapons. Ephemeral Edge (sword) adds lightning damage from your
+energy shield; The Covetous Dark (the claw) blinds, and blinding a rare or unique gives you a random shrine for 15s.
+The Gull makes shrines when you kill and makes shrine buffs stronger. Screams of the Desiccated gives a shrine all
+the time while no flask is active: the build uses a Prismatic Tincture, which isn't a flask.
+Energy shield only (life is 1: Chaos Inoculation, so chaos can't hurt you). 65% attack and spell block.
+Path of Building (2.69, his settings): Cheap 19m DPS, 10.4k ES. Swap 33m, 12.4k ES. Crit 742m, 15.3k ES.
+
+^xC8A45A########## GETTING THERE ##########^7
+[ ] A Duelist: your Cyclone Slayer is one. Change ascendancy to Gladiator (refund the ascendancy points, redo a Lab;
+    check how this works in 3.30 first). His tree also uses a second (Bloodline) ascendancy.
+[ ] Respec to "Dual Strike Cheap" and buy its gear (about 45 divines on 30 Nov). The claw is most of it (~18d).
+[ ] Then the new claw swap: the big step is three large clusters with Feed the Fury (~28d each, +50% DPS in PoB).
+    His Watcher's Eye with "Attack Damage while affected by Precision" is ~85d for only +4% in PoB: keep the cheap one.
+    His Forbidden Flame + Flesh (Impact) pair had none for sale on 30 Nov.
+[ ] Crit is a different build: Diamond shrine Screams belt (~600d), Marylene's Fallacy, Writhing Jars,
+    and an Animate Guardian in Kingmaker + Doppelganger Guise. Only once you're rich.
