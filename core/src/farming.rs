@@ -181,7 +181,7 @@ mod tests {
         let it = |n: &str, cat: &str, v: f64, vol: Option<f64>, lst: Option<u32>| PriceItem { name: n.into(), base: n.into(), cat: cat.into(), value: v, variant: None, listings: lst, trend: None, change: None, volume: vol };
         let file = PriceFile { game: "poe1".into(), league: "Covens".into(), league_name: None, updated: "now".into(), unit: "chaos".into(), bases: vec![],
             items: vec![it("Divine Orb", "Currency", 170.0, Some(1e7), None), it("Nightmare Map", "Map", 60.0, None, Some(60000))] };
-        let line = |n: &str, v: f64| crate::loot::LootLine { name: n.into(), cat: "other".into(), stack: 1, value: v, icon: String::new(), tier: None, high: None };
+        let line = |n: &str, v: f64| crate::loot::LootLine { name: n.into(), cat: "other".into(), stack: 1, value: v, icon: String::new(), tier: None, high: None, unid: vec![] };
         let loot = [line("Divine Orb", 170.0), line("Nightmare Map", 60.0), line("Unpriced", 10.0)];
         assert_eq!(sold(&loot, Some(&file)), 170.0 + 45.0 + 10.0);
         assert_eq!(sold(&loot, None), 240.0);

@@ -398,6 +398,9 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
   - Unidentified uniques (no name) count at the cheapest ground-drop unique on their base (`with_lookup` "unique" with no
     name; "unique-max" = the best one) and the line shows the range, "8c – 2 div" (`LootLine.high`); the tier and the
     totals use the low end. Stash worth counts them the same way now. Test `unidentified_unique_counts_low`.
+  - 30 Nov: each line keeps its unidentified items' ids (`LootLine.unid`). Every bag read and Wealth stash scan calls
+    `play_app::reprice_identified`: an id now identified leaves the line and comes back at its real price
+    (`loot::identified`, test `identified_unique_gets_its_real_price`). Relies on PoE keeping the item id when identified.
 - **F2 read a rare as its base's unique (23 Nov, released in 0.2.47).** He pressed F2 on a rare unidentified Twilight
   Regalia (Red-Maps filter, Shaper's Realm) and got "The only unique Twilight Regalia: Mantle of Dreams". A ground label
   has no item level, and without one the filter hides rares in maps, so `label_distance` gave "rare" the 200k hidden
@@ -1232,6 +1235,7 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 ## Still to check in game (keep this list current)
 - [ ] (0.2.122) Build and gear > **Wishlist**: two lists, SebK Fireball swap and NerfDis Tendrils crafting, with pictures. Tick a box, restart the editor: still ticked. After a stash scan (Stash worth), things in your stash tick themselves green and the top shows "your stash / divines left" with days to go. "How to craft it" opens the steps; the YouTube links in the Tendrils list open in your browser. "+ Add an item" adds your own.
 - [ ] (in his dev editor 30 Nov, not in a release yet) Wishlist: a fourth list **Flame Link aura bot** (Crouching Tuna's Luminary) shows up on its own: your gear, the Mercenary's, Animate Guardian, Headhunter, Mageblood, with prices and Buy buttons. Tick what PeeOhEe already has.
+- [ ] (in his dev editor 30 Nov, not in a release yet) Map tracker: pick up an unidentified unique in a map (it shows "1c – 1 div"), then identify it. At your next zone change (or the next stash scan, if you stashed it first) the line switches to its real name and price, and div per hour follows. Only uniques picked up from now on: older ones can't be matched.
 - [ ] (0.2.123) Wishlist: a third list **NerfDis build check** shows up on its own. "Enlighten, level 4" in the SebK list is no longer ticked by your level 1 Enlighten. Lines you can buy have gold "Buy ↗" buttons that open the trade site with the search filled in.
 - [ ] (0.2.121) My build, SebK's Fireball build > Jewels: every jewel shows its lines without clicking; the magic Cobalt Jewel has a red "Corrupted Blood cannot be inflicted on you" tag under its name and a picture; Gear and gems shows the picked item's mods straight away.
 - [ ] (0.2.120) F2 / the pop-up on an identified rare weapon with good mods (like the Dragon Bite claw) says Shown by NeverSink's "identified rare" rule, not Hidden, with no "could differ with its mods" note.

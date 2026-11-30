@@ -23,7 +23,16 @@ pub struct LootLine {
     /// An unidentified unique: the most it could be worth (value is the cheapest unique on that base).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub high: Option<f64>,
+    /// Unidentified uniques on this line, so each can be repriced once you identify it (30 Nov: an identified
+    /// Shaper's Seed still showed "1c – 1.1 div").
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unid: Vec<Unid>,
 }
+
+/// One unidentified unique on a loot line: its item id, and what it counted as (low) and could be (high).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Unid { pub id: String, pub value: f64, pub high: f64 }
 
 /// The kinds, in the order they're shown, with their names.
 pub const KINDS: [(&str, &str); 9] = [
@@ -149,7 +158,11 @@ pub fn lines(new: &[Value], lookup: Lookup, divine: f64) -> Vec<LootLine> {
         let high = unid.then(|| lookup(None, base, "unique-max")).flatten().map(|h| h * stack as f64).filter(|h| *h > value + 0.5);
         let tier = (cat == "uniques").then(|| unique_tier(value / stack as f64, divine));
         let icon = i["icon"].as_str().unwrap_or("").to_string();
-        add(&mut out, LootLine { name, cat: cat.into(), stack, value, icon, tier, high });
+        let unid = match i["id"].as_str().filter(|_| unid) {
+            Some(id) => vec![Unid { id: id.into(), value, high: high.unwrap_or(value) }],
+            None => vec![],
+        };
+        add(&mut out, LootLine { name, cat: cat.into(), stack, value, icon, tier, high, unid });
     }
     sort(&mut out);
     out
@@ -160,9 +173,35 @@ fn add(into: &mut Vec<LootLine>, l: LootLine) {
         Some(x) => {
             if x.high.is_some() || l.high.is_some() { x.high = Some(x.high.unwrap_or(x.value) + l.high.unwrap_or(l.value)); }
             x.stack += l.stack; x.value += l.value; if x.icon.is_empty() { x.icon = l.icon; }
+            x.unid.extend(l.unid);
         }
         None => into.push(l),
     }
+}
+
+/// Unidentified uniques from this loot that are now identified in `items` (same item id): each comes off its
+/// "Unidentified …" line and goes in at its real price. True when anything changed.
+pub fn identified(loot: &mut Vec<LootLine>, items: &[Value], lookup: Lookup, divine: f64) -> bool {
+    let mut changed = false;
+    for item in items {
+        if item["identified"] == false { continue; }
+        let Some(id) = item["id"].as_str() else { continue };
+        let Some(li) = loot.iter().position(|l| l.unid.iter().any(|u| u.id == id)) else { continue };
+        let l = &mut loot[li];
+        let k = l.unid.iter().position(|u| u.id == id).unwrap();
+        let u = l.unid.remove(k);
+        l.stack = l.stack.saturating_sub(1);
+        l.value = (l.value - u.value).max(0.0);
+        l.high = l.high.map(|h| h - u.high).filter(|h| *h > l.value + 0.5);
+        if l.stack == 0 { loot.remove(li); }
+        // Priced as a fresh find, one of it.
+        let mut one = item.clone();
+        if let Some(o) = one.as_object_mut() { o.remove("stackSize"); }
+        for nl in lines(&[one], lookup, divine) { add(loot, nl); }
+        changed = true;
+    }
+    if changed { sort(loot); }
+    changed
 }
 
 fn sort(v: &mut [LootLine]) { v.sort_by(|a, b| b.value.total_cmp(&a.value).then_with(|| a.name.cmp(&b.name))); }
@@ -239,6 +278,40 @@ mod tests {
         };
         let ls = lines(&[sword], &price, 200.0);
         assert_eq!((ls[0].name.as_str(), ls[0].value, ls[0].high, ls[0].tier), ("Unidentified Legion Sword", 3.0, Some(400.0), Some(3)));
+    }
+
+    /// 30 Nov: an identified Shaper's Seed still showed "Unidentified Agate Amulet 1c – 1.1 div". Once the same
+    /// item turns up identified, it moves to its real name and price.
+    #[test]
+    fn identified_unique_gets_its_real_price() {
+        let amu = |id: &str, name: &str, idd: bool| json!({"id": id, "inventoryId": "MainInventory", "frameType": 3, "identified": idd,
+            "name": name, "typeLine": "Agate Amulet", "baseType": "Agate Amulet", "w": 1, "h": 1, "icon": "a.png"});
+        let price = |name: Option<&str>, _b: &str, k: &str| -> Option<f64> {
+            match (k, name) {
+                ("unique-max", _) => Some(150.0),
+                ("unique", Some("Shaper's Seed")) => Some(1.0),
+                ("unique", Some("Pricey")) => Some(150.0),
+                ("unique", _) => Some(1.0),
+                _ => None,
+            }
+        };
+        let mut run = lines(&[amu("a1", "", false), amu("a2", "", false)], &price, 130.0);
+        assert_eq!((run[0].stack, run[0].value, run[0].high, run[0].unid.len()), (2, 2.0, Some(300.0), 2));
+        // Not identified yet, or some other item: nothing changes.
+        assert!(!identified(&mut run, &[amu("a1", "", false), amu("zz", "Pricey", true)], &price, 130.0));
+        // One turns out to be the pricey one.
+        assert!(identified(&mut run, &[amu("a2", "Pricey", true)], &price, 130.0));
+        let n = |run: &[LootLine], s: &str| run.iter().find(|l| l.name.contains(s)).cloned();
+        let p = n(&run, "Pricey").unwrap();
+        assert_eq!((p.value, p.tier, p.high), (150.0, Some(1), None));
+        let u = n(&run, "Unidentified").unwrap();
+        assert_eq!((u.stack, u.value, u.high), (1, 1.0, Some(150.0)));
+        // The other is a Shaper's Seed: the unidentified line is gone, and it isn't counted twice.
+        assert!(identified(&mut run, &[amu("a1", "Shaper's Seed", true)], &price, 130.0));
+        assert!(n(&run, "Unidentified").is_none());
+        assert_eq!(n(&run, "Shaper").unwrap().high, None);
+        assert_eq!(total(&run), 151.0);
+        assert!(!identified(&mut run, &[amu("a1", "Shaper's Seed", true)], &price, 130.0));
     }
 
     #[test]

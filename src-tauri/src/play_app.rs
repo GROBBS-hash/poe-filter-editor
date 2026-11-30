@@ -1355,6 +1355,7 @@ fn start_loot_worker(app: AppHandle) {
                 Err(e) => { done(&job); loot_missed(&app, &key); with_live(|l| l.loot_note = format!("Couldn't read your bags: {e}")); emit_all(&app); continue; }
             };
             done(&job);
+            reprice_identified(&app, &bags);
             match job {
                 LootJob::Enter(..) => with_live(|l| { l.loot_base = Some((key, bags)); l.loot_note.clear(); }),
                 LootJob::Leave(..) => {
@@ -1392,6 +1393,25 @@ fn start_loot_worker(app: AppHandle) {
             emit_all(&app);
         }
     });
+}
+
+/// Unidentified uniques from past maps that are identified in these items (your bags, or a stash tab the Wealth
+/// page read): they move to their real price, so div per hour follows.
+pub(crate) fn reprice_identified(app: &AppHandle, items: &[serde_json::Value]) {
+    if items.is_empty() { return; }
+    // Copies of the runs still holding unidentified uniques (no store lock while prices are looked up).
+    let waiting: Vec<(RunKey, Vec<LootLine>)> = with_store(app, |s| s.maps.history.iter().chain(s.maps.current.iter())
+        .filter(|r| r.loot.iter().any(|l| !l.unid.is_empty())).map(|r| (run_key(r), r.loot.clone())).collect());
+    if waiting.is_empty() { return; }
+    let divine = currency_rates(app).get("divine").copied().unwrap_or(0.0);
+    let Some(done) = wealth_app::with_lookup(app, |look| waiting.into_iter()
+        .filter_map(|(k, mut l)| loot::identified(&mut l, items, look, divine).then_some((k, l))).collect::<Vec<_>>()) else { return };
+    if done.is_empty() { return; }
+    with_store(app, |s| for r in s.maps.history.iter_mut().chain(s.maps.current.iter_mut()) {
+        if let Some((_, l)) = done.iter().find(|(k, _)| *k == run_key(r)) { r.loot = l.clone(); }
+    });
+    save_store(app);
+    emit_all(app);
 }
 
 /// Your bags as the site saved them at your zone change at `at`. The site saves your character when you change

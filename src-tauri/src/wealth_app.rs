@@ -182,6 +182,8 @@ fn scan(app: &AppHandle, only: Option<&[usize]>) -> Result<(Vec<Valued>, Vec<Rar
         found.extend(f);
         out.extend(priced);
         rares.extend(wealth::rares_in_tab(&v["items"], &t.name));
+        // Map-tracker uniques you identified and stashed get their real price.
+        if let Some(items) = v["items"].as_array() { crate::play_app::reprice_identified(app, items); }
     }
     let _ = app.emit("wealth-progress", (pick.len(), pick.len(), String::new()));
     let t = now();
