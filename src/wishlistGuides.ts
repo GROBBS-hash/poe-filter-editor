@@ -226,6 +226,178 @@ const SEBK: Guide = {
   ],
 };
 
+// Crouching Tuna's Flame Link aura bot Luminary (3.30): his video (youtu.be/LmPlhW97buY) and Maxroll planner yv3bhk0g
+// (profiles "Omni Merc" and "Mageblood/HH"). Prices: poe.ninja and live trade searches, Covens, 30 Nov 2026 (1 div = ~145c).
+const HELM_CRAFT: Step[] = [
+  ["Lich's Circlet", "An energy shield helmet base, item level 84+ (he uses a Lich's Circlet)."],
+  ["Deafening Essence of Loathing", "Deafening Essence of Loathing until it has the top % energy shield or top flat energy shield line."],
+  ["Fracturing Orb", "Fracturing Orb when it has 4 mods: about a 50/50 to lock in the ES (still sells for ~9-10d) or the reservation efficiency (the jackpot: those sell for 40d+)."],
+  ["Corroded Fossil", "Suffixes with fossils: Corroded (no elemental res), Glyphic (the +2 aura gems line) and Faceted (+1 Strength / Intelligence gems)."],
+  ["Eldritch Chaos Orb", "Easy finish: Eldritch Chaos Orb with an Ember to reroll the prefixes until top ES, block mana on the bench, Foulborn Exalt, bench-craft +1 AoE gems. He says +1 instead of +2 is fine and saves a lot."],
+];
+const BODY_CRAFT: Step[] = [
+  ["Vaal Regalia", "An energy shield body with a fractured % ES, flat ES or hybrid ES line, item level 84+."],
+  ["Deafening Essence of Loathing", "Deafening Essence of Loathing until the energy shield is good."],
+  ["Foulborn Exalted Orb", "Block mana on the bench, then Foulborn Exalts to fill the prefixes. Keep a suffix open if you can (he likes the ES regen craft)."],
+  ["Greater Eldritch Ember", "The implicit: \"increased effect of Non-Curse Auras\" (his is 14%) from Eldritch Embers / Ichors. Resistances don't matter."],
+];
+const MERC_HANDS_CRAFT: Step[] = [
+  ["Fracturing Orb", "Get a base with a FRACTURED abyssal socket: Fractured Fossil + Hollow Fossil (about 1 in 4-5 tries), or a Fracturing Orb. He spent 60d trying and gave up: buying one is about 20d."],
+  ["Deafening Essence of Envy", "Essence of Envy (chaos res) until it also rolls an attribute (Dexterity goes to 60)."],
+  ["Veiled Chaos Orb", "Gloves: bench \"suffixes cannot be changed\", Veiled Chaos Orb, and get physical-to-fire/lightning conversion (Harvest can change the element). Boots: chance to gain Onslaught on kill (not needed if you keep Ceinture of Benevolence)."],
+  ["Murderous Eye Jewel", "An abyss jewel in the socket gives the Mercenary phasing on kill, so he doesn't get stuck on walls. One socket is the must-have."],
+];
+const TUNA: Guide = {
+  id: "tuna-flamelink",
+  name: "Flame Link aura bot",
+  intro: "Crouching Tuna's Luminary: you are the support, your Mercenary carries two Covetous Dark claws and does the killing. " +
+    "The Flame Link (or Arcane Link) to him gives his claws huge flat fire damage, and every claw hit gets it (Destructive Link only buffs one claw). " +
+    "Your Luminary PeeOhEe may already have some of this from Ruetoo's guide: tick what you own. " +
+    "Baseline (phases 1-2) = the \"Omni Merc\" version in his planner. Then Headhunter on the Mercenary (he says get it BEFORE Mageblood), then Mageblood. " +
+    "His build uses Chaos Inoculation, so life doesn't matter.",
+  source: "Crouching Tuna's video (youtu.be/LmPlhW97buY) and Maxroll planner (maxroll.gg/poe/planner/yv3bhk0g, PoB maxroll.gg/poe/pob/4bkyo033). " +
+    "Prices from poe.ninja and live trade searches, Covens, 30 Nov.",
+  phases: [
+    { id: "you", title: "Phase 1", sub: "Your gear: the aura bot", base: true,
+      note: "Most uniques here are a few chaos. The money is in the gems, tattoos and a few jewels.",
+      groups: [
+        { name: "Uniques", items: [
+          { id: "seer", icon: "The Dark Seer", name: "The Dark Seer", kind: "unique", cost: "~70c", div: 0.5, what: "Weapon: +2 spell gems, blind gives Malediction", find: "the dark seer" },
+          { id: "aegis", icon: "Aegis Aurora", name: "Aegis Aurora", kind: "unique", cost: "~20d with +2 (plain ~30c)", div: 20,
+            what: "Shield. The corrupted \"+2 to level of socketed duration gems\" = +2 Flame Link, which is where the damage comes from. A plain one (~30c) works to start.", find: "aegis aurora",
+            buy: [{ label: "Aegis Aurora, +2 duration", q: { name: "Aegis Aurora", type: "Champion Kite Shield", stats: [{ type: "and", filters: [{ id: "implicit.stat_2115168758", value: { min: 2 } }] }] } }] },
+          { id: "phrecia", icon: "The Hand of Phrecia", name: "The Hand of Phrecia", kind: "unique", cost: "~8c", div: 0.06,
+            what: "Gloves: 39% more aura effect on you and your link target. \"Just too OP\" (but your Animate Guardian gets no auras unless linked).", find: "hand of phrecia" },
+          { id: "zana", icon: "Zana's Ingenuity", name: "Zana's Ingenuity", kind: "unique", cost: "~40c", div: 0.3,
+            what: "Ring: your elemental res can't be penetrated, and you dodge chained projectiles", find: "zana's ingenuity" },
+          { id: "ventor", icon: "Ventor's Gamble", name: "Ventor's Gamble", kind: "unique", cost: "a few c", div: 0.02,
+            what: "Ring: mostly for 13-15% mana reservation efficiency, plus resistances", find: "ventor's gamble",
+            buy: [{ label: "Ventor's Gamble, 13%+ reservation", q: { name: "Ventor's Gamble", type: "Gold Ring", stats: [{ type: "and", filters: [{ id: "explicit.stat_4237190083", value: { min: 13 } }] }] } }] },
+          { id: "bubonic", icon: "Bubonic Trail", name: "Bubonic Trail (2 jewel sockets)", kind: "unique", cost: "~4d", div: 4,
+            what: "Boots: 24% reservation efficiency with a unique abyss jewel in. Triggers Death Walk.", find: "bubonic trail",
+            buy: [{ label: "Bubonic Trail, 2 sockets", q: { name: "Bubonic Trail", type: "Murder Boots", stats: [{ type: "and", filters: [{ id: "explicit.stat_3527617737", value: { min: 2 } }] }] } }] },
+          { id: "tecrod", icon: "Tecrod's Gaze", name: "Tecrod's Gaze", kind: "unique", cost: "~40c", div: 0.3,
+            what: "The unique abyss jewel for the boots (any unique works). Best with an \"avoid being stunned\" implicit.", find: "tecrod's gaze" },
+          { id: "abyss-es", icon: "Murderous Eye Jewel", name: "Abyss jewel: flat energy shield", kind: "magic", cost: "a few c", div: 0.05,
+            what: "The boots' second socket: +40 max energy shield (his also has armour if you haven't killed recently)" },
+          { id: "ceinture", icon: "Ceinture of Benevolence", name: "Ceinture of Benevolence", kind: "unique", cost: "~2c", div: 0.01,
+            what: "Belt (until Mageblood): your flasks also apply to your Mercenary", find: "ceinture of benevolence" },
+        ] },
+        { name: "Rares (craft or buy)", items: [
+          { id: "helm", icon: "Lich's Circlet", name: "Helmet: +2 aura gems", kind: "rare", cost: "~4-8d (40d+ with reservation)", div: 6,
+            what: "Energy shield, +2 socketed aura gems, + Strength or Intelligence gems. Wrath + Anger + Generosity + Enlighten go in it.", how: HELM_CRAFT,
+            find: "level of socketed aura gems",
+            buy: [{ label: "Helmet +2 aura, 300 ES", q: { filters: { type_filters: { filters: { category: { option: "armour.helmet" } } }, armour_filters: { filters: { es: { min: 300 } } } }, stats: [{ type: "and", filters: [{ id: "explicit.stat_2452998583", value: { min: 2 } }] }] } }] },
+          { id: "body", icon: "Vaal Regalia", name: "Body: aura effect implicit", kind: "rare", cost: "~1d+", div: 1.5,
+            what: "High energy shield + \"increased effect of Non-Curse Auras\" implicit", how: BODY_CRAFT,
+            buy: [{ label: "Body 12%+ aura implicit, 600 ES", q: { filters: { type_filters: { filters: { category: { option: "armour.chest" } } }, armour_filters: { filters: { es: { min: 600 } } } }, stats: [{ type: "and", filters: [{ id: "implicit.stat_1880071428", value: { min: 12 } }] }] } }] },
+          { id: "amulet", icon: "Replica Dragonfang's Flight", name: "Replica Dragonfang's Flight, +3 Flame Link", kind: "unique", cost: "~15-20d for +3", div: 15,
+            what: "Amulet. +1 / +2 Flame Link ones are far cheaper, or a rare with +1 all gems / +2 fire gems (his first one). A good corruption is a bonus.", find: "replica dragonfang's flight",
+            buy: [{ label: "Replica Dragonfang +3 Flame Link", q: { name: "Replica Dragonfang's Flight", type: "Onyx Amulet", stats: [{ type: "and", filters: [{ id: "explicit.indexable_skill_263", value: { min: 3 } }] }] } }] },
+        ] },
+        { name: "Flasks", items: [
+          { id: "rumi", icon: "Rumi's Concoction", name: "Rumi's Concoction", kind: "unique", cost: "~5c", div: 0.03, what: "Block", find: "rumi's concoction" },
+          { id: "flasks", icon: "Sapphire Flask", name: "Magic utility flasks", kind: "magic", n: 4, cost: "a few c each", div: 0.03,
+            what: "\"Used when charges reach full\" enchant + charges when hit. One with reduced curse effect, one with life regen, one armour, one movement speed. His Sapphire flask + the Mercenary's Purity of Ice puts you at 90% max cold res." },
+        ] },
+        { name: "Jewels", items: [
+          { id: "watcher", icon: "Watcher's Eye", name: "Watcher's Eye: phasing with Haste", kind: "unique", cost: "~1d (~50d with Determination too)", div: 1,
+            what: "\"You have Phasing while affected by Haste\" (he says it's mandatory). His also has Determination physical damage reduction: only 7 of those for sale, from 50d.", find: "watcher's eye phasing haste",
+            buy: [{ label: "Watcher's Eye, Haste phasing", q: { name: "Watcher's Eye", type: "Prismatic Jewel", stats: [{ type: "and", filters: [{ id: "explicit.stat_1346311588" }] }] } },
+              { label: "+ Determination too", q: { name: "Watcher's Eye", type: "Prismatic Jewel", stats: [{ type: "and", filters: [{ id: "explicit.stat_1873457881" }, { id: "explicit.stat_1346311588" }] }] } }] },
+          { id: "hubris", icon: "Elegant Hubris", name: "Elegant Hubris, Caspiro, 4891", kind: "unique", cost: "none for sale 30 Nov", div: 3,
+            what: "Timeless jewel: the tree is built around its nodes (the tattoos go on them). This exact number had no listings on 30 Nov: check Buy again, or ask in his Discord.", find: "elegant hubris",
+            buy: [{ label: "Elegant Hubris 4891", q: { name: "Elegant Hubris", type: "Timeless Jewel", stats: [{ type: "and", filters: [{ id: "explicit.pseudo_timeless_jewel_caspiro", value: { min: 4891, max: 4891 } }] }] } }] },
+          { id: "ie", icon: "Impossible Escape", name: "Impossible Escape: Vaal Pact", kind: "unique", cost: "~20c", div: 0.15,
+            what: "Lets the tree take nodes around Vaal Pact. He calls it greedy (it was 60-100d when he recorded; 20c on trade 30 Nov).", find: "impossible escape vaal pact",
+            buy: [{ label: "Impossible Escape, Vaal Pact", q: { name: "Impossible Escape", type: "Viridian Jewel", stats: [{ type: "and", filters: [{ id: "explicit.stat_2422708892", value: { option: 10808 } }] }] } }] },
+          { id: "instinct", icon: "Unnatural Instinct", name: "Unnatural Instinct", kind: "unique", cost: "~6d", div: 6, what: "", find: "unnatural instinct" },
+          { id: "meek", icon: "Might of the Meek", name: "Might of the Meek", kind: "unique", cost: "~18c", div: 0.12,
+            what: "Best with a corrupted \"cannot be inflicted with Corrupted Blood\" implicit (needed once Mageblood takes your jewel slots)", find: "might of the meek" },
+          { id: "leap", icon: "Intuitive Leap", name: "Intuitive Leap", kind: "unique", cost: "~25c", div: 0.17, what: "", find: "intuitive leap" },
+          { id: "lom", icon: "The Light of Meaning", name: "The Light of Meaning (energy shield)", kind: "unique", cost: "~10c", div: 0.1, what: "The maximum energy shield version", find: "light of meaning" },
+          { id: "small", icon: "Small Cluster Jewel", name: "Small clusters: reservation efficiency + energy shield", kind: "rare", n: 2, cost: "cheap", div: 0.3,
+            what: "\"Reservation efficiency\" small clusters with energy shield on the small passives", find: "small cluster jewel energy shield" },
+        ] },
+        { name: "Tattoos (on the Elegant Hubris nodes)", items: [
+          { id: "t-hinekora", icon: "Tattoo of the Hinekora Warrior", name: "Tattoo of the Hinekora Warrior", kind: "currency", n: 21, cost: "~39c each", div: 0.27, what: "3% max energy shield each", find: "hinekora warrior" },
+          { id: "t-ngamahu", icon: "Tattoo of the Ngamahu Firewalker", name: "Tattoo of the Ngamahu Firewalker", kind: "currency", n: 5, cost: "~154c each", div: 1.07, what: "+6% fire res each", find: "ngamahu firewalker" },
+          { id: "t-tasalio", icon: "Tattoo of the Tasalio Tideshifter", name: "Tattoo of the Tasalio Tideshifter", kind: "currency", n: 7, cost: "~9c each", div: 0.06, what: "10% avoid stun each: stop when your Defence tab says 100%", find: "tasalio tideshifter" },
+          { id: "t-kitava", icon: "Tattoo of the Kitava Blood Drinker", name: "Tattoo of the Kitava Blood Drinker", kind: "currency", cost: "~2c", div: 0.01, what: "", find: "kitava blood drinker" },
+          { id: "t-treachery", icon: "Runegraft of Treachery", name: "Runegraft of Treachery", kind: "currency", cost: "not priced", div: 0.5, what: "15% increased reservation efficiency. None listed as single items on 30 Nov: look for it on the bulk exchange (currency tab).", find: "runegraft of treachery" },
+        ] },
+        { name: "Gems", items: [
+          { id: "enlighten", icon: "Enlighten Support", name: "Enlighten, level 4", kind: "gem", n: 2, cost: "~7d each", div: 7.3, level: 4,
+            what: "One with the helmet auras, one with the body armour auras", find: "enlighten support" },
+          { id: "empower", icon: "Empower Support", name: "Empower, level 4", kind: "gem", cost: "~8d", div: 7.8, level: 4, what: "With Flame Link in the shield", find: "empower support" },
+          { id: "flamelink", icon: "Flame Link", name: "Flame Link, level 21", kind: "gem", cost: "cheap", div: 0.05, level: 21, what: "The whole build. 20/20 is fine to start.", find: "flame link" },
+          { id: "wrath", icon: "Wrath", name: "Wrath, level 21", kind: "gem", cost: "~1.5d", div: 1.5, level: 21, what: "", find: "wrath" },
+          { id: "auras21", icon: "Anger", name: "Anger, Discipline, Precision, level 21", kind: "gem", n: 3, cost: "~0.3-1.6d each", div: 1,
+            what: "21/20 corrupted where you can. 20/20 works.",
+            buy: [{ label: "Anger 21", q: { type: "Anger", filters: { misc_filters: { filters: { gem_level: { min: 21 } } } } } }, { label: "Discipline 21", q: { type: "Discipline", filters: { misc_filters: { filters: { gem_level: { min: 21 } } } } } }, { label: "Precision 21", q: { type: "Precision", filters: { misc_filters: { filters: { gem_level: { min: 21 } } } } } }] },
+          { id: "gems", icon: "Determination", name: "The other gems", kind: "gem", cost: "cheap", div: 0.5, buy: [],
+            what: "Generosity, Determination, Vaal Haste, Purity of Elements, Tempest Shield, Assassin's Mark, Shield Charge, Faster Attacks, Frostblink, Vaal Smite, Meat Shield, Companionship (level 3, ~0.5d), Minion Life, Animate Guardian" },
+        ] },
+      ] },
+    { id: "merc", title: "Phase 2", sub: "The Mercenary: two claws and Crystallised Omniscience", base: true,
+      note: "A Combatant-type Mercenary using Frost Blades or Static Strike, with Chain and Elemental Damage with Attacks. " +
+        "He needs chaos resistance of at least 0. His elemental resistances come from your Purity of Elements and his own Purity of Ice.",
+      after: "Baseline reached: this is Tuna's \"Omni Merc\" version. Next: Headhunter on the Mercenary.",
+      groups: [
+        { name: "Weapons and uniques", items: [
+          { id: "claws", icon: "The Covetous Dark", name: "The Covetous Dark", kind: "unique", n: 2, cost: "~14.5d each", div: 14.5,
+            what: "\"The thing of this league\". Enchant attack speed into them if you can.", find: "covetous dark" },
+          { id: "bsc", icon: "Black Sun Crest", name: "Black Sun Crest", kind: "unique", cost: "a few c", div: 0.05,
+            what: "Helmet: % to all attributes, feeds Omniscience. Any helmet works; Black Sun Crest is best.", find: "black sun crest" },
+          { id: "omni", icon: "Crystallised Omniscience", name: "Crystallised Omniscience", kind: "unique", cost: "~25c", div: 0.2,
+            what: "Amulet: all his attributes become penetration and resistance, so his other gear is stacked with attributes. A plain one: Tuna's \"+1 curse\" corruption is 900d+ (see the last phase).", find: "crystallised omniscience" },
+          { id: "soulthirst", icon: "Soulthirst", name: "Soulthirst", kind: "unique", cost: "~3c", div: 0.02, what: "Belt until Headhunter", find: "soulthirst" },
+        ] },
+        { name: "Rares", items: [
+          { id: "m-body", icon: "Full Wyrmscale", name: "Body: explode + frenzy on hit", kind: "rare", cost: "~3-8d", div: 6,
+            what: "\"Enemies you kill have a chance to explode\" + frenzy charge on hit, with Dexterity. Awakener's Orb the two mods together. Shrines make the explosions huge.",
+            buy: [{ label: "Body explode + frenzy", q: { filters: { type_filters: { filters: { category: { option: "armour.chest" } } } }, stats: [{ type: "and", filters: [{ id: "explicit.stat_2323242761" }, { id: "explicit.stat_3295179224" }] }] } }] },
+          { id: "m-ring-ew", icon: "Opal Ring", name: "Ring: Elemental Weakness on hit", kind: "rare", cost: "~0.5d with attributes", div: 0.5,
+            what: "Curse on hit + attributes (-15% enemy res)",
+            buy: [{ label: "Ring, Elemental Weakness on hit", q: { filters: { type_filters: { filters: { category: { option: "accessory.ring" } } } }, stats: [{ type: "and", filters: [{ id: "explicit.stat_2028847114" }] }] } }] },
+          { id: "m-ring-omni", icon: "Amethyst Ring", name: "Ring: attributes + elemental attack damage", kind: "rare", cost: "~4-8d", div: 5,
+            what: "40+ Str, Dex and Int and elemental damage with attacks. Catalyst it for attributes.",
+            buy: [{ label: "Omni ring", q: { filters: { type_filters: { filters: { category: { option: "accessory.ring" } } } }, stats: [{ type: "and", filters: [{ id: "pseudo.pseudo_increased_elemental_damage_with_attack_skills", value: { min: 30 } }, { id: "pseudo.pseudo_total_strength", value: { min: 40 } }, { id: "pseudo.pseudo_total_dexterity", value: { min: 40 } }, { id: "pseudo.pseudo_total_intelligence", value: { min: 40 } }] }] } }] },
+          { id: "m-gloves", icon: "Dragonscale Gauntlets", name: "Gloves: fractured abyssal socket", kind: "rare", cost: "~23d", div: 23,
+            what: "Chaos res + an attribute + physical conversion. He calls the socket a luxury, but one socket is the must-have (see boots).", how: MERC_HANDS_CRAFT,
+            buy: [{ label: "Gloves, fractured abyss socket", q: { filters: { type_filters: { filters: { category: { option: "armour.gloves" } } } }, stats: [{ type: "and", filters: [{ id: "fractured.stat_3527617737" }] }] } }] },
+          { id: "m-boots", icon: "Two-Toned Boots", name: "Boots: chaos res + attribute", kind: "rare", cost: "a few c (~23d with the socket)", div: 0.5,
+            what: "Chaos res + attribute. One abyss socket (the gloves') is enough to start; a second socket on the boots is ~23d. Onslaught on kill is only needed with Mageblood.", how: MERC_HANDS_CRAFT,
+            buy: [{ label: "Boots, fractured abyss socket", q: { filters: { type_filters: { filters: { category: { option: "armour.boots" } } } }, stats: [{ type: "and", filters: [{ id: "fractured.stat_3527617737" }] }] } }] },
+          { id: "m-abyss", icon: "Murderous Eye Jewel", name: "Abyss jewels for the Mercenary", kind: "rare", n: 2, cost: "cheap", div: 0.3,
+            what: "Phasing on kill (the important one), attack speed if you crit recently, crit multi if you killed recently" },
+        ] },
+      ] },
+    { id: "ag", title: "Phase 3", sub: "Animate Guardian", groups: [{ items: [
+      { id: "kingmaker", icon: "Kingmaker", name: "Kingmaker", kind: "unique", cost: "~30d", div: 30, what: "He calls it absolutely mandatory for the Guardian", find: "kingmaker" },
+      { id: "garb", icon: "Garb of the Ephemeral", name: "Garb of the Ephemeral", kind: "unique", cost: "~2d", div: 2, what: "\"Very good\" on the Guardian", find: "garb of the ephemeral" },
+    ] }] },
+    { id: "hh", title: "Phase 4", sub: "Headhunter on the Mercenary", note: "His top priority once the claws and gear are done: \"night and day\". Mageblood is mostly comfort.",
+      groups: [{ items: [
+        { id: "headhunter", icon: "Headhunter", name: "Headhunter", kind: "unique", cost: "~190d", div: 190, what: "Replaces Soulthirst on the Mercenary", find: "headhunter" },
+      ] }] },
+    { id: "mb", title: "Phase 5", sub: "Mageblood (the \"Mageblood/HH\" version)", groups: [{ items: [
+      { id: "mageblood", icon: "Mageblood", name: "Mageblood (4 flasks)", kind: "unique", cost: "~280d", div: 280, what: "Replaces Ceinture of Benevolence. Give the Mercenary Onslaught-on-kill boots now.", find: "mageblood" },
+      { id: "melding", icon: "Melding of the Flesh", name: "Melding of the Flesh", kind: "unique", cost: "~6d", div: 6, what: "All max res up to your highest (90 with the Mercenary's Purity of Ice)", find: "melding of the flesh" },
+      { id: "mb-flasks", icon: "Sapphire Flask", name: "Mageblood flasks: increased effect", kind: "magic", n: 4, cost: "~1d each", div: 1,
+        what: "Each 69-70% effect (with the 25% Foulborn line) + reduced duration, plus curse effect / life regen / armour / movement speed" },
+      { id: "t-ramako", icon: "Tattoo of the Ramako Fleetfoot", name: "Tattoo of the Ramako Fleetfoot", kind: "currency", n: 3, cost: "~68c each", div: 0.47, what: "Movement speed, on the spare tattoo spots", find: "ramako fleetfoot" },
+    ] }] },
+    { id: "extra", title: "Optional", sub: "Extras for later", groups: [{ items: [
+      { id: "omni-curse", icon: "Crystallised Omniscience", name: "Omniscience with \"+1 curse\" (Tuna's)", kind: "unique", cost: "900d to 3 mirrors", div: 0,
+        what: "Lets the Mercenary curse with Elemental Weakness on hit on top of other curses (-15% enemy res). Only 3 for sale on 30 Nov. Not counted in the totals.",
+        buy: [{ label: "Omniscience, +1 curse", q: { name: "Crystallised Omniscience", type: "Onyx Amulet", stats: [{ type: "and", filters: [{ id: "implicit.stat_30642521" }] }] } }] },
+      { id: "paradoxica", icon: "Paradoxica", name: "Paradoxica", kind: "unique", n: 2, cost: "~1d each", div: 1,
+        what: "Swap the claws for two (attack speed or crit + penetration) when bossing: the claws' single target is weak", find: "paradoxica" },
+    ] }] },
+  ],
+};
+
 /** A crafting guide written as markdown: "## " a section in order, "### " a group, "- [ ]" a tick box, anything else a note.
  *  Tick ids come from the line's own words, so editing one line doesn't move the other ticks. */
 function fromMarkdown(id: string, name: string, source: string, md: string): Guide {
@@ -262,6 +434,6 @@ function fromMarkdown(id: string, name: string, source: string, md: string): Gui
   return { id, name, intro: "", introLines: intro, source, phases };
 }
 
-export const GUIDES: Guide[] = [SEBK,
+export const GUIDES: Guide[] = [SEBK, TUNA,
   fromMarkdown("mastert-tendrils", "NerfDis Tendrils crafting", "MASTER T's guide page and crafting videos (30 Nov). For the saved build \"Raise Spectre Elementalist\".", TENDRILS_MD),
   fromMarkdown("nerfdis-check", "NerfDis build check", "Research agents and Path of Building on your character, 30 Nov: what to fix, cheap damage, and the rules behind it.", CHECK_MD)];

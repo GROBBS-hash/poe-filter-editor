@@ -29,6 +29,7 @@ const START: SavedList[] = [
   { id: "sebk-fireball", name: "SebK Fireball swap", guide: "sebk-fireball", extra: [], ticks: {} },
   { id: "mastert-tendrils", name: "NerfDis Tendrils crafting", guide: "mastert-tendrils", extra: [], ticks: {} },
   { id: "nerfdis-check", name: "NerfDis build check", guide: "nerfdis-check", extra: [], ticks: {} },
+  { id: "tuna-flamelink", name: "Flame Link aura bot", guide: "tuna-flamelink", extra: [], ticks: {} },
 ];
 const OWN_PHASE = "mine";
 
