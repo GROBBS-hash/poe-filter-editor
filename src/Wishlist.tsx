@@ -20,12 +20,15 @@ type SavedList = {
   /** Ticked boxes: "itemId" or "itemId#2" for the second of several. */
   ticks: Record<string, boolean>;
 };
-type Found = { name: string; tab: string };
+type Found = { name: string; tab: string; mods?: string };
+/** A gem's level: the first "Level: N" line (the requirement's level comes later). */
+const gemLevel = (f: Found) => Number(/^Level: (\d+)/m.exec(f.mods ?? "")?.[1] ?? 0);
 type FindResult = { items: number; time: number; hits: Found[] };
 
 const START: SavedList[] = [
   { id: "sebk-fireball", name: "SebK Fireball swap", guide: "sebk-fireball", extra: [], ticks: {} },
   { id: "mastert-tendrils", name: "NerfDis Tendrils crafting", guide: "mastert-tendrils", extra: [], ticks: {} },
+  { id: "nerfdis-check", name: "NerfDis build check", guide: "nerfdis-check", extra: [], ticks: {} },
 ];
 const OWN_PHASE = "mine";
 
@@ -60,6 +63,14 @@ function worth(v: WealthView | null): { now: number; perDay: number | null; when
 export default function Wishlist() {
   const [lists, setLists] = usePersist<SavedList[]>("wishlists", START);
   const [activeId, setActiveId] = usePersist<string>("wishlist.active", START[0].id);
+  // Built-in lists added after you first opened the tab appear once (one you delete stays deleted).
+  const [offered, setOffered] = usePersist<string[]>("wishlist.offered", ["sebk-fireball", "mastert-tendrils"]);
+  useEffect(() => {
+    const fresh = START.filter((s) => !offered.includes(s.id));
+    if (!fresh.length) return;
+    setLists((ls) => [...ls, ...fresh.filter((s) => !ls.some((l) => l.id === s.id))]);
+    setOffered([...offered, ...fresh.map((s) => s.id)]);
+  }, [offered, setLists, setOffered]);
   const list = lists.find((l) => l.id === activeId) ?? lists[0];
   const [wealth, setWealth] = useState<WealthView | null>(null);
   const [found, setFound] = useState<Record<string, number>>({});
@@ -83,7 +94,8 @@ export default function Wishlist() {
         try {
           const r = await invoke<FindResult>("wealth_find", { query: it.find });
           t = r.time;
-          if (r.hits.length) out[it.id] = r.hits.length;
+          const hits = it.level ? r.hits.filter((h) => gemLevel(h) >= it.level!) : r.hits;
+          if (hits.length) out[it.id] = hits.length;
         } catch { /* no scan yet */ }
       }
       if (live) { setFound(out); setScanTime(t); }

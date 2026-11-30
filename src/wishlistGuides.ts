@@ -3,6 +3,7 @@
  *  trade prices from 29 Nov 2026). A guide's items live here, not in the saved list, so fixes reach old lists too. */
 
 import TENDRILS_MD from "./data/guides/mastert-tendrils-crafting.md?raw";
+import CHECK_MD from "./data/guides/nerfdis-build-check.md?raw";
 
 export type Kind = "unique" | "rare" | "magic" | "normal" | "gem" | "currency";
 /** One craft step: [picture, what to do]. */
@@ -27,6 +28,8 @@ export type WishItem = {
   md?: boolean;
   /** Words for the stash search: every word must be on the item (name, kind or mods). Found ones tick themselves. */
   find?: string;
+  /** A gem must be at least this level to count as found (the stash has low-level ones too). */
+  level?: number;
 };
 export type WishGroup = { name?: string; items: WishItem[]; /** Lines shown above the items (markdown guides). */ notes?: string[] };
 export type WishPhase = {
@@ -92,7 +95,7 @@ const SEBK: Guide = {
         ] },
         { name: "Gems", items: [
           { id: "enlighten", icon: "Enlighten Support", name: "Enlighten, level 4", kind: "gem", cost: "~7d", div: 7,
-            what: "For the auras in the helmet", find: "enlighten support" },
+            what: "For the auras in the helmet", find: "enlighten support", level: 4 },
           { id: "gems", icon: "Fireball", name: "The other gems", kind: "gem", cost: "cheap", div: 1,
             what: "Fireball, Pinpoint, Overloaded Intensity, Sacrifice, Increased AoE, Spell Echo, Faster Casting, Frostblink of Wintry Blast, Lifetap, Flesh and Stone, Purity of Elements, Tempest Shield, Despair, Pact of Beidat, Enhance, Immortal Call, Convocation, Automation, Meat Shield, Raise Spectre x2, Minion Life, Animate Guardian" },
         ] },
@@ -205,4 +208,5 @@ function fromMarkdown(id: string, name: string, source: string, md: string): Gui
 }
 
 export const GUIDES: Guide[] = [SEBK,
-  fromMarkdown("mastert-tendrils", "NerfDis Tendrils crafting", "MASTER T's guide page and crafting videos (30 Nov). For the saved build \"Raise Spectre Elementalist\".", TENDRILS_MD)];
+  fromMarkdown("mastert-tendrils", "NerfDis Tendrils crafting", "MASTER T's guide page and crafting videos (30 Nov). For the saved build \"Raise Spectre Elementalist\".", TENDRILS_MD),
+  fromMarkdown("nerfdis-check", "NerfDis build check", "Research agents and Path of Building on your character, 30 Nov: what to fix, cheap damage, and the rules behind it.", CHECK_MD)];
