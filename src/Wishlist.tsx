@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { usePersist } from "./usePersist";
 import { CurrencyIcon, ItemIcon, useIcons } from "./icons";
-import { GUIDES, type Guide, type Kind, type WishItem, type WishPhase } from "./wishlistGuides";
+import { GUIDES, tradeUrl, type Buy, type Guide, type Kind, type WishItem, type WishPhase } from "./wishlistGuides";
 import type { WealthView, Snapshot } from "./Wealth";
 import "./wishlist.css";
 
@@ -191,7 +191,7 @@ export default function Wishlist() {
                 {g.notes && <div className="wish-notes">{g.notes.map((l, i) => <Line key={i} text={l} />)}</div>}
                 {g.items.map((it) => (
                   <Row key={it.id} it={it} on={(i) => isOn(it, i)} stash={(i) => fromStash(it, i)} toggle={(i) => toggle(keys(it)[i])}
-                    found={found[it.id] ?? 0}
+                    found={found[it.id] ?? 0} league={wealth?.league || "Standard"}
                     remove={p.id === OWN_PHASE ? () => update((l) => ({ ...l, extra: l.extra.filter((x) => x.id !== it.id) })) : undefined} />
                 ))}
               </div>
@@ -223,12 +223,22 @@ const g_empty = (p: WishPhase) => p.groups.every((g) => g.items.length === 0);
 
 const KIND_CLASS: Record<Kind, string> = { unique: "k-unique", rare: "k-rare", magic: "k-magic", normal: "k-normal", gem: "k-gem", currency: "k-currency" };
 
-function Row({ it, on, stash, toggle, found, remove }: { it: WishItem; on: (i: number) => boolean; stash: (i: number) => boolean;
-  toggle: (i: number) => void; found: number; remove?: () => void }) {
+/** What the Buy button(s) search for: the guide's own, else a unique, gem or base by its name. */
+function buysOf(it: WishItem): Buy[] {
+  if (it.buy) return it.buy;
+  if (it.md || it.how || !["unique", "gem", "normal"].includes(it.kind)) return [];
+  const q: Record<string, unknown> = { term: it.icon };
+  if (it.level) q.filters = { misc_filters: { filters: { gem_level: { min: it.level } } } };
+  return [{ label: it.icon, q }];
+}
+
+function Row({ it, on, stash, toggle, found, league, remove }: { it: WishItem; on: (i: number) => boolean; stash: (i: number) => boolean;
+  toggle: (i: number) => void; found: number; league: string; remove?: () => void }) {
   const [open, setOpen] = useState(false);
   const n = it.n ?? 1;
   const done = Array.from({ length: n }, (_, i) => on(i)).filter(Boolean).length;
   const all = done === n;
+  const buys = buysOf(it);
   return (
     <div className={`wish-item ${all ? "done" : ""}`}>
       <div className="wish-row">
@@ -245,6 +255,9 @@ function Row({ it, on, stash, toggle, found, remove }: { it: WishItem; on: (i: n
           {it.what && <div className="muted small">{it.what}</div>}
         </div>
         {found > 0 ? <span className="wish-tag green" title="The last stash scan found this many">In your stash{found > 1 ? ` ×${found}` : ""}</span>
+          : buys.length ? <span className="wish-buys">{buys.map((b, i) => (
+            <button key={i} className="wish-tag gold wish-buy" title={`Open the trade site: ${b.label}, instant buyout, cheapest first`}
+              onClick={() => invoke("open_url", { url: tradeUrl(league, b) }).catch(() => {})}>Buy{buys.length > 1 ? ` ${b.label}` : ""} ↗</button>))}</span>
           : it.md ? null : it.how ? <span className="wish-tag blue">Craft</span> : <span className="wish-tag gold">Buy</span>}
         {!it.md && <span className="wish-price">{it.cost}</span>}
         {remove && <button className="link" title="Remove from the list" onClick={remove}>×</button>}

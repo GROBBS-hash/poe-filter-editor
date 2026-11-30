@@ -4,7 +4,7 @@ Three research agents read MASTER T's guide (whole page, variant tabs, crafting 
 
 ## Fix these (biggest risk first)
 
-- [ ] **You are not immune to bleeding (60%).** The guide says bleeding while you blink around kills you. Your boots have the 60% craft but not the eldritch implicit, and your abyss jewel has no avoid bleed. Fix: Greater Eldritch Ichors on the boots until "38% avoid bleeding", then an Orb of Conflict to raise it to 41%. Or an abyss jewel with 40%+ avoid bleeding.
+- [ ] **You are not immune to bleeding (60%).** The guide says bleeding while you blink around kills you. Your boots have the 60% craft but not the eldritch implicit, and your abyss jewel has no avoid bleed. Fix: Greater Eldritch Ichors on the boots until "38% avoid bleeding", then an Orb of Conflict to raise it to 41%. Or an abyss jewel with 40%+ avoid bleeding. {buy Greater Eldritch Ichor: bulk greater-eldritch-ichor}{buy Orb of Conflict: bulk orb-of-conflict}{buy abyss jewel, 40%+ avoid bleed: {"filters":{"type_filters":{"filters":{"category":{"option":"jewel.abyss"}}}},"stats":[{"type":"and","filters":[{"id":"explicit.stat_1618589784","value":{"min":40}}]}]}}
 - [ ] **Stun: 93.5%, not 100%.** The Topaz flask's "of Surefootedness" is only 40%: bench-craft the 50% avoid-stun suffix instead. Helmet 24% and glove 23% are just under the 25% crafts.
 - [ ] **Chest's +34% lightning resistance** (your point). Uncapped res is fire 83 / cold 83 / lightning 117, so The Wise Oak doesn't cut lightning damage by 6%. Path of Building: without it, the biggest lightning hit you survive goes from 41.6k to 44.3k (+6%), with the same damage. Your next chest should have chaos res, but **no fire, cold or lightning res**. Also check that no Balbala notable gives a single-element res.
 - [ ] **Bosses: flask charges.** Your flasks gain about 1.1 charges a second (one empty slot plus the chest implicit) but use about 1.8-2.0 a second. Kills fill the gap in maps. On a long boss fight they can run dry; watch that Coruscating Elixir stays on.
@@ -12,12 +12,12 @@ Three research agents read MASTER T's guide (whole page, variant tabs, crafting 
 
 ## Cheap damage
 
-- [ ] **Gem quality.** These have none: Purity of Elements (guide 30%), Lightning Golem, Minion Life, Meat Shield (guide 30%), Arrogance, Discipline, the golems. Quality order from the guide's FAQ: Tendrils > Less Duration > golems > Infused Channelling > Arrogance.
+- [ ] **Gem quality.** These have none: Purity of Elements (guide 30%), Lightning Golem, Minion Life, Meat Shield (guide 30%), Arrogance, Discipline, the golems. Quality order from the guide's FAQ: Tendrils > Less Duration > golems > Infused Channelling > Arrogance. {buy Gemcutter's Prism: bulk gcp}
 - [ ] **Keep these at zero:** Temporal Chains and Hextouch must stay level 1 with zero quality, and no socket-colour quality on the helmet. Quality makes the curse last longer and you eat souls later.
-- [ ] **Level 21 gems.** The High Budget tier uses Tendrils of Eccentricity 21/20 (+13.6% DPS in Path of Building), Discipline 21 and Arctic Armour 21.
-- [ ] **Annihilation** for mapping, in place of Focused Channelling (guide). It does nothing on bosses.
+- [ ] **Level 21 gems.** The High Budget tier uses Tendrils of Eccentricity 21/20 (+13.6% DPS in Path of Building), Discipline 21 and Arctic Armour 21. {buy Tendrils of Eccentricity 21: {"type":{"option":"Lightning Tendrils","discriminator":"alt_x"},"filters":{"misc_filters":{"filters":{"gem_level":{"min":21}}}}}}
+- [ ] **Annihilation** for mapping, in place of Focused Channelling (guide). It does nothing on bosses. {buy: Annihilation Support}
 ### Wasted mods to replace when you upgrade
-- [ ] Watcher's Eye "fire damage while affected by Anger": you have no Anger. MASTER T's version has lightning pen with Wrath, about +15% DPS.
+- [ ] Watcher's Eye "fire damage while affected by Anger": you have no Anger. MASTER T's version has lightning pen with Wrath, about +15% DPS. {buy Watcher's Eye, Wrath pen: {"name":"Watcher's Eye","type":"Prismatic Jewel","stats":[{"type":"and","filters":[{"id":"explicit.stat_1077131949"}]}]}}
 - [ ] Woe Buckle "elemental damage with attack skills": you only cast spells.
 - [ ] Loath Star "damage with wands"
 - [ ] Luminous Splinter "cold damage over time multiplier"

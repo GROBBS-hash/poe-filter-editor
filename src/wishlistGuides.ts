@@ -30,7 +30,61 @@ export type WishItem = {
   find?: string;
   /** A gem must be at least this level to count as found (the stash has low-level ones too). */
   level?: number;
+  /** Trade searches for the Buy button(s). Guides write `{buy: Name}` (see parseBuys). */
+  buy?: Buy[];
 };
+/** One Buy button: its words and the trade site search (the "query" part). */
+export type Buy = { label: string; q?: Record<string, unknown>; /** Bulk exchange id (currency is sold in bulk, not as single listings). */ ex?: string };
+
+/** Pulls the `{buy: ...}` markers out of a guide line. Forms:
+ *  `{buy: The Wise Oak}` searches with the site's own search box (uniques, bases, gems, currency, beasts);
+ *  `{buy: Unset Ring; ilvl 80; clean}` adds item level 80+ and "not corrupted, fractured or mirrored";
+ *  `{buy Staff: {"type": ..., "stats": ...}}` is a ready trade query, with "Staff" on the button;
+ *  `{buy Regal Orb: bulk regal}` opens the bulk exchange (currency) for that exchange id. */
+export function parseBuys(line: string): { text: string; buys: Buy[] } {
+  const buys: Buy[] = [];
+  let text = "", i = 0;
+  for (;;) {
+    const at = line.indexOf("{buy", i);
+    if (at < 0) { text += line.slice(i); break; }
+    let depth = 0, end = at;
+    for (; end < line.length; end++) { if (line[end] === "{") depth++; else if (line[end] === "}" && --depth === 0) break; }
+    const inner = line.slice(at + 4, end);
+    const colon = inner.indexOf(":");
+    text += line.slice(i, at);
+    i = end + 1;
+    if (colon < 0) continue;
+    const label = inner.slice(0, colon).trim();
+    const body = inner.slice(colon + 1).trim();
+    if (body.startsWith("{")) {
+      try { buys.push({ label: label || "Buy", q: JSON.parse(body) }); } catch { /* a typo in the guide: no button */ }
+      continue;
+    }
+    const bulk = body.match(/^bulks+(S+)$/);
+    if (bulk) { buys.push({ label: label || bulk[1], ex: bulk[1] }); continue; }
+    const [term, ...opts] = body.split(";").map((x) => x.trim());
+    const q: Record<string, unknown> = { term };
+    const misc: Record<string, unknown> = {};
+    for (const o of opts) {
+      const lv = o.match(/^ilvl\s+(\d+)$/);
+      if (lv) misc.ilvl = { min: Number(lv[1]) };
+      if (o === "clean") Object.assign(misc, { corrupted: { option: "false" }, fractured_item: { option: "false" }, mirrored: { option: "false" } });
+    }
+    if (Object.keys(misc).length) q.filters = { misc_filters: { filters: misc } };
+    buys.push({ label: label || term, q });
+  }
+  return { text: text.replace(/\s+$/, "").replace(/\s{2,}/g, " "), buys };
+}
+/** The trade site with the search filled in (instant buyout, cheapest first). */
+export function tradeUrl(league: string, b: Buy): string {
+  const lg = encodeURIComponent(league);
+  if (b.ex) {
+    const ex = { exchange: { status: { option: "online" }, have: ["chaos", "divine"], want: [b.ex] } };
+    return `https://www.pathofexile.com/trade/exchange/${lg}?q=${encodeURIComponent(JSON.stringify(ex))}`;
+  }
+  const query = { query: { status: { option: "securable" }, ...b.q }, sort: { price: "asc" } };
+  return `https://www.pathofexile.com/trade/search/${lg}?q=${encodeURIComponent(JSON.stringify(query))}`;
+}
 export type WishGroup = { name?: string; items: WishItem[]; /** Lines shown above the items (markdown guides). */ notes?: string[] };
 export type WishPhase = {
   id: string; title: string; sub: string; note?: string; notes?: string[];
@@ -96,7 +150,7 @@ const SEBK: Guide = {
         { name: "Gems", items: [
           { id: "enlighten", icon: "Enlighten Support", name: "Enlighten, level 4", kind: "gem", cost: "~7d", div: 7,
             what: "For the auras in the helmet", find: "enlighten support", level: 4 },
-          { id: "gems", icon: "Fireball", name: "The other gems", kind: "gem", cost: "cheap", div: 1,
+          { id: "gems", icon: "Fireball", name: "The other gems", kind: "gem", cost: "cheap", div: 1, buy: [],
             what: "Fireball, Pinpoint, Overloaded Intensity, Sacrifice, Increased AoE, Spell Echo, Faster Casting, Frostblink of Wintry Blast, Lifetap, Flesh and Stone, Purity of Elements, Tempest Shield, Despair, Pact of Beidat, Enhance, Immortal Call, Convocation, Automation, Meat Shield, Raise Spectre x2, Minion Life, Animate Guardian" },
         ] },
       ] },
@@ -197,10 +251,11 @@ function fromMarkdown(id: string, name: string, source: string, md: string): Gui
     const tick = line.match(/^\s*-\s*\[[ xX]\]\s*(.*)$/);
     if (tick) {
       if (!group) { group = { items: [] }; phase.groups.push(group); }
-      let iid = `${phase.id}/${slug(tick[1].replace(/\*\*/g, ""))}`;
+      const { text, buys } = parseBuys(tick[1]);
+      let iid = `${phase.id}/${slug(text.replace(/\*\*/g, ""))}`;
       while (used.has(iid)) iid += "+";
       used.add(iid);
-      group.items.push({ id: iid, icon: "", name: tick[1], kind: "normal", cost: "", div: 0, what: "", md: true });
+      group.items.push({ id: iid, icon: "", name: text, kind: "normal", cost: "", div: 0, what: "", md: true, ...(buys.length ? { buy: buys } : {}) });
     } else if (group) (group.notes ??= []).push(line);
     else (phase.notes ??= []).push(line);
   }
