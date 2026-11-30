@@ -398,6 +398,163 @@ const TUNA: Guide = {
   ],
 };
 
+/** Trade-search helpers for the EK list. */
+const st = (id: string, value?: Record<string, number>) => ({ id, ...(value ? { value } : {}) });
+const uq = (name: string, type: string, ...filters: ReturnType<typeof st>[]) =>
+  ({ name, type, ...(filters.length ? { stats: [{ type: "and", filters }] } : {}) });
+const rareQ = (category: string, ...filters: ReturnType<typeof st>[]) =>
+  ({ filters: { type_filters: { filters: { category: { option: category } } } }, stats: [{ type: "and", filters }] });
+const hubris = (seed: number) => uq("Elegant Hubris", "Timeless Jewel", st("explicit.pseudo_timeless_jewel_caspiro", { min: seed, max: seed }));
+
+/** Redvile's EK shrine stacker (Elementalist), his budget tiers from the 3.30 sheet (PoBs updated 25 Nov 2026).
+ *  Phase 1 = his Low budget PoB piece by piece; later phases = what each next tier changes (diffed from his PoBs). */
+const REDVILE_EK: Guide = {
+  id: "redvile-ek",
+  name: "Redvile EK shrine",
+  intro: "Your level 95 Elementalist already has the class: respec to Redvile's \"EK Low budget\" tree (My build, Redvile EK stages) and buy phase 1. " +
+    "Then climb his tiers. Phase 1 is the baseline (about 140 divines at today's prices; Redvile's sheet says 200, but claws dropped). " +
+    "Cheapest start: one claw instead of two (he says the build still works, about 20d less) and plain Frostblink.",
+  source: "Redvile's build sheet (3.30 tab, PoBs updated 25 Nov): Low pobb.in/0M1bmTSy3DyM, Mid /MjMUkPJPZ2t0, Mid-high /GzJpxEcpU4Jx, High /RJFe8O1A5p74. " +
+    "Prices from poe.ninja and live trade searches, Covens, 30 Nov.",
+  phases: [
+    { id: "setup", title: "Setup", sub: "Before your first map",
+      note: "Free, but each one matters.",
+      groups: [{ items: [
+        { id: "respec", icon: "Orb of Regret", name: "Respec to his \"EK Low budget\" tree", kind: "currency", cost: "Orbs of Regret", div: 0,
+          what: "My build: add \"Redvile EK shrine stacker (PoB code).txt\" if it isn't there, pick the \"EK Low budget\" stage, follow its tree." },
+        { id: "mapmods", icon: "Cartographer's Chisel", name: "Block two map mods", kind: "currency", cost: "free", div: 0,
+          what: "\"Buffs on Players expire (30-100)% faster\" and \"Players cannot Regenerate Life, Mana or Energy Shield\". These kill this build. Add them to the app's Map check.",
+          note: "From the High budget tier only the first, and only for comfort." },
+        { id: "spectres", icon: "Raise Spectre", name: "Spectres: Perfect Guardian Turtle + Pain Artist", kind: "gem", cost: "free", div: 0,
+          what: "Raise them from corpses (the Corpse tab on the exchange sells Perfect ones). From mid-high: Turtle + Tiger." },
+        { id: "vclarity", icon: "Vaal Clarity", name: "Vaal Clarity for low-mana maps", kind: "gem", cost: "~1c", div: 0, what: "Pop it on maps with reduced mana." },
+      ] }] },
+    { id: "low", title: "Phase 1", sub: "Low budget: 400% rarity (about 140d)", base: true,
+      after: "Baseline done: you're farming. Next is his Mid budget, which is mostly Headhunter.",
+      groups: [
+        { name: "Weapons and armour", items: [
+          { id: "claws", icon: "The Covetous Dark", name: "The Covetous Dark, shrine + extra projectile", kind: "unique", n: 2, cost: "~20d each", div: 20.4,
+            what: "The heart of the build: blinding a rare or unique gives you a random shrine for 15 seconds. Get both mods: \"Gain a random Shrine Buff ... when you Blind\" AND \"Skills fire an additional Projectile\". Shrine-only ones are just ~2d cheaper.",
+            note: "Super budget: one claw to start (Redvile: \"build op\").", find: "covetous dark shrine",
+            buy: [{ label: "Claw: shrine + projectile", q: uq("The Covetous Dark", "Eye Gouger", st("explicit.stat_3653779134"), st("explicit.stat_74338099")) }] },
+          { id: "gull", icon: "The Gull", name: "The Gull", kind: "unique", cost: "~120c", div: 0.8, what: "Helmet: makes shrines when you kill", find: "the gull" },
+          { id: "blunderbore", icon: "Blunderbore", name: "Blunderbore", kind: "unique", cost: "~9c", div: 0.06, what: "Body: two shrine buffs all the time, and stronger shrines", find: "blunderbore" },
+          { id: "asenath", icon: "Asenath's Gentle Touch", name: "Asenath's Gentle Touch", kind: "unique", cost: "~5c", div: 0.03, what: "Gloves: Temporal Chains on hit", find: "asenath's gentle touch" },
+          { id: "wondertrap", icon: "Wondertrap", name: "Wondertrap", kind: "unique", cost: "~4c", div: 0.03, what: "Boots: +100% item rarity on low life (Petrified Blood keeps you there)", find: "wondertrap" },
+          { id: "marylene", icon: "Marylene's Fallacy", name: "Marylene's Fallacy, anointed Last Rites", kind: "unique", cost: "~10c + anoint", div: 0.2, what: "Amulet. Anoint it with Last Rites.", find: "marylene's fallacy" },
+          { id: "lostunity", icon: "Lost Unity", name: "Lost Unity", kind: "unique", cost: "~23d", div: 23, what: "Ring: grants Herald of the Hive", find: "lost unity" },
+          { id: "ring", icon: "Two-Stone Ring", name: "Rare ring: life, cast speed, resistances", kind: "rare", cost: "~2-4d", div: 3,
+            what: "His: Two-Stone (fire/lightning), +49 life, 11% cast speed, +13% all res, crafted mana cost. Use it to fix your resistances.",
+            buy: [{ label: "Ring: life + cast speed", q: rareQ("accessory.ring", st("pseudo.pseudo_total_life", { min: 40 }), st("explicit.stat_2891184298", { min: 8 }), st("pseudo.pseudo_total_elemental_resistance", { min: 50 })) }] },
+          { id: "belt", icon: "Cord Belt", name: "Rare belt: life + resistances", kind: "rare", cost: "~1-3d", div: 2,
+            what: "His: +115 life, cold and lightning res, crafted fire res, anointed Longshot (needs a belt anoint enchant).",
+            buy: [{ label: "Belt: 100 life + res", q: rareQ("accessory.belt", st("pseudo.pseudo_total_life", { min: 100 }), st("pseudo.pseudo_total_elemental_resistance", { min: 70 })) }] },
+        ] },
+        { name: "Flasks", items: [
+          { id: "atziri", icon: "Atziri's Promise", name: "Atziri's Promise", kind: "unique", cost: "~3c", div: 0.02, find: "atziri's promise", what: "" },
+          { id: "cinder", icon: "Cinderswallow Urn", name: "Cinderswallow Urn", kind: "unique", cost: "~3d", div: 3, what: "With \"used when charges reach full\"", find: "cinderswallow urn" },
+          { id: "magicflasks", icon: "Quartz Flask", name: "Quartz (item rarity), Gold, Quicksilver (curse effect)", kind: "magic", n: 3, cost: "a few c each", div: 0.03,
+            what: "His: Quartz with +20-30% rarity, Gold, Quicksilver with reduced curse effect. All with \"used when charges reach full\"." },
+        ] },
+        { name: "Jewels", items: [
+          { id: "hubris", icon: "Elegant Hubris", name: "Elegant Hubris, Caspiro, 26220", kind: "unique", cost: "~45d (5 listed)", div: 45,
+            what: "His exact number. A different Elegant Hubris is ~1d but gives different stats: buy this last in the phase.", find: "elegant hubris",
+            buy: [{ label: "Elegant Hubris 26220", q: hubris(26220) }] },
+          { id: "stormshroud", icon: "Stormshroud", name: "Stormshroud", kind: "unique", cost: "~5d", div: 4.8, what: "Avoid shock counts for all elemental ailments", find: "stormshroud" },
+          { id: "inspired", icon: "Inspired Learning", name: "Inspired Learning", kind: "unique", n: 2, cost: "~25c each", div: 0.17,
+            what: "Kill rares, steal their mods: the cheap version of Headhunter", find: "inspired learning" },
+          { id: "fragility", icon: "Fragility", name: "Fragility", kind: "unique", cost: "~5c", div: 0.03,
+            what: "Gets around the Eater altar's \"less recovery per endurance charge\" mod", find: "fragility" },
+          { id: "largecl", icon: "Large Cluster Jewel", name: "Large chaos clusters with Unholy Grace", kind: "rare", n: 2, cost: "~5c each", div: 0.04,
+            what: "Only Unholy Grace matters (he says buy the cheapest; clusters.poetools.dev finds cheap ones). His also have Touch of Cruelty, Overwhelming Malice / Unwaveringly Evil.",
+            buy: [{ label: "Large cluster, Unholy Grace", q: { type: "Large Cluster Jewel", stats: [{ type: "and", filters: [st("explicit.stat_4186213466")] }] } }] },
+          { id: "medcl", icon: "Medium Cluster Jewel", name: "Medium herald cluster: Empowered Envoy + Endbringer", kind: "rare", cost: "~1d", div: 1,
+            buy: [{ label: "Envoy + Endbringer", q: { type: "Medium Cluster Jewel", stats: [{ type: "and", filters: [st("explicit.stat_2032453153"), st("explicit.stat_2150878631")] }] } }], what: "" },
+          { id: "cobalt", icon: "Cobalt Jewel", name: "Cobalt jewels: 6% life + res / mana cost", kind: "rare", n: 2, cost: "cheap", div: 0.1,
+            what: "One with 6% life + fire and lightning res, one with 6% life + mana cost efficiency" },
+        ] },
+        { name: "Gems", items: [
+          { id: "ek", icon: "Ethereal Knives of the Massacre", name: "Ethereal Knives of the Massacre, level 21", kind: "gem", cost: "~1d", div: 1, level: 21, what: "The skill, with Spellblade", find: "ethereal knives of the massacre" },
+          { id: "enl4", icon: "Enlighten Support", name: "Enlighten, level 4", kind: "gem", cost: "~7d", div: 7.3, level: 4, what: "Herald stacking needs the reservation", find: "enlighten support" },
+          { id: "enl3", icon: "Enlighten Support", name: "Enlighten, level 3", kind: "gem", cost: "~10c", div: 0.07, level: 3, what: "The second one", find: "enlighten support" },
+          { id: "frostblink", icon: "Frostblink of Wintry Blast", name: "Frostblink of Wintry Blast", kind: "gem", cost: "~3d (plain Frostblink 1c)", div: 3, what: "Movement. Plain Frostblink to start.", find: "frostblink of wintry blast" },
+          { id: "gems", icon: "Herald of Ash", name: "The other gems", kind: "gem", cost: "cheap", div: 0.5, buy: [],
+            what: "Spellblade, Item Rarity, Faster Casting x2, Faster Projectiles, Petrified Blood, Arrogance, Herald of Ash / Ice / Thunder / Purity / Agony, Inspiration, Arctic Armour, Summon Stone / Lightning / Flame / Chaos Golem, Raise Spectre (21)" },
+        ] },
+        { name: "Wickerman parts", items: [
+          { id: "w-head", icon: "Shaper's Head", name: "Shaper's Head (Shaper's Presence)", kind: "normal", cost: "~45c", div: 0.3, what: "Shaper's Presence for 10s when you kill a rare",
+            buy: [{ label: "Shaper's Head", q: { type: "Shaper's Head", stats: [{ type: "and", filters: [st("implicit.stat_1091613629", { min: 1, max: 1 })] }] } }] },
+          { id: "w-torso", icon: "Bat's Wings", name: "Greater Bat's Wings", kind: "normal", cost: "~5.7d", div: 5.7, what: "20-30% avoid elemental ailments",
+            buy: [{ label: "Greater Bat's Wings", q: { type: "Bat's Wings", stats: [{ type: "and", filters: [st("implicit.stat_3005472710", { min: 20, max: 30 })] }] } }] },
+          { id: "w-arm", icon: "Severed Scythe-hand", name: "Severed Scythe-hand", kind: "normal", cost: "~1c", div: 0.01, what: "Recover 5% of life on kill" },
+          { id: "w-leg", icon: "Smouldering Leg", name: "Greater Smouldering Leg", kind: "normal", cost: "~1.4d", div: 1.4, what: "8-12% more from your boots (Wondertrap's rarity)" },
+        ] },
+      ] },
+    { id: "mid", title: "Phase 2", sub: "Mid budget: + Headhunter (his 450d)",
+      note: "Headhunter takes over from the two Inspired Learnings (it steals every mod of every rare you kill). Your rare belt goes.",
+      groups: [{ items: [
+        { id: "hh", icon: "Headhunter", name: "Headhunter", kind: "unique", cost: "~190d", div: 190, what: "Belt", find: "headhunter" },
+        { id: "we", icon: "Watcher's Eye", name: "Watcher's Eye: 4-6% life/ES/mana + Clarity mana cost", kind: "unique", cost: "~25d", div: 25,
+          what: "\"Non-Channelling Skills have -# to Total Mana Cost while affected by Clarity\"", find: "watcher's eye clarity",
+          buy: [{ label: "Watcher's Eye, Clarity mana cost", q: uq("Watcher's Eye", "Prismatic Jewel", st("explicit.stat_1853636813")) }] },
+        { id: "ui", icon: "Unnatural Instinct", name: "Unnatural Instinct", kind: "unique", cost: "~6d", div: 6, what: "", find: "unnatural instinct" },
+        { id: "lom", icon: "The Light of Meaning", name: "The Light of Meaning (chaos damage)", kind: "unique", cost: "~10c", div: 0.1, what: "The 6% increased Chaos Damage version", find: "light of meaning chaos" },
+        { id: "medcl2", icon: "Medium Cluster Jewel", name: "More herald clusters (Envoy + Endbringer)", kind: "rare", n: 2, cost: "~1d each", div: 1, what: "His mid tree has four, with resistances on the small passives",
+          buy: [{ label: "Envoy + Endbringer", q: { type: "Medium Cluster Jewel", stats: [{ type: "and", filters: [st("explicit.stat_2032453153"), st("explicit.stat_2150878631")] }] } }] },
+        { id: "hubris-mid", icon: "Elegant Hubris", name: "Elegant Hubris, Caspiro, 89500 (optional)", kind: "unique", cost: "none listed 30 Nov", div: 0,
+          what: "His mid tree uses a different seed. None for sale: keep 26220 and follow his tree around it.", buy: [{ label: "Elegant Hubris 89500", q: hubris(89500) }] },
+      ] }] },
+    { id: "midhigh", title: "Phase 3", sub: "Mid-high: 550% rarity (his 700d+)",
+      note: "His order: Progenesis, then the Focused amulet craft, then Aurseize with a Despair implicit, then the explode pieces, then herald tattoos.",
+      groups: [
+        { name: "In his order", items: [
+          { id: "progenesis", icon: "Progenesis", name: "Progenesis", kind: "unique", cost: "~163d", div: 163, what: "Flask: a quarter of every hit's damage comes in slowly. Big tankiness.", find: "progenesis" },
+          { id: "amulet", icon: "Focused Amulet", name: "Focused Amulet: cast speed + item rarity, Last Rites", kind: "rare", cost: "craft (or buy)", div: 10,
+            what: "His: 36% cast speed, +61% rarity, -15 mana cost, \"100% increased explicit modifier magnitudes\", anointed Last Rites. Replaces Marylene's." },
+          { id: "aurseize", icon: "Aurseize", name: "Aurseize with a Despair-on-hit implicit", kind: "unique", cost: "~50d", div: 50,
+            what: "Gloves: rarity + all res, curses with Despair. Replaces Asenath's.", find: "aurseize despair",
+            buy: [{ label: "Aurseize, Despair implicit", q: uq("Aurseize", "Steelscale Gauntlets", st("implicit.stat_2764915899")) }] },
+          { id: "oriath", icon: "Oriath's End", name: "Oriath's End", kind: "unique", cost: "~12d", div: 12, what: "Flask: kills explode", find: "oriath's end" },
+        ] },
+        { name: "Also in his mid-high PoB", items: [
+          { id: "wine", icon: "Wine of the Prophet", name: "Wine of the Prophet", kind: "unique", cost: "~116d", div: 116, what: "Flask: a random divination buff", find: "wine of the prophet" },
+          { id: "leheup", icon: "Le Heup of All", name: "Le Heup of All, corrupted with item rarity", kind: "unique", cost: "~1-5d", div: 3,
+            what: "Ring: replaces the rare ring. His has a +27% rarity corruption on top.", find: "le heup of all" },
+          { id: "forbidden", icon: "Forbidden Flame", name: "Forbidden Flame + Flesh: Void Beacon", kind: "unique", cost: "~111d + ~25d", div: 136,
+            what: "A pair: both must say Void Beacon. The Flame half is rare (8 listed).", find: "forbidden void beacon",
+            buy: [{ label: "Flame, Void Beacon", q: uq("Forbidden Flame", "Crimson Jewel", st("explicit.stat_1190333629", { option: 27096 })) },
+              { label: "Flesh, Void Beacon", q: uq("Forbidden Flesh", "Cobalt Jewel", st("explicit.stat_2460506030", { option: 27096 })) }] },
+          { id: "ie-gd", icon: "Impossible Escape", name: "Impossible Escape: Ghost Dance", kind: "unique", cost: "~5d", div: 5, what: "", find: "impossible escape ghost dance",
+            buy: [{ label: "Impossible Escape, Ghost Dance", q: uq("Impossible Escape", "Viridian Jewel", st("explicit.stat_2422708892", { option: 35255 })) }] },
+          { id: "hubris-mh", icon: "Elegant Hubris", name: "Elegant Hubris, Caspiro, 121020", kind: "unique", cost: "~180d (5 listed)", div: 180,
+            what: "His mid-high seed. Only for his exact tree.", buy: [{ label: "Elegant Hubris 121020", q: hubris(121020) }] },
+          { id: "maloney", icon: "Maloney's Mechanism", name: "Weapon swap: Maloney's Mechanism + Short Bow", kind: "unique", cost: "~12c", div: 0.1, what: "On weapon swap", find: "maloney's mechanism" },
+          { id: "clusters-mh", icon: "Medium Cluster Jewel", name: "Herald clusters with res / regen / speed on the small passives", kind: "rare", n: 4, cost: "~1-3d each", div: 2,
+            what: "Same notables, better small passives (res, life regen, attack and cast speed while affected by a Herald)." },
+        ] },
+      ] },
+    { id: "high", title: "Phase 4", sub: "High budget: 600%+ rarity (his 1500d+)",
+      note: "\"Changed quite a bit\": new Aurseize, rare ring + amulet for more rarity and Despair on hit, mana on kill in the tree so Fragility can go (use Vaal Clarity at 0 mana).",
+      groups: [{ items: [
+        { id: "amulet-h", icon: "Simplex Amulet", name: "Amulet craft: Simplex, cast speed + 100%+ rarity", kind: "rare", cost: "craft", div: 30,
+          what: "His recipe: pastebin.com/NQjP9EWN. His: 44% cast speed, +109% rarity, Last Rites." },
+        { id: "ring-h", icon: "Helical Ring", name: "Ring craft: Hunter Helical, rarity + Despair on hit", kind: "rare", cost: "craft", div: 30,
+          what: "His recipe: pastebin.com/aKKeNWdA. His: 25% cast speed, +72% rarity, Despair on hit, 27% physical and chaos damage." },
+        { id: "fhh", icon: "Headhunter", name: "Foulborn Headhunter (minimap icons)", kind: "unique", cost: "~800d", div: 800,
+          what: "\"Rare and Unique Enemies within 120 metres have Minimap Icons\". Replaces your Headhunter (sell it back for ~190d)." },
+        { id: "aurseize-r", icon: "Aurseize", name: "Aurseize with Rampage", kind: "unique", cost: "not priced", div: 10, what: "His high version: Rampage instead of the Despair implicit (the ring curses now)." },
+        { id: "ie-pa", icon: "Impossible Escape", name: "Impossible Escape: Pain Attunement", kind: "unique", cost: "~60d", div: 60, what: "Replaces the Ghost Dance one", find: "impossible escape pain attunement",
+          buy: [{ label: "Impossible Escape, Pain Attunement", q: uq("Impossible Escape", "Viridian Jewel", st("explicit.stat_2422708892", { option: 31703 })) }] },
+        { id: "we-h", icon: "Watcher's Eye", name: "Watcher's Eye: + life per hit with Vitality", kind: "unique", cost: "not priced", div: 30, what: "Adds \"Gain 25 Life per Enemy Hit while affected by Vitality\". Vitality gem joins." },
+        { id: "cobalt-h", icon: "Cobalt Jewel", name: "Cobalt jewels: life, ES, cast speed, mana cost", kind: "rare", n: 3, cost: "~1-3d each", div: 2,
+          what: "7% life, 7% ES, 2% cast speed, 14% mana cost efficiency. Replace Fragility and the Forbidden pair." },
+        { id: "hubris-h", icon: "Elegant Hubris", name: "Elegant Hubris, Caspiro, 56340", kind: "unique", cost: "800d+ (2 listed)", div: 0,
+          what: "His high seed. Not counted: only two for sale, very dear.", buy: [{ label: "Elegant Hubris 56340", q: hubris(56340) }] },
+        { id: "w-arm-h", icon: "Skeletal Archer's Arm", name: "Greater Skeletal Archer's Arm", kind: "normal", cost: "~110c", div: 0.8, what: "Wickerman arm: projectiles pierce 2-3 more" },
+      ] }] },
+  ],
+};
+
 /** A crafting guide written as markdown: "## " a section in order, "### " a group, "- [ ]" a tick box, anything else a note.
  *  Tick ids come from the line's own words, so editing one line doesn't move the other ticks. */
 function fromMarkdown(id: string, name: string, source: string, md: string): Guide {
@@ -434,6 +591,6 @@ function fromMarkdown(id: string, name: string, source: string, md: string): Gui
   return { id, name, intro: "", introLines: intro, source, phases };
 }
 
-export const GUIDES: Guide[] = [SEBK, TUNA,
+export const GUIDES: Guide[] = [SEBK, TUNA, REDVILE_EK,
   fromMarkdown("mastert-tendrils", "NerfDis Tendrils crafting", "MASTER T's guide page and crafting videos (30 Nov). For the saved build \"Raise Spectre Elementalist\".", TENDRILS_MD),
   fromMarkdown("nerfdis-check", "NerfDis build check", "Research agents and Path of Building on your character, 30 Nov: what to fix, cheap damage, and the rules behind it.", CHECK_MD)];
