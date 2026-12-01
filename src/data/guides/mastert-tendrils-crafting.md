@@ -5,18 +5,18 @@ For NerfDis. Written 30 Nov 2026 from MASTER T's guide page (updated 30 Nov) and
 - Staff: "Staff Crafting Guide Video" https://youtu.be/DFx9dlkGtYQ (his older 3.29 staff video https://youtu.be/JpKedRJ9qfw uses the Allflame bench, which is gone in 3.30: skip it)
 - Amulet (Mageblood tier only): https://youtu.be/6Bik7cuGCgU (he marks it "Outdated")
 
-Where you are: about the guide's "High Budget (Soul Eater)" stage (Duskdawn, 3 spectres, Light of Meaning).
-Next stage: "Very High Budget (Soul Eater)" = rare +6 staff, plus everything needed to keep your block when Duskdawn goes.
+Where you are (updated 1 Dec, MASTER T's full 3.30 guide): the guide's "Endgame (Soul Eater)" pieces are done. His new "High Budget" stays on Duskdawn and adds top armour pieces, a Darkness Enthroned belt, 21/20 Tendrils and a Runegraft: see the list **NerfDis next steps (3.30 guide)** for the order.
+The rare +6 staff is now "Very High Budget (Soul Eater)", together with a Twilight Regalia (pure energy shield) chest with attack block, so it comes after the armour pieces.
 
 Prices are Covens, 29 Nov (1 divine = about 122 chaos). Check them again before buying.
 
 ## Do it in this order
 1. Flasks: cheap, and they stop deaths (10 minutes)
-2. Helmet: about 6-8 div, a big jump in toughness
-3. Body armour: about 15-25 div, the biggest jump in toughness
-4. Mana ring: cheap, and you need it before the rare staff
-5. Gloves and boots: about 5-8 div each
-6. Rare staff with its block pieces: about 40-45 div, the biggest damage jump. All of its block pieces go in together.
+2. Body armour: about 15-25 div, +41% toughness in Path of Building
+3. Helmet: about 6-8 div, also about +41% toughness
+4. Gloves and boots: about 5-8 div each
+5. Mana ring: cheap, and you need it before the rare staff
+6. Rare staff with its block pieces: about 40-45 div, the guide's "Very High Budget". All of its block pieces go in together.
 7. Jewels and clusters: any time you have spare currency
 8. Amulet: only at the Mageblood tier
 

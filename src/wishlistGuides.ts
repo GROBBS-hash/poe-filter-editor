@@ -4,6 +4,7 @@
 
 import TENDRILS_MD from "./data/guides/mastert-tendrils-crafting.md?raw";
 import CHECK_MD from "./data/guides/nerfdis-build-check.md?raw";
+import NEXT_MD from "./data/guides/nerfdis-next-steps.md?raw";
 
 export type Kind = "unique" | "rare" | "magic" | "normal" | "gem" | "currency";
 /** One craft step: [picture, what to do]. */
@@ -737,4 +738,5 @@ function fromMarkdown(id: string, name: string, source: string, md: string): Gui
 
 export const GUIDES: Guide[] = [SEBK, TUNA, REDVILE_EK, RUETOO_DS,
   fromMarkdown("mastert-tendrils", "NerfDis Tendrils crafting", "MASTER T's guide page and crafting videos (30 Nov). For the saved build \"Raise Spectre Elementalist\".", TENDRILS_MD),
-  fromMarkdown("nerfdis-check", "NerfDis build check", "Research agents and Path of Building on your character, 30 Nov: what to fix, cheap damage, and the rules behind it.", CHECK_MD)];
+  fromMarkdown("nerfdis-check", "NerfDis build check", "Research agents and Path of Building on your character, 30 Nov: what to fix, cheap damage, and the rules behind it.", CHECK_MD),
+  fromMarkdown("nerfdis-next", "NerfDis next steps (3.30 guide)", "MASTER T's full 3.30 guide video and PoB (1 Dec), checked in Path of Building on your character: what to do next, in order.", NEXT_MD)];

@@ -54,6 +54,8 @@ if POBCALC_SETUP_ONLY then return end
 local keys = { "Life", "EnergyShield", "Ward", "Mana", "TotalDPS", "CombinedDPS", "FullDPS", "AverageHit", "Speed", "CritChance", "CritMultiplier",
   "TotalEHP", "PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMaximumHitTaken", "LightningMaximumHitTaken", "ChaosMaximumHitTaken",
   "FireResist", "ColdResist", "LightningResist", "ChaosResist", "SpellBlockChance", "BlockChance", "EffectiveMovementSpeedMod", "ProjectileCount", "AreaOfEffectRadius", "AreaOfEffectRadiusMetres" }
+-- More outputs on request, e.g. POBCALC_KEYS="Str,ReqStr,Dex,ReqDex" (any key of PoB's main output).
+for k in (os.getenv("POBCALC_KEYS") or ""):gmatch("[^,%s]+") do keys[#keys + 1] = k end
 for _, path in ipairs(args) do
   local f = assert(io.open(path, "rb")); local xml = f:read("*a"); f:close()
   loadBuildFromXML(xml, path)
