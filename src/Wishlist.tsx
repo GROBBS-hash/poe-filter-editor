@@ -258,6 +258,7 @@ function Row({ it, on, stash, toggle, found, league, remove }: { it: WishItem; o
         <div className="wish-grow">
           <div className={it.md ? "wish-md" : `wish-nm ${KIND_CLASS[it.kind]}`}>{it.md ? <Md text={it.name} /> : it.name}{n > 1 && <span className="muted small"> {done} of {n}</span>}</div>
           {it.what && <div className="muted small">{it.what}</div>}
+          {it.rolls && <ul className="wish-rolls">{it.rolls.map((r, i) => <li key={i}>{r}</li>)}</ul>}
         </div>
         {found > 0 ? <span className="wish-tag green" title="The last stash scan found this many">In your stash{found > 1 ? ` ×${found}` : ""}</span>
           : buys.length ? <span className="wish-buys">{buys.map((b, i) => (
