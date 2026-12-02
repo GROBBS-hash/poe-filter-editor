@@ -1,0 +1,47 @@
+Ruetoo's Luminary Merc Bot (Destructive Link) - 3.30
+From his 3.30 build sheet (row "Luminary Merc Bot Destructive", pobb.in/Sxucs8oJswYU, and "Luminary Endgame": you pobb.in/ksYiAMLU4UsB, Mercenary pobb.in/Jjla3u6P_sQm).
+His sheet: "credit to jung for testing the leveling setup if you have any problems go to his stream at twitch/jungroan for questions."
+
+HOW THIS BUILD WORKS
+You are a Scion Luminary aura bot. Your Mercenary does the killing (Frost Blades). Destructive Link links you to him:
+he uses your crit chance, and with The Hand of Phrecia your auras only go to you and him, much stronger.
+Ruetoo: "THIS CLASS DOES NOT FEEL THE BEST EARLY". When you hit the budget setup it should feel really good.
+
+HOW TO USE: pick a stage in My build (same names in PoB's Tree / Items / Skills drop-downs).
+Stages: 1-12 (Kinetic Bolt) > 12-28 (Kinetic Fusillade) > Normal Lab > Cruel Lab > Merc Lab (Map Start) > T16 > Aura Bot Swap > Aura Bot Budget 95 > Endgame (level 100)
+Mercenary stages (his gear + skills): at the swap > budget > endgame
+
+ALREADY A LUMINARY IN MAPS? Skip the levelling stages: go straight to "Aura Bot Swap" (respec to its tree) once the swap gear and gems are ready.
+
+==== LEVELLING (1-12, 12-28, Normal Lab, Cruel Lab) ====
+[ ] Kinetic Bolt, then Kinetic Fusillade with a Ballista Totem, until the Normal Lab
+[ ] From Normal Lab: cold spells (Wintertide Brand, Vortex, Creeping Frost with Spellslinger)
+[ ] Normal Lab: Noble Blood (keep a Mercenary for good)
+[ ] Cruel Lab: Oath of Fealty (link skills cost less, you don't die when your Mercenary dies)
+[ ] Cruel Lab gems add Frigid Bond + Intuitive Link. Ruetoo: Frigid Bond is "almost double the damage of other cold dot skills"
+
+==== MERC LAB (MAP START) and T16 ====
+[ ] Hire a Mercenary. Ruetoo: "Target Mercenary is Bladebitter". To settle: a Reverend (for Zealotry).
+[ ] Early on, his skill priority: Malevolence, then Grace
+[ ] Early on he gives you: Malevolence, Grace, Frigid Bond, 20% less damage taken from Loyal Bodyguard, 10% from his taunt
+[ ] Level the aura gems in spare sockets: you need them at the swap
+
+==== AURA BOT SWAP ====
+[ ] Respec to the "Aura Bot Swap" tree
+[ ] Your gear: Augyre, Ungil's Harmony, two Ventor's Gamble (mana reservation), energy shield rares with life regen
+[ ] Mercenary gear: Rebuke of the Vaal, Flamesight, Marylene's Fallacy, two Le Heup of All
+[ ] Mercenary skill: Frost Blades with Elemental Damage with Attacks + Hypothermia (Tier 3), then Greater Faster Attacks. Static Strike + More Duration. One movement skill.
+    Never Pierce on Frost Blades (breaks Chain), never Wild Strike.
+"The swap has key pieces for the transition, this is the minimum." If you want it smoother, wait for the budget gear.
+
+==== AURA BOT BUDGET 95 ====
+[ ] Aegis Aurora, The Hand of Phrecia, Bubonic Trail (2 sockets) with Tecrod's Gaze, Bated Breath
+[ ] Lich's Circlet and Twilight Regalia (aura effect implicit)
+[ ] Mercenary: Paradoxica, Abyssus, Marylene's Fallacy, two The Taming
+
+==== ENDGAME (level 100) ====
+[ ] Mageblood, Kalandra's Touch + Foulborn Ventor's Gamble, Focused Amulet (+2 all gems), Wrath sceptre
+[ ] Jewels: Voices (3 sockets), shield clusters (Prodigious Defence + Riot Queller), Elegant Hubris, Watcher's Eye, Forbidden Flame + Flesh (Necromancer), Melding
+[ ] Mercenary: The Covetous Dark, Cinderswallow Urn, fractured abyss-socket armour, Cord Belt
+
+########## RUETOO'S OWN NOTES ##########

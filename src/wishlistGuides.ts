@@ -700,6 +700,180 @@ const RUETOO_DS: Guide = {
   ],
 };
 
+/** Ruetoo's Luminary Merc Bot (Destructive Link), his 3.30 sheet (2 Dec 2026): the swap and budget gear from his
+ *  levelling-to-budget PoB, then his "Luminary Endgame" pair (you + Mercenary). Prices from poe.ninja (1 Dec) and live
+ *  trade searches 2 Dec (Covens). All three PoBs as one build: tools/ruetoo_destructive. */
+const hubrisAny = (seed: number) => ({ name: "Elegant Hubris", type: "Timeless Jewel", stats: [{ type: "count", value: { min: 1 }, filters:
+  ["caspiro", "cadiro", "victario"].map((n) => st(`explicit.pseudo_timeless_jewel_${n}`, { min: seed, max: seed })) }] });
+const SHIELD_CLUSTER = st("enchant.stat_3948993189", { option: 8 }), PRODIGIOUS = st("explicit.stat_1705633890"), RIOT = st("explicit.stat_254194892");
+const WE_PHASING = st("explicit.stat_1346311588"), WE_DET_CRIT = st("explicit.stat_68410701");
+const RESERVE = "explicit.stat_4237190083";
+const RUETOO_DL: Guide = {
+  id: "ruetoo-destructive",
+  name: "Destructive Link Merc",
+  intro: "Ruetoo's Luminary Merc Bot: you are a Scion Luminary aura bot, your Mercenary kills with Frost Blades. " +
+    "Destructive Link gives him your crit chance, and The Hand of Phrecia makes your auras go only to you and him, much stronger. " +
+    "Ruetoo: the class \"does not feel the best early\", but at the budget setup \"your build should feel really good already\". " +
+    "Baseline = his swap gear + his budget gear (phases 1-2). Your Luminary can skip his levelling stages.",
+  source: "Ruetoo's 3.30 build sheet (from his \"My 3.30 Starters\" video): \"Luminary Merc Bot Destructive\" pobb.in/Sxucs8oJswYU, " +
+    "\"Luminary Endgame\" you /ksYiAMLU4UsB, Mercenary /Jjla3u6P_sQm. All in one build in My build: \"Ruetoo Destructive Link Merc (3.30)\". " +
+    "Prices from poe.ninja (1 Dec) and live trade searches, Covens, 2 Dec.",
+  phases: [
+    { id: "setup", title: "Setup", sub: "Before you buy",
+      groups: [{ items: [
+        { id: "pob", icon: "", md: true, name: "Pick \"Ruetoo Destructive Link Merc (3.30)\" in My build", kind: "normal", cost: "", div: 0,
+          what: "It's already in your list: 9 stages for you (levelling to Endgame) and 3 for the Mercenary. Already in maps? Pick \"Aura Bot Swap\"." },
+        { id: "labs", icon: "", md: true, name: "Labs: Noble Blood, Oath of Fealty", kind: "normal", cost: "", div: 0,
+          what: "Normal Lab Noble Blood (keep a Mercenary for good), Cruel Lab Oath of Fealty (link skills cheaper, you don't die when he dies). Check your Luminary already has them." },
+        { id: "merc", icon: "", md: true, name: "A Frost Blades Mercenary", kind: "normal", cost: "~10c", div: 0.05,
+          what: "Elemental Damage with Attacks + Hypothermia (Tier 3 best), then Greater Faster Attacks. Static Strike + More Duration. One movement skill. " +
+            "Never Pierce on Frost Blades (breaks Chain), never Wild Strike. My build > a Mercenary stage > \"A Mercenary like this\" > Buy." },
+        { id: "respec", icon: "", md: true, name: "Respec to the \"Aura Bot Swap\" tree", kind: "normal", cost: "", div: 0,
+          what: "Once the gems and the swap gear below are ready." },
+      ] }] },
+    { id: "swap", title: "Phase 1", sub: "Aura Bot Swap: the minimum to switch", base: true,
+      note: "Ruetoo: \"The swap has key pieces for the transition, this is the minimum.\" Almost everything here is a few chaos.",
+      groups: [
+        { name: "You", items: [
+          { id: "augyre", icon: "Augyre", name: "Augyre", kind: "unique", cost: "~3c", div: 0.02, what: "Sceptre: Destructive Link goes in it", find: "augyre" },
+          { id: "ungil", icon: "Ungil's Harmony", name: "Ungil's Harmony", kind: "unique", cost: "~1c + anoint", div: 0.01,
+            what: "Amulet. His swap one is anointed Pain Forger, his budget one Champion of the Cause.", find: "ungil's harmony" },
+          { id: "ventor", icon: "Ventor's Gamble", name: "Ventor's Gamble, 13%+ mana reservation", kind: "unique", n: 2, cost: "~2c each", div: 0.01,
+            what: "Rings: the reservation efficiency roll is what matters (his are 15%), plus resistances.", find: "ventor's gamble",
+            buy: [{ label: "Ventor's Gamble, 13%+ reservation", q: uq("Ventor's Gamble", "Gold Ring", st(RESERVE, { min: 13 })) }] },
+          { id: "es-rares", icon: "Nightweave Robe", name: "Energy shield rares: helmet, body, gloves, boots, shield, belt", kind: "rare", n: 6, cost: "a few c each", div: 0.05,
+            what: "His: high % energy shield, life regen, Strength and Intelligence (bench craft). Boots with 30% movement speed. Shield with % block crafted." },
+          { id: "rumi", icon: "Rumi's Concoction", name: "Rumi's Concoction", kind: "unique", cost: "~4c", div: 0.02, what: "Flask: block", find: "rumi's concoction" },
+          { id: "flasks", icon: "Silver Flask", name: "Magic flasks: Silver, Topaz, Quicksilver, Ruby", kind: "magic", n: 4, cost: "a few c each", div: 0.02, what: "" },
+          { id: "smallcl", icon: "Small Cluster Jewel", name: "Small clusters: 6% mana reservation efficiency", kind: "rare", n: 3, cost: "~5c each", div: 0.03,
+            what: "His also have energy shield and resistances on the small passives.", find: "small cluster jewel reservation",
+            buy: [{ label: "Small cluster, reservation", q: { type: "Small Cluster Jewel", stats: [{ type: "and", filters: [st("enchant.stat_3948993189", { option: 54 })] }] } }] },
+          { id: "cobalt", icon: "Cobalt Jewel", name: "Cobalt jewels: % energy shield + all res", kind: "rare", n: 5, cost: "a few c each", div: 0.03, what: "His: 7% increased maximum energy shield, +9% all elemental res" },
+        ] },
+        { name: "Gems", items: [
+          { id: "dlink", icon: "Destructive Link", name: "Destructive Link", kind: "gem", cost: "~1c", div: 0.01, what: "Links you to the Mercenary: he uses your crit chance", find: "destructive link" },
+          { id: "enlighten", icon: "Enlighten Support", name: "Enlighten, level 4", kind: "gem", cost: "~7d", div: 7, level: 4,
+            what: "With Determination, Purity of Elements, Haste and Discipline in the body. The budget stage wants a second one (helmet).", find: "enlighten support" },
+          { id: "auras", icon: "Wrath", name: "The aura gems", kind: "gem", cost: "~1c each", div: 0.1, buy: [],
+            what: "Anger, Generosity, Wrath (helmet); Determination, Purity of Elements, Haste, Discipline (body); Vitality, Precision (boots); Clarity; Tempest Shield, Vaal Smite; Shield Charge, Faster Attacks, Frostblink" },
+        ] },
+        { name: "The Mercenary", items: [
+          { id: "rebuke", icon: "Rebuke of the Vaal", name: "Rebuke of the Vaal", kind: "unique", cost: "~2c", div: 0.01, what: "His weapon until the budget stage", find: "rebuke of the vaal" },
+          { id: "flamesight", icon: "Flamesight", name: "Flamesight", kind: "unique", cost: "~2c", div: 0.01, what: "Helmet", find: "flamesight" },
+          { id: "marylene", icon: "Marylene's Fallacy", name: "Marylene's Fallacy", kind: "unique", cost: "~14c", div: 0.08, what: "Amulet (he keeps it to the end). Ruetoo's is anointed Divine Judgement.", find: "marylene's fallacy" },
+          { id: "leheup", icon: "Le Heup of All", name: "Le Heup of All", kind: "unique", n: 2, cost: "~10c each", div: 0.06, what: "Rings", find: "le heup of all" },
+        ] },
+      ] },
+    { id: "budget", title: "Phase 2", sub: "Aura Bot Budget 95", base: true,
+      note: "Ruetoo: \"When you hit the budget setup your build should feel really good already.\"",
+      after: "Baseline reached. Next is his endgame: a few big pieces, one at a time.",
+      groups: [
+        { name: "You", items: [
+          { id: "aegis", icon: "Aegis Aurora", name: "Aegis Aurora", kind: "unique", cost: "~50c", div: 0.3, what: "Shield: energy shield back when you block", find: "aegis aurora" },
+          { id: "phrecia", icon: "The Hand of Phrecia", name: "The Hand of Phrecia", kind: "unique", cost: "~8c", div: 0.05,
+            what: "Gloves: much stronger auras on you and your linked Mercenary (and only on you two)", find: "hand of phrecia" },
+          { id: "bubonic", icon: "Bubonic Trail", name: "Bubonic Trail (2 jewel sockets)", kind: "unique", cost: "~4d", div: 4,
+            what: "Boots: reservation efficiency while a unique abyss jewel is in, triggers Death Walk", find: "bubonic trail",
+            buy: [{ label: "Bubonic Trail, 2 sockets", q: uq("Bubonic Trail", "Murder Boots", st("explicit.stat_3527617737", { min: 2 })) }] },
+          { id: "tecrod", icon: "Tecrod's Gaze", name: "Tecrod's Gaze", kind: "unique", cost: "~40c", div: 0.25, what: "The unique abyss jewel for the boots", find: "tecrod's gaze" },
+          { id: "abyss-es", icon: "Murderous Eye Jewel", name: "Abyss jewel: flat energy shield", kind: "magic", cost: "a few c", div: 0.02, what: "Boots' second socket: +34 energy shield, armour if you haven't killed recently" },
+          { id: "bated", icon: "Bated Breath", name: "Bated Breath", kind: "unique", cost: "~1c", div: 0.01, what: "Belt", find: "bated breath" },
+          { id: "helm", icon: "Lich's Circlet", name: "Lich's Circlet: mana reservation implicit, lots of ES", kind: "rare", cost: "~40c", div: 0.25,
+            what: "His: 9% mana reservation efficiency (Eater implicit), 133% ES, +56 ES, life regen. The endgame one adds +2 aura gems (see Phase 3).",
+            buy: [{ label: "Helmet: reservation implicit, 300+ ES", q: esQ("armour.helmet", 300, st("implicit.stat_4237190083", { min: 8 })) }] },
+          { id: "body", icon: "Twilight Regalia", name: "Twilight Regalia: aura effect implicit", kind: "rare", cost: "~1d", div: 1,
+            what: "His: 13-14% increased effect of Non-Curse Auras (Exarch implicit), 10% physical taken as chaos (Eater), 135% ES, +97 ES",
+            buy: [{ label: "Body: 12%+ aura implicit, 600+ ES", q: esQ("armour.chest", 600, st("implicit.stat_1880071428", { min: 12 })) }] },
+          { id: "enlighten2", icon: "Enlighten Support", name: "Second Enlighten, level 4", kind: "gem", cost: "~7d", div: 7, level: 4, what: "In the helmet with Anger, Generosity and Wrath", find: "enlighten support" },
+        ] },
+        { name: "Jewels", items: [
+          { id: "hubris-b", icon: "Elegant Hubris", name: "Elegant Hubris 104680 (any of the 3 names)", kind: "unique", cost: "~1d (15 listed)", div: 1,
+            what: "His budget tree's timeless jewel (Elemental Equilibrium version). Any of Cadiro / Victario / Caspiro with 104680.",
+            buy: [{ label: "Elegant Hubris 104680", q: hubrisAny(104680) }] },
+          { id: "instinct", icon: "Unnatural Instinct", name: "Unnatural Instinct", kind: "unique", cost: "~4d", div: 4, what: "", find: "unnatural instinct" },
+          { id: "leap", icon: "Intuitive Leap", name: "Intuitive Leap", kind: "unique", cost: "~25c", div: 0.15, what: "", find: "intuitive leap" },
+          { id: "meek", icon: "Might of the Meek", name: "Might of the Meek", kind: "unique", cost: "~17c", div: 0.1, what: "", find: "might of the meek" },
+          { id: "lom", icon: "The Light of Meaning", name: "The Light of Meaning (energy shield)", kind: "unique", cost: "~10c", div: 0.06, what: "The 3% increased Energy Shield version", find: "light of meaning energy shield" },
+          { id: "block", icon: "Cobalt Jewel", name: "Cobalt jewels: attack block with a shield + % energy shield", kind: "rare", n: 3, cost: "a few c each", div: 0.05, what: "Replace three of the swap's res jewels" },
+        ] },
+        { name: "The Mercenary", items: [
+          { id: "paradoxica", icon: "Paradoxica", name: "Paradoxica", kind: "unique", cost: "~1d", div: 1, what: "His weapon: double damage. Ruetoo's has penetration and attack speed crafted on.", find: "paradoxica" },
+          { id: "abyssus", icon: "Abyssus", name: "Abyssus", kind: "unique", cost: "~4c", div: 0.02, what: "Helmet: melee crit multiplier", find: "abyssus" },
+          { id: "taming", icon: "The Taming", name: "The Taming", kind: "unique", n: 2, cost: "~25c each", div: 0.15, what: "Rings", find: "the taming" },
+        ] },
+      ] },
+    { id: "endgame", title: "Phase 3", sub: "Endgame: you (level 100)",
+      note: "His \"Luminary Endgame\" PoB. Buy in any order; the Mageblood, Voices and the Hubris are the big three.",
+      groups: [
+        { name: "Gear", items: [
+          { id: "e-helm", icon: "Lich's Circlet", name: "Lich's Circlet: +2 aura gems, +2 AoE gems, reservation", kind: "rare", cost: "~7d", div: 7,
+            what: "His craft: fracture +2 auras, Essence of Loathing for a top res, Eldritch currency for top % ES, then +2 AoE gems. Full steps are in the build's notes (My build > Notes).",
+            buy: [{ label: "Helmet: +2 aura, reservation implicit", q: esQ("armour.helmet", 250, st("explicit.stat_2452998583", { min: 2 }), st("implicit.stat_4237190083", { min: 8 })) }] },
+          { id: "e-body", icon: "Twilight Regalia", name: "Twilight Regalia: 20% aura effect, 10% reservation", kind: "rare", cost: "not priced", div: 10,
+            what: "His: fractured 10% mana reservation, two top ES prefixes, phys taken as chaos. Craft steps in the notes." },
+          { id: "e-amulet", icon: "Focused Amulet", name: "Focused Amulet: +2 all gems, +2 lightning gems", kind: "rare", cost: "~28d+", div: 28,
+            what: "His craft: Chaos until +1 all gems, annul to it alone, then the league mechanic. Anointed Champion of the Cause.",
+            buy: [{ label: "Focused Amulet +2 gems", q: { type: "Focused Amulet", stats: [{ type: "and", filters: [st("explicit.stat_4283407333", { min: 2 })] }] } }] },
+          { id: "e-sceptre", icon: "Opal Sceptre", name: "Rare sceptre: Wrath aura effect, +1 spell gems", kind: "rare", cost: "~1-3d", div: 2,
+            what: "His: Opal Sceptre (Crusader), Wrath has 39% increased aura effect, +1 spell and +1 lightning spell gems, 40% elemental damage",
+            buy: [{ label: "Sceptre: Wrath 30%+", q: { filters: { type_filters: { filters: { category: { option: "weapon.sceptre" } } } }, stats: [{ type: "and", filters: [st("explicit.stat_2181791238", { min: 30 })] }] } }] },
+          { id: "mageblood", icon: "Mageblood", name: "Mageblood (4 flasks)", kind: "unique", cost: "~270d", div: 270, what: "Replaces Bated Breath", find: "mageblood" },
+          { id: "kalandra", icon: "Kalandra's Touch", name: "Kalandra's Touch + Foulborn Ventor's Gamble", kind: "unique", cost: "~14d + ~3d", div: 17,
+            what: "Kalandra copies the other ring. His Foulborn Ventor's has +61 energy shield, +60 mana, 18% reservation.", find: "kalandra's touch",
+            buy: [{ label: "Kalandra's Touch", q: { name: "Kalandra's Touch", type: "Ring" } },
+              { label: "Foulborn Ventor's, 15%+ reservation", q: { term: "Foulborn Ventor's Gamble", stats: [{ type: "and", filters: [st(RESERVE, { min: 15 })] }] } }] },
+          { id: "cinder", icon: "Cinderswallow Urn", name: "Cinderswallow Urn", kind: "unique", cost: "~2d", div: 2, what: "Flask", find: "cinderswallow urn" },
+          { id: "eclipse", icon: "Eclipse Support", name: "Eclipse Support", kind: "gem", cost: "~29d", div: 29, what: "With Wrath and Vaal Smite in the helmet", find: "eclipse support" },
+        ] },
+        { name: "Jewels", items: [
+          { id: "voices", icon: "Voices", name: "Voices (3 sockets, 3 small passives)", kind: "unique", cost: "~255d", div: 255,
+            what: "The 3-socket Voices holds the three shield clusters. Only the \"3 small passives\" one: the cheap ones have more passives.", find: "voices",
+            buy: [{ label: "Voices, 3 sockets", q: uq("Voices", "Large Cluster Jewel", st("explicit.stat_1085446536", { min: 3, max: 3 })) }] },
+          { id: "shieldcl", icon: "Large Cluster Jewel", name: "Large clusters: shield attack damage, Prodigious Defence + Riot Queller", kind: "rare", n: 3, cost: "~6-11d each", div: 9,
+            what: "His third notable: Heavy Hitter (two) or Smite the Weak. Ruetoo: \"fracture Riot Queller and chaos til Prodigious Defence\".",
+            buy: [{ label: "Shield cluster, Prodigious + Riot", q: { type: "Large Cluster Jewel", stats: [{ type: "and", filters: [SHIELD_CLUSTER, PRODIGIOUS, RIOT] }] } }] },
+          { id: "hubris-e", icon: "Elegant Hubris", name: "Elegant Hubris, Caspiro, 130400", kind: "unique", cost: "~470d (5 listed)", div: 0,
+            what: "His endgame seed. Very expensive: not counted in the totals.",
+            buy: [{ label: "Elegant Hubris 130400", q: hubris(130400) }] },
+          { id: "we", icon: "Watcher's Eye", name: "Watcher's Eye: Haste phasing + Determination crit", kind: "unique", cost: "~25d (phasing alone ~0.6d)", div: 25,
+            what: "His also has Discipline energy shield regen: none of the three-mod ones for sale 2 Dec.", find: "watcher's eye",
+            buy: [{ label: "Watcher's Eye, phasing + Determination", q: uq("Watcher's Eye", "Prismatic Jewel", WE_PHASING, WE_DET_CRIT) },
+              { label: "Phasing only", q: uq("Watcher's Eye", "Prismatic Jewel", WE_PHASING) }] },
+          { id: "forbidden", icon: "Forbidden Flame", name: "Forbidden Flame + Flesh: Necromancer", kind: "unique", cost: "none for sale 2 Dec", div: 0,
+            what: "Gives your Scion the whole Necromancer ascendancy. Nobody was selling either half: not counted.",
+            buy: [{ label: "Flame, Necromancer", q: uq("Forbidden Flame", "Crimson Jewel", st("explicit.stat_2460506030", { option: 10099 })) },
+              { label: "Flesh, Necromancer", q: uq("Forbidden Flesh", "Cobalt Jewel", st("explicit.stat_1190333629", { option: 10099 })) }] },
+          { id: "melding", icon: "Melding of the Flesh", name: "Melding of the Flesh", kind: "unique", cost: "~12d", div: 12, what: "All max res up to your highest (Aegis gives +5% max cold)", find: "melding of the flesh" },
+          { id: "ie", icon: "Impossible Escape", name: "Impossible Escape: Pain Attunement", kind: "unique", cost: "~56d", div: 56,
+            what: "Lets the tree take nodes around Pain Attunement", find: "impossible escape pain attunement",
+            buy: [{ label: "Impossible Escape, Pain Attunement", q: uq("Impossible Escape", "Viridian Jewel", st("explicit.stat_2422708892", { option: 31703 })) }] },
+        ] },
+      ] },
+    { id: "merc-end", title: "Phase 4", sub: "Endgame: the Mercenary",
+      note: "His Mercenary PoB. Ruetoo's crafting steps for the gloves, boots, chest, belt and jewels are in the build's notes.",
+      groups: [{ items: [
+        { id: "covetous", icon: "The Covetous Dark", name: "The Covetous Dark (shrine)", kind: "unique", cost: "~14d", div: 14,
+          what: "Claw: blinding a rare or unique gives a random shrine; 30% chance of triple damage", find: "covetous dark",
+          buy: [{ label: "Covetous Dark, shrine", q: uq("The Covetous Dark", "Eye Gouger", st("explicit.stat_3653779134")) }] },
+        { id: "m-gloves", icon: "Leviathan Gauntlets", name: "Gloves: 50% damage vs chilled, attack speed, abyss socket", kind: "rare", cost: "~23d with a fractured abyss socket (30 Nov)", div: 23,
+          what: "His: strike targets + Lightning Exposure implicits, cold to attacks, 16% attack speed, life, res. Ruetoo: any temple-mod gloves, harvest bench until 50% damage when chilled, then fracture.",
+          buy: [{ label: "Gloves, fractured abyss socket", q: { filters: { type_filters: { filters: { category: { option: "armour.gloves" } } } }, stats: [{ type: "and", filters: [st("fractured.stat_3527617737")] }] } }] },
+        { id: "m-chest", icon: "Conquest Lamellar", name: "Chest: fractured abyss socket, spell suppression, life", kind: "rare", cost: "~24d", div: 24,
+          what: "Ruetoo: fracture the abyss socket, Essence of Envy until suppress, Eldritch currency for top life or armour/evasion.",
+          buy: [{ label: "Chest, fractured abyss socket", q: { filters: { type_filters: { filters: { category: { option: "armour.chest" } } } }, stats: [{ type: "and", filters: [st("fractured.stat_3527617737")] }] } }] },
+        { id: "m-boots", icon: "Wyvernscale Boots", name: "Boots: fractured abyss socket, suppression", kind: "rare", cost: "~23d (30 Nov)", div: 23,
+          what: "Ruetoo: Chaos until top suppress, annul to an open suffix, then Veiled Chaos for avoid ailments. Or just Replica Abyssus (he says) if you can't get one.",
+          buy: [{ label: "Boots, fractured abyss socket", q: { filters: { type_filters: { filters: { category: { option: "armour.boots" } } } }, stats: [{ type: "and", filters: [st("fractured.stat_3527617737")] }] } }] },
+        { id: "m-belt", icon: "Cord Belt", name: "Cord Belt: life, elemental attack damage, chaos res", kind: "rare", cost: "not priced", div: 2,
+          what: "His: +144 life, 50% elemental damage with attacks, 25% elemental damage, cold and chaos res. Anointed Forces of Nature." },
+        { id: "m-abyss", icon: "Murderous Eye Jewel", name: "Abyss jewels: fractured attack speed if crit recently", kind: "rare", n: 4, cost: "~1c each to start, then craft", div: 0.05,
+          what: "Ruetoo: fractured ilvl 85 attack speed if you've crit recently, reforge crit for multi, then damage. One per socket (helmet Abyssus, gloves, chest, boots).",
+          buy: [{ label: "Abyss jewel, fractured attack speed", q: { filters: { type_filters: { filters: { category: { option: "jewel.abyss" } } } }, stats: [{ type: "and", filters: [st("fractured.stat_1585344030")] }] } }] },
+        { id: "m-cinder", icon: "Cinderswallow Urn", name: "Cinderswallow Urn (his)", kind: "unique", cost: "~2d", div: 2, what: "", find: "cinderswallow urn" },
+      ] }] },
+  ],
+};
+
 /** A crafting guide written as markdown: "## " a section in order, "### " a group, "- [ ]" a tick box, anything else a note.
  *  Tick ids come from the line's own words, so editing one line doesn't move the other ticks. */
 function fromMarkdown(id: string, name: string, source: string, md: string): Guide {
@@ -736,7 +910,7 @@ function fromMarkdown(id: string, name: string, source: string, md: string): Gui
   return { id, name, intro: "", introLines: intro, source, phases };
 }
 
-export const GUIDES: Guide[] = [SEBK, TUNA, REDVILE_EK, RUETOO_DS,
+export const GUIDES: Guide[] = [SEBK, TUNA, REDVILE_EK, RUETOO_DS, RUETOO_DL,
   fromMarkdown("mastert-tendrils", "NerfDis Tendrils crafting", "MASTER T's guide page and crafting videos (30 Nov). For the saved build \"Raise Spectre Elementalist\".", TENDRILS_MD),
   fromMarkdown("nerfdis-check", "NerfDis build check", "Research agents and Path of Building on your character, 30 Nov: what to fix, cheap damage, and the rules behind it.", CHECK_MD),
   fromMarkdown("nerfdis-next", "NerfDis next steps (3.30 guide)", "MASTER T's full 3.30 guide video and PoB (1 Dec), checked in Path of Building on your character: what to do next, in order.", NEXT_MD)];
