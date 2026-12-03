@@ -1237,7 +1237,7 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 
 
 ## Still to check in game (keep this list current)
-- [ ] My build > a Mercenary stage > "A Mercenary like this" > Buy: no warrants with a second attack (Spectral Helix etc.) any more.
+- [ ] (0.2.128) My build > a Mercenary stage > "A Mercenary like this" > Buy: no warrants with a second attack (Spectral Helix etc.) any more.
 - [ ] (0.2.127) Wishlist, Destructive Link Merc: gold ▸ "look for" lines under items (Ventor's reservation roll, Phrecia 38%+, flasks "Used when Charges reach full"), extra Buy buttons for the top rolls.
 - [ ] (0.2.126) Wishlist: an eighth list **Destructive Link Merc** (Ruetoo) shows up on its own: Setup, Phase 1 Aura Bot Swap, Phase 2 Budget 95, Phase 3 Endgame you, Phase 4 Endgame Mercenary, with prices and Buy buttons. My build: "Ruetoo Destructive Link Merc (3.30)" is in the list; it has 9 stages for you, 3 Mercenary stages, and a Wickerman tab.
 - [ ] (0.2.126) Wishlist: a seventh list **NerfDis next steps** shows up on its own: Safety first, Cheap damage (Darkness Enthroned, abyss jewel, Dexterity warning, Tendrils 21, Runegraft), Wickerman parts, Armour pieces with Path of Building numbers, Tree tweaks, Very High Budget. Buy buttons open the trade site. The "NerfDis Tendrils crafting" list's top now points to it.
