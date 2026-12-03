@@ -1240,7 +1240,7 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 
 ## Still to check in game (keep this list current)
 - [ ] (next release) Atlas tree > What to farm today: a **Mercenaries** tile under I want to run. Pick it: a Mercenaries card (Trarthus gems as drops, the Mercenary check note under Why?), then mixes like Beasts + Mercenaries; Farm this saves and uses a Mercenaries tree.
-- [ ] My build > a Mercenary stage > "A Mercenary like this" > Buy: takes a little while ("Checking…"), then lists only warrants with the supports on Frost Blades itself, each with its own Buy (opens that seller's warrant). Wishlist Phase 4: "The long-term Mercenary" row.
+- [ ] (0.2.129) My build > a Mercenary stage > "A Mercenary like this" > Buy: takes a little while ("Checking…"), then lists only warrants with the supports on Frost Blades itself, each with its own Buy (opens that seller's warrant). Wishlist Phase 4: "The long-term Mercenary" row.
 - [ ] (0.2.128) My build > a Mercenary stage > "A Mercenary like this" > Buy: no warrants with a second attack (Spectral Helix etc.) any more.
 - [ ] (0.2.127) Wishlist, Destructive Link Merc: gold ▸ "look for" lines under items (Ventor's reservation roll, Phrecia 38%+, flasks "Used when Charges reach full"), extra Buy buttons for the top rolls.
 - [ ] (0.2.126) Wishlist: an eighth list **Destructive Link Merc** (Ruetoo) shows up on its own: Setup, Phase 1 Aura Bot Swap, Phase 2 Budget 95, Phase 3 Endgame you, Phase 4 Endgame Mercenary, with prices and Buy buttons. My build: "Ruetoo Destructive Link Merc (3.30)" is in the list; it has 9 stages for you, 3 Mercenary stages, and a Wickerman tab.
