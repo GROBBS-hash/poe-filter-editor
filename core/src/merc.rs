@@ -143,6 +143,12 @@ pub struct BuildWarrant { pub text: String, pub query: serde_json::Value, pub sk
 fn avoid(main: &str) -> Vec<&'static str> {
     let mut out = vec!["Wild Strike", "Kinetic Bolt", "Leap Slam", "Flicker Strike", "Brutality (Tier 2)", "Greater Brutality (Tier 3)"];
     if main == "Frost Blades" { out.extend(["Pierce (Tier 2)", "Greater Pierce (Tier 3)"]); }
+    // A second main attack steals his attacks from the one the build supports (3 Dec: Frost Blades warrants with Spectral
+    // Helix came up first; Ruetoo's "do not get wild strike" is the same rule).
+    // Kept short: the trade site refuses a search with more than about 30 filters (3 Dec).
+    let attacks = ["Spectral Helix", "Spectral Helix of Trarthus", "Spectral Throw of Trarthus", "Cyclone of the Empire", "Lacerate",
+        "Cleave", "Molten Strike", "Viper Strike", "Dual Strike", "Bladestorm", "Ice Crash", "Boneshatter", "Elemental Hit of Ice", "Frost Blades"];
+    out.extend(attacks.into_iter().filter(|a| *a != main));
     let ranged = ["Ice Shot", "Vaal Ice Shot", "Tornado Shot", "Lightning Arrow", "Barrage", "Split Arrow", "Kinetic Blast", "Power Siphon", "Kinetic Fusillade"];
     if ranged.contains(&main) { out.push("Dash"); }
     out
@@ -193,7 +199,9 @@ pub fn from_build(groups: &[crate::pob::Group], index: &crate::trade::StatIndex,
         .map(|i| serde_json::json!({ "id": i })).collect();
     let need = need.min(sups.len());
     if need > 0 && !sup_ids.is_empty() { stats.push(serde_json::json!({ "type": "count", "value": { "min": need }, "filters": sup_ids })); }
-    let not: Vec<serde_json::Value> = avoid(&main.name).iter().flat_map(|l| merc(l)).map(|i| serde_json::json!({ "id": i })).collect();
+    // Never rule out a skill the build itself gives him.
+    let not: Vec<serde_json::Value> = avoid(&main.name).iter().filter(|l| !skills.iter().any(|(sk, _)| sk.name == **l))
+        .flat_map(|l| merc(l)).map(|i| serde_json::json!({ "id": i })).collect();
     if !not.is_empty() { stats.push(serde_json::json!({ "type": "not", "filters": not })); }
     Some(BuildWarrant {
         text: warrant_text("A Mercenary like this", &gems),
