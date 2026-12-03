@@ -15,7 +15,7 @@ import fs from "node:fs";
 const UA = "poe-filter-editor (github.com/GROBBS-hash/poe-filter-editor)";
 /** Mechanics (poe.ninja's names) whose own trees are read: what people pair them with. */
 const MECHS = ["Abyss", "Bestiary", "Betrayal", "Blight", "Breach", "Expedition", "Incursion", "Legion", "Ritual", "Ultimatum",
-  "Wildwood", "Essence", "Delirium"];
+  "Wildwood", "Essence", "Delirium", "Mercenaries"];
 /** Trees kept per mechanic. */
 const TREES = 12;
 

@@ -14,13 +14,13 @@
     { "key": "incursion", "label": "Incursion", "ninja": "Incursion", "thread": "Incursion Thread", "pic": "Incursion Thread", "unseen": "Incursion items and Vials" },
     { "key": "harvest", "label": "Harvest", "ninja": "Wildwood", "pic": "Wild Crystallised Lifeforce", "names": ["Wild Crystallised Lifeforce", "Vivid Crystallised Lifeforce", "Primal Crystallised Lifeforce", "Sacred Crystallised Lifeforce", "Sacred Blossom"] },
     { "key": "essence", "label": "Essence", "ninja": "Essence", "pic": "Deafening Essence of Greed", "cats": ["Essence"] },
-    { "key": "delirium", "label": "Delirium", "ninja": "Delirium", "pic": "Simulacrum Splinter", "cats": ["DeliriumOrb"], "names": ["Simulacrum", "Simulacrum Splinter"], "unseen": "cluster jewels" }
+    { "key": "delirium", "label": "Delirium", "ninja": "Delirium", "pic": "Simulacrum Splinter", "cats": ["DeliriumOrb"], "names": ["Simulacrum", "Simulacrum Splinter"], "unseen": "cluster jewels" },
+    { "key": "mercenaries", "label": "Mercenaries", "ninja": "Mercenaries", "pic": "Spectral Helix of Trarthus", "names": ["Heavy Strike of Trarthus", "Spectral Throw of Trarthus", "Storm Call of Trarthus", "Wave of Conviction of Trarthus", "Bladefall of Trarthus", "Dark Bargain of Trarthus", "Blast Rain of Trarthus", "Spectral Shield Throw of Trarthus", "Chain Hook of Trarthus", "Sunder of Trarthus", "Siege Ballista of Trarthus", "Spectral Helix of Trarthus", "Vaal Spectral Throw (Spectral Throw of Trarthus)", "Vaal Storm Call (Storm Call of Trarthus)"], "unseen": "Mercenary warrants and their gear" }
   ],
   "boosters": [
     { "key": "shrines", "label": "Shrines", "ninja": "Shrines" },
     { "key": "mirage", "label": "Mirage", "ninja": "Mirage" },
     { "key": "settlers", "label": "Settlers", "ninja": "Settlers of Kalguur" },
-    { "key": "mercenaries", "label": "Mercenaries", "ninja": "Mercenaries" },
     { "key": "rare monsters", "label": "Rare monsters", "ninja": "Map Monsters" },
     { "key": "divination cards", "label": "Div cards", "ninja": "Divination Cards" },
     { "key": "threads", "label": "Threads found", "ninja": "Threads" }

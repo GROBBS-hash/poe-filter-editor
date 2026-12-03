@@ -481,6 +481,10 @@ pub fn find(file: &PriceFile, temples: &Temples, runs: Runs, trees: &[OwnTree], 
             let best: Vec<String> = temples.worth().into_iter().take(4).map(|r| format!("{} {}", r.label.replace(" (Tier 3)", "").replace(" of Corruption", "").replace("'s Institute", "").replace(" of Creation", ""), if r.typical >= div { format!("{:.1} div", r.typical / div) } else { format!("{:.0}c", r.typical) })).collect();
             if !best.is_empty() { why.push(Why { text: format!("Temples to build and sell, asking about: {}", best.join(", ")), src: "trade site".into() }); }
         }
+        if keys.iter().any(|k| k == "mercenaries") {
+            // He farms them for one that suits his build (3 Dec), not only for what they drop.
+            why.push(Why { text: "Each Mercenary who talks to you gets the Mercenary check: it comes up by itself and says whether to recruit it or kill it for its gear".into(), src: "your build".into() });
+        }
         let bonus = 1.0 + (SYNERGY * helps as f64).min(SYNERGY_MAX);
         let mut pairs: Vec<(f64, f64, &str, &str)> = vec![];
         for (i, a) in parts.iter().enumerate() {
@@ -714,10 +718,10 @@ mod tests {
     #[test]
     fn own_results_go_on_the_right_card() {
         // The most copied Legion + Beasts + Delirium tree: it farms exactly those, so its maps show on that card.
-        let t = meta().trees["All"].iter().find(|t| t.copies == 297).expect("the most copied tree");
-        assert_eq!(farmed(&t.nodes), ["legion", "bestiary", "delirium"], "{:?}", crate::atlas_opt::points_in(&t.nodes));
+        let t = meta().trees.values().flatten().filter(|t| farmed(&t.nodes) == ["legion", "bestiary", "delirium"])
+            .max_by_key(|t| t.copies).expect("a much-copied Legion + Beasts + Delirium tree");
         let mine = OwnTree { name: "My legion".into(), nodes: t.nodes.clone(), result: crate::atlas::TreeResult { id: 1, maps: 12, loot: 2400.0, secs: 7200.0, ..Default::default() }, divines: None };
-        let r = find(&file(), Temples::shipped(), &[], &[mine, OwnTree::default()], &FarmAsk::default());
+        let r = find(&file(), Temples::shipped(), &[], &[mine, OwnTree::default()], &FarmAsk { want: ["legion", "bestiary", "delirium"].map(String::from).to_vec(), ..Default::default() });
         let card = r.farms.iter().find(|f| f.keys == ["legion", "bestiary", "delirium"]).expect("card");
         let own = card.own.as_ref().expect("own");
         assert!((own.div_hour - 6.0).abs() < 0.01 && own.maps == 12 && !own.few && own.chaos_map == 200.0, "{own:?}");
