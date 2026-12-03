@@ -212,6 +212,57 @@ pub fn from_build(groups: &[crate::pob::Group], index: &crate::trade::StatIndex,
     })
 }
 
+/// A warrant from the trade site, checked: which of the wanted supports sit on the main skill itself.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CheckedWarrant {
+    pub name: String,
+    /// "Combatant", "Infamous Combatant".
+    pub build: String,
+    pub price: String,
+    pub seller: String,
+    /// How many of the wanted supports are on the main skill (at the wanted tier).
+    pub on_main: usize,
+    /// The main skill's own supports, as the site shows them: "Greater Hypothermia 3".
+    pub main_supports: Vec<String>,
+    /// His other skills.
+    pub others: Vec<String>,
+}
+
+/// The trade site can't tell which skill a support is on (3 Dec: most cheap Frost Blades warrants with Greater
+/// Elemental Damage with Attacks have it on Static Strike). Reads one fetched listing's skill list.
+/// `supports` are plain names ("Hypothermia"); `greater`: only Tier 3 counts.
+pub fn check_listing(l: &serde_json::Value, skill: &str, supports: &[String], greater: bool) -> Option<CheckedWarrant> {
+    let item = &l["item"];
+    let skills = item["mercenarySkills"].as_array()?;
+    let main = skills.iter().find(|s| s["name"].as_str() == Some(skill))?;
+    let sups: Vec<(String, u64)> = main["supports"].as_array().into_iter().flatten()
+        .filter_map(|u| Some((u["name"].as_str()?.to_string(), u["tier"].as_u64().unwrap_or(0)))).collect();
+    let on_main = supports.iter().filter(|w| sups.iter().any(|(n, t)| n.trim_start_matches("Greater ") == w.as_str() && (!greater || *t >= 3))).count();
+    let prop = |i: usize| item["properties"][i]["values"][0][0].as_str().unwrap_or("").to_string();
+    let p = &l["listing"]["price"];
+    let price = match (p["amount"].as_f64(), p["currency"].as_str()) {
+        (Some(a), Some(c)) => format!("{a} {}", match c { "divine" => "div", "chaos" => "c", c => c }),
+        _ => String::new(),
+    };
+    Some(CheckedWarrant {
+        name: prop(0),
+        build: item["properties"].as_array().into_iter().flatten()
+            .find(|x| x["name"].as_str() == Some("Build")).and_then(|x| x["values"][0][0].as_str()).unwrap_or("").to_string(),
+        price,
+        seller: l["listing"]["account"]["name"].as_str().unwrap_or("").to_string(),
+        on_main,
+        main_supports: sups.iter().map(|(n, t)| format!("{n} {t}")).collect(),
+        others: skills.iter().filter_map(|s| s["name"].as_str()).filter(|n| *n != skill).map(String::from).collect(),
+    })
+}
+
+/// The same search, only that seller's warrants: how a checked warrant gets its own Buy link.
+pub fn for_seller(query: &serde_json::Value, seller: &str) -> serde_json::Value {
+    let mut q = query.clone();
+    q["query"]["filters"]["trade_filters"]["filters"]["account"] = serde_json::json!({ "input": seller });
+    q
+}
+
 /// The readout at the top of the window.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Verdict {
@@ -307,6 +358,27 @@ mod tests {
         assert_eq!(h, ["Wrath: helps you"]);
         assert_eq!(verdict(&[Some(5.0)], None, &h).kind, "recruit");
         assert_eq!(verdict(&[Some(500.0)], None, &h).kind, "kill");
+    }
+
+    #[test]
+    fn supports_are_counted_on_the_main_skill_only() {
+        // A real listing (3 Dec): Greater Elemental Damage with Attacks is on Static Strike, not Frost Blades.
+        let l = serde_json::json!({ "listing": { "price": { "amount": 10.0, "currency": "divine" }, "account": { "name": "Seller#1" } },
+            "item": { "properties": [ { "name": "", "values": [["Krastin, the Vain", 0]] }, { "name": "", "values": [] },
+                { "name": "Build", "values": [["Combatant", 0]] } ],
+              "mercenarySkills": [ { "name": "Inspiring Cry" }, { "name": "Herald of Ice" },
+                { "name": "Frost Blades", "supports": [ { "name": "Greater Faster Attacks", "tier": 3 }, { "name": "Greater Hypothermia", "tier": 3 }, { "name": "Added Lightning", "tier": 2 } ] },
+                { "name": "Static Strike", "supports": [ { "name": "Greater Elemental Damage with Attacks", "tier": 3 } ] } ] } });
+        let want = vec!["Hypothermia".to_string(), "Elemental Damage with Attacks".to_string()];
+        let c = check_listing(&l, "Frost Blades", &want, true).unwrap();
+        assert_eq!((c.on_main, c.name.as_str(), c.build.as_str(), c.price.as_str(), c.seller.as_str()), (1, "Krastin, the Vain", "Combatant", "10 div", "Seller#1"));
+        assert_eq!(c.others, ["Inspiring Cry", "Herald of Ice", "Static Strike"]);
+        // Tier 2 counts only when Greater isn't asked for.
+        let fa = vec!["Added Lightning".to_string()];
+        assert_eq!((check_listing(&l, "Frost Blades", &fa, true).unwrap().on_main, check_listing(&l, "Frost Blades", &fa, false).unwrap().on_main), (0, 1));
+        assert!(check_listing(&l, "Wild Strike", &want, false).is_none());
+        let q = for_seller(&serde_json::json!({ "query": { "type": "Mercenary Warrant" } }), "Seller#1");
+        assert_eq!(q["query"]["filters"]["trade_filters"]["filters"]["account"]["input"], "Seller#1");
     }
 
     #[test]

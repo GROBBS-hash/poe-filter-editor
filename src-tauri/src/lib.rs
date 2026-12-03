@@ -859,10 +859,22 @@ fn buy_build_item(app: AppHandle, text: String, stage: Option<String>) -> Result
 }
 
 #[derive(Serialize)]
-struct MercBuyResult { total: u64, need: usize, greater: bool, skill: String, supports: Vec<String> }
+struct MercBuyResult {
+    total: u64, need: usize, greater: bool, skill: String, supports: Vec<String>,
+    /// Warrants read one by one: the wanted supports really sit on the main skill (cheapest first).
+    good: Vec<filter_core::merc::CheckedWarrant>,
+    /// How many listings were read.
+    looked: usize,
+    /// The whole search on the trade site, for "open them all anyway".
+    all_url: String,
+    /// The search, for a seller's own Buy link.
+    query: serde_json::Value,
+}
 
 /// "Buy" on a Mercenary stage of your build: instant-buyout Mercenary Warrants with its main attack and all its supports
 /// as Greater (Tier 3), cheapest first. With none for sale: one Greater support fewer (down to two), then any tier.
+/// The trade site can't tell which skill a support is on, so the cheapest 40 are read one by one and only the ones with
+/// the supports on the main skill are kept (3 Dec, he asked). Nothing opens: the app lists them, each with its own Buy.
 #[tauri::command(async)]
 fn buy_build_merc(app: AppHandle, groups: Vec<filter_core::pob::Group>) -> Result<MercBuyResult, String> {
     let (poe2, league) = trade_league(&app);
@@ -870,16 +882,41 @@ fn buy_build_merc(app: AppHandle, groups: Vec<filter_core::pob::Group>) -> Resul
     let index = trade_api::stats(&dir, poe2).unwrap_or_default();
     let n = filter_core::merc::from_build(&groups, &index, usize::MAX, false).ok_or("No Mercenary skill in this stage")?.supports.len();
     let tries: Vec<(bool, usize)> = (2..=n).rev().map(|k| (true, k)).chain((1..=n.max(1)).rev().map(|k| (false, k))).collect();
-    let mut last = None;
+    let mut first: Option<MercBuyResult> = None;
+    let mut read_tries = 0;
     for (greater, need) in tries {
         let w = filter_core::merc::from_build(&groups, &index, need, greater).ok_or("No Mercenary skill in this stage")?;
-        let (id, _, total) = trade_api::search(poe2, &league, &w.query)?;
-        last = Some((id, MercBuyResult { total, need: need.min(n), greater, skill: w.skill, supports: w.supports }));
-        if total > 0 { break; }
+        let (id, ids, total) = trade_api::search(poe2, &league, &w.query)?;
+        if total == 0 { continue; }
+        let need = need.min(n);
+        let mut good = vec![];
+        let mut looked = 0;
+        for chunk in ids.chunks(10).take(4) {
+            let v = trade_api::fetch(poe2, chunk, &id)?;
+            for l in v["result"].as_array().into_iter().flatten() {
+                looked += 1;
+                if let Some(c) = filter_core::merc::check_listing(l, &w.skill, &w.supports, greater) {
+                    if c.on_main >= need.min(w.supports.len()) { good.push(c); }
+                }
+            }
+        }
+        let r = MercBuyResult { total, need, greater, skill: w.skill, supports: w.supports, good, looked,
+            all_url: trade_api::site_url(poe2, &league, &id), query: w.query };
+        if !r.good.is_empty() { return Ok(r); }
+        if first.is_none() { first = Some(r); }
+        // Each try is a search and four reads: stop after three.
+        read_tries += 1;
+        if read_tries >= 3 { break; }
     }
-    let (id, r) = last.ok_or("No Mercenary skill in this stage")?;
-    open_url(trade_api::site_url(poe2, &league, &id))?;
-    Ok(r)
+    first.ok_or_else(|| "No Mercenary Warrant like this is for sale".to_string())
+}
+
+/// Buy on one checked warrant: the same search, only that seller's warrants, opened on the trade site.
+#[tauri::command(async)]
+fn buy_merc_from(app: AppHandle, query: serde_json::Value, seller: String) -> Result<(), String> {
+    let (poe2, league) = trade_league(&app);
+    let (id, _, _) = trade_api::search(poe2, &league, &filter_core::merc::for_seller(&query, &seller))?;
+    open_url(trade_api::site_url(poe2, &league, &id))
 }
 
 /// "Buy" on a Wickerman body part the guide asks for: that part and version, instant buyout, cheapest first.
@@ -3592,7 +3629,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            price_build_item, buy_build_item, buy_base_item, buy_build_merc, buy_wicker_part, price_build_merc, trade_untick_one, trade_hidden, overview,
+            price_build_item, buy_build_item, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_hidden, overview,
             craft_bases, craft_start, craft_pool, craft_ways, craft_plan, craft_routes, craft_now, craft_buy, craft_search, craft_buy_plan, jewel_mods,
             create_profile,
             list_filters,

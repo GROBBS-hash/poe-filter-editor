@@ -199,8 +199,11 @@ function WickerBuy({ query }: { query: unknown }) {
   );
 }
 
-type MercBuy = { total: number; need: number; greater: boolean; skill: string; supports: string[] };
-/** A Mercenary stage's first row: Mercenary Warrants with the same main attack and supports (28 Nov). */
+type Checked = { name: string; build: string; price: string; seller: string; on_main: number; main_supports: string[]; others: string[] };
+type MercBuy = { total: number; need: number; greater: boolean; skill: string; supports: string[]; good: Checked[]; looked: number; all_url: string; query: unknown };
+/** A Mercenary stage's first row: Mercenary Warrants with the same main attack and supports (28 Nov). The trade site
+ *  can't tell which skill a support is on, so the app reads the cheapest ones and lists only those with the supports
+ *  on the main attack itself, each with its own Buy (3 Dec). */
 function MercRow({ groups }: { groups: PobGroup[] }) {
   const [state, setState] = useState<"idle" | "busy" | MercBuy | string>("idle");
   const buy = () => {
@@ -208,7 +211,7 @@ function MercRow({ groups }: { groups: PobGroup[] }) {
     invoke<MercBuy>("buy_build_merc", { groups }).then(setState).catch((err) => setState(String(err)));
   };
   const note = typeof state === "object"
-    ? `${state.total} for sale · ${state.need < state.supports.length ? `${state.need} of its ${state.supports.length} supports` : "all its supports"}${state.greater ? " as Greater" : ", any tier"}`
+    ? `${state.good.length ? `${state.good.length} good` : "none good"} of the cheapest ${state.looked} · ${state.need < state.supports.length ? `${state.need} of its ${state.supports.length} supports` : "all its supports"}${state.greater ? " as Greater" : ", any tier"} on ${state.skill}`
     : state !== "idle" && state !== "busy" ? state : "";
   const main = groups.find((g) => g.enabled && g.gems.some((x) => !x.support))?.gems.find((x) => !x.support);
   return (
@@ -222,12 +225,39 @@ function MercRow({ groups }: { groups: PobGroup[] }) {
         </span>
         {note && <span className={`bv-buynote small ${typeof state === "string" ? "bad" : ""}`} title={note}>{note}</span>}
         <button className="bv-price bv-buy" disabled={state === "busy"}
-          title={"Search the trade site for instant-buyout Mercenary Warrants with this main attack and its supports as Greater\n(Tier 3), no Wild Strike (and no Pierce on Frost Blades), cheapest first. The site can't tell which skill a support\nis on, so check the warrant's skill list before you buy."}
-          onClick={buy}>{state === "busy" ? "Searching…" : "Buy"}</button>
+          title={"Find instant-buyout Mercenary Warrants with this main attack and its supports as Greater (Tier 3), no Wild Strike\nor second main attack (and no Pierce on Frost Blades), cheapest first. The trade site can't tell which skill a support\nis on, so the app reads the cheapest 40 and lists only the ones with the supports on the main attack itself."}
+          onClick={buy}>{state === "busy" ? "Checking…" : "Buy"}</button>
         <PriceButton onClick={() => invoke("price_build_merc", { groups }).catch(() => null)} />
       </div>
+      {typeof state === "object" && <div className="bv-merc-list">
+        {state.good.map((c, i) => (
+          <div key={i} className="bv-merc-good">
+            <span className="bv-merc-price">{c.price}</span>
+            <span className="bv-merc-main">
+              <b>{c.name}</b> <span className="muted small">{c.build}</span>
+              <div className="small">{state.skill}: {c.main_supports.join(", ")}</div>
+              <div className="muted small">Also: {c.others.join(", ")}</div>
+            </span>
+            <MercSellerBuy query={state.query} seller={c.seller} />
+          </div>
+        ))}
+        {!state.good.length && <div className="muted small">None of the cheapest {state.looked} have {state.need < state.supports.length ? "enough of" : "all"} its supports on {state.skill} itself: on most they sit on another skill.</div>}
+        <button className="link small" onClick={() => invoke("open_url", { url: state.all_url }).catch(() => {})}>All {state.total} on the trade site (not checked) ↗</button>
+      </div>}
     </li>
   );
+}
+
+/** Buy on one checked warrant: the trade site with only that seller's matching warrants. */
+function MercSellerBuy({ query, seller }: { query: unknown; seller: string }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  return <span className="bv-wbuy">
+    <button className="bv-price bv-buy" disabled={busy} title="Open the trade site with this seller's warrants from the same search"
+      onClick={() => { setBusy(true); setErr(""); invoke("buy_merc_from", { query, seller }).catch((e) => setErr(String(e))).finally(() => setBusy(false)); }}>
+      {busy ? "Opening…" : "Buy ↗"}</button>
+    {err && <span className="bad small">{err}</span>}
+  </span>;
 }
 
 /** The gem's picture from the game (its colour dot when there's none). */

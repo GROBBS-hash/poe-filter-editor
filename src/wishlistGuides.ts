@@ -922,6 +922,18 @@ const RUETOO_DL: Guide = {
     { id: "merc-end", title: "Phase 4", sub: "Endgame: the Mercenary",
       note: "His Mercenary PoB. Ruetoo's crafting steps for the gloves, boots, chest, belt and jewels are in the build's notes.",
       groups: [{ items: [
+        { id: "warrant", icon: "Mercenary Warrant", name: "The long-term Mercenary: Combatant warrant", kind: "normal", cost: "~30-65d (3 Dec)", div: 30,
+          what: "His gems can never be changed, so this is a one-time buy. Ruetoo's endgame Mercenary has exactly these two on Frost Blades.",
+          rolls: ["Greater Elemental Damage with Attacks (Tier 3) AND Greater Hypothermia (Tier 3), both ON Frost Blades",
+            "The trade site can't see which skill a support is on: most cheap \"matches\" have them on Static Strike. " +
+              "My build > a Mercenary stage > \"A Mercenary like this\" > Buy checks that for you",
+            "Bonus: Greater Faster Attacks on Frost Blades too (none for sale 3 Dec), Greater More Duration on Static Strike, Dash or Frostblink",
+            "Never: Pierce on Frost Blades, Wild Strike, Spectral Helix",
+            "Stepping stone ~20c-1d: Greater Hypothermia 3 + Elemental Damage with Attacks 2, both on Frost Blades",
+            "\"Infamous\" Combatants play the same, they just roll better supports more often"],
+          buy: [{ label: "Combatant warrant, both supports", q: { type: "Mercenary Warrant", stats: [
+            { type: "and", filters: [st("mercenary.skill_22105"), st("mercenary.support_28416"), st("mercenary.support_53145")] },
+            { type: "not", filters: [st("mercenary.skill_40957"), st("mercenary.skill_37916"), st("mercenary.skill_28988"), st("mercenary.support_56267"), st("mercenary.support_27970")] }] } }] },
         { id: "covetous", icon: "The Covetous Dark", name: "The Covetous Dark (shrine)", kind: "unique", cost: "~14d", div: 14,
           what: "Claw: blinding a rare or unique gives a random shrine; 30% chance of triple damage", find: "covetous dark",
           buy: [{ label: "Covetous Dark, shrine", q: uq("The Covetous Dark", "Eye Gouger", st("explicit.stat_3653779134")) }] },

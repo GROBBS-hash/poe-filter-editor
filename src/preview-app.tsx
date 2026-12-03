@@ -91,7 +91,7 @@ const pob = async () => {
     jewels: [{ node: 7960, notables: ["Doryani's Lesson", "Inspired Oppression", "Overshock"], item: { slot: "Jewel socket 7960", rarity: "rare", name: "8 Passive Only! Not 9!", base: "Large Cluster Jewel", lines: ["Adds 8 Passive Skills", "1 Added Passive Skill is Overshock"], copy: "x" } },
       { node: 26196, notables: [], item: { slot: "Jewel socket 26196", rarity: "unique", name: "Brutal Restraint", base: "Timeless Jewel", lines: ["Denoted service of 7000 dekhara in the akhara of Balbala"], copy: "x" } },
       { node: null, notables: [], item: { slot: "Belt Abyssal Socket 1", rarity: "rare", name: "Bleed + CB Avoidance Jewel", base: "Hypnotic Eye Jewel", lines: ["+12% chance to Avoid Bleeding"] } }] });
-  return { build: { class: "Witch", ascendancy: "Elementalist", level: 50, active: 1, stages: [stage("Start of Maps", 90), stage("End of Early Maps", 120)] }, stage: 1, link: "", follow: false,
+  return { build: { class: "Witch", ascendancy: "Elementalist", level: 50, active: 1, stages: [stage("Start of Maps", 90), stage("End of Early Maps", 120), { ...stage("Mercenary: endgame", 0), groups: [{ label: "", slot: "Weapon 1", enabled: true, gems: [gem("Frost Blades", "g"), gem("Hypothermia", "g", true), gem("Elemental Damage with Attacks", "r", true)] }] }] }, stage: 1, link: "", follow: false,
     checks: [0, 1].map((i) => ({ title: "", level: i ? 68 : 60, level_guessed: false, str: 100, dex: 100, int: 150, points: 90, points_have: 90, short: [0, 0, 0], mana: null, speed: null, notes: [],
       later: i ? [{ slot: "Helmet", level: 69, instead: "Lunaris Circlet" }] : [] })) };
 };
@@ -194,6 +194,9 @@ mockIPC((cmd, args) => {
     return { ...wealth };
   }
   if (cmd === "buy_base_item") return { total: 3480, ilvl: 75, notables: [["Doryani's Lesson", 68], ["Inspired Oppression", 75], ["Overshock", 50]] };
+  if (cmd === "buy_build_merc") return new Promise((r) => setTimeout(() => r({ total: 75, need: 2, greater: true, skill: "Frost Blades", supports: ["Hypothermia", "Elemental Damage with Attacks"], looked: 40, all_url: "", query: {},
+    good: [{ name: "Krastin, the Vain", build: "Combatant", price: "30 div", seller: "a", on_main: 2, main_supports: ["Added Lightning 2", "Faster Attacks 2", "Greater Elemental Damage with Attacks 3", "Greater Hypothermia 3"], others: ["Inspiring Cry", "Herald of Ice", "Static Strike", "Purity of Ice", "Wrath"] },
+      { name: "Thrassel, the Azadin Carver", build: "Infamous Combatant", price: "50 div", seller: "b", on_main: 2, main_supports: ["Greater Hypothermia 3", "Greater Added Lightning 3", "Multistrike 2", "Greater Elemental Damage with Attacks 3"], others: ["Inspiring Cry", "Herald of Ice", "Static Strike", "Wrath", "Frostblink"] }] }), 600));
   if (cmd === "get_price_settings") return { settings: { enabled: false, groups: [{ group: "DivinationCards", enabled: true, tiers: [], hide_below: null }, { group: "Uniques", enabled: true, tiers: [], hide_below: null }],
     dust: { enabled: true, tiers: [100000, 50000, 25000].map((min, i) => ({ min, style: { font_size: 45 - i * 3, text: [175, 96, 37, 255], border: [175, 96, 37, 255], background: [10, 30, 45, 255], beam: null, minimap: null, sound: { kind: "Default" }, label_hidden: false } })) } }, game: "Poe1", info: { unit: "chaos", league: "Keepers", updated: new Date().toISOString(), count: 18432 } };
   if (cmd === "price_count_below") return [Math.round(Math.min(480, (args as { limit: number }).limit * 60)), 512];
