@@ -186,6 +186,11 @@ impl StatIndex {
                 if kind == "mercenary" && !all.contains_key(&key) { merc.push(text.to_string()); }
                 all.entry(key.clone()).or_default().push(id.to_string());
                 by_text.entry(key).or_insert_with(|| id.to_string());
+                // Two-line mods ("Maximum number of Raised Spectres is Doubled" / "Cannot have Minions other than…"):
+                // items list each line on its own, so the first line finds it too.
+                if let Some((first, _)) = text.split_once('\n') {
+                    by_text.entry((kind.to_string(), first.to_lowercase())).or_insert_with(|| id.to_string());
+                }
             }
         }
         StatIndex { by_text, all, merc }
@@ -460,7 +465,9 @@ pub fn mods(text: &str) -> Vec<ModLine> {
             // ...and so is a line the copy marks itself (26 Nov: "Area is dominated by Terror Shrines (enchant)" on his
             // Originator map was dropped, so it couldn't be searched).
             let marked = ["(implicit)", "(crafted)", "(enchant)", "(fractured)", "(mutated)"].iter().any(|s| l.ends_with(s));
-            let numberless_ok = header_kind.is_some() || marked || t.contains("Cannot") || t.contains("Has ") || t.starts_with("Allocates ");
+            // "Maximum number of Raised Spectres is Doubled" (The Dark Monarch's version, 4 Dec) has no number either.
+            let numberless_ok = header_kind.is_some() || marked || t.contains("Cannot") || t.contains("Has ") || t.starts_with("Allocates ")
+                || t.ends_with(" is Doubled");
             if t.is_empty() || !t.chars().any(|c| c.is_ascii_digit()) && !numberless_ok { continue; }
             let (_, values) = template(&t);
             let (roll, range) = (roll_of(l, &values), range_text(l));
@@ -1266,7 +1273,10 @@ pub fn buy_query(text: &str, index: &StatIndex) -> Option<(Value, usize)> {
         // A corrupted unique's implicit is what the Vaal Orb gave it (a Tabula Rasa with "+2 to Level of Socketed
         // Projectile Gems"): asked for, at least that number.
         let corrupt_implicit = unique && item.corrupted && m.kind == "implicit";
-        if unique && !m.text.contains("while affected by") && !timeless && !anoint && roll.is_none() && !corrupt_implicit { continue; }
+        // A unique that comes in versions (The Dark Monarch: 16 kinds of minion, "explicit.stat_56473917|4" is Raised
+        // Spectres): the version line is the item. 4 Dec: his Buy brought a Phantasms one that kills spectres.
+        let version = unique && id.contains('|') && !id.starts_with("enchant.");
+        if unique && !m.text.contains("while affected by") && !timeless && !anoint && roll.is_none() && !corrupt_implicit && !version { continue; }
         if stats.iter().any(|v| v["id"] == id.as_str()) { continue; }
         let mut v = stat_json(&id);
         if corrupt_implicit && roll.is_none() && value.is_finite() && value > 0.0 && v.get("value").is_none() { v["value"] = json!({ "min": value }); }
@@ -1492,6 +1502,14 @@ Item Level: 75
         // 4 Dec, live: The Dark Monarch's version is found only by the whole id.
         assert_eq!(stat_json("explicit.stat_56473917|4"), json!({ "id": "explicit.stat_56473917|4" }));
         assert_eq!(stat_json("enchant.anoint|22535"), json!({ "id": "enchant.anoint", "value": { "option": 22535 } }));
+        // Buy on Shayd's Dark Monarch asks for its version.
+        let text = "Item Class: Helmets\nRarity: Unique\nThe Dark Monarch\nLich's Circlet\n--------\nItem Level: 84\n--------\n+96 to maximum Energy Shield\n+1 to Level of all Minion Skill Gems\nMaximum number of Raised Spectres is Doubled\nCannot have Minions other than Raised Spectres\n";
+        let idx = StatIndex::from_json(&json!({ "result": [ { "label": "Explicit", "entries": [
+            { "id": "explicit.stat_56473917|4", "text": "Maximum number of Raised Spectres is Doubled\nCannot have Minions other than Raised Spectres", "type": "explicit" },
+            { "id": "explicit.stat_56473917|12", "text": "Maximum number of Summoned Phantasms is Doubled\nCannot have Minions other than Summoned Phantasms", "type": "explicit" },
+            { "id": "explicit.stat_minion", "text": "+# to Level of all Minion Skill Gems", "type": "explicit" } ]} ]}));
+        let (q, _) = buy_query(text, &idx).unwrap();
+        assert!(q["query"]["stats"][0]["filters"].as_array().unwrap().iter().any(|f| f["id"] == "explicit.stat_56473917|4"), "{q}");
     }
 
     #[test]
