@@ -79,8 +79,21 @@ pub fn restore(app: &AppHandle, w: &tauri::WebviewWindow) -> bool {
     let x = pl.x.clamp(mx, (mx + mw - ww as i32).max(mx));
     let y = pl.y.clamp(my, (my + mh - hh as i32).max(my));
     placing();
-    if sized { let _ = w.set_size(tauri::PhysicalSize::new(ww, hh)); }
+    // Move first, then size: his two screens have different scaling (4 Dec 2026), and Windows rescales a window that
+    // crosses to the other screen, so sizing before the move left the build window at two thirds of its size.
     let _ = w.set_position(PhysicalPosition::new(x, y));
+    if sized {
+        let _ = w.set_size(tauri::PhysicalSize::new(ww, hh));
+        // The rescale can land a moment later: size it again once it has (still inside placing()'s quiet time).
+        let w = w.clone();
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(200));
+            if w.outer_size().is_ok_and(|s| s.width != ww || s.height != hh) {
+                let _ = w.set_position(PhysicalPosition::new(x, y));
+                let _ = w.set_size(tauri::PhysicalSize::new(ww, hh));
+            }
+        });
+    }
     true
 }
 
