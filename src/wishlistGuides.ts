@@ -1148,7 +1148,7 @@ const SHAYD_WD: Guide = {
   intro: "Shayd's Wretched Defiler Spectre Necromancer: you walk, ten spiders fire nine lightning projectiles each that pierce and return, " +
     "and the screen empties. Almost no buttons (Bone Offering and Desecrate fire themselves from the wand). " +
     "Phase 1 is the Wretched Defiler swap (a great mapper); Phase 2 adds Doryani's Prototype, which Shayd says turns it into an all-rounder that " +
-    "\"easily\" kills pinnacle bosses. Phases 1-2 are about 60d. Same base class as your Elementalist (Witch), so you keep level 95.",
+    "\"easily\" kills pinnacle bosses. Phases 1-2 are about 100d with clean reflected jewellery (about 65d if you craft it). Same base class as your Elementalist (Witch), so you keep level 95.",
   source: "Shayd's maxroll guide (updated 3 Dec) and its Path of Building (maxroll.gg/poe/pob/w41lw40g, paste it into My build). " +
     "Videos: youtube.com/@ShaydPoE. Prices from poe.ninja (3 Dec). Rares and items needing a certain roll are estimates (marked est.): press Buy to see live prices.",
   phases: [
@@ -1224,7 +1224,7 @@ const SHAYD_WD: Guide = {
             what: "Recoup as energy shield, damage taken from minions first, physical taken as fire, minion damage." },
         ] },
       ] },
-    { id: "doryani", title: "Phase 2", sub: "Doryani's Prototype: kills pinnacle bosses (about 54d)", base: true,
+    { id: "doryani", title: "Phase 2", sub: "Doryani's Prototype: kills pinnacle bosses (about 94d with clean reflected jewellery)", base: true,
       note: "Shayd: \"do not cut corners\". Doryani's makes nearby enemies' lightning resistance equal to yours (about -100%), so your own lightning resistance goes deep negative and incoming lightning must be shifted to fire and chaos. Without Lethal Pride (Rakiata) you die.",
       after: "Baseline done: everything you need for maps and pinnacle bosses. Phase 3 is the 8k energy shield version.",
       groups: [
@@ -1247,15 +1247,25 @@ const SHAYD_WD: Guide = {
             what: "The Perfect Guardian Turtle gives you Determination.", rolls: ["You take 40-60% reduced Extra Damage from Critical Strikes while affected by Determination"] },
         ] },
         { name: "Reflected jewellery (the big cost)", items: [
-          { id: "rings", icon: "Bone Ring", name: "Reflected Bone Rings: minion damage + -86% lightning resistance", kind: "rare", n: 2, cost: "est. ~11d each (Reflecting Mist ~10d)", div: 11,
-            what: "Make your own or buy one. Shayd's craft is over 90% safe.",
+          { id: "rings", icon: "Bone Ring", name: "Reflected Bone Rings: minion damage + -86% lightning resistance", kind: "rare", n: 2, cost: "~20d each clean (crafting ~12d)", div: 20,
+            what: "Buy only CLEAN ones: just the two lines. The 4-6d ones carry reflected downsides (minions' attack and cast speed reduced, minus energy shield, minus Strength). " +
+              "The button finds rings with nothing else on them (4 Dec: 27 listed, from 20d). Crafting costs about 12d each (the Reflecting Mist is ~10d of it and its price doubled this week).",
+            buy: [{ label: "Clean ring: only these two lines", q: { type: "Bone Ring", filters: { type_filters: { filters: { rarity: { option: "rare" } } } },
+              stats: [{ type: "and", filters: [{ id: "explicit.stat_1671376347", value: { max: -60 } }, { id: "explicit.stat_1589917703", value: { min: 50 } },
+                { id: "pseudo.pseudo_number_of_empty_prefix_mods", value: { min: 2 } }, { id: "pseudo.pseudo_number_of_empty_suffix_mods", value: { min: 2 } }] }] } }],
             how: [["Bone Ring", "Item level 84+ Bone Rings. Predictable Recombinator: one with top-tier \"Minions deal increased Damage\" and any top-tier elemental resistance"],
               ["Bone Ring", "If the resistance is fire or cold, Horticrafting: change it into lightning resistance (same tier)"],
               ["Prismatic Catalyst", "Prismatic Catalyst to 20% quality, then Blessed Orbs for a perfect implicit"],
               ["Reflecting Mist", "Reflecting Mist: the resistance flips to about -86% lightning resistance (that's what you want)"]],
             rolls: ["Minions deal 63% increased Damage", "-86% to Lightning Resistance", "Minions have +10-15% to all elemental resistances (implicit)"] },
-          { id: "amulet2", icon: "Carrion Queen Talisman", name: "Reflected amulet: Carrion Queen Talisman, +193 life, -86% lightning resistance", kind: "rare", cost: "est. ~11d", div: 11,
-            what: "Same craft on a talisman (Phase 2 version: life + lightning res). Replaces your Phase 1 amulet.",
+          { id: "amulet2", icon: "Carrion Queen Talisman", name: "Reflected amulet: Carrion Queen Talisman, +193 life, -86% lightning resistance", kind: "rare", cost: "~33d clean with life (budget ~1-15d)", div: 33,
+            what: "Same craft on a talisman (Phase 2 version: life + lightning res). Replaces your Phase 1 amulet. 4 Dec on trade: clean ones with life from 33d. " +
+              "Budget: one whose only downside is reduced energy shield is fine in Phase 2 (your ES does nothing there): from 1-15d, you just lose the life line. Avoid \"-1 to Level of all Skill Gems\" (it drops Raise Spectre's level).",
+            buy: [{ label: "Clean: life + negative lightning only", q: { type: "Carrion Queen Talisman", filters: { type_filters: { filters: { rarity: { option: "rare" } } } },
+              stats: [{ type: "and", filters: [{ id: "explicit.stat_1671376347", value: { max: -60 } }, { id: "explicit.stat_3299347043" },
+                { id: "pseudo.pseudo_number_of_empty_prefix_mods", value: { min: 2 } }, { id: "pseudo.pseudo_number_of_empty_suffix_mods", value: { min: 2 } }] }] } },
+              { label: "Any with negative lightning (check the downsides)", q: { type: "Carrion Queen Talisman", filters: { type_filters: { filters: { rarity: { option: "rare" } } } },
+              stats: [{ type: "and", filters: [{ id: "explicit.stat_1671376347", value: { max: -60 } }] }] } }],
             rolls: ["+1 to maximum number of Spectres (base)", "His Phase 2: +193 to maximum Life, -86% to Lightning Resistance"] },
         ] },
         { name: "Rest of the gear", items: [
