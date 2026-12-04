@@ -1154,22 +1154,8 @@ const SHAYD_WD: Guide = {
   phases: [
     { id: "setup", title: "Setup", sub: "Before you buy",
       groups: [{ items: [
-        { id: "pob", icon: "", md: true, name: "Add the build to My build: paste **maxroll.gg/poe/pob/w41lw40g**", kind: "normal", cost: "", div: 0,
+        { id: "pob", icon: "Raise Spectre", md: true, name: "Add the build to My build: paste **maxroll.gg/poe/pob/w41lw40g**", kind: "normal", cost: "", div: 0,
           what: "My build > Add build. Stages to follow: \"DefilerSwap\" (Phase 1), \"DoryaniSwap\" (Phase 2), \"Endgame\" (Phase 3). Ignore the levelling and Early Mapping stages: you're already 95." },
-        { id: "ascend", icon: "", md: true, name: "Change your ascendancy from Elementalist to Necromancer", kind: "normal", cost: "", div: 0,
-          what: "Same Witch character, so levels, gems and quests stay. Ascendancy order: Mindless Aggression, Bone Barrier, Mistress of Sacrifice, Umbral Army." },
-        { id: "respec", icon: "", md: true, name: "Respec the tree to the \"DefilerSwap\" stage", kind: "normal", cost: "", div: 0,
-          what: "Grab Death Attunement (anoint or tree: +1 spectre). Minion Defence mastery: \"Minions have +8% to all maximum Elemental Resistances\". " +
-            "Pantheon: Lunaris and Gruthkul. No bandit (Eramir)." },
-        { id: "defilers", icon: "", md: true, name: "Get your Wretched Defilers: type **/global 6666**", kind: "normal", cost: "", div: 0,
-          what: "Ask for Wretched Defilers, join a party, go to their hideout. Take Desecrate and Bone Offering OUT of your wand, cast Desecrate, hold A to read names, " +
-            "Raise Spectre on \"Wretched Defiler\". Back in your hideout, cast Desecrate a few times to save it in your Spectre Bank." },
-        { id: "support", icon: "", md: true, name: "Raise support spectres first, then fill up with Defilers", kind: "normal", cost: "", div: 0,
-          what: "Right-click the Perfect corpse items in your hideout and raise them with the Raise Spectre that has Feeding Frenzy. Then the 6-link Raise Spectre for as many Defilers as it allows (8 in Phase 1)." },
-        { id: "safe", icon: "", md: true, name: "Swap gear in TOWN, not in your hideout or a map", kind: "normal", cost: "", div: 0,
-          what: "If a gear swap drops you below a gem's Intelligence or under Raise Spectre level 25, spectres vanish (in a map they're gone for good; in your hideout the Perfect corpses fall on the floor and the wand's Bone Offering can eat them). Fix attributes before you go back to the hideout." },
-        { id: "regex", icon: "", md: true, name: "Map regex: **!te o|ur$|from$|ills$|t reg**", kind: "normal", cost: "", div: 0,
-          what: "Paste into your stash search after rolling maps: it lights up every map you can run. It avoids less recovery, reduced block / less armour, can't leech, reduced auras and no regen." },
       ] }] },
     { id: "defiler", title: "Phase 1", sub: "Wretched Defiler swap (about 8d)", base: true,
       note: "Shayd: you can swap once you reach Raise Spectre level 25 (every +level mod below), have Wraithlord, Lioneye's Vision, a 25% 2% large cluster and a Perfect Spirit of Fortune.",
@@ -1387,8 +1373,39 @@ function fromMarkdown(id: string, name: string, source: string, md: string): Gui
   return { id, name, intro: "", introLines: intro, source, phases };
 }
 
-export const GUIDES: Guide[] = [SEBK, TUNA, REDVILE_EK, RUETOO_DS, RUETOO_DL, MASTERT_HF, SHAYD_WD,
+/** One list per build (4 Dec: two Wretched Defiler lists were "confusing AF"): a step-by-step markdown guide folded
+ *  into the priced list. `into` maps each markdown section, in order, to the phase it belongs to (a new phase if that
+ *  id doesn't exist yet, placed before `before`); its steps go first in that phase, as one group named after the section. */
+function withSteps(g: Guide, md: string, into: string[], extra: { id: string; title: string; sub?: string; before?: string }[] = []): Guide {
+  const steps = fromMarkdown(g.id + "-steps", "", "", md);
+  const phases = g.phases.map((p) => ({ ...p, groups: [...p.groups] }));
+  for (const x of extra) {
+    const at = x.before ? phases.findIndex((p) => p.id === x.before) : -1;
+    phases.splice(at < 0 ? phases.length : at, 0, { id: x.id, title: x.title, sub: x.sub ?? "", groups: [] });
+  }
+  const added: Record<string, number> = {};
+  steps.phases.forEach((s, i) => {
+    const p = phases.find((q) => q.id === into[i]);
+    if (!p) return;
+    const group: WishGroup = {
+      // A section that is the phase ("Phase 2: Doryani's...") or a whole new phase needs no repeat of its name.
+      name: extra.some((x) => x.id === p.id) ? undefined : /phase/i.test(s.title) ? "How to set it up and play it" : s.title,
+      notes: [...(s.notes ?? []), ...s.groups.flatMap((x) => x.notes ?? [])],
+      items: s.groups.flatMap((x) => x.items),
+    };
+    // Setup keeps its own first step ("add the build"); elsewhere the how-to goes before the shopping.
+    const pos = (added[p.id] ?? 0) + (p.id === "setup" ? 1 : 0);
+    p.groups.splice(pos, 0, group);
+    added[p.id] = (added[p.id] ?? 0) + 1;
+  });
+  const lines = steps.introLines ?? [];
+  return { ...g, introLines: lines.filter((l) => /^\*\*(How it plays|Why it's tanky)/.test(l)), phases };
+}
+
+const SHAYD_ONE = withSteps(SHAYD_WD, SHAYD_MD, ["setup", "setup", "defiler", "doryani", "endgame", "maps"],
+  [{ id: "maps", title: "Maps and bosses", sub: "What to run and what to skip", before: "aspire" }]);
+
+export const GUIDES: Guide[] = [SEBK, TUNA, REDVILE_EK, RUETOO_DS, RUETOO_DL, MASTERT_HF, SHAYD_ONE,
   fromMarkdown("mastert-tendrils", "NerfDis Tendrils crafting", "MASTER T's guide page and crafting videos (30 Nov). For the saved build \"Raise Spectre Elementalist\".", TENDRILS_MD),
   fromMarkdown("nerfdis-check", "NerfDis build check", "Research agents and Path of Building on your character, 30 Nov: what to fix, cheap damage, and the rules behind it.", CHECK_MD),
-  fromMarkdown("nerfdis-next", "NerfDis next steps (3.30 guide)", "MASTER T's full 3.30 guide video and PoB (1 Dec), checked in Path of Building on your character: what to do next, in order.", NEXT_MD),
-  fromMarkdown("shayd-defiler-guide", "Wretched Defiler build guide", "Shayd's maxroll guide (3 Dec) and PoB maxroll.gg/poe/pob/w41lw40g: how to set it up and play it, in order. Gear and prices are in the \"Wretched Defiler Spectres\" list.", SHAYD_MD)];
+  fromMarkdown("nerfdis-next", "NerfDis next steps (3.30 guide)", "MASTER T's full 3.30 guide video and PoB (1 Dec), checked in Path of Building on your character: what to do next, in order.", NEXT_MD)];

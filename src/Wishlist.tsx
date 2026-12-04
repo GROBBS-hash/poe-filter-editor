@@ -36,8 +36,9 @@ const START: SavedList[] = [
   { id: "ruetoo-destructive", name: "Destructive Link Merc", guide: "ruetoo-destructive", extra: [], ticks: {} },
   { id: "mastert-holyfire", name: "Holy Fire Elementalist", guide: "mastert-holyfire", extra: [], ticks: {} },
   { id: "shayd-defiler", name: "Wretched Defiler Spectres", guide: "shayd-defiler", extra: [], ticks: {} },
-  { id: "shayd-defiler-guide", name: "Wretched Defiler build guide", guide: "shayd-defiler-guide", extra: [], ticks: {} },
 ];
+/** Built-in lists folded into another (4 Dec: the Defiler build guide went into the Spectres list, same tick ids). */
+const MERGED: Record<string, string> = { "shayd-defiler-guide": "shayd-defiler" };
 const OWN_PHASE = "mine";
 
 const keys = (it: WishItem) => (it.n ? Array.from({ length: it.n }, (_, i) => `${it.id}#${i + 1}`) : [it.id]);
@@ -79,6 +80,19 @@ export default function Wishlist() {
     setLists((ls) => [...ls, ...fresh.filter((s) => !ls.some((l) => l.id === s.id))]);
     setOffered([...offered, ...fresh.map((s) => s.id)]);
   }, [offered, setLists, setOffered]);
+  // A merged list's ticks move to the list it went into, then the old one goes.
+  useEffect(() => {
+    if (!lists.some((l) => l.guide && MERGED[l.guide])) return;
+    setLists((ls) => {
+      const gone = ls.filter((l) => l.guide && MERGED[l.guide]);
+      return ls.filter((l) => !gone.includes(l)).map((l) => {
+        const from = gone.filter((g) => MERGED[g.guide!] === l.guide);
+        return from.length ? { ...l, ticks: Object.assign({}, ...from.map((g) => g.ticks), l.ticks) } : l;
+      });
+    });
+    const was = lists.find((l) => l.id === activeId);
+    if (was?.guide && MERGED[was.guide]) setActiveId(lists.find((l) => l.guide === MERGED[was.guide!])?.id ?? START[0].id);
+  }, [lists, activeId, setLists, setActiveId]);
   const list = lists.find((l) => l.id === activeId) ?? lists[0];
   const [wealth, setWealth] = useState<WealthView | null>(null);
   const [found, setFound] = useState<Record<string, number>>({});
