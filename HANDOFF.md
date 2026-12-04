@@ -1240,6 +1240,7 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 
 
 ## Still to check in game (keep this list current)
+- [ ] (next release) Price check an item your character can't wear right now (red "You cannot use this item" warning): it prices normally, with its real name and base.
 - [ ] (in his dev editor 4 Dec, not in a release yet) Wishlist: a ninth list **Holy Fire Elementalist** (MasterT) shows up on its own: Setup, Phase 1 Stars NOT Aligned gear with prices and Buy buttons, Phase 2 Headhunter, Phase 3 extras (Witchbane, Kingmaker), Phase 4 Stars ALIGNED. My build: "MasterT Holy Fire Elementalist (3.30)" is in the list with stages Stars NOT Aligned, Stars ALIGNED, Animate Guardian, and a Guide tab.
 - [ ] (next release) Atlas tree > What to farm today: a **Mercenaries** tile under I want to run. Pick it: a Mercenaries card (Trarthus gems as drops, the Mercenary check note under Why?), then mixes like Beasts + Mercenaries; Farm this saves and uses a Mercenaries tree.
 - [ ] (0.2.129) My build > a Mercenary stage > "A Mercenary like this" > Buy: takes a little while ("Checking…"), then lists only warrants with the supports on Frost Blades itself, each with its own Buy (opens that seller's warrant). Wishlist Phase 4: "The long-term Mercenary" row.
