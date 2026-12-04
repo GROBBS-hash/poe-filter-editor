@@ -1946,14 +1946,15 @@ fn pob_show(app: &AppHandle, state: &AppState, e: &SavedPob) -> Result<(), Strin
     Ok(())
 }
 
-/// Imports a PoB link (pobb.in, pastebin, poe.ninja) or a pasted code and shows it. `replace`: the saved build it
+/// Imports a PoB link (pobb.in, pastebin, poe.ninja, maxroll.gg/poe/pob) or a pasted code and shows it. `replace`: the saved build it
 /// updates (the Update button); otherwise the same link updates its build, and anything else is added to the list.
 #[tauri::command]
 fn pob_import(app: AppHandle, state: State<AppState>, link: String, replace: Option<String>) -> Result<PobState, String> {
     let code = match filter_core::pob::raw_url(&link) {
         Some(url) => ureq::get(&url).set("User-Agent", "poe-filter-editor").timeout(Duration::from_secs(20)).call()
             .map_err(|e| format!("Couldn't download that build: {e}"))?
-            .into_string().map_err(err)?,
+            .into_string().map_err(err)
+            .and_then(|t| filter_core::pob::code_from_download(&t))?,
         None => link.trim().to_string(),
     };
     let build = filter_core::pob::parse(&filter_core::pob::decode(&code)?)?;

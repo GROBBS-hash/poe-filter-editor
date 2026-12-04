@@ -35,6 +35,8 @@ const START: SavedList[] = [
   { id: "nerfdis-next", name: "NerfDis next steps", guide: "nerfdis-next", extra: [], ticks: {} },
   { id: "ruetoo-destructive", name: "Destructive Link Merc", guide: "ruetoo-destructive", extra: [], ticks: {} },
   { id: "mastert-holyfire", name: "Holy Fire Elementalist", guide: "mastert-holyfire", extra: [], ticks: {} },
+  { id: "shayd-defiler", name: "Wretched Defiler Spectres", guide: "shayd-defiler", extra: [], ticks: {} },
+  { id: "shayd-defiler-guide", name: "Wretched Defiler build guide", guide: "shayd-defiler-guide", extra: [], ticks: {} },
 ];
 const OWN_PHASE = "mine";
 

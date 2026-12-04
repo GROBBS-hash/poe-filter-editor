@@ -450,7 +450,23 @@ pub fn raw_url(link: &str) -> Option<String> {
         return Some(format!("https://pastebin.com/raw/{i}"));
     }
     if l.contains("poe.ninja/pob/") { return id("poe.ninja/pob/").map(|i| format!("https://poe.ninja/pob/raw/{i}")); }
+    // maxroll's "Open In PoB" links (maxroll.gg/poe/pob/w41lw40g): the planner API answers JSON with the code inside.
+    if l.contains("maxroll.gg/poe/pob/") { return id("maxroll.gg/poe/pob/").map(|i| format!("https://planners.maxroll.gg/profiles/poe/{i}")); }
     None
+}
+
+/// What a share link downloaded, as a plain PoB code: maxroll's JSON (`data` is itself JSON with `pobCode`) is unwrapped,
+/// anything else is the code already.
+pub fn code_from_download(text: &str) -> Result<String, String> {
+    let t = text.trim();
+    if !t.starts_with('{') { return Ok(t.to_string()); }
+    let v: serde_json::Value = serde_json::from_str(t).map_err(|_| "That link didn't give a Path of Building build".to_string())?;
+    let data = match &v["data"] {
+        serde_json::Value::String(s) => serde_json::from_str::<serde_json::Value>(s).unwrap_or(serde_json::Value::Null),
+        other => other.clone(),
+    };
+    data["pobCode"].as_str().or_else(|| v["pobCode"].as_str()).map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty()).ok_or_else(|| "That maxroll page has no Path of Building code".to_string())
 }
 
 fn item_gear(slot: &str, text: &str) -> Gear {
@@ -1217,6 +1233,10 @@ Implicits: 1
         assert_eq!(raw_url("https://pobb.in/CuCqXO9ftu49").as_deref(), Some("https://pobb.in/CuCqXO9ftu49/raw"));
         assert_eq!(raw_url("pastebin.com/abc123").as_deref(), Some("https://pastebin.com/raw/abc123"));
         assert_eq!(raw_url("eNrsfWmT20ay4OfHX4G"), None);
+        assert_eq!(raw_url("https://maxroll.gg/poe/pob/w41lw40g").as_deref(), Some("https://planners.maxroll.gg/profiles/poe/w41lw40g"));
+        let j = r#"{"id":"w41lw40g","data":"{\"pobCode\":\"eNrABC\",\"name\":\"\"}"}"#;
+        assert_eq!(code_from_download(j).unwrap(), "eNrABC");
+        assert_eq!(code_from_download(" eNrXYZ \n").unwrap(), "eNrXYZ");
     }
 
     #[test]
