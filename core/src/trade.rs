@@ -988,9 +988,12 @@ fn category_words(c: &str) -> String {
 }
 
 /// A stat filter for a search. The stat list writes pick-one stats as "enchant.stat_3948993189|14"
-/// ("Added Small Passive Skills grant: 12% increased Lightning Damage"); the search wants the id and option 14.
+/// ("Added Small Passive Skills grant: 12% increased Lightning Damage"). The site takes that id whole; split into id +
+/// option it finds nothing for some (4 Dec, tested live: The Dark Monarch's "explicit.stat_56473917|4", Raised Spectres,
+/// 430 whole and 0 split; cluster enchants 179 either way). Enchants (anoints "enchant.anoint|22535") and our own
+/// temple ids ("pseudo…|1") are still split.
 pub fn stat_json(id: &str) -> Value {
-    match id.split_once('|') {
+    match id.split_once('|').filter(|_| id.starts_with("pseudo.") || id.starts_with("enchant.")) {
         Some((stat, opt)) => json!({ "id": stat, "value": { "option": opt.parse::<u64>().map(Value::from).unwrap_or_else(|_| json!(opt)) } }),
         None => json!({ "id": id }),
     }
@@ -1482,6 +1485,13 @@ Item Level: 75
             ]},
             { "label": "Implicit", "entries": [ { "id": "implicit.stat_cold", "text": "+#% to Cold Resistance", "type": "implicit" } ]},
         ]}))
+    }
+
+    #[test]
+    fn pick_one_ids_stay_whole() {
+        // 4 Dec, live: The Dark Monarch's version is found only by the whole id.
+        assert_eq!(stat_json("explicit.stat_56473917|4"), json!({ "id": "explicit.stat_56473917|4" }));
+        assert_eq!(stat_json("enchant.anoint|22535"), json!({ "id": "enchant.anoint", "value": { "option": 22535 } }));
     }
 
     #[test]

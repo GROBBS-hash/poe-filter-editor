@@ -1231,8 +1231,10 @@ const SHAYD_WD: Guide = {
         { name: "The core", items: [
           { id: "doryani", icon: "Doryani's Prototype", name: "Doryani's Prototype", kind: "unique", cost: "~1.5d", div: 1.54, find: "doryani's prototype",
             what: "Chest. A low energy shield roll is fine (even better: it helps Everlasting Sacrifice).", rolls: ["Best corruption: +2 to Level of Socketed Minion Gems (dear); +1 to Level of Socketed Gems is the cheaper one"] },
-          { id: "monarch", icon: "The Dark Monarch", name: "The Dark Monarch", kind: "unique", cost: "~10c", div: 0.06, find: "the dark monarch",
-            what: "Replaces Wraithlord: doubles your spectres. Low energy shield roll is fine.",
+          { id: "monarch", icon: "The Dark Monarch", name: "The Dark Monarch: the RAISED SPECTRES version", kind: "unique", cost: "~4-6d (4 Dec)", div: 5,
+            what: "Replaces Wraithlord: doubles your spectres. It comes in 16 versions and only \"Maximum number of Raised Spectres is Doubled\" works: the 10c ones are other " +
+              "minions (Phantasms, Reapers...) and \"Cannot have Minions other than\" those kills your spectres. Low energy shield roll is fine.",
+            buy: [{ label: "Raised Spectres version", q: { name: "The Dark Monarch", type: "Lich's Circlet", stats: [{ type: "and", filters: [{ id: "explicit.stat_56473917|4" }] }] } }],
             rolls: ["Later (needed for 90% fire res in Phase 3): corrupted +2 to Level of Socketed AoE, Aura or Fire Gems"] },
           { id: "mahux", icon: "Mahuxotl's Machination", name: "Mahuxotl's Machination", kind: "unique", cost: "~4d (67 listed)", div: 4, find: "mahuxotl's machination",
             what: "Shield: 50% of elemental damage taken as chaos, overleech, +5% max resistances when you hit full ES. Only leech recovers life (your Defilers' hits do that)." },
