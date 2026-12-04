@@ -959,6 +959,185 @@ const RUETOO_DL: Guide = {
   ],
 };
 
+/** MasterT's STARS ALIGNED Holy Fire Elementalist (3.30, posted 4 Dec 2026): his mobalytics guide + video youtu.be/tZZA733kaA8.
+ *  Phase 1-2 = his "Stars NOT Aligned" PoB piece by piece (Headhunter on its own), then the skippable extras, then his
+ *  hand-crafted "Stars ALIGNED" chase. Path of Building 2.69 with his settings: NOT Aligned 25.1M DPS, 6.4k ES, 232k EHP
+ *  (matches his page); ALIGNED 31.0M. Prices from poe.ninja (3 Dec) and live trade searches 4 Dec (Covens). Build: tools/mastert_holyfire. */
+const ES_TATTOO = "Tattoo of the Hinekora Warrior";
+const MASTERT_HF: Guide = {
+  id: "mastert-holyfire",
+  name: "Holy Fire Elementalist",
+  intro: "MasterT's Divine Ire of Holy Lightning Elementalist: press one button, like Discharge. Kills explode, explosions ignite and " +
+    "spread, and whole screens chain off. Energy shield only (Chaos Inoculation), 66% block, spectres give your auras. " +
+    "Path of Building with his settings: 25M DPS, 6.4k energy shield, 232k EHP (the explosion chains, the real clear, aren't counted). " +
+    "MasterT: \"This guide is an ENDGAME Guide\": everything in phases 1-2 is needed or it \"will feel awkward\". " +
+    "Same class as NerfDis (Witch Elementalist), so a respec, not a new character.",
+  source: "MasterT's mobalytics guide (4 Dec) and video youtu.be/tZZA733kaA8. Both versions in one build in My build: " +
+    "\"MasterT Holy Fire Elementalist (3.30)\". Prices from poe.ninja (3 Dec) and live trade searches, Covens, 4 Dec.",
+  phases: [
+    { id: "setup", title: "Setup", sub: "Before you buy",
+      groups: [{ items: [
+        { id: "pob", icon: "", md: true, name: "Pick \"MasterT Holy Fire Elementalist (3.30)\" in My build", kind: "normal", cost: "", div: 0,
+          what: "It's already in your list. Stage \"Stars NOT Aligned\" is the one to play; \"Stars ALIGNED\" is the chase; the Guide tab has his notes." },
+        { id: "respec", icon: "", md: true, name: "Respec NerfDis to the \"Stars NOT Aligned\" tree", kind: "normal", cost: "", div: 0,
+          what: "Chaos Inoculation (life becomes 1), Mind Over Matter, Zealot's Oath, Elemental Overload. Have the energy shield gear on first." },
+        { id: "spectres", icon: "", md: true, name: "Four perfect spectres", kind: "normal", cost: "", div: 0,
+          what: "Raise Spectre + Congregation gives 4: Perfect Warlord (Vitality, endurance charges), Perfect Conjurer of Rot (Malevolence), " +
+            "Perfect Spirit of Fortune (Wrath; you already have one), Perfect Hydra (Hatred). The Hydra dies a lot: a Discipline spectre (Perfect Spirit of Judgement) is fine instead." },
+        { id: "lycia", icon: "", md: true, name: "Pact of Lycia for standing fights", kind: "normal", cost: "", div: 0,
+          what: "Swap it in for Frostblink in fortresses, blight, simulacrum, ultimatum." },
+        { id: "regex", icon: "", md: true, name: "Map mods: very few it can't run", kind: "normal", cost: "", div: 0,
+          what: "His map regex blocks only reflect-style mods; with recover mana/energy shield on kill on your gear it can even run no regen." },
+      ] }] },
+    { id: "core", title: "Phase 1", sub: "Stars NOT Aligned, everything but Headhunter (about 37d)", base: true,
+      note: "MasterT: everything in this setup is needed. The rares are simple single-influence crafts (or cheap on trade).",
+      groups: [
+        { name: "Weapon, armour, jewellery", items: [
+          { id: "wand", icon: "Grace of the Goddess", name: "Grace of the Goddess", kind: "unique", cost: "~26c", div: 0.15, find: "grace of the goddess",
+            what: "Wand: lots of physical as extra fire, cold and lightning. Divine Ire's base damage is physical, so this scales it all.",
+            rolls: ["Physical as extra fire / cold / lightning: higher is better. His: 52% / 45% / 45%"] },
+          { id: "dragonfang", icon: "Replica Dragonfang's Flight", name: "Replica Dragonfang's Flight, +3 Divine Ire", kind: "unique", cost: "~3-5c (148 listed)", div: 0.03,
+            what: "Amulet: +3 to Divine Ire gems (the Stars Aligned version swaps it for Venarius' Astrolabe).", find: "replica dragonfang's flight divine ire",
+            buy: [{ label: "Dragonfang +3 Divine Ire", q: uq("Replica Dragonfang's Flight", "Onyx Amulet", st("explicit.indexable_skill_191", { min: 3 })) }] },
+          { id: "helmet", icon: "Archdemon Crown", name: "Helmet: \"Socketed Gems deal more Elemental Damage\" + Burning Damage support", kind: "rare", cost: "~0.5d (both mods); +2 AoE more", div: 0.5,
+            what: "Archdemon Crown, Elder + any influence. Unveil +2 to socketed skill gems on the prefix: \"a very powerful like seven link helmet pretty easily\" (Divine Ire goes here).",
+            rolls: ["His: Socketed Gems deal 30% more Elemental Damage, supported by level 20 Burning Damage, +2 AoE gems, +2 skill gems / -2 support gems",
+              "Hypothermia support instead of Burning Damage also works, he says", "Item rarity and lightning res on his"],
+            buy: [{ label: "Helmet: more elemental + Burning Damage", q: rareQ("armour.helmet", st("explicit.stat_3835899275"), st("explicit.effect_1200122555")) }] },
+          { id: "shield", icon: "Titanium Spirit Shield", name: "Shield: Titanium Spirit Shield, recover energy shield on block", kind: "rare", cost: "~25c-1d (his roll level: 200d+)", div: 0.6,
+            what: "Shaper. His cheap one: 80% chance to block, +75 ES, 102% ES, recover 5% ES when you block, avoid elemental ailments.",
+            how: [["Titanium Spirit Shield", "High quality Titanium Spirit Shield, Shaper influence"],
+              ["Deafening Essence of Loathing", "Essence of Loathing for increased chance to block until the energy shield is good (~10c each)"],
+              ["Orb of Scouring", "Bench: \"prefixes cannot be changed\", then reforge defence until \"Recover energy shield when you block\""],
+              ["Titanium Spirit Shield", "Bench craft avoid elemental ailments in the open suffix"]],
+            buy: [{ label: "Shield: recover ES on block", q: { type: "Titanium Spirit Shield", stats: [{ type: "and", filters: [st("explicit.stat_1606263610")] }] } }] },
+          { id: "chest", icon: "Twilight Regalia", name: "Chest: \"Enemies you Kill have a 30% chance to Explode\"", kind: "rare", cost: "~2-3d (with recover ES on kill ~30d+)", div: 2.5,
+            what: "Twilight Regalia, Crusader. The explode mod is the must-have; recover energy shield or mana on kill is the nice-to-have (only 10 for sale, 30d and up).",
+            rolls: ["Must: \"Enemies you Kill have a 25-30% chance to Explode, dealing a tenth of their maximum Life as Physical Damage\"",
+              "Nice: \"Recover 6% of Energy Shield on Kill\" or \"Recover % of Mana on Kill\". Whichever the chest lacks, get on the Cinderswallow Urn",
+              "His: +90 ES, 107% ES (about 950 energy shield)"],
+            buy: [{ label: "Chest: explode, 500+ ES", q: esQ("armour.chest", 500, st("explicit.stat_3295179224")) },
+              { label: "Chest: explode + recover ES on kill", q: esQ("armour.chest", 500, st("explicit.stat_3295179224"), st("explicit.stat_2406605753")) }] },
+          { id: "gloves", icon: "Warlock Gloves", name: "Gloves: Fire Exposure + fire damage over time multiplier", kind: "rare", cost: "~2-8d with good ES (any ~10c)", div: 4,
+            what: "Exarch/Eater implicits: \"Inflict Fire Exposure on Hit\" and \"+% to Fire Damage over Time Multiplier\". Then just high energy shield. \"This is the easiest thing.\"",
+            rolls: ["His: -13% Fire Exposure, +13% fire damage over time multiplier, +46 ES, 141% ES, fire res, item rarity"],
+            buy: [{ label: "Gloves: both implicits", q: { filters: { type_filters: { filters: { category: { option: "armour.gloves" } } } },
+              stats: [{ type: "and", filters: [st("implicit.stat_1309840354"), st("implicit.stat_3382807662")] }] } }] },
+          { id: "boots", icon: "Warlock Boots", name: "Boots: avoid shock + avoid ailments implicits", kind: "rare", cost: "~1-2d", div: 1.5,
+            what: "Exarch/Eater implicits for chance to avoid shock and avoid elemental ailments, then bench craft 25% + 25%: 100% avoid shock, which Stormshroud turns into all ailments.",
+            rolls: ["His: 33-35% avoid shock, 15-17% avoid ailments (implicits), +43 ES, 133% ES, lightning res, crafted 21-25% avoid ailments",
+              "He skipped movement speed for energy shield: Headhunter gives plenty of speed"],
+            buy: [{ label: "Boots: avoid shock implicit, 250+ ES", q: esQ("armour.boots", 250, st("implicit.stat_1871765599")) }] },
+          { id: "cotv", icon: "Call of the Void", name: "Call of the Void", kind: "unique", cost: "~8c", div: 0.05, find: "call of the void",
+            what: "Ring: all hits can chill (the cheap version doesn't shock everything, so this is how you chill)." },
+          { id: "cogwork", icon: "Cogwork Ring", name: "Cogwork Ring: Warlord \"Curse Enemies with Flammability on Hit\"", kind: "rare", cost: "~1d", div: 1,
+            what: "Flammability on hit is what makes Witchbane work. His: +16% all res, +47% cold res, dot multiplier.",
+            rolls: ["Must: Curse Enemies with Flammability on Hit (Warlord)", "Then resistances; reduced effect of curses on you is the aligned one's bonus"],
+            buy: [{ label: "Cogwork Ring: Flammability on Hit", q: { type: "Cogwork Ring", stats: [{ type: "and", filters: [st("explicit.stat_338121249")] }] } }] },
+          { id: "voideye", icon: "Voideye", name: "Voideye", kind: "unique", cost: "~1c", div: 0.01, find: "voideye",
+            what: "The third ring (Elementalist): +5 to the gem in it." },
+        ] },
+        { name: "Flasks", items: [
+          { id: "oriath", icon: "Oriath's End", name: "Oriath's End", kind: "unique", cost: "~5d", div: 5, find: "oriath's end",
+            what: "Kills explode for a random element, and it gives overcapped resistances. MasterT: this is why he isn't res-capped.",
+            rolls: ["Enchant: \"Used when Charges reach full\" (Instilling Orb)", "Explode chance 25-30%: his 29%"] },
+          { id: "cinder", icon: "Cinderswallow Urn", name: "Cinderswallow Urn: recover mana on kill", kind: "unique", cost: "~1.3d", div: 1.3, find: "cinderswallow urn",
+            what: "Recover mana (or energy shield) on kill, whichever your chest doesn't have. Lets you run no-regen maps.",
+            rolls: ["Suffix: recover mana on kill (if your chest has recover energy shield)"] },
+          { id: "atziri", icon: "Atziri's Promise", name: "Atziri's Promise", kind: "unique", cost: "~3c", div: 0.02, find: "atziri's promise",
+            what: "Elemental damage as extra chaos: a few million more DPS. Or Rumi's Concoction for capped spell block." },
+          { id: "flasks", icon: "Quicksilver Flask", name: "Quicksilver and gold flask with item rarity", kind: "magic", n: 2, cost: "a few c", div: 0.05,
+            what: "His: a quicksilver with rarity crafted, a gold flask for rarity (Wine of the Prophet was \"extra flex\")." },
+        ] },
+        { name: "Jewels and tree", items: [
+          { id: "hubris", icon: "Elegant Hubris", name: "Elegant Hubris (Caspiro), Supreme Ostentation", kind: "unique", cost: "~1d (10,000 listed)", div: 1,
+            what: "Removes attribute needs so you can tattoo everything. Try for one of \"Minions deal increased damage\" (better, all explosions) or \"increased Physical Damage\". " +
+              "His is 79620; don't overspend on the seed.",
+            buy: [{ label: "Elegant Hubris (Caspiro)", q: uq("Elegant Hubris", "Timeless Jewel", st("explicit.pseudo_timeless_jewel_caspiro")) }] },
+          { id: "tattoos", icon: ES_TATTOO, name: "Tattoos: 23 Hinekora Warrior (3% energy shield), 3 Ngamahu Warrior (fire), 1 Deathwarden", kind: "currency", cost: "~16c each", div: 2.2,
+            what: "His tree: 23 energy shield tattoos took him from 4k to 5.7k ES. 3 fire damage, 1 reduced curse effect.", find: "tattoo of the hinekora warrior",
+            buy: [{ label: "Hinekora Warrior tattoo", q: { term: ES_TATTOO } }] },
+          { id: "runegraft", icon: "Runegraft of Treachery", name: "Runegraft of Treachery", kind: "currency", cost: "~38c", div: 0.22, find: "runegraft of treachery",
+            what: "15% reservation efficiency, so the heralds and Tempest Shield fit." },
+          { id: "large", icon: "Large Cluster Jewel", name: "Large clusters: minion damage with Primordial Bond", kind: "rare", n: 2, cost: "~10-20c each", div: 0.1,
+            what: "8 passives, minion damage, Primordial Bond: generic damage per golem (you have four), which scales every explosion.",
+            buy: [{ label: "Large cluster, minion damage, Primordial Bond", q: { type: "Large Cluster Jewel", stats: [{ type: "and", filters: [st("enchant.stat_3948993189", { option: 17 }), st("explicit.stat_622362787")] }] } }] },
+          { id: "medium", icon: "Medium Cluster Jewel", name: "Medium cluster: area damage with Expansive Might", kind: "rare", cost: "a few c", div: 0.02,
+            what: "Just more area for longer explosion chains (Expansive Might grows it while you stand still).",
+            buy: [{ label: "Medium cluster, area, Expansive Might", q: { type: "Medium Cluster Jewel", stats: [{ type: "and", filters: [st("enchant.stat_3948993189", { option: 31 }), st("explicit.stat_394918362")] }] } }] },
+          { id: "unnatural", icon: "Unnatural Instinct", name: "Unnatural Instinct", kind: "unique", cost: "~3d", div: 3, find: "unnatural instinct",
+            what: "With The Light of Meaning beside it: \"a ton of fire damage\"." },
+          { id: "lom", icon: "The Light of Meaning", name: "The Light of Meaning: fire damage", kind: "unique", cost: "~10c", div: 0.06, find: "light of meaning fire",
+            what: "Passives in radius also grant increased fire damage. (Increased energy shield instead is the tankier choice.)" },
+          { id: "storm", icon: "Stormshroud", name: "Stormshroud", kind: "unique", cost: "~2.7d", div: 2.7, find: "stormshroud",
+            what: "Avoid shock counts for all elemental ailments: with 100% on the boots you're immune." },
+          { id: "rarejewels", icon: "Cobalt Jewel", name: "Rare jewels: damage, corrupted blood immunity", kind: "rare", n: 3, cost: "a few c each", div: 0.05,
+            what: "His: generic damage, minion damage, area; one with \"Corrupted Blood cannot be inflicted on you\"." },
+        ] },
+        { name: "Gems", items: [
+          { id: "divineire", icon: "Divine Ire of Holy Lightning", name: "Divine Ire of Holy Lightning, level 21", kind: "gem", cost: "~1c (21 corrupt yourself)", div: 0.05, find: "divine ire of holy lightning",
+            what: "Helmet: with Annihilation, Inspiration, Cruelty." },
+          { id: "congregation", icon: "Congregation Support", name: "Congregation Support", kind: "gem", cost: "~4.3d", div: 4.3, find: "congregation support",
+            what: "Chest 6-link: Raise Spectre, Minion Life, Elemental Army, Congregation, Animate Guardian, Meat Shield. One more spectre." },
+          { id: "gems", icon: "Herald of Ash", name: "The rest of the gems", kind: "gem", cost: "~1c each", div: 0.2,
+            what: "Herald of Ash, Herald of Purity, Herald of Ice, Tempest Shield, Arctic Armour, Steelskin, Annihilation, four golems (Stone, Flame, Lightning, Chaos), Automation, Convocation, Frostblink, Flammability (in the ring)" },
+        ] },
+        { name: "Animate Guardian (cheap)", items: [
+          { id: "ag-cheap", icon: "Dying Breath", name: "Dying Breath, Garb of the Ephemeral, Southbound, Legacy of Fury, Leer Cast", kind: "unique", cost: "~2.5d", div: 2.5,
+            what: "Kingmaker is the endgame weapon (Phase 3). Garb's implicits don't matter (chaos res or life if you can). Legacy of Fury scorches: with shock, chill and ignite that's every ailment, 12% more damage taken.",
+            buy: [{ label: "Garb of the Ephemeral", q: { name: "Garb of the Ephemeral", type: "Savant's Robe" } }] },
+        ] },
+        { name: "Wickerman", items: [
+          { id: "w-head", icon: "Sirus' Head", name: "Greater Sirus' Head", kind: "normal", cost: "a few c", div: 0.02, what: "10% chance to explode for a random element",
+            buy: [{ label: "Greater Sirus' Head", q: { term: "Greater Sirus' Head" } }] },
+          { id: "w-body", icon: "Nightmarish Core of the Unbreakable", name: "Nightmarish Core of the Unbreakable", kind: "normal", cost: "a few c", div: 0.02, what: "Enemies take 3% more damage per ailment you inflicted (you inflict four)",
+            buy: [{ label: "Nightmarish Core of the Unbreakable", q: { term: "Nightmarish Core of the Unbreakable" } }] },
+          { id: "w-arm", icon: "Nightmarish Book of Depravity", name: "Nightmarish Book of Depravity", kind: "normal", cost: "a few c", div: 0.02, what: "Chance to gain a frenzy charge on hit",
+            buy: [{ label: "Nightmarish Book of Depravity", q: { term: "Nightmarish Book of Depravity" } }] },
+          { id: "w-leg", icon: "Prosthetic Leg", name: "Greater Prosthetic Leg", kind: "normal", cost: "~3d", div: 3.1, what: "Ignites spread to enemies nearby",
+            buy: [{ label: "Greater Prosthetic Leg", q: { term: "Greater Prosthetic Leg" } }] },
+        ] },
+      ] },
+    { id: "hh", title: "Phase 2", sub: "Headhunter (about 115d)", base: true,
+      note: "MasterT: a very strong Headhunter character, because Divine Ire's damage is base physical and Headhunter's buffs scale it massively.",
+      after: "Baseline done: his Stars NOT Aligned setup. Everything after this is extra.",
+      groups: [{ items: [
+        { id: "headhunter", icon: "Headhunter", name: "Headhunter", kind: "unique", cost: "~115d", div: 115, find: "headhunter",
+          what: "Belt: gain a rare monster's mods when you kill it. Plain one is fine (Foulborn ones are 360d+)." },
+      ] }] },
+    { id: "extras", title: "Phase 3", sub: "Skippable but strong (about 103d)",
+      groups: [{ items: [
+        { id: "witchbane", icon: "Witchbane", name: "Foulborn Witchbane (Curse Explosion)", kind: "unique", cost: "~70d (16 listed)", div: 70, find: "witchbane explode",
+          what: "Cursed enemies explode for a quarter of their life as chaos. MasterT: skippable \"but it will hurt the explode chains drastically\". The Flammability ring curses them.",
+          buy: [{ label: "Foulborn Witchbane, curse explosion", q: { term: "Foulborn Witchbane", stats: [{ type: "and", filters: [st("explicit.stat_1763939859")] }] } }] },
+        { id: "kingmaker", icon: "Kingmaker", name: "Kingmaker (Animate Guardian)", kind: "unique", cost: "~32d", div: 32, find: "kingmaker",
+          what: "Animate Guardian's weapon: allies near it get culling strike, crit multiplier and fortification. Dying Breath until then." },
+        { id: "we", icon: "Watcher's Eye", name: "Watcher's Eye: Malevolence (ailments faster)", kind: "unique", cost: "~25-40c", div: 0.2,
+          what: "MasterT: Hatred mods die with the Hydra, \"try to get malevolence modifiers on it instead\". His has Hatred phys-to-cold, Hatred cold damage, Malevolence ailments faster.",
+          buy: [{ label: "Watcher's Eye: Malevolence ailments faster", q: uq("Watcher's Eye", "Prismatic Jewel", st("explicit.stat_3468843137")) }] },
+        { id: "sublime", icon: "Sublime Vision", name: "Sublime Vision (Vitality: regenerate when hit)", kind: "unique", cost: "~50-80c", div: 0.4,
+          what: "Extra recovery, \"not needed\". The Warlord spectre's Vitality turns it on.",
+          buy: [{ label: "Sublime Vision, Vitality", q: uq("Sublime Vision", "Prismatic Jewel", st("explicit.stat_1366273824")) }] },
+      ] }] },
+    { id: "aligned", title: "Phase 4", sub: "Stars ALIGNED: the chase (31M DPS)",
+      note: "MasterT: keep this \"as a fun chase option\": the gear is hand-crafted (beast locking) and \"you will most likely not find that gear on trade\". His chest alone took 40-50d of beasts.",
+      groups: [{ items: [
+        { id: "astrolabe", icon: "Venarius' Astrolabe", name: "Venarius' Astrolabe", kind: "unique", cost: "~40c", div: 0.23, find: "venarius' astrolabe",
+          what: "With six influence types on your other gear: Elemental Conflux and +3 to elemental skill and support gems. Replaces the Dragonfang." },
+        { id: "berek", icon: "Berek's Respite", name: "Foulborn Berek's Respite (Shock Explosion)", kind: "unique", cost: "~2d", div: 2, find: "berek's respite",
+          what: "Replaces Call of the Void: shocked enemies explode, and ignites jump on kill. The Astrolabe's Conflux shocks everything." },
+        { id: "influence", icon: "Awakener's Orb", name: "Six influences across the gear (all crafted)", kind: "rare", cost: "~50-100d of crafting", div: 0,
+          what: "Helmet Shaper+Elder, shield Shaper+Redeemer (Awakener's Orb), chest Shaper+Crusader (recover ES on kill + explode, beast locking), " +
+            "boots Shaper+Hunter (Essence of Torment for avoid shock), Cogwork ring Shaper+Warlord (Flammability + 45% reduced curse effect). Gloves stay Exarch/Eater." },
+        { id: "bbd", icon: "Bound By Destiny", name: "Bound By Destiny", kind: "unique", cost: "~10c", div: 0.06, find: "bound by destiny",
+          what: "With 6 Shaper items: 15% of physical as extra of each element. Consecrated ground while still (2 Crusader items): curse immunity with the ring and one tattoo." },
+        { id: "w-elder", icon: "Elder's Head", name: "Greater Elder's Head (Wickerman)", kind: "normal", cost: "a few c", div: 0.02,
+          what: "Chilled enemies can be shattered: Herald of Ice pops. Swaps for the Sirus head.",
+          buy: [{ label: "Greater Elder's Head", q: { term: "Greater Elder's Head" } }] },
+      ] }] },
+  ],
+};
+
 /** A crafting guide written as markdown: "## " a section in order, "### " a group, "- [ ]" a tick box, anything else a note.
  *  Tick ids come from the line's own words, so editing one line doesn't move the other ticks. */
 function fromMarkdown(id: string, name: string, source: string, md: string): Guide {
@@ -995,7 +1174,7 @@ function fromMarkdown(id: string, name: string, source: string, md: string): Gui
   return { id, name, intro: "", introLines: intro, source, phases };
 }
 
-export const GUIDES: Guide[] = [SEBK, TUNA, REDVILE_EK, RUETOO_DS, RUETOO_DL,
+export const GUIDES: Guide[] = [SEBK, TUNA, REDVILE_EK, RUETOO_DS, RUETOO_DL, MASTERT_HF,
   fromMarkdown("mastert-tendrils", "NerfDis Tendrils crafting", "MASTER T's guide page and crafting videos (30 Nov). For the saved build \"Raise Spectre Elementalist\".", TENDRILS_MD),
   fromMarkdown("nerfdis-check", "NerfDis build check", "Research agents and Path of Building on your character, 30 Nov: what to fix, cheap damage, and the rules behind it.", CHECK_MD),
   fromMarkdown("nerfdis-next", "NerfDis next steps (3.30 guide)", "MASTER T's full 3.30 guide video and PoB (1 Dec), checked in Path of Building on your character: what to do next, in order.", NEXT_MD)];

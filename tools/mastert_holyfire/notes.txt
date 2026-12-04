@@ -1,0 +1,51 @@
+MasterT's STARS ALIGNED Holy Fire Elementalist - 3.30 (posted 4 Dec 2026)
+From his mobalytics guide (mobalytics.gg/poe/profile/mastert/builds/3-30-mastert-s-stars-aligned-holy-fire-elementalist)
+and his video (youtu.be/tZZA733kaA8). Both versions are in this one PoB.
+
+HOW THIS BUILD WORKS
+Divine Ire of Holy Lightning (press one button, like Discharge) with lots of base physical damage. Herald of Ash, Herald of Purity
+and Headhunter scale it. Kills explode (body armour, Oriath's End, Sirus head, Witchbane, Annihilation), explosions ignite and
+spread, and the next pack explodes: whole screens chain off. Energy shield only (Chaos Inoculation), ~66% block, spectres give the auras.
+MasterT: "This guide is an ENDGAME Guide". Everything in the cheaper setup is needed or it "will feel awkward".
+
+TWO VERSIONS (pick the stage in My build)
+Stars NOT Aligned = the cheaper one. PoB: 25M DPS, 6.4k energy shield, 232k EHP. Play this one.
+Stars ALIGNED = the chase. Venarius' Astrolabe + six influence types on your other gear + Foulborn Berek's Respite. PoB: 31M DPS.
+The aligned gear is hand-crafted (beast locking, ~40-50d of beasts for the chest alone) and not on trade.
+PoB doesn't count the explosion chains, which are the real clear.
+
+==== SETUP ====
+[ ] Respec to the "Stars NOT Aligned" tree (Elementalist: Chaos Inoculation, Mind Over Matter, Zealot's Oath, Elemental Overload)
+[ ] Tattoo the tree for energy shield (~30c each): the Elegant Hubris (Caspiro, Supreme Ostentation) removes attribute needs so you can
+[ ] Runegraft for 15% reservation so the heralds and Tempest Shield all fit
+[ ] Spectres (Congregation gives 4): Perfect Warlord (Vitality, endurance charges), Perfect Conjurer of Rot (Malevolence),
+    Perfect Spirit of Fortune (Wrath), Perfect Hydra (Hatred, dies easily: swap for a Discipline spectre)
+[ ] Animate Guardian: Kingmaker (or Dying Breath cheap), Garb of the Ephemeral, Southbound, Legacy of Fury, Leer Cast
+[ ] Pact of Lycia instead of Frostblink for fights where you stand still (fortresses, blight, simulacrum)
+
+==== GEAR (Stars NOT Aligned) ====
+[ ] Grace of the Goddess wand, Headhunter
+[ ] Helmet: Archdemon Crown, Elder + one influence: "Socketed Gems deal more Elemental Damage", supported by Burning Damage, +2 AoE gems (a 7-link)
+[ ] Shield: Titanium Spirit Shield, Shaper: recover ES on block, chance to block (Essence of Loathing)
+[ ] Chest: Twilight Regalia, Crusader: "Enemies you Kill have a 30% chance to Explode" + recover ES (or mana) on kill
+[ ] Gloves: Fire Exposure on Hit implicit + fire damage over time multiplier, high ES
+[ ] Boots: Exarch/Eater implicits avoid shock and avoid ailments (100% for Stormshroud)
+[ ] Replica Dragonfang's Flight: +3 to Divine Ire gems
+[ ] Rings: Call of the Void (chill), Cogwork Ring with Warlord "Curse Enemies with Flammability on Hit", Voideye
+[ ] Flasks: Oriath's End (more explodes), Cinderswallow Urn (recover mana on kill), Atziri's Promise, gold/quicksilver with rarity
+[ ] Wickerman: Greater Sirus' Head, Nightmarish Core of the Unbreakable, Nightmarish Book of Depravity, Greater Prosthetic Leg
+
+==== JEWELS ====
+[ ] Foulborn Witchbane (curse explosion) - "slightly expensive, but it's worth it"
+[ ] Elegant Hubris (Caspiro): try for minion damage or physical damage
+[ ] Two minion damage large clusters with Primordial Bond; medium area cluster with Expansive Might
+[ ] Unnatural Instinct + The Light of Meaning (fire damage), Stormshroud, Watcher's Eye, Sublime Vision (Vitality, optional)
+    Watcher's Eye: Malevolence mods are better than Hatred (the Hydra dies)
+
+==== STARS ALIGNED (the chase) ====
+[ ] Venarius' Astrolabe instead of Dragonfang; Foulborn Berek's Respite (shock explosion) instead of Call of the Void
+[ ] Six influence types on the other gear: helmet Shaper+Elder, shield Shaper+Redeemer, chest Shaper+Crusader,
+    gloves Exarch/Eater, boots Shaper+Hunter, Cogwork ring Shaper+Warlord
+[ ] Bound By Destiny jewel (15% physical as each element with 6 Shaper items), Greater Elder's Head Wickerman
+
+########## MASTERT'S OWN NOTES ##########
