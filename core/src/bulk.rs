@@ -187,7 +187,9 @@ pub fn asking(asks: &[f64], market: f64, sold: Option<f64>, card: bool) -> Optio
     // Nobody bought one, so poe.ninja has no price (25 Nov: The Pack Leader, 31 sellers from 1c to 111c).
     if market <= 0.0 { return (!v.is_empty() && sold == Some(0.0)).then(|| Asking { each: v[v.len() / 4], wait: None, under: 0, sellers: v.len() }); }
     let under = v.iter().filter(|a| **a < market * 0.75).count();
-    if under < MANY_UNDER || under * 4 < v.len() { return None; }
+    // A price from one or two trades: a few sellers under it are enough to go by.
+    let need = if sold.is_some_and(|s| s < 3.0) { 3 } else { MANY_UNDER };
+    if under < need || under * 4 < v.len() { return None; }
     Some(Asking { each: v[v.len() / 4], wait: None, under, sellers: v.len() })
 }
 
@@ -283,6 +285,10 @@ mod tests {
             50.0, 50.0, 64.0, 70.0, 99.0, 100.0, 100.0, 100.0, 101.0];
         assert_eq!(asking(&pack, 0.0, Some(0.0), true), Some(Asking { each: 5.0, wait: None, under: 0, sellers: 31 }));
         assert_eq!(asking(&pack, 0.0, None, true), None);
+        // 4 Dec: Mysterious Wombgift, poe.ninja 499c from 1 listing, sellers at 89-178c.
+        let womb = [89.0, 178.0, 178.0, 178.0, 178.0, 178.0, 178.0, 178.0, 499.0];
+        assert_eq!(asking(&womb, 499.0, Some(1.0), false).map(|a| a.each), Some(178.0));
+        assert_eq!(asking(&womb[..2], 499.0, Some(1.0), false), None);
         // Cheap cards, live asks of 25 Nov: The Fletcher (he sold it 1:1), Atziri's Arsenal, The Feast.
         let mut fletcher = vec![1.0, 1.0, 1.0, 2.0, 3.0, 3.0, 3.0, 3.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 7.0, 9.0];
         fletcher.extend([10.0; 6]);

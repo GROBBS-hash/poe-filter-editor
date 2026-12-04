@@ -683,6 +683,8 @@ struct PriceCheck {
     /// About how many sold recently on the in-game exchange (poe.ninja), for cards and other exchange items:
     /// a handful means its poe.ninja price is a guess.
     sold: Option<f64>,
+    /// Not an exchange item and poe.ninja's price comes from only this many listings (prices::thin_listed).
+    listed: Option<f64>,
     /// A unique whose version can't be told: poe.ninja's price for the dearest one (`ninja` is the cheapest).
     ninja_high: Option<f64>,
 }
@@ -749,9 +751,9 @@ fn price_check(app: AppHandle) {
                     let category = filter_core::trade::category(&item.item_class).map(|c| if item.base_type.ends_with("Cluster Jewel") { "jewel.cluster" } else { c }).map(String::from);
                     let s = filter_core::trade::TradeSetup { item: item.clone(), filters: vec![], base_only: true, ilvl_min: None, ilvl_max: None,
                         links_min: None, gem_level: None, unknown: vec![], unknown_kinds: vec![], category, raw: String::new(), misc: vec![], base: String::new(), base_item: None, affix_max: None, corrupted: None, buyout: None };
-                    PriceCheck { ninja: ninja_price(&app, &item), setup: Some(s), league, from_ground: true, error: None, bulk: None, map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, ninja_high: None }
+                    PriceCheck { ninja: ninja_price(&app, &item), setup: Some(s), league, from_ground: true, error: None, bulk: None, map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, listed: None, ninja_high: None }
                 }
-                Err(e) => PriceCheck { setup: None, ninja: None, league, from_ground: true, error: Some(e), bulk: None, map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, ninja_high: None },
+                Err(e) => PriceCheck { setup: None, ninja: None, league, from_ground: true, error: Some(e), bulk: None, map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, listed: None, ninja_high: None },
             }
         };
         show_price(&app, payload, &text, true);
@@ -763,16 +765,16 @@ fn text_payload(app: &AppHandle, text: &str) -> PriceCheck {
     let (poe2, league) = trade_league(app);
     let state = app.state::<AppState>();
     let none = |league: String, error: String| PriceCheck { setup: None, ninja: None, league, from_ground: false, error: Some(error), bulk: None,
-        map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, ninja_high: None };
+        map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, listed: None, ninja_high: None };
     match trade_api::stats(&state.data_dir, poe2) {
         Ok(index) => match filter_core::trade::setup(text, &index) {
-            Some(s) => PriceCheck { ninja: ninja_price(app, &s.item), setup: Some(s), league, from_ground: false, error: None, bulk: None, map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, ninja_high: None },
+            Some(s) => PriceCheck { ninja: ninja_price(app, &s.item), setup: Some(s), league, from_ground: false, error: None, bulk: None, map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, listed: None, ninja_high: None },
             // The game copied no item (the pointer was on an empty slot, a ground label or a window): say what to do.
             None => none(league, "No item was copied: hold the mouse over the item itself (in your stash or inventory) and press the key again".into()),
         },
         Err(e) => match filter_core::trade::setup(text, &Default::default()) {
             Some(s) => PriceCheck { ninja: ninja_price(app, &s.item), setup: Some(s), league, from_ground: false,
-                error: Some(format!("Stat list unavailable, searching by name only ({e})")), bulk: None, map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, ninja_high: None },
+                error: Some(format!("Stat list unavailable, searching by name only ({e})")), bulk: None, map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, listed: None, ninja_high: None },
             None => none(league, e),
         },
     }
@@ -983,6 +985,7 @@ fn show_price(app: &AppHandle, payload: PriceCheck, text: &str, compare: bool) {
             payload.sold = state.prices.lock().unwrap().get(&game)
                 .and_then(|f| f.items.iter().find(|p| p.name == it.base_type && p.volume.is_some()).and_then(|p| p.sold())
                     .or_else(|| (it.item_class == "Divination Cards" && filter_core::prices::unsold_card(f, &it.base_type)).then_some(0.0)));
+            payload.listed = state.prices.lock().unwrap().get(&game).and_then(|f| filter_core::prices::thin_listed(f, &it.base_type));
         }
     }
     payload.instant_all = state.store.lock().unwrap().settings.price_instant_all;

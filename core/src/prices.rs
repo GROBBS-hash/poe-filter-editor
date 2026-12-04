@@ -447,6 +447,16 @@ pub fn price_of(file: &PriceFile, name: Option<&str>, base: &str, rarity: &str) 
     file.items.iter().filter(|i| i.name == base && !i.cat.starts_with("Unique") && i.cat != "SkillGem").map(|i| i.value).reduce(f64::max)
 }
 
+/// How many listings poe.ninja's price on a non-exchange item (wombgifts, corpses…) comes from, when that's only a
+/// handful: it's then a few people's asking prices, not a market (4 Dec: Mysterious Wombgift "499c" from 1 listing,
+/// 20 sellers at 89-178c). Same entry price_of picks.
+pub fn thin_listed(file: &PriceFile, base: &str) -> Option<f64> {
+    let p = file.items.iter().filter(|i| i.name == base && !i.cat.starts_with("Unique") && i.cat != "SkillGem")
+        .max_by(|a, b| a.value.total_cmp(&b.value))?;
+    p.volume.is_none().then_some(p.listings?).filter(|n| *n < THIN_LISTED).map(f64::from)
+}
+const THIN_LISTED: u32 = 10;
+
 /// A named unique's price. Some have versions worth wildly different amounts (25 Nov: Voices 0.86c to 1,030 div, and
 /// every one counted as the dearest). `text`: the item's lines, to tell which version it is; unknown, it counts as the
 /// cheapest and `high` says what it could be.

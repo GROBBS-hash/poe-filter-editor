@@ -55,7 +55,7 @@ type Setup = { buyout?: boolean | null; item: Item; filters: StatFilter[]; unkno
 type MapInfo = { mods: { text: string; warn: string | null }[]; unidentified: boolean; tier: number | null; stats: string[]; no_sale?: boolean };
 type Check = { setup: Setup | null; ninja: [number, string] | null; league: string; from_ground: boolean; error: string | null; bulk?: string | null; map?: MapInfo | null; divine?: number | null; compare?: Comparison[]; instant_all?: boolean;
   /** poe.ninja's last 7 days: % change each day from a week ago (oldest first), and the total. */
-  trend?: { points: number[]; change: number } | null; sold?: number | null; ninja_high?: number | null };
+  trend?: { points: number[]; change: number } | null; sold?: number | null; listed?: number | null; ninja_high?: number | null };
 type Offer = { pay: number; pay_currency: string; get: number; get_currency: string; each: number; stock: number; account: string; whisper: string };
 type Bulk = { offers: Offer[]; url: string; divine: number | null;
   /** What sellers ask, when poe.ninja's price comes from too few sales to go by (chaos each). */
@@ -425,7 +425,7 @@ function PriceHero({ res, bulk, busy, err, divine, ninja, ninjaNote, waiting, st
     main = ask?.each ?? ninjaChaos ?? t.typical; label = ask?.wait != null ? "each, to sell now" : ask ? "each, what sellers ask" : "each";
     if (ask) low = true;
     source = ask?.wait != null ? "A cheap card: poe.ninja's average is well over what it goes for, so this is the second cheapest seller" : ask && ask.under === 0 ? "None sold recently on the in-game exchange: this is only what sellers ask" : ask ? "Hardly traded, so poe.ninja's price comes from a few sales: this is what sellers really ask" : ninjaChaos != null ? "poe.ninja's price, from real trades on the in-game Currency Exchange" : "Going rate on the trade site's exchange, weighted by stock";
-    sub = ask?.wait != null ? <>{ask.wait > ask.each ? <>up to {money(ask.wait, divine)} if you wait · </> : null}{ask.under} of {ask.sellers} sellers ask less than poe.ninja's {money(ninjaChaos ?? 0, divine)}{sold != null ? <>, an average of about {Math.round(sold)} sold</> : null}</> : ask && ask.under === 0 ? <>none sold recently, so this is what the cheapest quarter of {ask.sellers} sellers ask</> : ask ? <>{ask.under} of {ask.sellers} sellers ask less than poe.ninja's {money(ninjaChaos ?? 0, divine)}{sold != null ? <>, which comes from about {Math.max(1, Math.round(sold))} sold</> : null}</> : <>cheapest listed {money(t.cheapest, divine)}{o.stock ? ` (${o.stock} in stock)` : ""}
+    sub = ask?.wait != null ? <>{ask.wait > ask.each ? <>up to {money(ask.wait, divine)} if you wait · </> : null}{ask.under} of {ask.sellers} sellers ask less than poe.ninja's {money(ninjaChaos ?? 0, divine)}{sold != null ? <>, an average of about {Math.round(sold)} sold</> : null}</> : ask && ask.under === 0 ? <>none sold recently, so this is what the cheapest quarter of {ask.sellers} sellers ask</> : ask ? <>{ask.under} of {ask.sellers} sellers ask less than poe.ninja's {money(ninjaChaos ?? 0, divine)}{sold != null ? sold < 3 ? <>, which comes from only one or two trades</> : <>, which comes from about {Math.max(1, Math.round(sold))} sold</> : null}</> : <>cheapest listed {money(t.cheapest, divine)}{o.stock ? ` (${o.stock} in stock)` : ""}
       {ninjaChaos == null && <> · going rate {money(t.typical, divine)}</>} · {bulk.offers.length} sellers</>;
   } else if (ninjaChaos != null) {
     main = ninjaChaos; label = `poe.ninja${high != null ? `, up to ${money(high, divine)} by version` : ninjaNote}`;
@@ -721,7 +721,7 @@ export default function TradeWindow() {
       if (c.bulk) {
         // Worth half a divine or more: sellers mostly take divines, so ask for those first.
         const nin = c.ninja ? (c.ninja[1] === "divine" && c.divine ? c.ninja[0] * c.divine : c.ninja[1] === "chaos" ? c.ninja[0] : 0) : 0;
-        thin.current = { market: nin > 0 ? nin : null, sold: c.sold ?? null, card: c.setup?.item.item_class === "Divination Cards" };
+        thin.current = { market: nin > 0 ? nin : null, sold: c.sold ?? c.listed ?? null, card: c.setup?.item.item_class === "Divination Cards" };
         const p = c.divine && nin >= c.divine * 0.5 ? "divine" : "chaos";
         setPay(p); runBulk(c.bulk, p);
       }
