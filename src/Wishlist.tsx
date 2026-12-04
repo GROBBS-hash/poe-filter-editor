@@ -134,6 +134,20 @@ export default function Wishlist() {
   const w = worth(wealth);
   /** A list with no prices (a markdown crafting guide): the bar counts pieces instead of divines. */
   const priced = items.some((it) => it.div > 0);
+  /** Where to start when you're not new: each priced phase with what it and everything before it still costs
+   *  (ticked and stash-found pieces left out). The furthest one your stash worth covers is the one to jump to. */
+  const ladder: { p: WishPhase; cost: number; upTo: number }[] = [];
+  if (priced) {
+    let upTo = 0;
+    for (const p of phases) {
+      if (p.id === OWN_PHASE) continue;
+      const c = count([p]);
+      upTo += c.left;
+      if (allItems([p]).some((it) => it.div > 0)) ladder.push({ p, cost: c.left, upTo });
+    }
+  }
+  const startAt = w ? [...ladder].reverse().find((s) => s.upTo <= w.now) : undefined;
+  const jump = (id: string) => document.getElementById(`wish-ph-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const newList = (guide?: Guide) => {
     const id = `${guide?.id ?? "list"}-${Date.now().toString(36)}`;
@@ -177,6 +191,28 @@ export default function Wishlist() {
             {!w && <> · scan your stash in Stash worth to see how close you are</>}
           </div>
         </> : <div className="wish-big wish-ok">All done!</div>}
+        {ladder.length > 1 && w && (
+          <div className="wish-start">
+            <div className="wish-start-head">
+              {startAt ? <>With about <b>{fmt(w.now)} div</b> you can go straight to <b>{startAt.p.title}</b>{startAt.p.sub && <span className="muted"> ({startAt.p.sub})</span>}: buy everything up to it in one go.</>
+                : <>With about <b>{fmt(w.now)} div</b>, start at <b>{ladder[0].p.title}</b> and work down.</>}
+            </div>
+            <div className="wish-start-steps">
+              {ladder.map((s) => {
+                const ok = s.upTo <= w.now;
+                return (
+                  <button key={s.p.id} className={`wish-start-step ${ok ? "ok" : ""} ${s === startAt ? "here" : ""}`} onClick={() => jump(s.p.id)}
+                    title={`${s.p.title}${s.p.sub ? ": " + s.p.sub : ""}`}>
+                    <b>{s.p.title}</b>
+                    <span>{s.cost > 0 ? <>{fmt(s.cost)} div</> : "done"}</span>
+                    <span className="muted small">{s.upTo <= 0 ? "nothing left" : ok ? <>{fmt(s.upTo)} with earlier</> : <>{fmt(s.upTo - w.now)} div short</>}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="muted small">Each phase keeps the gear before it, so jumping ahead means buying the earlier phases too. Click a phase to go to it.</div>
+          </div>
+        )}
         {guideOf(list)?.intro && <p className="muted small wish-intro">{guideOf(list)!.intro}</p>}
         {guideOf(list)?.introLines && <div className="wish-intro wish-notes">{guideOf(list)!.introLines!.map((l, i) => <Line key={i} text={l} />)}</div>}
         {scanTime > 0 && <p className="muted small">Items with a <span className="wish-stash">green tick</span> were found by your last stash scan
@@ -186,7 +222,7 @@ export default function Wishlist() {
       {phases.map((p) => {
         const c = count([p]);
         return (
-          <section key={p.id} className="wish-phase">
+          <section key={p.id} id={`wish-ph-${p.id}`} className="wish-phase">
             <div className="wish-ph-head">
               <h3>{p.title}{p.sub && <span className="muted"> · {p.sub}</span>}</h3>
               {c.all > 0 && <span className="muted small">{c.done}/{c.all}</span>}
