@@ -1235,7 +1235,9 @@ pub fn buy_query(text: &str, index: &StatIndex) -> Option<(Value, usize)> {
     let all_mods = mods(text);
     let rolled: Vec<String> = all_mods.iter().filter(|m| m.kind == "explicit" || m.kind == "fractured").map(|m| m.text.clone()).collect();
     let totals = if unique { Default::default() } else { crate::compare::totals(&rolled) };
-    let in_totals = |line: &str| !unique && { let t = crate::compare::totals(&[line.to_string()]); TOTALS.iter().any(|k| t.get(k).copied().unwrap_or(0.0) != 0.0) };
+    // Only what adds to a total: a NEGATIVE resistance (4 Dec, Shayd's Doryani ring: "-86% to Lightning Resistance" is the
+    // point of the ring) stays its own line, asked for below as "negative".
+    let in_totals = |line: &str| !unique && { let t = crate::compare::totals(&[line.to_string()]); TOTALS.iter().any(|k| t.get(k).copied().unwrap_or(0.0) > 0.0) };
     // Fire, cold and lightning as one "total elemental resistance" (he: "doesnt have to specify which").
     let res = ["Fire res", "Cold res", "Lightning res"];
     for k in TOTALS {
@@ -1275,8 +1277,14 @@ pub fn buy_query(text: &str, index: &StatIndex) -> Option<(Value, usize)> {
                 if !(lo < 0.0 && hi > 0.0) { v["disabled"] = json!(true); }
             }
         }
+        // A rare or magic item's negative roll ("-86% to Lightning Resistance", "reduced" as negative "increased"): the
+        // sign is the point, so ask for negative only (no number beyond that). Without it the site lists the +38% ones.
+        if !unique && value.is_finite() && value < 0.0 && v.get("value").is_none() { v["value"] = json!({ "max": -1 }); }
         // Crafted mods: you can craft them yourself, so they're on the page but not required.
         if m.kind == "crafted" { v["disabled"] = json!(true); }
+        // A rare's implicit mostly comes with the base (every Convening Wand has its minion damage): on the page, not
+        // required. Corrupted ones were asked for above.
+        if !unique && m.kind == "implicit" && !item.corrupted { v["disabled"] = json!(true); }
         // "Adds 8 Passive Skills" / "2 Added Passive Skills are Jewel Sockets": that number is the jewel.
         if (timeless || m.kind == "enchant" && m.text.contains("Passive Skill")) && value.is_finite() && v.get("value").is_none() { v["value"] = json!({ "min": value, "max": value }); }
         stats.push(v);
@@ -1474,6 +1482,28 @@ Item Level: 75
             ]},
             { "label": "Implicit", "entries": [ { "id": "implicit.stat_cold", "text": "+#% to Cold Resistance", "type": "implicit" } ]},
         ]}))
+    }
+
+    #[test]
+    fn buy_keeps_negative_resistance() {
+        // 4 Dec, Shayd's Doryani ring: the -86% lightning res is the point; it was dropped and the site listed +38% rings.
+        let text = "Item Class: Rings\nRarity: Rare\nDoryaniSwap\nBone Ring\n--------\nItem Level: 1\n--------\nMinions have +15% to all Elemental Resistances (implicit)\n--------\nMinions deal 63% increased Damage\n-86% to Lightning Resistance\n+30% to Fire Resistance\n--------\nMirrored\n";
+        let idx = StatIndex::from_json(&json!({ "result": [
+            { "label": "Explicit", "entries": [
+                { "id": "explicit.stat_light", "text": "+#% to Lightning Resistance", "type": "explicit" },
+                { "id": "explicit.stat_fire", "text": "+#% to Fire Resistance", "type": "explicit" },
+                { "id": "explicit.stat_mdmg", "text": "Minions deal #% increased Damage", "type": "explicit" },
+            ]},
+            { "label": "Implicit", "entries": [ { "id": "implicit.stat_mres", "text": "Minions have +#% to all Elemental Resistances", "type": "implicit" } ]},
+        ]}));
+        let (q, _) = buy_query(text, &idx).unwrap();
+        let f = &q["query"]["stats"][0]["filters"];
+        let find = |id: &str| f.as_array().unwrap().iter().find(|x| x["id"] == id).cloned();
+        assert_eq!(find("explicit.stat_light").expect("negative lightning res kept")["value"]["max"], -1, "{q}");
+        assert!(find("explicit.stat_fire").is_none(), "positive fire res goes into the total: {q}");
+        assert!(find("pseudo.pseudo_total_elemental_resistance").is_some(), "{q}");
+        assert!(find("explicit.stat_mdmg").unwrap().get("value").is_none(), "no number on the rest: {q}");
+        assert_eq!(find("implicit.stat_mres").expect("implicit on the page")["disabled"], true, "{q}");
     }
 
     #[test]

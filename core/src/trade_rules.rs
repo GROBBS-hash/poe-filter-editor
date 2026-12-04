@@ -609,7 +609,8 @@ mod buy_tests {
         let ids: Vec<&str> = q["query"]["stats"][0]["filters"].as_array().unwrap().iter().map(|v| v["id"].as_str().unwrap()).collect();
         // Life and resistances as totals (28 Nov 2026), no numbers anywhere: he types his own on the site.
         assert_eq!(ids, ["pseudo.pseudo_total_life", "pseudo.pseudo_total_elemental_resistance", "implicit.unnerve", "explicit.ar_local", "crafted.dex"]);
-        assert_eq!(n, 4, "the crafted one is shown but not required");
+        assert_eq!(n, 3, "the crafted one and the base's implicit are shown but not required (4 Dec)");
+        assert_eq!(q["query"]["stats"][0]["filters"][2]["disabled"], true);
         assert_eq!(q["query"]["stats"][0]["filters"][4]["disabled"], true);
         let f = q["query"]["stats"][0]["filters"].as_array().unwrap();
         assert!(f.iter().all(|v| v.get("value").is_none()), "no numbers");
