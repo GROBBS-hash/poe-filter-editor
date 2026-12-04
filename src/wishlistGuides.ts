@@ -1374,11 +1374,13 @@ function fromMarkdown(id: string, name: string, source: string, md: string): Gui
     const tick = line.match(/^\s*-\s*\[[ xX]\]\s*(.*)$/);
     if (tick) {
       if (!group) { group = { items: [] }; phase.groups.push(group); }
-      const { text, buys } = parseBuys(tick[1]);
+      // "- [ ] {Raise Spectre} text": the step's picture, named. Without one the list guesses from the words.
+      const pic = tick[1].match(/^\{([^}]+)\}\s*/);
+      const { text, buys } = parseBuys(pic ? tick[1].slice(pic[0].length) : tick[1]);
       let iid = `${phase.id}/${slug(text.replace(/\*\*/g, ""))}`;
       while (used.has(iid)) iid += "+";
       used.add(iid);
-      group.items.push({ id: iid, icon: "", name: text, kind: "normal", cost: "", div: 0, what: "", md: true, ...(buys.length ? { buy: buys } : {}) });
+      group.items.push({ id: iid, icon: pic ? pic[1].trim() : "", name: text, kind: "normal", cost: "", div: 0, what: "", md: true, ...(buys.length ? { buy: buys } : {}) });
     } else if (group) (group.notes ??= []).push(line);
     else (phase.notes ??= []).push(line);
   }

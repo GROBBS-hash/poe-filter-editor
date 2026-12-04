@@ -257,7 +257,7 @@ function Row({ it, on, stash, toggle, found, league, remove }: { it: WishItem; o
               aria-label={`${it.name}${n > 1 ? ` ${i + 1}` : ""}`}>{on(i) ? "✓" : ""}</button>
           ))}
         </div>
-        {it.md ? <TextIcon text={it.name} /> : <ItemIcon name={it.icon} base={it.icon} size={34} />}
+        {it.md ? (it.icon ? <ItemIcon name={it.icon} base={it.icon} size={30} /> : <TextIcon text={it.name} />) : <ItemIcon name={it.icon} base={it.icon} size={34} />}
         <div className="wish-grow">
           <div className={it.md ? "wish-md" : `wish-nm ${KIND_CLASS[it.kind]}`}>{it.md ? <Md text={it.name} /> : it.name}{n > 1 && <span className="muted small"> {done} of {n}</span>}</div>
           {it.what && <div className="muted small">{it.what}</div>}
