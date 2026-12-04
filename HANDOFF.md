@@ -1241,8 +1241,8 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 
 
 ## Still to check in game (keep this list current)
-- [ ] (dev editor, not released) My build > Add build: paste maxroll.gg/poe/pob/w41lw40g. It loads Shayd's Wretched Defiler build with stages Leveling ... DefilerSwap, DoryaniSwap, Endgame, Aspirational.
-- [ ] (dev editor, not released) Wishlist: tenth and eleventh lists **Wretched Defiler Spectres** (Setup, Phase 1 ~8d, Phase 2 Doryani's ~54d, Phase 3 Endgame) and **Wretched Defiler build guide** (35 steps) show up on their own.
+- [ ] (released in 0.2.130) My build > Add build: paste maxroll.gg/poe/pob/w41lw40g. It loads Shayd's Wretched Defiler build with stages Leveling ... DefilerSwap, DoryaniSwap, Endgame, Aspirational.
+- [ ] (released in 0.2.130) Wishlist: tenth and eleventh lists **Wretched Defiler Spectres** (Setup, Phase 1 ~8d, Phase 2 Doryani's ~54d, Phase 3 Endgame) and **Wretched Defiler build guide** (35 steps) show up on their own.
 - [ ] (next release) Price check an item your character can't wear right now (red "You cannot use this item" warning): it prices normally, with its real name and base.
 - [ ] (in his dev editor 4 Dec, not in a release yet) Wishlist: a ninth list **Holy Fire Elementalist** (MasterT) shows up on its own: Setup, Phase 1 Stars NOT Aligned gear with prices and Buy buttons, Phase 2 Headhunter, Phase 3 extras (Witchbane, Kingmaker), Phase 4 Stars ALIGNED. My build: "MasterT Holy Fire Elementalist (3.30)" is in the list with stages Stars NOT Aligned, Stars ALIGNED, Animate Guardian, and a Guide tab.
 - [ ] (next release) Atlas tree > What to farm today: a **Mercenaries** tile under I want to run. Pick it: a Mercenaries card (Trarthus gems as drops, the Mercenary check note under Why?), then mixes like Beasts + Mercenaries; Farm this saves and uses a Mercenaries tree.
