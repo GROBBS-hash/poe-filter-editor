@@ -66,7 +66,7 @@ function Ascendancy({ tree, name, have, added }: { tree: TreeData; name: string;
 
 export type TreeJewel = { node: number; name: string; base: string; colour: string };
 
-export default function TreeView({ nodes, previous, height = 520, ascendancy, masteries = [], prevMasteries, jewels = [], highlight, onJewelClick }: {
+export default function TreeView({ nodes, previous, height = 520, ascendancy, masteries = [], prevMasteries, jewels = [], highlight, marks = [], onJewelClick }: {
   nodes: number[]; previous?: number[]; height?: number; ascendancy?: string;
   /** (mastery node, effect picked) for this stage and the one before. */
   masteries?: [number, number][]; prevMasteries?: [number, number][];
@@ -74,6 +74,8 @@ export default function TreeView({ nodes, previous, height = 520, ascendancy, ma
   jewels?: TreeJewel[];
   /** A socket to centre on and make glow (picked in the jewel list). */
   highlight?: number | null;
+  /** Passives to ring in gold (My build > Best points: one picked, with the points on the way). */
+  marks?: number[];
   onJewelClick?: (node: number) => void;
 }) {
   const [tree, setTree] = useState<TreeData | null>(null);
@@ -99,6 +101,7 @@ export default function TreeView({ nodes, previous, height = 520, ascendancy, ma
   const removed = useMemo(() => new Set([...before].filter((n) => !have.has(n))), [have, before]);
   const picked = useMemo(() => new Map(masteries.map(([n, e]) => [String(n), String(e)])), [masteries]);
   const pickedBefore = useMemo(() => new Map((prevMasteries ?? []).map(([n, e]) => [String(n), String(e)])), [prevMasteries]);
+  const marked = useMemo(() => new Set(marks.map(String)), [marks]);
   const needle = q.trim().toLowerCase();
   const found = useMemo(() => {
     if (!tree || needle.length < 3) return new Set<string>();
@@ -199,7 +202,7 @@ export default function TreeView({ nodes, previous, height = 520, ascendancy, ma
         <g className="tv-nodes">
           {Object.entries(tree.nodes).map(([id, n]) => {
             if (n[5]) return null;
-            const cls = `k${n[2]} ${on(id) ? (added.has(id) ? "new" : "on") : removed.has(id) ? "gone" : ""} ${found.has(id) ? "found" : ""}`;
+            const cls = `k${n[2]} ${on(id) ? (added.has(id) ? "new" : "on") : removed.has(id) ? "gone" : ""} ${found.has(id) ? "found" : ""} ${marked.has(id) ? "mark" : ""}`;
             const enter = (e: React.MouseEvent) => setHover({ id, x: e.clientX, y: e.clientY });
             return (
               <g key={id}>

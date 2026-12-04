@@ -15,6 +15,7 @@ import { MercWindow } from "./Merc";
 import { choiceView, playMock, previewPriceSearch } from "./preview-play";
 import PriceSearch from "./PriceSearch";
 import { emit } from "@tauri-apps/api/event";
+import powerSample from "./preview-power.json";
 
 const now = Math.floor(Date.now() / 1000);
 const snap = (t: number, total: number) => ({ time: t, league: "Covens", total, divine: 217, tabs: [["Frags", total * 0.6], ["GEM", total * 0.2]], profile: "Dump tabs" });
@@ -266,6 +267,7 @@ mockIPC((cmd, args) => {
     return atlas;
   }
   if (cmd === "pob_get") return pob();
+  if (cmd === "pob_power") return new Promise((r) => setTimeout(() => r(powerSample), 1500));
   if (cmd === "upgrade_plans") return { character: "NerfDis", stage: "End of Early Maps", plans: [
     { slot: "Weapon 1", current: "Doom Song", wants: [], now: 141.2, not_counted: [], dps: { pdps: 141.2, edps: 17.6, total: 158.8, aps: 1.76, kind: "pdps", category: "weapon.wand" } },
     { slot: "Helmet", current: "Doom Crown", now: 80, not_counted: [], wants: [{ stat: "Life", id: "pseudo.pseudo_total_life", weight: 1, why: "Life keeps you alive", on: true }] }] };

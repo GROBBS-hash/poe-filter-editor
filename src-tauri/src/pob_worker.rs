@@ -180,6 +180,25 @@ pub fn compare(data_dir: &Path, xml: &str, stage: &str, slot: &str, items: &[Str
     result
 }
 
+/// Node power (4 Dec 2026): every notable and keystone near the stage's tree (or on it), with the change in damage,
+/// Effective Hit Pool, life and ES from taking it (with the points on the way) or refunding it. See worker.lua.
+pub fn power(data_dir: &Path, xml: &str, stage: &str) -> Result<Value, String> {
+    let mut guard = WORKER.lock().unwrap_or_else(|e| e.into_inner());
+    if guard.as_mut().is_some_and(|w| w.child.try_wait().ok().flatten().is_some()) { *guard = None; }
+    if guard.is_none() { *guard = Some(start(data_dir)?); }
+    let key = (hash(xml), stage.to_string());
+    let result = (|| {
+        let w = guard.as_mut().unwrap();
+        if w.loaded.as_ref() != Some(&key) {
+            ask(w, &json!({ "cmd": "load", "xml": xml, "stage": stage }), Duration::from_secs(60))?;
+            w.loaded = Some(key.clone());
+        }
+        ask(w, &json!({ "cmd": "power", "depth": 12 }), Duration::from_secs(300))
+    })();
+    if result.is_err() { if let Some(mut w) = guard.take() { let _ = w.child.kill(); } }
+    result
+}
+
 /// A trade listing written the way Path of Building reads items (its own "Implicits: N" layout).
 pub fn listing_text(item: &Value) -> Option<String> {
     let rarity = match item["frameType"].as_i64()? { 0 => "NORMAL", 1 => "MAGIC", 2 => "RARE", 3 => "UNIQUE", _ => return None };
@@ -250,6 +269,30 @@ mod tests {
         let again = compare(&dir, &xml, "Swap at Merciless Lab (level 68-90)", "Helmet", &[item]).unwrap();
         println!("again: {:?} {:?}", t.elapsed(), again.1);
         assert!(base.get("Life").copied().unwrap_or(0.0) > 1000.0);
+    }
+
+    /// Node power on a PoB code file (POB_FILE, stage POB_STAGE): `POB_WORKER_EXE=<built editor> cargo test -p poe-filter-editor pob_power_live -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn pob_power_live() {
+        let code = std::fs::read_to_string(std::env::var("POB_FILE").unwrap()).unwrap();
+        let xml = filter_core::pob::decode(code.trim()).unwrap();
+        let stage = std::env::var("POB_STAGE").unwrap_or_default();
+        let t = std::time::Instant::now();
+        let v = power(&std::env::temp_dir().join("pob-live-test"), &xml, &stage).unwrap();
+        if let Ok(out) = std::env::var("POB_OUT") { std::fs::write(out, v.to_string()).unwrap(); }
+        let nodes = v["nodes"].as_array().unwrap();
+        println!("{:?}, {} nodes, base {}", t.elapsed(), nodes.len(), v["base"]);
+        let mut n: Vec<&Value> = nodes.iter().filter(|n| n["taken"] == false).collect();
+        let per = |n: &Value, k: &str| n[k].as_f64().unwrap_or(0.0) / n["points"].as_f64().unwrap_or(1.0);
+        n.sort_by(|a, b| per(b, "dps").total_cmp(&per(a, "dps")));
+        for x in n.iter().take(8) { println!("dps  {} ({} pts) dps {:+.0} ehp {:+.0}", x["name"], x["points"], x["dps"].as_f64().unwrap(), x["ehp"].as_f64().unwrap()); }
+        n.sort_by(|a, b| per(b, "ehp").total_cmp(&per(a, "ehp")));
+        for x in n.iter().take(8) { println!("ehp  {} ({} pts) dps {:+.0} ehp {:+.0}", x["name"], x["points"], x["dps"].as_f64().unwrap(), x["ehp"].as_f64().unwrap()); }
+        let mut t: Vec<&Value> = nodes.iter().filter(|n| n["taken"] == true).collect();
+        t.sort_by(|a, b| per(b, "dps").total_cmp(&per(a, "dps")));
+        for x in t.iter().take(8) { println!("refund {} ({} pts) dps {:+.0} ehp {:+.0}", x["name"], x["points"], x["dps"].as_f64().unwrap(), x["ehp"].as_f64().unwrap()); }
+        assert!(!nodes.is_empty());
     }
 
     /// A copied item (Ctrl+C or Ctrl+Alt+C text in POB_ITEM) in POB_SLOT of his Luminary's swap stage.

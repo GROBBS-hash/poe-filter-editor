@@ -50,6 +50,53 @@ local function pickStage(title)
 	runCallback("OnFrame")
 end
 
+-- Node power (4 Dec 2026, idea from PoB Redux, which uses PoB's own node power): what each notable and keystone
+-- does to the loaded stage. Not taken (up to `depth` points away): the change from taking it with the points on the
+-- way there. Taken: the change from refunding it with the points only it holds up. Damage is PoB's Full DPS (the
+-- skills the build's author ticked "Include in Full DPS", so aura spectres don't count), else the main skill's,
+-- else its minions' (minion builds); toughness is its Effective Hit Pool.
+local function dps(o, full)
+	if full then return o.FullDPS or 0 end
+	local own = o.CombinedDPS or 0
+	if own > 0 then return own end
+	return o.Minion and o.Minion.CombinedDPS or 0
+end
+function nodePower(depth)
+	local calc = build.calcsTab:GetMiscCalculator()
+	local base = calc({}, true)
+	-- Full DPS only when the build ticks skills for it.
+	local full = (base.FullDPS or 0) > 0
+	if not full then base = calc({}) end
+	local list = {}
+	local function add(node, taken, set, points)
+		local o = calc(taken and { removeNodes = set } or { addNodes = set }, full)
+		local s, ids = {}, {}
+		for i, l in ipairs(node.sd or {}) do s[i] = l end
+		for n in pairs(set) do ids[#ids + 1] = n.id end
+		list[#list + 1] = {
+			id = node.id, name = node.dn or node.name, kind = node.type, taken = taken, points = points, lines = s, path = ids,
+			dps = dps(o, full) - dps(base, full), ehp = (o.TotalEHP or 0) - (base.TotalEHP or 0),
+			life = (o.Life or 0) - (base.Life or 0), es = (o.EnergyShield or 0) - (base.EnergyShield or 0),
+		}
+	end
+	for _, node in pairs(build.spec.nodes) do
+		if (node.type == "Notable" or node.type == "Keystone") and not node.ascendancyName and node.modKey ~= ""
+			and not build.calcsTab.mainEnv.grantedPassives[node.id] then
+			if node.alloc then
+				local set, n = {}, 0
+				for _, d in ipairs(node.depends or { node }) do set[d] = true n = n + 1 end
+				add(node, true, set, n)
+			elseif node.path and #node.path > 0 and #node.path <= depth then
+				local set = {}
+				for _, p in ipairs(node.path) do set[p] = true end
+				add(node, false, set, #node.path)
+			end
+		end
+	end
+	return { base = { dps = dps(base, full), full = full, ehp = base.TotalEHP or 0, life = base.Life or 0, es = base.EnergyShield or 0 },
+		nodes = list }
+end
+
 reply({ ready = true })
 for line in io.lines() do
 	local ok, err = pcall(function()
@@ -73,6 +120,9 @@ for line in io.lines() do
 				out.items[i] = good and res or { error = tostring(res) }
 			end
 			reply(out)
+		elseif req.cmd == "power" then
+			if not build or not build.calcsTab then error("no build loaded") end
+			reply(nodePower(req.depth or 12))
 		elseif req.cmd == "ping" then
 			reply({ ok = true })
 		else

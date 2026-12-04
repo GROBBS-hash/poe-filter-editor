@@ -461,6 +461,18 @@ div.tiers { display: grid; grid-template-columns: 190px 1fr; gap: 12px; align-it
 .tv-nodes circle.new { fill: #5ee06a; stroke: #d6ffd6; filter: drop-shadow(0 0 30px #5ee06a); }
 .tv-nodes circle.gone { fill: #2a1210; stroke: #ff6a5a; stroke-width: 12; }
 .tv-nodes circle.found { stroke: #59d0ff; stroke-width: 16; }
+.tv-nodes circle.mark { stroke: var(--gold); stroke-width: 22; filter: drop-shadow(0 0 30px #e6c36a); }
+/* My build > Best points */
+.bp { display: grid; gap: 10px; }
+.bp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bp-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 6px; background: var(--raised); }
+.bp-dot { flex: none; width: 14px; height: 14px; margin-top: 3px; border-radius: 50%; border: 2px solid var(--gold); background: var(--gold-bg); }
+.bp-dot.key { width: 18px; height: 18px; margin-top: 1px; border-width: 3px; }
+.bp-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.bp-change { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.bp-change .up { color: var(--green); }
+.bp-change .down { color: var(--red); }
+.bp-lines { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-nodes circle:hover { stroke: #ffffff; stroke-width: 14; }
 .tv-tip { position: fixed; z-index: 50; max-width: 280px; background: rgba(17, 19, 23, .97); border: 1px solid var(--line-2); border-radius: 6px;
   padding: 8px 10px; font-size: 12.5px; line-height: 1.5; color: #9db8ff; pointer-events: none; }
@@ -2693,3 +2705,5 @@ button.qm-rule:hover, .qm-rule.can-open:hover { border-color: var(--gold); backg
 .bv-gtick { display: flex; gap: 6px; align-items: flex-start; cursor: pointer; margin: 2px 0; }
 .bv-gtick input { margin-top: 4px; }
 .bv-gtick.got span { opacity: .55; text-decoration: line-through; }
+.bp-side { flex: none; display: grid; justify-items: end; gap: 2px; }
+.bp-per { color: var(--green); font-weight: 600; white-space: nowrap; }

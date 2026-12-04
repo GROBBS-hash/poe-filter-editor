@@ -291,3 +291,16 @@ pub fn pob_check(app: AppHandle, text: String, item_class: String) -> PobCheck {
     }
     PobCheck { build, stage: stage.title.clone(), rows, note: String::new() }
 }
+
+/// My build > Best points (4 Dec 2026, from PoB Redux's "Node Power"): Path of Building scores every notable and
+/// keystone near the stage's tree, and the ones on it. Answers {base, nodes} from pob_worker::power.
+#[tauri::command(async)]
+pub fn pob_power(app: AppHandle, stage: Option<usize>) -> Result<serde_json::Value, String> {
+    let st = app.state::<AppState>();
+    let code = std::fs::read_to_string(pob_file(&st)).map_err(|_| "No build on My build yet".to_string())?;
+    let xml = filter_core::pob::decode(code.trim()).map_err(|e| e.to_string())?;
+    let p = pob_load(&st).ok_or("No build on My build yet")?;
+    let i = stage.unwrap_or(p.stage).min(p.build.stages.len().saturating_sub(1));
+    let title = p.build.stages.get(i).map(|s| s.title.clone()).unwrap_or_default();
+    crate::pob_worker::power(&st.data_dir, &xml, &title)
+}

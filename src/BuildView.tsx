@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import UpgradeFinder from "./UpgradeFinder";
+import BestPoints from "./BestPoints";
 import { ItemIcon, useIcons } from "./icons";
 import TreeView from "./TreeView";
 import { CRAFT_ITEM_KEY, CRAFT_PLAN_MARK } from "./Craft";
@@ -487,11 +488,13 @@ export default function BuildView({ compact = false }: { compact?: boolean }) {
   const [st, setSt] = useState<PobState | null>(null);
   // A jewel picked in the list (shown on the tree) or on the tree (opened in the list).
   const [jewelNode, setJewelNode] = useState<number | null>(null);
+  // Best points: a passive picked there, with the points on the way, ringed on the tree.
+  const [marks, setMarks] = useState<number[]>([]);
   // Gems live under their item on the Gear tab now (21 Nov): an old "gems" choice opens Gear.
-  const [view, setView] = useState<"gear" | "jewels" | "tree" | "check" | "upgrades" | "guide">(() => {
+  const [view, setView] = useState<"gear" | "jewels" | "tree" | "best" | "check" | "upgrades" | "guide">(() => {
     try {
       const v = localStorage.getItem("build.view");
-      return v === "jewels" || v === "tree" || v === "check" || v === "upgrades" || v === "guide" ? v : "gear";
+      return v === "jewels" || v === "tree" || v === "best" || v === "check" || v === "upgrades" || v === "guide" ? v : "gear";
     } catch { return "gear"; }
   });
   const [openItem, setOpenItem] = useState<string | null>(null);
@@ -610,8 +613,8 @@ export default function BuildView({ compact = false }: { compact?: boolean }) {
         </span>
       </div>
       <div className="bv-tabs">
-        {(["gear", "jewels", "tree", "check", "upgrades", "guide"] as const).filter((v) => (v !== "upgrades" || !compact) && (v !== "guide" || !!build.notes?.trim())).map((v) => (
-          <button key={v} className={view === v ? "on" : ""} onClick={() => setView(v)}>{{ gear: "Gear and gems", jewels: `Jewels${jewels.length ? ` (${jewels.length})` : ""}`, tree: "Tree",
+        {(["gear", "jewels", "tree", "best", "check", "upgrades", "guide"] as const).filter((v) => ((v !== "upgrades" && v !== "best") || !compact) && (v !== "guide" || !!build.notes?.trim())).map((v) => (
+          <button key={v} className={view === v ? "on" : ""} onClick={() => setView(v)}>{{ gear: "Gear and gems", jewels: `Jewels${jewels.length ? ` (${jewels.length})` : ""}`, tree: "Tree", best: "Best points",
             check: <>Check{chk && <CheckBadge c={chk} />}</>, upgrades: "Upgrades", guide: "Guide" }[v]}</button>
         ))}
       </div>
@@ -758,6 +761,8 @@ export default function BuildView({ compact = false }: { compact?: boolean }) {
       )}
 
       {view === "upgrades" && !compact && <UpgradeFinder stage={stage} />}
+      {view === "best" && !compact && <BestPoints stage={stage} stageKey={`${build.ascendancy}|${build.level}|${stage}|${s.title}|${(s.tree?.nodes ?? []).length}`}
+        onShow={(id, path) => { setMarks(path); setJewelNode(id); setView("tree"); }} />}
 
       {view === "guide" && build.notes?.trim() && <GuideNotes notes={build.notes} have={have} onHave={toggleHave} />}
 
@@ -810,7 +815,7 @@ export default function BuildView({ compact = false }: { compact?: boolean }) {
                 masteries={(s.tree as { masteries?: [number, number][] }).masteries ?? []}
                 prevMasteries={stage > 0 ? (build.stages[stage - 1].tree as { masteries?: [number, number][] } | null)?.masteries : undefined}
                 jewels={jewels.filter((j) => j.node != null).map((j) => ({ node: j.node!, name: j.item.name, base: j.item.base, colour: RARITY[j.item.rarity] ?? "#ccc" }))}
-                highlight={jewelNode} onJewelClick={(n) => { setJewelNode(n); setOpenItem("j" + n); setView("jewels"); }} />
+                highlight={jewelNode} marks={marks} onJewelClick={(n) => { setJewelNode(n); setOpenItem("j" + n); setView("jewels"); }} />
               {jewels.some((j) => j.node != null) && (
                 <div className="bv-jewelchips">
                   <span className="muted small">Jewels:</span>
