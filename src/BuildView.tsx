@@ -448,7 +448,10 @@ function GearDoll({ gear, groups, stage, have, onHave, later, newGems, empty }: 
               {selGroups.map((g, i) => (
                 <div key={i} className={`bv-group ${g.enabled ? "" : "off"}`}>
                   {g.label && <div className="bv-glabel">{g.label}</div>}
-                  <div className="bv-gems">{g.gems.map((x, j) => <GemPill key={j} g={x} main={!x.support && j === 0} fresh={newGems.includes(x.name)} />)}</div>
+                  {/* What you socket in game: a gem PoB lists twice (Shayd's boots: one Raise Spectre per support spectre,
+                      only so PoB counts both) is one gem. 4 Dec: "show the player what we need, not what pob calcs are doing". */}
+                  <div className="bv-gems">{g.gems.filter((x, j) => g.gems.findIndex((y) => y.name === x.name) === j)
+                    .map((x, j) => <GemPill key={j} g={x} main={!x.support && j === 0} fresh={newGems.includes(x.name)} />)}</div>
                 </div>
               ))}
             </div>
