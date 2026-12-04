@@ -103,8 +103,15 @@ pub fn parse_item(text: &str) -> Option<Item> {
     let text = text.replace('\r', "");
     let sections: Vec<Vec<&str>> = text
         .split(SEP)
-        .map(|s| s.lines().map(str::trim).filter(|l| !l.is_empty()).collect())
+        .map(|s| s.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("You cannot use this item")).collect())
         .collect();
+    // An item the character can't wear starts "Rarity: Rare / You cannot use this item. Its stats will be ignored /
+    // --------" with the name and base in the next block: join that block onto the header.
+    let mut sections = sections;
+    if sections.len() > 1 && sections[0].iter().all(|l| l.starts_with("Item Class: ") || l.starts_with("Rarity: ")) {
+        let next = sections.remove(1);
+        sections[0].extend(next);
+    }
 
     let header = sections.first()?;
     let mut item = Item::default();
@@ -283,6 +290,16 @@ mod tests {
         assert_eq!(kinds("Item Class: Skill Gems\nRarity: Gem\nFireball of Radiation\n--------\nSpell\n"), ["TransfiguredGem"]);
         assert!(kinds("Item Class: Skill Gems\nRarity: Gem\nHerald of Ash\n--------\nSpell\n").is_empty());
         assert_eq!(parse_item("Item Class: Waystones\nRarity: Rare\nGrim Path\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\n--------\nItem Level: 80\n").unwrap().map_tier, Some(15));
+    }
+
+    #[test]
+    fn cannot_use_warning() {
+        let t = "Item Class: Shields\nRarity: Rare\nYou cannot use this item. Its stats will be ignored\n--------\nDread Ward\nTitanium Spirit Shield\n--------\nChance to Block: 25%\nEnergy Shield: 274\n--------\nItem Level: 85\n--------\n397% increased Armour and Energy Shield\n--------\nCorrupted\n";
+        let i = parse_item(t).unwrap();
+        assert_eq!(i.name.as_deref(), Some("Dread Ward"));
+        assert_eq!(i.base_type, "Titanium Spirit Shield");
+        assert_eq!(i.item_level, Some(85));
+        assert!(i.corrupted);
     }
 
     #[test]
