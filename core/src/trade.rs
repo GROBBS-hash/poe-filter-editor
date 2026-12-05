@@ -601,6 +601,10 @@ pub fn setup(text: &str, index: &StatIndex) -> Option<TradeSetup> {
                 enabled = !junk;
             }
         }
+        // Unique jewels whose whole worth is what they add to passives in radius (The Light of Meaning's "+5 to maximum
+        // Life", Might of the Meek-style lines): ticked at your roll even when the copy shows no range (5 Dec: his Light
+        // of Meaning priced as any Light of Meaning, the life roll left unticked).
+        if unique && !whole && value > 0.0 && t.contains("in Radius") && t.contains("grant") { enabled = !junk; min = Some(value); }
         // A corruption implicit (Vaal Orb) is a big part of the price: ticked, at least your roll.
         if m.source.as_deref() == Some("corrupted") && !whole { enabled = true; min = Some(value); }
         if m.source.as_deref() == Some("corrupted") && whole { enabled = true; }
@@ -1716,6 +1720,17 @@ Note: ~b/o 1 alch
         assert!(s.filters.iter().all(|f| !f.enabled), "uniques search by name");
         let q = query(&s);
         assert_eq!((q["query"]["name"].as_str(), q["query"]["type"].as_str()), (Some("Goldrim"), Some("Leather Cap")));
+    }
+
+    #[test]
+    fn light_of_meaning_ticks_its_radius_stat() {
+        let t = "Item Class: Jewels\nRarity: Unique\nThe Light of Meaning\nPrismatic Jewel\n--------\nLimited to: 1\nRadius: Large\n--------\nItem Level: 85\n--------\nPassive Skills in Radius also grant +5 to maximum Life\n--------\nCorrupted\n--------\nTo name a thing is to give it power.\n";
+        let idx = StatIndex::from_json(&json!({ "result": [ { "label": "Explicit", "entries": [
+            { "id": "explicit.stat_lom", "text": "Passive Skills in Radius also grant +# to maximum Life", "type": "explicit" } ] } ] }));
+        let s = setup(t, &idx).unwrap();
+        let f = s.filters.iter().find(|f| f.id == "explicit.stat_lom").unwrap();
+        assert!(f.enabled);
+        assert_eq!(f.min, Some(5.0));
     }
 
     #[test]
