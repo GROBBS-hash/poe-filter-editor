@@ -1340,7 +1340,7 @@ const SHAYD_WD: Guide = {
             what: "Corpse item: Haste aura and frenzy charges. The fourth support spectre." },
           { id: "gse", icon: "Greater Spell Echo Support", name: "Greater Spell Echo Support", kind: "gem", cost: "~45d (5 Dec)", div: 45, find: "greater spell echo",
             what: "Replaces Spell Echo in the 6-link. Biggest single cost: buy it last. Your normal Spell Echo is fine until then." },
-          { id: "enlighten", icon: "Enlighten Support", name: "Enlighten level 4", kind: "gem", cost: "1c-5d (5 Dec: read the cheap ones)", div: 1, level: 4, find: "enlighten support",
+          { id: "enlighten", icon: "Enlighten Support", name: "Enlighten level 4", kind: "gem", cost: "~6d (5 Dec, instant buyout; the 1c listings are whisper-only fakes)", div: 6, level: 4, find: "enlighten support",
             what: "With Purity of Fire and Discipline in the helmet." },
           { id: "gems3", icon: "Discipline", name: "New gems: Discipline, Elemental Focus, Overcharge, Meat Shield", kind: "gem", cost: "est. ~0.5d", div: 0.5,
             what: "Elemental Focus replaces Empower in the 6-link; Overcharge and Meat Shield go with the support spectres. Empower drops out." },
