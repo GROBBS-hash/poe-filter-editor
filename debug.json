@@ -1,0 +1,308 @@
+{
+ "poe1:exchange": {
+  "core_keys": [
+   "items",
+   "rates",
+   "primary",
+   "secondary"
+  ],
+  "core_primary": "chaos",
+  "core_secondary": "divine",
+  "core_rates": {
+   "divine": 0.005346
+  },
+  "core_items_sample": [
+   {
+    "id": "chaos",
+    "name": "Chaos Orb",
+    "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjF9XQ/46a2347805/CurrencyRerollRare.png",
+    "category": "Currency",
+    "detailsId": "chaos-orb"
+   },
+   {
+    "id": "divine",
+    "name": "Divine Orb",
+    "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MX1d/ec48896769/CurrencyModValues.png",
+    "category": "Currency",
+    "detailsId": "divine-orb"
+   }
+  ],
+  "line_sample": [
+   {
+    "id": "accelerating-catalyst",
+    "primaryValue": 0.4626,
+    "volumePrimaryValue": 218.8,
+    "maxVolumeCurrency": "chaos",
+    "maxVolumeRate": 2.16,
+    "sparkline": {
+     "totalChange": 20.18,
+     "data": [
+      28.71,
+      74.52,
+      105.9,
+      73.36,
+      32.71,
+      47.15,
+      20.18
+     ]
+    }
+   },
+   {
+    "id": "chaos",
+    "primaryValue": 1,
+    "volumePrimaryValue": 6487157,
+    "maxVolumeCurrency": "divine",
+    "maxVolumeRate": 187.1,
+    "sparkline": {
+     "totalChange": -30.71,
+     "data": [
+      3.47,
+      -15.95,
+      -24.86,
+      -24.13,
+      -24.49,
+      -26.87,
+      -30.71
+     ]
+    }
+   },
+   {
+    "id": "divine",
+    "primaryValue": 187.1,
+    "volumePrimaryValue": 6487157,
+    "maxVolumeCurrency": "chaos",
+    "maxVolumeRate": 0.005346,
+    "sparkline": {
+     "totalChange": 44.26,
+     "data": [
+      -3.19,
+      19.4,
+      33.04,
+      31.76,
+      32.41,
+      36.69,
+      44.26
+     ]
+    }
+   }
+  ],
+  "top_keys": [
+   "core",
+   "lines",
+   "items"
+  ]
+ },
+ "poe1:stash": {
+  "line_sample": [
+   {
+    "id": 130117,
+    "name": "Foulborn Reefbane",
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9GaXNoaW5nUm9kcy9SZWVmYmFuZSIsInciOjEsImgiOjQsInNjYWxlIjoxLCJtdXRhdGVkIjp0cnVlfV0/7ca32d21f4/Reefbane.png",
+    "baseType": "Fishing Rod",
+    "variant": "Cast Stun",
+    "itemClass": 3,
+    "mutatedModifiers": [
+     {
+      "text": "(30-39)% chance to Ignore Stuns while Casting",
+      "optional": false
+     }
+    ],
+    "statIds": [
+     "fishing_lure_type"
+    ],
+    "itemType": "Fishing Rod",
+    "chaosValue": 79083,
+    "exaltedValue": 63777,
+    "divineValue": 422.7,
+    "count": 4,
+    "detailsId": "foulborn-reefbane-cast-stun-fishing-rod",
+    "listingCount": 4
+   },
+   {
+    "id": 101557,
+    "name": "The Winds of Fate",
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9TdGF2ZXMvQW53ZW5zU3RhZmYiLCJ3IjoyLCJoIjo0LCJzY2FsZSI6MX1d/e26a5d3c65/AnwensStaff.png",
+    "levelRequired": 55,
+    "baseType": "Foul Staff",
+    "links": 6,
+    "itemClass": 3,
+    "statIds": [
+     "additional_block_%",
+     "local_physical_damage_+%"
+    ],
+    "itemType": "Staff",
+    "chaosValue": 14500,
+    "exaltedValue": 11694,
+    "divineValue": 77.5,
+    "count": 6,
+    "detailsId": "the-winds-of-fate-foul-staff-6l",
+    "listingCount": 6
+   }
+  ]
+ },
+ "poe2:exchange": {
+  "core_keys": [
+   "items",
+   "rates",
+   "primary",
+   "secondary"
+  ],
+  "core_primary": "divine",
+  "core_secondary": "chaos",
+  "core_rates": {
+   "exalted": 419.1,
+   "chaos": 12.39
+  },
+  "core_items_sample": [
+   {
+    "id": "divine",
+    "name": "Divine Orb",
+    "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2986e220b3/CurrencyModValues.png",
+    "category": "Currency",
+    "detailsId": "divine-orb"
+   },
+   {
+    "id": "exalted",
+    "name": "Exalted Orb",
+    "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png",
+    "category": "Currency",
+    "detailsId": "exalted-orb"
+   },
+   {
+    "id": "chaos",
+    "name": "Chaos Orb",
+    "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/c0ca392a78/CurrencyRerollRare.png",
+    "category": "Currency",
+    "detailsId": "chaos-orb"
+   }
+  ],
+  "line_sample": [
+   {
+    "id": "alch",
+    "primaryValue": 0.008675,
+    "volumePrimaryValue": 18.67,
+    "maxVolumeCurrency": "divine",
+    "maxVolumeRate": 115.3,
+    "sparkline": {
+     "totalChange": 41.28,
+     "data": [
+      65.34,
+      49.94,
+      35.36,
+      28.26,
+      24.5,
+      22.28,
+      41.28
+     ]
+    }
+   },
+   {
+    "id": "exalted",
+    "primaryValue": 0.002386,
+    "volumePrimaryValue": 228.3,
+    "maxVolumeCurrency": "divine",
+    "maxVolumeRate": 419.1,
+    "sparkline": {
+     "totalChange": -0.03,
+     "data": [
+      2.63,
+      3.72,
+      2.97,
+      2.22,
+      1.94,
+      1.63,
+      -0.03
+     ]
+    }
+   },
+   {
+    "id": "ancient-infuser",
+    "primaryValue": 0.4662,
+    "volumePrimaryValue": 10.33,
+    "maxVolumeCurrency": "divine",
+    "maxVolumeRate": 2.15,
+    "sparkline": {
+     "totalChange": -21.43,
+     "data": [
+      0.44,
+      2.79,
+      6.21,
+      20.73,
+      7.15,
+      -17.95,
+      -21.43
+     ]
+    }
+   }
+  ],
+  "top_keys": [
+   "core",
+   "lines",
+   "items"
+  ]
+ },
+ "poe2:stash": {
+  "line_sample": [
+   {
+    "id": 753,
+    "itemId": "Winter's Bite Glass Shank",
+    "detailsId": "winters-bite-glass-shank",
+    "name": "Winter's Bite",
+    "baseType": "Glass Shank",
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9EYWdnZXJzL1VuaXF1ZXMvTmV2ZXJtZWx0IiwidyI6MSwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/a5a4d70a8e/Nevermelt.png",
+    "levelRequired": 0,
+    "category": "[Dagger]",
+    "primaryValue": 54586000,
+    "listingCount": 1,
+    "corrupted": false,
+    "propertyModifiers": [
+     {
+      "text": "[Cold|Cold] Damage: (8-10)-(15-18)",
+      "optional": false
+     },
+     {
+      "text": "[Critical|Critical Hit] Chance: 15%",
+      "optional": false
+     },
+     {
+      "text": "Attacks per Second: 1.55",
+      "optional": false
+     }
+    ]
+   },
+   {
+    "id": 727,
+    "itemId": "Redbeak Shortsword",
+    "detailsId": "redbeak-shortsword",
+    "name": "Redbeak",
+    "baseType": "Shortsword",
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9PbmVIYW5kU3dvcmRzL1VuaXF1ZXMvUmVkYmVhayIsInciOjIsImgiOjMsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/33c430b8b4/Redbeak.png",
+    "levelRequired": 0,
+    "category": "[Sword|One Hand Sword]",
+    "primaryValue": 7798,
+    "listingCount": 3,
+    "corrupted": false,
+    "propertyModifiers": [
+     {
+      "text": "[Physical] Damage: (10-12)-(16-19)",
+      "optional": false
+     },
+     {
+      "text": "[Critical|Critical Hit] Chance: 5%",
+      "optional": false
+     },
+     {
+      "text": "Attacks per Second: 1.71",
+      "optional": false
+     }
+    ],
+    "requirementModifiers": [
+     {
+      "text": "Level: 50",
+      "optional": true
+     }
+    ]
+   }
+  ]
+ }
+}
