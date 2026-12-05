@@ -1317,8 +1317,13 @@ const SHAYD_WD: Guide = {
         "His tree also uses Catarina's Bloodline (beat Catarina in her hideout; Syndicate Medallions drop in high-level Betrayal safehouses). Prices checked line by line on 5 Dec.",
       groups: [
         { name: "Uniques and gems", items: [
-          { id: "dawn", icon: "Dawnbreaker", name: "Dawnbreaker: cold, lightning and physical taken as fire", kind: "unique", cost: "~1c (5 Dec, 274 listed)", div: 0.01, find: "dawnbreaker",
-            what: "Replaces Mahuxotl's. Overcap attack block by 15%+ for its block penalty.", rolls: ["10-20% of Cold Damage taken as Fire Damage", "10-20% of Lightning Damage taken as Fire Damage", "10-20% of Physical Damage taken as Fire Damage"] },
+          { id: "dawn", icon: "Dawnbreaker", name: "Dawnbreaker: cold, lightning and physical taken as fire", kind: "unique", cost: "~3c at 19%, ~20d at 20% (5 Dec)", div: 0.02,
+            what: "Replaces Mahuxotl's. Overcap attack block by 15%+ for its block penalty. Shayd wants 20% cold and 20% lightning, but 19% costs 3c against 20d for 20%: " +
+              "start with 19%, upgrade last. All three at 20% is 85d+ (physical doesn't matter much).",
+            buy: [{ label: "19%+ cold and lightning (3c)", q: { name: "Dawnbreaker", type: "Colossal Tower Shield", stats: [{ type: "and", filters: [
+                { id: "explicit.stat_1642347505", value: { min: 19 } }, { id: "explicit.stat_1244494473", value: { min: 19 } }] }] } },
+              { label: "Perfect: 20% cold and lightning (20d)", q: { name: "Dawnbreaker", type: "Colossal Tower Shield", stats: [{ type: "and", filters: [
+                { id: "explicit.stat_1642347505", value: { min: 20 } }, { id: "explicit.stat_1244494473", value: { min: 20 } }] }] } }], rolls: ["10-20% of Cold Damage taken as Fire Damage", "10-20% of Lightning Damage taken as Fire Damage", "10-20% of Physical Damage taken as Fire Damage"] },
           { id: "we2", icon: "Watcher's Eye", name: "Watcher's Eye: Discipline energy shield regen + Purity of Fire cold and lightning taken as fire", kind: "unique", cost: "~18d for the 20% roll, ~25d+ with both lines (5 Dec)", div: 18,
             what: "The Purity of Fire line must be the 20% roll (lower rolls are ~1d, but unconverted lightning hits harder than everything else). Shayd's also has Discipline energy shield regen: nice, not needed.",
             buy: [{ label: "20% Purity of Fire line", q: { name: "Watcher's Eye", type: "Prismatic Jewel", stats: [{ type: "and", filters: [{ id: "explicit.stat_1723738042", value: { min: 20 } }] }] } },
