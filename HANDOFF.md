@@ -1242,6 +1242,7 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 
 
 ## Still to check in game (keep this list current)
+- [ ] (next release) Ctrl+D **The Light of Meaning** (or any unique jewel whose line is "Passive Skills in Radius also grant ..."): that line is ticked at your roll (+5 life), so the price is for that roll, not any Light of Meaning.
 - [ ] (next release) Build window (F6) on your left screen: size it, then restart the editor (tray > Restart editor). It comes back the same size and place, not two thirds the size. (His screens have different scaling; the window used to be sized before moving to the left screen, and Windows shrank it on the way.)
 - [ ] (next release) Ctrl+D a **Mysterious Wombgift** (or anything poe.ninja prices from a handful of listings): the price is what sellers ask (about 1 div), not poe.ninja's 2.8 div from a single listing. (`prices::thin_listed` feeds the listing count to `bulk::asking` when there's no exchange sales count; 3 sellers under is enough when the price is from 1-2 trades.)
 - [ ] (next release) My build > **Best points** tab: press "Work out the best points" (about 10 seconds). More damage / More toughness list passives near your tree, best per point first; Points to take back lists the ones you have that do least. "On tree" opens the Tree tab with that passive and the way there ringed in gold. Do the top picks make sense for your build?
