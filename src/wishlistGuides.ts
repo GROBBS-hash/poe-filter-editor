@@ -1348,10 +1348,14 @@ const SHAYD_WD: Guide = {
             what: "Cap block and become crit immune." },
         ] },
         { name: "Gear (Shayd crafts his; buying works)", items: [
-          { id: "hwand", icon: "Convening Wand", name: "Wand: +1 spell gems, +1 minion gems, 80%+ minion damage", kind: "rare", cost: "~30d, then 70d+ (5 Dec)", div: 30,
-            what: "His also has minion attack and cast speed (crafted). Shayd's craft: item level 72-82 wand, Corroded + Shuddering + Metallic fossils, recombine, then multimod the suffixes.",
-            buy: [{ label: "+1 spell, +1 minion, 80%+ minion damage", q: { filters: { type_filters: { filters: { category: { option: "weapon.wand" } } } },
-              stats: [{ type: "and", filters: [{ id: "explicit.stat_124131830", value: { min: 1 } }, { id: "explicit.stat_2162097452", value: { min: 1 } }, { id: "explicit.stat_1589917703", value: { min: 80 } }] }] } }],
+          { id: "hwand", icon: "Convening Wand", name: "Wand: +1 spell gems, +1 minion gems, 80%+ minion damage", kind: "rare", cost: "~65d (5 Dec, with the trigger craft)", div: 65,
+            what: "Must have the crafted \"Trigger a Socketed Spell when you Use a Skill\": it casts Desecrate and Bone Offering for you. " +
+              "Corrupted wands and wands with 3 suffixes can't get it, so the cheap 30d one is a trap. Minion attack and cast speed is a bonus. " +
+              "Shayd's craft: item level 72-82 wand, Corroded + Shuddering + Metallic fossils, recombine, then multimod the suffixes.",
+            buy: [{ label: "+1 spell, +1 minion, 60%+ minion damage, trigger craft", q: { filters: { type_filters: { filters: { category: { option: "weapon.wand" } } } },
+              stats: [{ type: "and", filters: [{ id: "explicit.stat_124131830", value: { min: 1 } }, { id: "explicit.stat_2162097452", value: { min: 1 } }, { id: "explicit.stat_1589917703", value: { min: 60 } }, { id: "crafted.stat_3079007202" }] }] } },
+              { label: "Same, with 80%+ minion damage", q: { filters: { type_filters: { filters: { category: { option: "weapon.wand" } } } },
+              stats: [{ type: "and", filters: [{ id: "explicit.stat_124131830", value: { min: 1 } }, { id: "explicit.stat_2162097452", value: { min: 1 } }, { id: "explicit.stat_1589917703", value: { min: 80 } }, { id: "crafted.stat_3079007202" }] }] } }],
             rolls: ["+1 to Level of all Spell Skill Gems", "+1 to Level of all Minion Skill Gems", "Minions deal 91% increased Damage", "Minions have 14-15% increased Attack and Cast Speed (crafted)"] },
           { id: "hboots", icon: "Warlock Boots", name: "Boots: +2 Raise Spectre, movement speed, energy shield", kind: "rare", cost: "~14d (5 Dec, 367 listed; 200+ ES ~30d)", div: 14,
             what: "Nearly all are instant buyout. His also has fire res and avoid chill.",
