@@ -855,6 +855,17 @@ pub fn ilvl_band(ilvl: u32) -> (u32, Option<u32>) {
     }
 }
 
+/// A unique's name as the trade site knows it. Path of Building titles timeless jewels with their seed and conqueror
+/// ("Lethal Pride 14537; 2; Mind Over Matter"), and Foulborn uniques are listed under the plain name.
+fn unique_name(n: &str) -> &str {
+    let n = n.strip_prefix("Foulborn ").unwrap_or(n);
+    let n = n.split(';').next().unwrap_or(n).trim();
+    match n.rsplit_once(' ') {
+        Some((head, tail)) if !tail.is_empty() && tail.chars().all(|c| c.is_ascii_digit()) => head,
+        _ => n,
+    }
+}
+
 /// The search to send to the trade site.
 pub fn query(s: &TradeSetup) -> Value {
     let it = &s.item;
@@ -867,7 +878,7 @@ pub fn query(s: &TradeSetup) -> Value {
         if let Some(n) = &it.name {
             let plain = n.strip_prefix("Foulborn ");
             foulborn = plain.is_some();
-            q["name"] = json!(plain.unwrap_or(n));
+            q["name"] = json!(unique_name(n));
         }
         q["type"] = json!(it.base_type);
     } else if s.base_only || s.category.is_none() {
@@ -1310,7 +1321,7 @@ pub fn buy_query(text: &str, index: &StatIndex) -> Option<(Value, usize)> {
     let base = plain_base(&item);
     let mut q = json!({ "status": { "option": "securable" }, "type": base, "stats": [{ "type": "and", "filters": stats }] });
     if unique {
-        if let Some(n) = &item.name { q["name"] = json!(n.strip_prefix("Foulborn ").unwrap_or(n)); }
+        if let Some(n) = &item.name { q["name"] = json!(unique_name(n)); }
         if item.corrupted { q["filters"] = json!({ "misc_filters": { "filters": { "corrupted": { "option": "true" } } } }); }
     } else if cat.is_some() {
         let rarity = match item.rarity.as_str() { "Rare" => "rare", "Magic" => "magic", "Normal" => "normal", _ => "nonunique" };
@@ -1514,6 +1525,15 @@ Item Level: 75
             { "id": "explicit.stat_minion", "text": "+# to Level of all Minion Skill Gems", "type": "explicit" } ]} ]}));
         let (q, _) = buy_query(text, &idx).unwrap();
         assert!(q["query"]["stats"][0]["filters"].as_array().unwrap().iter().any(|f| f["id"] == "explicit.stat_56473917|4"), "{q}");
+    }
+
+    #[test]
+    fn pob_timeless_titles_become_the_unique_name() {
+        // 5 Dec: My build's Lethal Pride sent "Lethal Pride 14537; 2; Mind Over Matter" and the site said "Unknown item name".
+        assert_eq!(unique_name("Lethal Pride 14537; 2; Mind Over Matter"), "Lethal Pride");
+        assert_eq!(unique_name("Glorious Vanity 1234"), "Glorious Vanity");
+        assert_eq!(unique_name("Foulborn Ghostwrithe"), "Ghostwrithe");
+        assert_eq!(unique_name("The Dark Monarch"), "The Dark Monarch");
     }
 
     #[test]
