@@ -1243,8 +1243,8 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 
 
 ## Still to check in game (keep this list current)
-- [ ] (next release) Map mods: "For build" at the top. Tick a mod, swap to another build there, tick something else, swap back: your first ticks come back. Each build's search is also in the Searches window (F10).
-- [ ] (next release) Map mods > "Paste one from a guide": paste a guide's map search, Copy, paste in the map stash: it filters like the guide says. Ctrl+D on a map > Copy map regex gives the pasted one too. "Tick its mods below" ticks the mods it hides.
+- [ ] (released in 0.2.143) Map mods: "For build" at the top. Tick a mod, swap to another build there, tick something else, swap back: your first ticks come back. Each build's search is also in the Searches window (F10).
+- [ ] (released in 0.2.143) Map mods > "Paste one from a guide": paste a guide's map search, Copy, paste in the map stash: it filters like the guide says. Ctrl+D on a map > Copy map regex gives the pasted one too. "Tick its mods below" ticks the mods it hides.
 - [ ] (next release) Ctrl+D **The Light of Meaning** (or any unique jewel whose line is "Passive Skills in Radius also grant ..."): that line is ticked at your roll (+5 life), so the price is for that roll, not any Light of Meaning.
 - [ ] (next release) Build window (F6) on your left screen: size it, then restart the editor (tray > Restart editor). It comes back the same size and place, not two thirds the size. (His screens have different scaling; the window used to be sized before moving to the left screen, and Windows shrank it on the way.)
 - [ ] (next release) Ctrl+D a **Mysterious Wombgift** (or anything poe.ninja prices from a handful of listings): the price is what sellers ask (about 1 div), not poe.ninja's 2.8 div from a single listing. (`prices::thin_listed` feeds the listing count to `bulk::asking` when there's no exchange sales count; 3 sellers under is enough when the price is from 1-2 trades.)
