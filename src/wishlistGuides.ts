@@ -1279,8 +1279,15 @@ const SHAYD_WD: Guide = {
             what: "Hunter influence counts toward later Bound by Destiny.", rolls: ["His: +125 life, 6% increased maximum life, fire and chaos res, crafted Dexterity and Intelligence"] },
           { id: "taunt", icon: "Ghastly Eye Jewel", name: "Ghastly Eye in the belt: life, minion taunt, minion leech", kind: "rare", cost: "est. ~15c", div: 0.1,
             what: "Needs life and minion cast speed; one taunt jewel; minion chaos res is the best third mod." },
-          { id: "lifefire", icon: "Viridian Jewel", name: "Rare jewels: +2% maximum fire resistance + life", kind: "rare", n: 2, cost: "est. ~0.5d each", div: 0.5,
-            what: "Both need maximum fire resistance." },
+          { id: "lifefire", icon: "Viridian Jewel", name: "Rare jewels: +2% maximum fire resistance + life", kind: "rare", n: 2, cost: "~1d each (5 Dec)", div: 1,
+            what: "Both need maximum fire resistance. Cheaper trick: buy one with +2% maximum COLD or LIGHTNING resistance and life (160c-1d on 5 Dec, " +
+              "against 300c-2d for fire), then Harvest at your Horticrafting Station: change the resistance into fire. It works on the maximum line too. " +
+              "The Buy button finds all three (not corrupted, or Harvest can't touch it).",
+            buy: [{ label: "+2% max fire, cold or lightning + life (swap with Harvest)", q: {
+              filters: { type_filters: { filters: { category: { option: "jewel" }, rarity: { option: "nonunique" } } }, misc_filters: { filters: { corrupted: { option: "false" } } } },
+              stats: [{ type: "and", filters: [{ id: "explicit.stat_983749596", value: { min: 5 } }] },
+                { type: "count", value: { min: 1 }, filters: [{ id: "explicit.stat_4095671657", value: { min: 2 } }, { id: "explicit.stat_3676141501", value: { min: 2 } }, { id: "explicit.stat_1011760251", value: { min: 2 } }] }] } }],
+            rolls: ["5%+ increased maximum Life", "+2% to maximum Fire Resistance (or Cold/Lightning, then Harvest it into Fire)"] },
           { id: "boc", icon: "Small Cluster Jewel", name: "Small clusters: Born of Chaos (chaos res, 2 passives)", kind: "rare", n: 2, cost: "est. ~10c each", div: 0.06,
             what: "Needed to reach 90% maximum chaos resistance (one can go if your Wickerman head is Spectral Hood)." },
           { id: "cb", icon: "Cobalt Jewel", name: "Corrupted jewel: \"Corrupted Blood cannot be inflicted on you\" + life", kind: "rare", cost: "est. ~10c", div: 0.06,
