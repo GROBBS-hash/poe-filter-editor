@@ -1169,7 +1169,10 @@ impl ItemTypes {
     pub fn fix_query(&self, q: &mut Value) {
         // A unique with words in front of its name (renamed in PoB): drop words until it's a unique the site knows.
         if let Some(n) = q["query"]["name"].as_str().map(str::to_string) {
-            if !self.uniques.is_empty() && !self.uniques.contains_key(&n.to_lowercase()) {
+            // The site matches names exactly: PoB's "Bound by Destiny" is "Bound By Destiny" there.
+            if let Some(real) = self.uniques.get(&n.to_lowercase()) {
+                if *real != n { q["query"]["name"] = json!(real); }
+            } else if !self.uniques.is_empty() {
                 let words: Vec<&str> = n.split_whitespace().collect();
                 if let Some(real) = (1..words.len()).find_map(|i| self.uniques.get(&words[i..].join(" ").to_lowercase())) {
                     q["query"]["name"] = json!(real);
@@ -1732,6 +1735,17 @@ Note: ~b/o 1 alch
         let mut known = json!({ "query": { "type": "Composite Ring" } });
         types.fix_query(&mut known);
         assert_eq!(known["query"]["type"], "Composite Ring");
+    }
+    #[test]
+    fn unique_names_take_the_sites_capitals() {
+        let types = ItemTypes::from_json(&json!({ "result": [ { "entries": [
+            { "name": "Bound By Destiny", "type": "Prismatic Jewel", "text": "Bound By Destiny Prismatic Jewel" } ] } ] }));
+        let mut q = json!({ "query": { "name": "Bound by Destiny", "type": "Prismatic Jewel" } });
+        types.fix_query(&mut q);
+        assert_eq!(q["query"]["name"], "Bound By Destiny");
+        let mut q = json!({ "query": { "name": "Endgame Bound by Destiny" } });
+        types.fix_query(&mut q);
+        assert_eq!(q["query"]["name"], "Bound By Destiny");
     }
     #[test]
     fn plain_copy_and_unique() {
