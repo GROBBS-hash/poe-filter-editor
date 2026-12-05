@@ -1326,7 +1326,8 @@ fn map_mods(state: &AppState) -> (Vec<filter_core::mapregex::MapModEntry>, Strin
 }
 
 #[derive(Serialize)]
-struct MapToolState { mods: Vec<filter_core::mapregex::MapModEntry>, bad: Vec<i64>, wants: filter_core::mapregex::MapWants, source: String }
+struct MapToolState { mods: Vec<filter_core::mapregex::MapModEntry>, bad: Vec<i64>, wants: filter_core::mapregex::MapWants, source: String,
+    pasted: String, use_pasted: bool }
 
 /// The map tool page: every map mod, which you can't run, and what you want.
 #[tauri::command]
@@ -1336,14 +1337,16 @@ async fn map_tool_get(app: AppHandle) -> Result<MapToolState, String> {
         let (mods, source) = map_mods(&state);
         let s = state.store.lock().unwrap().settings.clone();
         let bad = s.map_tool.bad.clone().unwrap_or_else(|| filter_core::mapregex::default_bad(&mods, s.map_avoid.as_deref()));
-        MapToolState { mods, bad, wants: s.map_tool.wants, source }
+        MapToolState { mods, bad, wants: s.map_tool.wants, source, pasted: s.map_tool.pasted, use_pasted: s.map_tool.use_pasted }
     }).await.map_err(err)
 }
 
 #[tauri::command]
-fn map_tool_save(state: State<AppState>, bad: Vec<i64>, wants: filter_core::mapregex::MapWants) -> Result<(), String> {
+fn map_tool_save(state: State<AppState>, bad: Vec<i64>, wants: filter_core::mapregex::MapWants, pasted: Option<String>, use_pasted: Option<bool>) -> Result<(), String> {
     let mut s = state.store.lock().unwrap();
-    s.settings.map_tool = filter_core::mapregex::MapTool { bad: Some(bad), wants };
+    let old = s.settings.map_tool.clone();
+    s.settings.map_tool = filter_core::mapregex::MapTool { bad: Some(bad), wants,
+        pasted: pasted.unwrap_or(old.pasted).chars().take(2000).collect(), use_pasted: use_pasted.unwrap_or(old.use_pasted) };
     s.save(&state.store_path).map_err(err)
 }
 
@@ -1352,14 +1355,19 @@ fn map_tool_regex(state: State<AppState>, bad: Vec<i64>, wants: filter_core::map
     filter_core::mapregex::regex(&map_mods(&state).0, &bad, &wants)
 }
 
-/// Your saved map regex on the clipboard (from the Ctrl+D map window).
+/// The mods a pasted search hides that are on the list (to tick them, so Ctrl+D warns about the same ones).
+#[tauri::command]
+fn map_regex_read(state: State<AppState>, text: String) -> Vec<i64> {
+    filter_core::mapregex::bad_from_regex(&map_mods(&state).0, &text)
+}
+
+/// Your saved map regex on the clipboard (from the Ctrl+D map window): the pasted one if you chose it.
 #[tauri::command]
 fn map_regex_copy(app: AppHandle) -> Result<String, String> {
     let state = app.state::<AppState>();
     let (mods, _) = map_mods(&state);
     let s = state.store.lock().unwrap().settings.clone();
-    let bad = s.map_tool.bad.clone().unwrap_or_else(|| filter_core::mapregex::default_bad(&mods, s.map_avoid.as_deref()));
-    let r = filter_core::mapregex::regex(&mods, &bad, &s.map_tool.wants);
+    let r = s.map_tool.active(&mods, s.map_avoid.as_deref());
     app.clipboard().write_text(r.clone()).map_err(err)?;
     Ok(r)
 }
@@ -1879,6 +1887,8 @@ struct SavedPob {
     /// Ascendancy (or class) and level, for the list.
     #[serde(default)] class: String,
     #[serde(default)] level: u32,
+    /// This build's map stash search and trade choices (5 Dec): they swap in with the build.
+    #[serde(default)] map_tool: Option<filter_core::mapregex::MapTool>,
 }
 
 fn pob_builds_file(state: &AppState) -> PathBuf { state.store_path.with_file_name("pob_builds.json") }
@@ -1915,7 +1925,7 @@ fn pob_builds_load(state: &AppState) -> PobBuilds {
                 let id = pob_new_id(&b);
                 let s = state.store.lock().unwrap();
                 b.list.push(SavedPob { id: id.clone(), name: pob_name(&build), link: s.settings.pob_link.clone(), code: code.trim().into(),
-                    stage: s.settings.pob_stage, follow: s.settings.pob_follow, class: pob_class(&build), level: build.level });
+                    stage: s.settings.pob_stage, follow: s.settings.pob_follow, class: pob_class(&build), level: build.level, map_tool: Some(s.settings.map_tool.clone()) });
                 drop(s);
                 b.active = Some(id);
                 let _ = filter_core::keep::save(&pob_builds_file(state), &b, true);
@@ -1932,6 +1942,7 @@ fn pob_remember_stage(state: &AppState, b: &mut PobBuilds) {
     if let Some(e) = b.list.iter_mut().find(|e| Some(&e.id) == active.as_ref()) {
         e.stage = s.settings.pob_stage;
         e.follow = s.settings.pob_follow;
+        e.map_tool = Some(s.settings.map_tool.clone());
     }
 }
 
@@ -1943,6 +1954,8 @@ fn pob_show(app: &AppHandle, state: &AppState, e: &SavedPob) -> Result<(), Strin
         s.settings.pob_link = e.link.clone();
         s.settings.pob_stage = e.stage;
         s.settings.pob_follow = e.follow;
+        // A build with no map search of its own yet starts from the one you had.
+        if let Some(m) = &e.map_tool { s.settings.map_tool = m.clone(); }
         s.save(&state.store_path).map_err(err)?;
     }
     let _ = app.emit("pob-imported", ());
@@ -1978,7 +1991,7 @@ fn pob_import(app: AppHandle, state: State<AppState>, link: String, replace: Opt
         }
         None => {
             let e = SavedPob { id: pob_new_id(&b), name: pob_name(&build), link, code: code.trim().into(), stage: Some(build.active),
-                follow: false, class: pob_class(&build), level: build.level };
+                follow: false, class: pob_class(&build), level: build.level, map_tool: None };
             b.list.push(e.clone());
             e
         }
@@ -2010,8 +2023,9 @@ fn pob_code(state: State<AppState>, id: String) -> Result<String, String> {
 #[tauri::command]
 fn pob_switch(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
     let mut b = pob_builds_load(&state);
-    let e = b.list.iter().find(|e| e.id == id).cloned().ok_or("That build isn't saved any more")?;
+    if !b.list.iter().any(|e| e.id == id) { return Err("That build isn't saved any more".into()); }
     pob_remember_stage(&state, &mut b);
+    let e = b.list.iter().find(|e| e.id == id).cloned().ok_or("That build isn't saved any more")?;
     b.active = Some(id);
     filter_core::keep::save(&pob_builds_file(&state), &b, true).map_err(err)?;
     pob_show(&app, &state, &e)
@@ -3679,7 +3693,7 @@ pub fn run() {
             list_farm_presets,
             apply_farm_preset,
             list_level_presets,
-            get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_tool_stats, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
+            get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_tool_stats, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
             move_tier_item,
             stack_choices,
             gear_setup,

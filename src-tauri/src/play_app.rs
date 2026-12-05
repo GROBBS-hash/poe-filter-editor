@@ -1505,6 +1505,7 @@ pub fn searches_get(app: AppHandle) -> SearchView {
         made.push(SearchString { name: format!("My build's gems (vendor){}", if left.is_empty() { String::new() } else { format!(", {} didn't fit", left.len()) }), text: s });
     }
     if let Ok(r) = map_regex_text(&app) { if !r.trim().is_empty() { made.push(SearchString { name: "My map regex (Map mods page)".into(), text: r }); } }
+    made.extend(other_builds_map_regex(&app));
     SearchView { saved: with_store(&app, |s| s.searches.clone()), made }
 }
 
@@ -1576,8 +1577,19 @@ fn map_regex_text(app: &AppHandle) -> Result<String, String> {
     let (mods, _) = map_mods(&state);
     if mods.is_empty() { return Err("no map data".into()); }
     let s = state.store.lock().unwrap().settings.clone();
-    let bad = s.map_tool.bad.clone().unwrap_or_else(|| filter_core::mapregex::default_bad(&mods, s.map_avoid.as_deref()));
-    Ok(filter_core::mapregex::regex(&mods, &bad, &s.map_tool.wants))
+    Ok(s.map_tool.active(&mods, s.map_avoid.as_deref()))
+}
+
+/// Your other saved builds' map searches (5 Dec), so the Searches window has each one.
+fn other_builds_map_regex(app: &AppHandle) -> Vec<SearchString> {
+    let state = app.state::<AppState>();
+    let (mods, _) = map_mods(&state);
+    let b = pob_builds_load(&state);
+    let avoid = state.store.lock().unwrap().settings.map_avoid.clone();
+    b.list.iter().filter(|e| Some(&e.id) != b.active.as_ref())
+        .filter_map(|e| Some((e, e.map_tool.as_ref()?.active(&mods, avoid.as_deref()))))
+        .filter(|(_, r)| !r.trim().is_empty())
+        .map(|(e, r)| SearchString { name: format!("Map regex: {}", e.name), text: r }).collect()
 }
 
 // ---------- today's lab layout (poelab.com) ----------

@@ -1,6 +1,7 @@
 import { Tip } from "./Help";
 import { friendly } from "./errors";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CurrencyIcon, ItemIcon } from "./icons";
 import { MechArt } from "./mechArt";
@@ -11,7 +12,9 @@ type Wants = { quantity: number | null; pack_size: number | null; rarity: number
   extras?: Extra[]; extras_any?: boolean; price_max?: number | null; instant?: boolean };
 /** A line the map must have: the trade site's stat, its words, and the least it must be ("#" lines). */
 type Extra = { id: string; text: string; min: number | null };
-type ToolState = { mods: MapMod[]; bad: number[]; wants: Wants; source: string };
+type ToolState = { mods: MapMod[]; bad: number[]; wants: Wants; source: string; pasted: string; use_pasted: boolean };
+/** A saved build (My build page): each keeps its own map search. */
+type Build = { id: string; name: string; active: boolean };
 type Listing = { amount: number; currency: string; chaos: number | null; account: string; indexed: string; whisper: string; instant?: boolean };
 type Result = { listings: Listing[]; summary: [number, number] | null; total: number; url: string; divine: number | null };
 
@@ -100,16 +103,28 @@ export default function Maps() {
   const [res, setRes] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const [tradeErr, setTradeErr] = useState("");
+  const [builds, setBuilds] = useState<Build[]>([]);
+  const [pasteNote, setPasteNote] = useState("");
   const loaded = useRef(false);
 
-  useEffect(() => { invoke<ToolState>("map_tool_get").then(setSt).catch((e) => setErr(friendly(e))); }, []);
+  // Each saved build keeps its own map search: swapping builds (here or on My build) swaps it in.
+  useEffect(() => {
+    const load = () => {
+      loaded.current = false;
+      invoke<ToolState>("map_tool_get").then(setSt).catch((e) => setErr(friendly(e)));
+      invoke<Build[]>("pob_list").then(setBuilds).catch(() => setBuilds([]));
+    };
+    load();
+    const c = listen("pob-imported", load);
+    return () => { c.then((f) => f()); };
+  }, []);
 
   // Every change: rebuild the regex and keep the choices.
   useEffect(() => {
     if (!st) return;
     invoke<string>("map_tool_regex", { bad: st.bad, wants: st.wants }).then(setRegex).catch(() => {});
     if (!loaded.current) { loaded.current = true; return; }
-    const t = window.setTimeout(() => invoke("map_tool_save", { bad: st.bad, wants: st.wants }).catch(() => {}), 400);
+    const t = window.setTimeout(() => invoke("map_tool_save", { bad: st.bad, wants: st.wants, pasted: st.pasted, usePasted: st.use_pasted }).catch(() => {}), 400);
     return () => window.clearTimeout(t);
   }, [st]);
 
@@ -133,7 +148,23 @@ export default function Maps() {
       setSuggestNote(`Ticked what your build can't run: ${s.map((x) => `${x.name} (${x.why})`).join(", ") || "nothing"}. Check them over.`);
     } catch (e) { setSuggestNote(String(e)); }
   };
-  const copy = () => { invoke("copy_text", { text: regex }); setCopied(true); };
+  const pasted = st.use_pasted;
+  const text = pasted ? st.pasted.trim() : regex;
+  const copy = () => { invoke("copy_text", { text }); setCopied(true); };
+  const setPasted = (p: Partial<ToolState>) => { setSt({ ...st, ...p }); setCopied(false); };
+  // Tick the mods the pasted search hides that are on our list, so Ctrl+D warns about the same ones.
+  const readPasted = async () => {
+    const ids = await invoke<number[]>("map_regex_read", { text: st.pasted }).catch(() => [] as number[]);
+    if (ids.length) { setSt({ ...st, bad: ids }); setPasteNote(`Ticked the ${ids.length} mod${ids.length === 1 ? "" : "s"} it hides (below), so Ctrl+D warns about them too.`); }
+    else setPasteNote("Couldn't match its mods to the list below, so the ticks there stay as they were. The search still works in game.");
+  };
+  const switchBuild = async (id: string) => {
+    // Keep this build's choices first, then swap (the new build's map search comes back with it).
+    await invoke("map_tool_save", { bad: st.bad, wants: st.wants, pasted: st.pasted, usePasted: st.use_pasted }).catch(() => {});
+    await invoke("pob_switch", { id }).catch((e) => setErr(String(e)));
+    setPasteNote("");
+  };
+  const current = builds.find((b) => b.active);
   const trade = async () => {
     setBusy(true); setTradeErr(""); setRes(null);
     try { setRes(await invoke<Result>("map_tool_trade", { bad: st.bad, wants: st.wants })); } catch (e) { setTradeErr(String(e)); }
@@ -145,15 +176,38 @@ export default function Maps() {
     <>
       <div className="card">
         <h2>Stash search for your maps <Tip>Paste this into the search box of your map stash or map device. It hides maps with any
-          mod you ticked below, and keeps only maps with the minimums you set.</Tip></h2>
-        <p className="muted small">Paste into your map stash's search box.</p>
-        <textarea className="map-regex" readOnly value={regex || "Tick a mod or set a minimum below."} rows={3} />
-        <div className="row">
-          <button className="primary" disabled={!regex} onClick={copy}>{copied ? "Copied" : "Copy"}</button>
-          <span className={`small ${regex.length > LIMIT ? "warn-text" : "muted"}`}>{regex.length}/{LIMIT} characters
-            {regex.length > LIMIT ? ": too long for the game's search box. Untick some of the milder mods." : ""}</span>
+          mod you ticked below, and keeps only maps with the minimums you set. Each saved build (My build page) keeps its own.
+          Got one from a guide? Pick "Paste one from a guide".</Tip></h2>
+        {builds.length > 0 && (
+          <div className="row map-build">
+            <span className="small">For build</span>
+            <select value={current?.id ?? ""} onChange={(e) => switchBuild(e.target.value)}>
+              {!current && <option value="">(none shown)</option>}
+              {builds.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+            <span className="muted small">Each build keeps its own search. Picking another one also shows that build on My build.</span>
+          </div>
+        )}
+        <div className="mm-any">
+          <button className={!pasted ? "primary" : ""} onClick={() => setPasted({ use_pasted: false })}>Made here</button>
+          <button className={pasted ? "primary" : ""} onClick={() => setPasted({ use_pasted: true })}>Paste one from a guide</button>
         </div>
-        <p className="muted small">In game: Ctrl+D on a map has a “Copy map regex” button too.</p>
+        {pasted ? <>
+          <p className="muted small">Paste the guide's map search here. This one is used instead of the ticks below (and by Ctrl+D's “Copy map regex”).</p>
+          <textarea className="map-regex" value={st.pasted} rows={3} placeholder='e.g. "!eflec|s def|t reg" "m q.*[5-9]\d%"'
+            onChange={(e) => { setPasted({ pasted: e.target.value }); setPasteNote(""); }} />
+        </> : <>
+          <p className="muted small">Paste into your map stash's search box.</p>
+          <textarea className="map-regex" readOnly value={regex || "Tick a mod or set a minimum below."} rows={3} />
+        </>}
+        <div className="row">
+          <button className="primary" disabled={!text} onClick={copy}>{copied ? "Copied" : "Copy"}</button>
+          <span className={`small ${text.length > LIMIT ? "warn-text" : "muted"}`}>{text.length}/{LIMIT} characters
+            {text.length > LIMIT ? (pasted ? ": too long for the game's search box." : ": too long for the game's search box. Untick some of the milder mods.") : ""}</span>
+          {pasted && st.pasted.trim() && <button onClick={readPasted} title="Find the mods this search hides in the list below and tick them">Tick its mods below</button>}
+        </div>
+        {pasted && pasteNote && <p className="note small">{pasteNote}</p>}
+        <p className="muted small">In game: Ctrl+D on a map has a “Copy map regex” button too, and the Searches window lists every build's.</p>
       </div>
 
       <div className="card">

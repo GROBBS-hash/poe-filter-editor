@@ -115,6 +115,33 @@ pub struct MapTool {
     /// Mods you can't run (by id). None = take them from the map check list.
     pub bad: Option<Vec<i64>>,
     pub wants: MapWants,
+    /// A search pasted from a guide (5 Dec, he asked), and whether it's the one used instead of the one made here.
+    pub pasted: String,
+    pub use_pasted: bool,
+}
+
+impl MapTool {
+    /// The stash search in use: the pasted one when chosen, otherwise the one made from the ticks and minimums.
+    pub fn active(&self, mods: &[MapModEntry], avoid: Option<&[String]>) -> String {
+        if self.use_pasted && !self.pasted.trim().is_empty() { return self.pasted.trim().to_string(); }
+        let bad = self.bad.clone().unwrap_or_else(|| default_bad(mods, avoid));
+        regex(mods, &bad, &self.wants)
+    }
+}
+
+/// The mods a pasted search hides that are on our list: its "!a|b|c" parts, each piece matched to a mod's
+/// search code. Guides that made theirs on poe.re use the same codes, so most are found.
+pub fn bad_from_regex(mods: &[MapModEntry], text: &str) -> Vec<i64> {
+    let mut out = Vec::new();
+    // Quoted parts, or the whole text when it has no quotes.
+    let parts: Vec<&str> = if text.contains('"') { text.split('"').skip(1).step_by(2).collect() } else { text.split_whitespace().collect() };
+    for p in parts {
+        let Some(rest) = p.trim().strip_prefix('!') else { continue };
+        for piece in rest.split('|').map(str::trim).filter(|x| !x.is_empty()) {
+            for m in mods.iter().filter(|m| m.token == piece) { if !out.contains(&m.id) { out.push(m.id); } }
+        }
+    }
+    out
 }
 
 fn range(a: u8, b: u8) -> String {
@@ -226,6 +253,31 @@ pub fn default_bad(mods: &[MapModEntry], avoid: Option<&[String]>) -> Vec<i64> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn reads_a_pasted_search() {
+        let m = |id: i64, token: &str| MapModEntry { id, text: String::new(), token: token.into(), scary: 0, nightmare: false, trade_id: None, danger: None };
+        let mods = vec![m(1, "s def"), m(2, "t reg"), m(3, "ur$"), m(4, "abc")];
+        assert_eq!(bad_from_regex(&mods, r#""!s def|t reg|ur$|zzz" "m q.*[5-9]\d%""#), vec![1, 2, 3]);
+        assert_eq!(bad_from_regex(&mods, "!abc|ur$"), vec![4, 3]);
+        let tool = MapTool { pasted: "  \"!abc\" ".into(), use_pasted: true, ..Default::default() };
+        assert_eq!(tool.active(&mods, None), "\"!abc\"");
+        let off = MapTool { use_pasted: false, ..tool };
+        assert_eq!(off.active(&mods, None), "");
+        // The real list: a search made here reads back to the same mods.
+        let (m, i) = bundled();
+        let all = load(&m, &i);
+        let bad: Vec<i64> = all.iter().filter(|m| m.danger.is_some()).map(|m| m.id).collect();
+        let r = regex(&all, &bad, &MapWants { quantity: Some(80), ..Default::default() });
+        let mut back = bad_from_regex(&all, &r);
+        let (mut want, mut tokens) = (bad.clone(), vec![]);
+        // Mods that share a code come back together.
+        for m in all.iter().filter(|m| bad.contains(&m.id)) { tokens.push(m.token.clone()); }
+        want.extend(all.iter().filter(|m| tokens.contains(&m.token)).map(|m| m.id));
+        want.sort(); want.dedup(); back.sort();
+        assert!(!back.is_empty());
+        assert_eq!(back, want);
+    }
+
     use super::*;
 
     #[test]
