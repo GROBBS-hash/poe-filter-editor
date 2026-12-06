@@ -1312,7 +1312,7 @@ const SHAYD_WD: Guide = {
             what: "Catarina's wings are \"the clear winner\". Spectral Hood: +3% max chaos res (drop one Born of Chaos). Lion's Claws instead of Warden's Arm makes overleech last longer." },
         ] },
       ] },
-    { id: "endgame", title: "Phase 3", sub: "Endgame: Chaos Inoculation (about 80d, 170d with Forest Tiger and Greater Spell Echo)",
+    { id: "endgame", title: "Phase 3", sub: "Endgame: Chaos Inoculation (about 125d, 245d with Forest Tiger and Greater Spell Echo; 6 Dec prices)",
       note: "A full rebuild, not an upgrade: Chaos Inoculation (life becomes 1), Ghost Reaver and Zealot's Oath, about 60 passives move. Collect every piece first, then switch in one go. " +
         "His tree also uses Catarina's Bloodline (beat Catarina in her hideout; Syndicate Medallions drop in high-level Betrayal safehouses). Prices checked line by line on 5 Dec.",
       groups: [
@@ -1336,10 +1336,10 @@ const SHAYD_WD: Guide = {
               { label: "Instead: % energy shield + max fire jewel", q: { filters: { type_filters: { filters: { category: { option: "jewel" } } } },
                 stats: [{ type: "and", filters: [{ id: "explicit.stat_2482852589" }, { id: "explicit.stat_4095671657", value: { min: 2 } }] }] } }],
             rolls: ["10% of Elemental Damage taken as Chaos Damage if 4 Hunter Items are Equipped"] },
-          { id: "tiger", icon: "Perfect Forest Tiger", name: "Perfect Forest Tiger", kind: "normal", cost: "~42d", div: 42, find: "perfect forest tiger",
-            what: "Corpse item: Haste aura and frenzy charges. The fourth support spectre." },
-          { id: "gse", icon: "Greater Spell Echo Support", name: "Greater Spell Echo Support", kind: "gem", cost: "~45d (5 Dec)", div: 45, find: "greater spell echo",
-            what: "Replaces Spell Echo in the 6-link. Biggest single cost: buy it last. Your normal Spell Echo is fine until then." },
+          { id: "tiger", icon: "Perfect Forest Tiger", name: "Perfect Forest Tiger", kind: "normal", cost: "~45d (6 Dec)", div: 45, find: "perfect forest tiger",
+            what: "Corpse item: Haste aura and frenzy charges. The fourth support spectre: needs Congregation level 2+ (level 3 ~5d), or the spectre limit is one short. Path of Building: about +8% damage." },
+          { id: "gse", icon: "Greater Spell Echo Support", name: "Greater Spell Echo Support", kind: "gem", cost: "~66d level 1, ~75d level 3 (6 Dec)", div: 75, level: 3, find: "greater spell echo",
+            what: "Replaces Spell Echo in the 6-link, and works in Phase 2 too. Path of Building: +21% damage at level 3, +12% at level 1, so level 3 is worth the extra ~9d." },
           { id: "enlighten", icon: "Enlighten Support", name: "Enlighten level 4", kind: "gem", cost: "~6d (5 Dec, instant buyout; the 1c listings are whisper-only fakes)", div: 6, level: 4, find: "enlighten support",
             what: "With Purity of Fire and Discipline in the helmet." },
           { id: "gems3", icon: "Discipline", name: "New gems: Discipline, Elemental Focus, Overcharge, Meat Shield", kind: "gem", cost: "est. ~0.5d", div: 0.5,
@@ -1348,7 +1348,7 @@ const SHAYD_WD: Guide = {
             what: "Cap block and become crit immune." },
         ] },
         { name: "Gear (Shayd crafts his; buying works)", items: [
-          { id: "hwand", icon: "Convening Wand", name: "Wand: +1 spell gems, +1 minion gems, 80%+ minion damage", kind: "rare", cost: "~65d (5 Dec, with the trigger craft)", div: 65,
+          { id: "hwand", icon: "Convening Wand", name: "Wand: +1 spell gems, +1 minion gems, 80%+ minion damage", kind: "rare", cost: "~65d (5 Dec, with the trigger craft; Path of Building: +9% damage over a +1 minion wand)", div: 65,
             what: "Must have the crafted \"Trigger a Socketed Spell when you Use a Skill\": it casts Desecrate and Bone Offering for you. " +
               "Corrupted wands and wands with 3 suffixes can't get it, so the cheap 30d one is a trap. Minion attack and cast speed is a bonus. " +
               "Shayd's craft: item level 72-82 wand, Corroded + Shuddering + Metallic fossils, recombine, then multimod the suffixes.",
@@ -1357,7 +1357,7 @@ const SHAYD_WD: Guide = {
               { label: "Same, with 80%+ minion damage", q: { filters: { type_filters: { filters: { category: { option: "weapon.wand" } } } },
               stats: [{ type: "and", filters: [{ id: "explicit.stat_124131830", value: { min: 1 } }, { id: "explicit.stat_2162097452", value: { min: 1 } }, { id: "explicit.stat_1589917703", value: { min: 80 } }, { id: "crafted.stat_3079007202" }] }] } }],
             rolls: ["+1 to Level of all Spell Skill Gems", "+1 to Level of all Minion Skill Gems", "Minions deal 91% increased Damage", "Minions have 14-15% increased Attack and Cast Speed (crafted)"] },
-          { id: "hboots", icon: "Warlock Boots", name: "Boots: +2 Raise Spectre, movement speed, energy shield", kind: "rare", cost: "~14d (5 Dec, 367 listed; 200+ ES ~30d)", div: 14,
+          { id: "hboots", icon: "Warlock Boots", name: "Boots: +2 Raise Spectre, movement speed, energy shield", kind: "rare", cost: "~22d (6 Dec, 341 listed)", div: 22,
             what: "Nearly all are instant buyout. His also has fire res and avoid chill.",
             buy: [{ label: "+2 Raise Spectre, 15%+ movement speed", q: { filters: { type_filters: { filters: { category: { option: "armour.boots" } } } },
               stats: [{ type: "and", filters: [{ id: "explicit.stat_3235814433", value: { min: 2 } }, { id: "explicit.stat_2250533757", value: { min: 15 } }] }] } }],
