@@ -64,7 +64,7 @@ export default function AtlasEditor({ s, vi, run, onDone }: {
     setBusy(true);
     await run("atlas_save_tree", { id: s.id, variant: vi, nodes: current, choices, asNew: asNew ? name : "" });
     setBusy(false);
-    onDone(asNew ? -1 : s.id); // -1: show the new copy (it's the active one now)
+    onDone(asNew ? -1 : s.id); // -1: show the new copy (the newest one)
   };
   const site = s.site === "maxroll" ? "maxroll" : s.site === "official" ? "pathofexile.com" : "";
 

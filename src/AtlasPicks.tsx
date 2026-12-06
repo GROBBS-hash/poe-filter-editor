@@ -111,7 +111,7 @@ export default function AtlasPicks({ store, onImported, onShow }: {
     setBusy(p.id); setErr("");
     try {
       const s = await invoke<AtlasStore>("atlas_import", { link: link(p.id), name: "" });
-      onImported(s, `Saved your copy of “${p.name}” by ${p.author}. It's the one shown in game now.`);
+      onImported(s, `Saved your copy of “${p.name}” by ${p.author}. Press Use on it to put it in game.`);
     } catch (e) { setErr(String(e)); }
     setBusy(null);
   };
@@ -270,7 +270,7 @@ function BuildOwn({ sel, goals, onClear, onSaved }: { sel: string[]; goals: stri
     setSaving(true);
     try {
       const s = await invoke<AtlasStore>("atlas_save_plan", { ask: ask(prio), name: "" });
-      onSaved(s, `Saved “${label}” (${plan?.points ?? ""} points) to My trees. It's the one shown in game now.`);
+      onSaved(s, `Saved “${label}” (${plan?.points ?? ""} points) to My trees. Press Use on it to put it in game.`);
     } catch (e) { setErr(String(e)); }
     setSaving(false);
   };

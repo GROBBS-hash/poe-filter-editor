@@ -44,15 +44,15 @@ export default function Atlas({ go }: { go?: (tab: string) => void }) {
     setBusy(true); setMsg("");
     try {
       const s = await invoke<AtlasStore>("atlas_import", { link, name });
-      setStore(s); setLink(""); setName(""); setSel(s.active);
-      setMsg(`Saved “${s.list.find((x) => x.id === s.active)?.name}”. It's the one shown in game now (${key}).`);
+      setStore(s); setLink(""); setName(""); setSel(-1);
+      setMsg(`Saved “${s.list.find((x) => x.id === newest(s))?.name}”. Press Use on it to put it in game (${key}).`);
       setBusy(false); return true;
     } catch (e) { setMsg(String(e)); }
     setBusy(false); return false;
   };
 
   if (!store) return msg ? <div className="card">{msg}</div> : <PageLoading />;
-  const shown = store.list.find((x) => x.id === sel) ?? store.list.find((x) => x.id === store.active) ?? store.list[0];
+  const shown = store.list.find((x) => x.id === (sel === -1 ? newest(store) : sel)) ?? store.list.find((x) => x.id === store.active) ?? store.list[0];
   const canCompare = store.list.reduce((n, s) => n + s.variants.length, 0) > 0; // one tree: compare it with your game
   const parts: Part[] = [
     { key: "today", name: "Today", icon: ICON.today },
@@ -87,7 +87,7 @@ export default function Atlas({ go }: { go?: (tab: string) => void }) {
 
     {part === "build" && <>
       <AtlasPicks key={build} store={store} onShow={(id) => { setSel(id); pick("mine"); }}
-        onImported={(s, m) => { setStore(s); setSel(s.active); setMsg(`${m} (${key})`); pick("mine"); }} />
+        onImported={(s, m) => { setStore(s); setSel(-1); setMsg(`${m} (${key})`); pick("mine"); }} />
       <div className="card">
         <h2>Add a tree from a link <Tip>A <b>maxroll farming strategy</b> link (maxroll.gg/poe/farming-strategy-planner/…) or a
           <b> pathofexile.com atlas tree</b> link, an <b>Atlas Tree Planner</b> link (atlas-blush-beta.vercel.app/#…), a <b>poeplanner</b> atlas link (poeplanner.com/a/… — mobalytics guides link their trees there), or a <b>poe.ninja</b> atlas tree (open one on its Atlas Trees page and copy the link). maxroll strategies bring their notes, map device and threads too.</Tip></h2>
@@ -138,6 +138,9 @@ export default function Atlas({ go }: { go?: (tab: string) => void }) {
 }
 
 /** Stroke icons for the Atlas side list (24×24). */
+/** The tree added last (a new import or copy shows on My trees, sel -1). */
+const newest = (s: AtlasStore) => Math.max(0, ...s.list.map((x) => x.id));
+
 const ICON = {
   today: "M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
   build: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z",
@@ -232,7 +235,7 @@ function Preview({ s, store, run, onSel, onRebuild }: { s: AtlasStrategy; store:
           </div>
         )}
         {v && editing ? (
-          <TreeEditor s={s} vi={vi} run={run} onDone={(id) => { setEditing(false); if (id === -1) onSel(null); else if (id != null) onSel(id); }} />
+          <TreeEditor s={s} vi={vi} run={run} onDone={(id) => { setEditing(false); if (id != null) onSel(id); /* -1: the new copy */ }} />
         ) : v && steps.length > 0 ? (
           <div className="at-stepgrid">
             <div className="at-stepcol">

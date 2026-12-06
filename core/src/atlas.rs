@@ -228,8 +228,8 @@ impl AtlasStore {
         if !name.trim().is_empty() { s.name = name.trim().to_string(); }
         if s.name.trim().is_empty() { s.name = format!("Atlas strategy {id}"); }
         self.list.push(s);
-        self.active = Some(id);
-        self.variant = 0;
+        // A new tree waits on My trees: the one in game (and the map tracker's) stays until you press Use (7 Dec).
+        if self.active.is_none() { self.active = Some(id); self.variant = 0; }
         id
     }
 
@@ -907,12 +907,13 @@ mod tests {
         let mut st = AtlasStore::default();
         let a = st.add(Strategy { name: "Harvest".into(), variants: vec![Variant::default(), Variant::default()], ..Default::default() }, "");
         let b = st.add(Strategy::default(), "My essence");
-        assert_eq!(st.active, Some(b));
-        assert_eq!(st.current().unwrap().name, "My essence");
+        assert_eq!(st.active, Some(a)); // the first one goes in game; adding another doesn't switch
+        assert_eq!(st.current().unwrap().name, "Harvest");
         st.use_one(a, 5);
         assert_eq!((st.active, st.variant), (Some(a), 1));
         st.rename(a, "  Lifeforce ").unwrap();
         assert!(st.rename(a, " ").is_err());
+        st.use_one(b, 0);
         st.remove(a);
         assert_eq!(st.active, Some(b));
         assert_eq!(map_from_metadata("Metadata/Items/Maps/MapWorldsCitySquare"), "City Square Map");

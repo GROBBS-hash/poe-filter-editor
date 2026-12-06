@@ -248,7 +248,7 @@ mockIPC((cmd, args) => {
     const pts = a.nodes.filter((n) => n !== 29045);
     const edit = (s: (typeof atlas.list)[number]) => ({ ...s, variants: s.variants.map((x, i) => i === a.variant ? { ...x, nodes: [29045, ...pts], steps: atlasSteps(pts), choices: a.choices } : x) }) as typeof s;
     const src = atlas.list.find((s) => s.id === a.id)!;
-    atlas = a.asNew ? { ...atlas, active: 77, list: [...atlas.list, { ...edit(src), id: 77, name: a.asNew }] }
+    atlas = a.asNew ? { ...atlas, list: [...atlas.list, { ...edit(src), id: 77, name: a.asNew }] }
       : { ...atlas, active: a.id, list: atlas.list.map((s) => s.id === a.id ? edit(s) : s) };
     return atlas;
   }

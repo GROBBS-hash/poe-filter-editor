@@ -1248,6 +1248,7 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 
 
 ## Still to check in game (keep this list current)
+- [ ] (next release) Atlas tree: add a tree (link, a pick, or Build my own). It shows selected on My trees but the one in game (and the map tracker's) stays the same until you press Use on the new one.
 - [ ] (released in 0.2.150) With the editor running, double-click the desktop "PoE Filter Editor" icon: no second editor or second map tracker; the running editor's window comes up instead. Then tray > Restart editor: it comes back (only one).
 - [ ] (released in 0.2.149) Alt+R on an Eldritch altar with NerfDis (Shayd's 5 mods ticked on Map mods): a "Player gains ... less Recovery Rate of Life and Energy Shield" (or less armour / block, less aura effect, can't regenerate) downside is crossed out as dangerous; a "-% maximum resistances" one isn't (not on that build's list).
 - [ ] (released in 0.2.147) Map tracker: after a map, open the Maven's Crucible (or a Maven's invitation) from the map device. On F9 it shows as its own run ("The Maven's Crucible", or the invitation's name if you Ctrl+D'd it first) with its own timer; back in the hideout its drops (Orb of Conflict, Maven's Chisel...) show priced under This map, and the session's maps and div/hour go up with it. Then the next map starts as a new run.
