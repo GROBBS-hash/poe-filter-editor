@@ -631,6 +631,9 @@ pub fn setup(text: &str, index: &StatIndex) -> Option<TradeSetup> {
     filters.extend(temple_rows(text, index));
     filters.extend(mercenary_rows(text, index));
     filters.extend(vessel_rows(text));
+    let ultimatum = ultimatum_rows(text);
+    let is_ult = !ultimatum.is_empty();
+    filters.extend(ultimatum);
     // Influences ("Has Shaper Influence"), there to tick: the mods they bring are usually what's ticked.
     for inf in &item.influences {
         let id = index.pseudo_id(&format!("Has {inf} Influence")).unwrap_or_else(|| format!("pseudo.pseudo_has_{}_influence", inf.to_lowercase()));
@@ -657,6 +660,7 @@ pub fn setup(text: &str, index: &StatIndex) -> Option<TradeSetup> {
     // and the "open prefix / suffix" rows last. Same-group rows keep the item's order.
     let affix_of = |f: &StatFilter| f.affix.clone();
     let group = |f: &StatFilter| -> u8 {
+        if f.kind == "ultimatum" { return 6 }
         if f.id.starts_with("prop.") { return 0 }
         if f.kind == "pseudo" { return if f.id.contains("empty") { 9 } else { 1 } }
         match f.kind.as_str() {
@@ -665,6 +669,8 @@ pub fn setup(text: &str, index: &StatIndex) -> Option<TradeSetup> {
         }
     };
     filters.sort_by_key(|f| group(f));
+    // Inscribed Ultimatum: only its own lines count (its modifiers, "Raging Dead II" and so on, aren't on the trade site).
+    if is_ult { filters.retain(|f| f.kind == "ultimatum"); unknown.clear(); unknown_kinds.clear(); }
     let links = item.sockets.as_deref().map(crate::item::max_links).unwrap_or(0);
     let gem_level = text.replace('\r', "").split("--------").nth(1)
         .and_then(|s| s.lines().find_map(|l| l.trim().strip_prefix("Level: ")))
@@ -771,6 +777,34 @@ fn vessel_rows(text: &str) -> Vec<StatFilter> {
     let mut out = vec![];
     if !names.is_empty() { out.push(row("pseudo.pseudo_ritual_unique_monsters", format!("Unique monsters: {}", names.join(" + ")), names.len() as f64, true)); }
     if others > 0 { out.push(row("pseudo.pseudo_ritual_other_monsters", format!("Other monsters: {others}"), others as f64, false)); }
+    out
+}
+
+/// An Inscribed Ultimatum's own lines (7 Dec: his ultimatums priced by the base alone, 10,000 listed at 1c). The trade
+/// site searches them by reward type, the item to sacrifice, a unique reward's name, challenge type and area level.
+/// Reward and what it needs ticked; challenge and area level there to tick. The sacrifice count ("x3") can't be searched.
+fn ultimatum_rows(text: &str) -> Vec<StatFilter> {
+    let text = text.replace('\r', "");
+    let line = |key: &str| text.lines().map(str::trim).find_map(|l| l.strip_prefix(key)).map(str::trim);
+    let (Some(reward), Some(sacrifice)) = (line("Reward: "), line("Requires Sacrifice: ")) else { return vec![] };
+    let row = |id: String, label: String, on: bool| StatFilter { id, label, enabled: on, kind: "ultimatum".into(), ..Default::default() };
+    let mut out = vec![];
+    // "Broken Truce x3" -> "Broken Truce"; "Mirrorable, Rare Item" is any rare, not an item to search for.
+    let item = sacrifice.rsplit_once(" x").filter(|(_, n)| n.chars().all(|c| c.is_ascii_digit()) && !n.is_empty()).map_or(sacrifice, |(i, _)| i);
+    let kind = if reward.ends_with("sacrificed Currency") { "DoubleCurrency" } else if reward.ends_with("sacrificed Divination Cards") { "DoubleDivCards" }
+        else if reward.contains("Mirrored") { "MirrorRare" } else { "ExchangeUnique" };
+    let shown = match kind { "ExchangeUnique" => format!("Reward: {reward} (for a {item})"), _ => format!("Reward: {reward}") };
+    out.push(row(format!("ult.reward:{kind}"), shown, true));
+    if kind == "ExchangeUnique" { out.push(row(format!("ult.output:{reward}"), format!("Gives {reward}"), true)); }
+    if kind != "MirrorRare" { out.push(row(format!("ult.input:{item}"), format!("Sacrifice: {sacrifice}"), true)); }
+    if let Some(c) = line("Challenge: ") {
+        let id = match c.to_lowercase().as_str() { "defeat waves of enemies" => "Exterminate", "survive" => "Survival",
+            "protect the altar" => "Defense", "stand in the stone circles" => "Conquer", _ => "" };
+        if !id.is_empty() { out.push(row(format!("ult.challenge:{id}"), format!("Challenge: {c}"), false)); }
+    }
+    if let Some(l) = line("Area Level: ").and_then(|v| v.parse::<f64>().ok()) {
+        out.push(StatFilter { id: "prop.area_level".into(), label: format!("Area level: {l}"), value: l, min: Some(l), kind: "ultimatum".into(), ..Default::default() });
+    }
     out
 }
 
@@ -935,7 +969,12 @@ pub fn query(s: &TradeSetup) -> Value {
                 "filters": ids.split(',').map(|id| json!({ "id": id, "value": seed(v) })).collect::<Vec<_>>() }));
         }
     }
-    let stats: Vec<Value> = s.filters.iter().filter(|f| f.enabled && !f.id.starts_with("prop.") && !f.id.starts_with("timeless_any:") && !f.id.starts_with("any_of:")).map(|f| {
+    // Inscribed Ultimatum rows: "ult.reward:DoubleDivCards" -> ultimatum_filters' ultimatum_reward = DoubleDivCards.
+    for f in s.filters.iter().filter(|f| f.enabled) {
+        let Some((key, v)) = f.id.strip_prefix("ult.").and_then(|r| r.split_once(':')) else { continue };
+        q["filters"]["ultimatum_filters"]["filters"][format!("ultimatum_{key}")] = json!({ "option": v });
+    }
+    let stats: Vec<Value> = s.filters.iter().filter(|f| f.enabled && !f.id.starts_with("prop.") && !f.id.starts_with("ult.") && !f.id.starts_with("timeless_any:") && !f.id.starts_with("any_of:")).map(|f| {
         let id = match f.id.strip_prefix("fractured.") { Some(rest) if !as_base => format!("explicit.{rest}"), _ => f.id.clone() };
         let mut v = stat_json(&id);
         if let (Some(m), None) = (f.min, v.get("value")) { v["value"] = json!({ "min": m }); }
@@ -1997,5 +2036,57 @@ mod source_tests {
         assert_eq!(src("maximum Life").as_deref(), Some("delve"));
         assert_eq!(src("Stun and Block").as_deref(), Some("essence"));
         assert_eq!(src("Lightning Resistance"), None);
+    }
+}
+
+#[cfg(test)]
+mod ultimatum_tests {
+    use super::*;
+
+    fn ult(sacrifice: &str, reward: &str) -> String {
+        format!("Item Class: Misc Map Items\nRarity: Normal\nInscribed Ultimatum\n--------\nChallenge: Stand in the Stone Circles\n\
+            Area Level: 83\nRequires Sacrifice: {sacrifice}\nReward: {reward}\n--------\nItem Level: 83\n--------\nRaging Dead II\n\
+            Escalating Monster Speed\nPrecise Monsters\n--------\nCan be used in a personal Map Device to open portals to the Trialmaster's Domain.\n")
+    }
+
+    #[test]
+    fn divination_cards() {
+        let s = setup(&ult("Broken Truce x3", "Doubles sacrificed Divination Cards"), &StatIndex::default()).unwrap();
+        let rows: Vec<(&str, bool)> = s.filters.iter().map(|f| (f.id.as_str(), f.enabled)).collect();
+        assert_eq!(rows, [("ult.reward:DoubleDivCards", true), ("ult.input:Broken Truce", true), ("ult.challenge:Conquer", false), ("prop.area_level", false)]);
+        assert!(s.unknown.is_empty(), "{:?}", s.unknown);
+        assert_eq!(s.filters[1].label, "Sacrifice: Broken Truce x3");
+        let q = query(&s);
+        assert_eq!(q["query"]["type"], "Inscribed Ultimatum");
+        let uf = &q["query"]["filters"]["ultimatum_filters"]["filters"];
+        assert_eq!(uf["ultimatum_reward"]["option"], "DoubleDivCards");
+        assert_eq!(uf["ultimatum_input"]["option"], "Broken Truce");
+        assert!(uf.get("ultimatum_challenge").is_none());
+        assert!(q["query"]["filters"].get("map_filters").is_none());
+        // Ticking challenge and area level.
+        let mut s = s;
+        for f in s.filters.iter_mut() { f.enabled = true; }
+        let q = query(&s);
+        assert_eq!(q["query"]["filters"]["ultimatum_filters"]["filters"]["ultimatum_challenge"]["option"], "Conquer");
+        assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["area_level"]["min"], 83.0);
+    }
+
+    #[test]
+    fn unique_and_mirror_and_currency() {
+        let s = setup(&ult("Ascent From Flesh", "The Scourge"), &StatIndex::default()).unwrap();
+        let q = query(&s);
+        let uf = &q["query"]["filters"]["ultimatum_filters"]["filters"];
+        assert_eq!(uf["ultimatum_reward"]["option"], "ExchangeUnique");
+        assert_eq!(uf["ultimatum_output"]["option"], "The Scourge");
+        assert_eq!(uf["ultimatum_input"]["option"], "Ascent From Flesh");
+        let s = setup(&ult("Mirrorable, Rare Item", "Item and Mirrored Copy"), &StatIndex::default()).unwrap();
+        let q = query(&s);
+        let uf = &q["query"]["filters"]["ultimatum_filters"]["filters"];
+        assert_eq!(uf["ultimatum_reward"]["option"], "MirrorRare");
+        assert!(uf.get("ultimatum_input").is_none());
+        let s = setup(&ult("Orb of Fusing x20", "Doubles sacrificed Currency"), &StatIndex::default()).unwrap();
+        let q = query(&s);
+        assert_eq!(q["query"]["filters"]["ultimatum_filters"]["filters"]["ultimatum_input"]["option"], "Orb of Fusing");
+        assert_eq!(q["query"]["filters"]["ultimatum_filters"]["filters"]["ultimatum_reward"]["option"], "DoubleCurrency");
     }
 }

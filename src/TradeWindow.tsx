@@ -293,6 +293,7 @@ function displayOrder(idx: number[], fs: StatFilter[]): number[] {
 function rowTag(f: StatFilter): string {
   if (isOpenSlot(f)) return "open slot";
   if (f.kind === "pseudo") return "total";
+  if (f.kind === "ultimatum") return "ultimatum";
   if (f.kind === "property") return f.id.startsWith("prop.map_") ? "map" : f.id === "prop.quality" ? "" : f.id.endsWith("_influence") ? "influence" : "20% quality";
   if (f.kind === "implicit") return "base mod";
   if (f.kind === "enchant") return "enchant";
@@ -312,6 +313,7 @@ function inATotal(f: StatFilter, fs: StatFilter[]): boolean {
 
 /** The small heading over a row, and its hint: [title, hint]. `used`/`max` = prefixes and suffixes (Cogwork Ring holds 2 / 4). */
 function rowGroup(f: StatFilter, max: [number, number], used: [number, number] = max): [string, string] {
+  if (f.kind === "ultimatum") return ["Ultimatum", "reward and sacrifice set the price"];
   if (f.id.startsWith("prop.map_")) return ["Map", "at least this much"];
   if (f.id === "prop.area_level" || f.id.startsWith("prop.heist_")) return ["Heist", "at least this much"];
   if (f.id.endsWith("_influence")) return ["Influence", "tick to only find items with it"];
@@ -564,7 +566,7 @@ function modShape(t: string): [string, number | null] {
 
 /** A listing's mods against yours: better (green), worse (red), same, or not on yours (grey). */
 function ListingMods({ mods, yours }: { mods: string[]; yours: StatFilter[] }) {
-  const mine = new Map(yours.filter((f) => f.kind !== "pseudo" && !f.id.startsWith("prop.")).map((f) => { const [s] = modShape(f.label); return [s, f.value] as const; }));
+  const mine = new Map(yours.filter((f) => f.kind !== "pseudo" && f.kind !== "ultimatum" && !f.id.startsWith("prop.")).map((f) => { const [s] = modShape(f.label); return [s, f.value] as const; }));
   if (!mods.length) return null;
   // Two rows: the mods you also have (compared), then the rest of theirs.
   const rated = mods.map((m) => {
@@ -982,9 +984,9 @@ export default function TradeWindow() {
                     {f.tier != null && <span className={`tw-tier ${tierClass(f.tier)}`} title={f.kind === "pseudo" ? "The best tier among the mods adding up to this total (tier 1 is the best a mod can roll)" : "Tier 1 is the best this mod can roll"}>T{f.tier}</span>}
                     {f.roll != null && <Roll r={f.roll} range={f.range} tier={f.tier} />}</span>
                   {flat && <span className={`tw-tag ${tag.split(" ").pop()} ${tag.includes("crafted") ? "crafted" : ""}`}>{tag}</span>}
-                  <input className="tw-min" type="number" value={f.min ?? ""} placeholder="min" onWheel={(e) => wheel(i, f, e)}
+                  {f.id.startsWith("ult.") ? <span className="tw-min" /> : <input className="tw-min" type="number" value={f.min ?? ""} placeholder="min" onWheel={(e) => wheel(i, f, e)}
                     title={f.max != null ? "Exactly this many" : undefined}
-                    onChange={(e) => { const v = e.target.value === "" ? null : +e.target.value; patch(i, f.max != null ? { min: v, max: v, enabled: true } : { min: v, enabled: true }); }} />
+                    onChange={(e) => { const v = e.target.value === "" ? null : +e.target.value; patch(i, f.max != null ? { min: v, max: v, enabled: true } : { min: v, enabled: true }); }} />}
                 </label>
               </React.Fragment>
             );

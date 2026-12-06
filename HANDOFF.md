@@ -1248,6 +1248,7 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 
 
 ## Still to check in game (keep this list current)
+- [ ] (next release) Ctrl+D an **Inscribed Ultimatum**: the window shows an "Ultimatum" group with its Reward and Sacrifice ticked (Challenge and Area level there to tick), and the listings are ultimatums with the same reward and sacrifice item (7 Dec live test: Broken Truce x3 / doubles div cards found 69, not 10,000 of any kind). A unique-for-unique one also ticks "Gives <unique>". The sacrifice count (x3) can't be searched on the trade site. (.)
 - [ ] (released in 0.2.151) Atlas tree: add a tree (link, a pick, or Build my own). It shows selected on My trees but the one in game (and the map tracker's) stays the same until you press Use on the new one.
 - [ ] (released in 0.2.150) With the editor running, double-click the desktop "PoE Filter Editor" icon: no second editor or second map tracker; the running editor's window comes up instead. Then tray > Restart editor: it comes back (only one).
 - [ ] (released in 0.2.149) Alt+R on an Eldritch altar with NerfDis (Shayd's 5 mods ticked on Map mods): a "Player gains ... less Recovery Rate of Life and Energy Shield" (or less armour / block, less aura effect, can't regenerate) downside is crossed out as dangerous; a "-% maximum resistances" one isn't (not on that build's list).
