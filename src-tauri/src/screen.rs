@@ -158,19 +158,33 @@ fn dist_to(r: &Bx, px: f32, py: f32) -> f32 {
     dx * dx + dy * dy * 4.0 // being on the same row matters most
 }
 
-/// Colours inside a box of a BGRA picture `w` pixels wide.
+/// Colours inside a box of a BGRA picture `w` pixels wide: (text, background).
+/// The label's box is see-through, so over a busy scene its background is many shades
+/// while plain text (pure green) is one: in a tight box round bold letters the text can be
+/// the most common colour, and text and background came out swapped (6 Dec: "EXALTED"
+/// and "ORB" then looked like two labels). So the box is grown by a little of the label's
+/// padding, and whichever of the two colours fills more of that band is the background.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn colour_in(raw: &[u8], w: i32, h: i32, r: Bx) -> Option<([u8; 3], [u8; 3])> {
+    let m = (r[3] * 0.25).round();
+    let inner = r;
+    let r = [r[0] - m, r[1] - m, r[2] + 2.0 * m, r[3] + 2.0 * m];
     let (x0, y0) = ((r[0] as i32).max(0), (r[1] as i32).max(0));
     let (x1, y1) = (((r[0] + r[2]) as i32).min(w), ((r[1] + r[3]) as i32).min(h));
     let mut px = Vec::new();
+    let mut band = Vec::new();
     for y in y0..y1 {
         for x in x0..x1 {
             let i = ((y * w + x) * 4) as usize;
-            px.push([raw[i + 2], raw[i + 1], raw[i]]); // BGRA -> RGB
+            let c = [raw[i + 2], raw[i + 1], raw[i]]; // BGRA -> RGB
+            px.push(c);
+            let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
+            if fx < inner[0] || fy < inner[1] || fx > inner[0] + inner[2] || fy > inner[1] + inner[3] { band.push(c); }
         }
     }
-    text_colour(&px)
+    let (t, b) = text_colour(&px)?;
+    let near = |c: [u8; 3]| band.iter().filter(|p| colour_gap(**p, c) < 48 * 48).count();
+    Some(if near(t) > near(b) { (b, t) } else { (t, b) })
 }
 
 /// The brightest colours inside a box (the hover box's text is drawn brighter than
@@ -387,7 +401,7 @@ fn boost_with(raw: &[u8], sample: &[u8], power: f32) -> Vec<u8> {
 
 #[cfg(windows)]
 mod imp {
-    use super::{boost, boost_with, bright_colour, colour_in, dist_to, grey, pick_label, pieces, row_label, tooltip_lines, Bx, ScreenRead, TooltipLines};
+    use super::{boost, boost_with, bright_colour, colour_in, dist_to, grey, keyed, nearest_under, pick_label, pieces, row_label, tooltip_lines, Bx, ScreenRead, TooltipLines};
     use windows::{
         Graphics::Imaging::{BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap},
         Media::Ocr::OcrEngine,
@@ -605,12 +619,18 @@ mod imp {
         let mut p = POINT::default();
         unsafe { GetCursorPos(&mut p)? };
         let max = OcrEngine::MaxImageDimension().unwrap_or(2600) as i32;
-        let engine = OcrEngine::TryCreateFromUserProfileLanguages()?;
         // One picture of the screen around the mouse: the hover box can be anywhere near it.
         let (big, bx, by) = capture(p.x, p.y, max.min(3840), max.min(2160))?;
+        read_in(&big, bx, by, accept)
+    }
+
+    /// The ground reader on a picture `big` with the mouse at (bx, by) in it (tests feed it saved snapshots).
+    pub(super) fn read_in(big: &Pic, bx: i32, by: i32, accept: &dyn Fn(&str) -> bool) -> windows::core::Result<(ScreenRead, TooltipLines)> {
+        let max = OcrEngine::MaxImageDimension().unwrap_or(2600) as i32;
+        let engine = OcrEngine::TryCreateFromUserProfileLanguages()?;
         let sx = (bx - W / 2).clamp(0, (big.w - W).max(0));
         let sy = (by - H / 2).clamp(0, (big.h - H).max(0));
-        let raw = crop(&big, sx, sy, W, H);
+        let raw = crop(big, sx, sy, W, H);
         let (mx, my) = (bx - sx, by - sy);
         let (cx, cy) = (mx as f32, my as f32);
 
@@ -640,11 +660,17 @@ mod imp {
         // Tries one way of looking; returns the label it found near the mouse.
         let mut seen: Vec<super::Piece> = Vec::new();
         let mut first: Option<super::Piece> = None;
+        // The text colour of the first piece found under the mouse (for the colour-keyed look).
+        let key: std::cell::Cell<Option<[u8; 3]>> = std::cell::Cell::new(None);
         let mut attempt = |pic: &Pic, x0: i32, w: i32, scale: i32| -> windows::core::Result<bool> {
             let ps = pieces(recognise(pic, x0, w, scale)?, &colour_raw);
+            if std::env::var_os("READER_DEBUG").is_some() { eprintln!("x0 {x0} w {w} scale {scale}: {:?}", ps.iter().map(|p| (p.0.clone(), p.1, p.2)).collect::<Vec<_>>()); }
             if !near_mouse(&ps) { return Ok(false); }
             let label = pick_label(&ps, cx, cy);
             let row = row_label(&ps, cx, cy);
+            if key.get().is_none() {
+                key.set(nearest_under(&ps, cx, cy).and_then(|i| ps[i].2).filter(|(t, b)| super::colour_gap(*t, *b) > 3 * 50 * 50).map(|(t, _)| t));
+            }
             seen = ps;
             // The nearest piece, or the whole row it sits in (the reader can drop letters
             // mid-label: "KARUI" … "OPPER").
@@ -657,6 +683,26 @@ mod imp {
         };
         // 1. The whole strip (enlarged if the reader allows it).
         let mut done = attempt(&raw, 0, raw.w, if raw.w * 2 <= max { 2 } else { 1 })?;
+        // 1b. Only the label's own text colour, black on white: a bright scene or a player's
+        //     nameplate over the label ("Cassia" over a green "EXALTED ORB" on ice, 6 Dec) no
+        //     longer gets in the way. The grey looks below can't do this for strong colours:
+        //     pure green has a darkest channel of 0, the same as the label's dark box.
+        //     Tried once, as soon as some look has found the text colour under the mouse.
+        let mut keyed_tried = false;
+        macro_rules! keyed_look { () => {
+            if !done && !keyed_tried {
+                if let Some(tc) = key.get() {
+                    keyed_tried = true;
+                    let pic = Pic { px: keyed(&raw.px, tc), w: raw.w, h: raw.h };
+                    for (wide, scale) in [(1200, 2), (900, 3)] {
+                        let w = (max / scale).min(wide).min(raw.w);
+                        let x0 = (mx - w / 2).clamp(0, raw.w - w);
+                        if attempt(&pic, x0, w, scale)? { done = true; break; }
+                    }
+                }
+            }
+        } }
+        keyed_look!();
         // 2. A closer look around the mouse at double size: as is, contrast boosted
         //    both ways, then the strong boost for washed-out (HDR) screens.
         if !done {
@@ -666,8 +712,12 @@ mod imp {
                 let alt;
                 let use_pic = match pic { None => &raw, Some(px) => { alt = Pic { px, w: raw.w, h: raw.h }; &alt } };
                 if attempt(use_pic, x0, w, 2)? { done = true; break; }
+                keyed_look!();
+                if done { break; }
             }
         }
+        keyed_look!();
+        let _ = keyed_tried;
         // 3. Bigger still, strongly boosted: the small-caps label font at 3x.
         if !done {
             let w = (max / 3).min(900).min(raw.w);
@@ -684,7 +734,7 @@ mod imp {
         let tip = {
             // Small screens have small text: enlarge when the reader allows it.
             let scale = if big.h < 1300 && big.w * 2 <= max && big.h * 2 <= max { 2 } else { 1 };
-            let lines = recognise(&big, 0, big.w, scale).unwrap_or_default();
+            let lines = recognise(big, 0, big.w, scale).unwrap_or_default();
             let ps = pieces(lines, &|r: Bx| bright_colour(&big.px, big.w, big.h, r).map(|c| (c, [0, 0, 0])));
             tooltip_lines(&ps, bx as f32, by as f32)
         };
@@ -697,6 +747,22 @@ mod imp {
         let (text, colours) = first.map(|(t, _, c)| (t, c)).unwrap_or_default();
         Ok((ScreenRead { text, colours, snapshot: Some((raw.px, raw.w, raw.h, mx, my, found)) }, tip))
     }
+}
+
+/// How far apart two colours are (sum of squared differences).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn colour_gap(a: [u8; 3], b: [u8; 3]) -> i32 { a.iter().zip(b).map(|(x, y)| (*x as i32 - y as i32).pow(2)).sum() }
+
+/// Black where a pixel is (close to) the text colour `tc` (RGB), white elsewhere, softly in between.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn keyed(raw: &[u8], tc: [u8; 3]) -> Vec<u8> {
+    let mut out = raw.to_vec();
+    for px in out.chunks_exact_mut(4) {
+        let d = (colour_gap([px[2], px[1], px[0]], tc) as f32).sqrt();
+        let g = (((d - 60.0) / 80.0).clamp(0.0, 1.0) * 255.0) as u8;
+        px[0] = g; px[1] = g; px[2] = g;
+    }
+    out
 }
 
 /// The darkest colour channel as grey (optionally inverted): rescues low-contrast colours.
@@ -811,6 +877,56 @@ mod tests {
         }
         println!("panel open: {}, hover box names: {:?}", filter_core::merc_screen::panel_open(&lines), filter_core::merc_screen::tooltip_support(&lines, &supports));
         assert!(rows.iter().any(|r| r.name == "Sunder of Trarthus" && r.icons.len() == 3));
+    }
+
+    /// A saved ground-reader picture (the 32-bit BMP `save_snapshot` writes) as BGRA rows, top down.
+    #[cfg(windows)]
+    fn load_bmp(path: &std::path::Path) -> super::imp::Pic {
+        let b = std::fs::read(path).unwrap();
+        let w = i32::from_le_bytes(b[18..22].try_into().unwrap());
+        let h = i32::from_le_bytes(b[22..26].try_into().unwrap());
+        let (hh, row) = (h.abs(), (w * 4) as usize);
+        let mut px = Vec::with_capacity(row * hh as usize);
+        for y in 0..hh {
+            let src = if h > 0 { hh - 1 - y } else { y } as usize;
+            px.extend_from_slice(&b[54 + src * row..54 + (src + 1) * row]);
+        }
+        super::imp::Pic { px, w, h: hh }
+    }
+
+    /// Dev check: READER_BMP=<snapshot.bmp> READER_X=900 READER_Y=120 READER_DEBUG=1
+    /// cargo test -p poe-filter-editor snapshot_read -- --ignored --nocapture
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn snapshot_read() {
+        let Ok(path) = std::env::var("READER_BMP") else { return };
+        let pic = load_bmp(std::path::Path::new(&path));
+        let x = std::env::var("READER_X").map(|v| v.parse().unwrap()).unwrap_or(900);
+        let y = std::env::var("READER_Y").map(|v| v.parse().unwrap()).unwrap_or(120);
+        let (read, _) = super::imp::read_in(&pic, x, y, &|_| false).unwrap();
+        println!("read: {}", read.text);
+    }
+
+    /// Saved ground reads that went wrong in game (`tests/reader`, cut down from ReaderSnapshots; mouse at 350,70),
+    /// read with the real reader and matched like F2 / Ctrl+D do.
+    #[cfg(windows)]
+    #[test]
+    fn saved_ground_reads() {
+        let filter = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../core/tests/fixtures/poe1-semistrict.filter")).unwrap();
+        let names = filter_core::ground::known_names(&filter_core::rules::known_bases(&filter_core::filter::parse_filter(&filter)));
+        // 6 Dec: a green "EXALTED ORB" on a bright icy floor with a player's nameplate ("Cassia") over its
+        // left half, and one in front of a green light beam. Read "ORB", "E4!TEöORB" and "EXALTED".
+        for (file, want) in [("exalted-orb-nameplate-1", "Exalted Orb"), ("exalted-orb-nameplate-2", "Exalted Orb"), ("exalted-orb-green-beam", "Exalted Orb")] {
+            let pic = load_bmp(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/reader").join(format!("{file}.bmp")));
+            let accept = |t: &str| filter_core::ground::match_base(t, &names).is_some();
+            let (read, _) = super::imp::read_in(&pic, 350, 70, &accept).unwrap();
+            let got = filter_core::ground::match_base(&read.text, &names).map(|m| m.base);
+            assert_eq!(got.as_deref(), Some(want), "{file}: read {:?}", read.text);
+            // The label's own colours: green text on the dark box (they were swapped).
+            let (text, bg) = read.colours.unwrap();
+            assert!(text[1] > 200 && text[0] < 60 && bg[1] < 160, "{file}: colours {:?}", read.colours);
+        }
     }
 
     #[test]

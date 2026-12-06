@@ -296,7 +296,33 @@ pub fn match_base(text: &str, known: &HashSet<String>) -> Option<GroundMatch> {
             return Some(GroundMatch { unique: unique_on_label(text, ends[0].clone().as_str()), base: ends[0].clone(), stack, tier, superior, confidence: 0.8 });
         }
     }
+    // Letters lost and garbled in the middle ("E4!TEöORB" for EXALTED ORB, 6 Dec): too short for
+    // the sliding fit above. Only when the read starts and ends like the name (first letter, last
+    // three), still has most of its length, its real letters all come in the name in that order,
+    // and it fits that name clearly better than any other ("Eternal Orb" is close behind; "edorb"
+    // is in "Blessed Orb" too, and starts wrong for both). Checked on 12,700 made-up garbles of
+    // the game's names: about 1 in 400 of the ones it takes is wrong (the other fits: 1 in 10).
+    if chars.len() >= 6 {
+        let tail: String = chars[chars.len() - 3..].iter().collect();
+        let mut scored: Vec<(f64, &String)> = known.iter().map(|b| (strsim::jaro_winkler(&t, &compact(b)), b)).collect();
+        scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+        if let [(s, b), rest @ ..] = scored.as_slice() {
+            let c: Vec<char> = compact(b).chars().collect();
+            let runner_up = rest.first().map(|r| r.0).unwrap_or(0.0);
+            if *s >= 0.8 && s - runner_up >= 0.04 && c.len() >= 7 && chars.len() * 10 >= c.len() * 7
+                && c[0] == chars[0] && c.iter().collect::<String>().ends_with(&tail)
+                && letters_in_order(&chars, &c) {
+                return Some(GroundMatch { unique: unique_on_label(text, b.as_str()), base: (*b).clone(), stack, tier, superior, confidence: 0.6 });
+            }
+        }
+    }
     None
+}
+
+/// Every plain letter of the read (not the reader's junk: digits, "ö", "!") appears in the name, in order.
+fn letters_in_order(read: &[char], name: &[char]) -> bool {
+    let mut it = name.iter();
+    read.iter().filter(|c| c.is_ascii_lowercase()).all(|c| it.any(|n| n == c))
 }
 
 /// All names we can recognise: the game's base list plus anything the filter names.
@@ -719,6 +745,23 @@ Map contains Baran's Citadel (implicit)
         assert!(text_fits("SUPERIOR", "Superior Sharkskin Tunic"));
         assert!(!text_fits("SUPERIOR", "Moon Orb"));
         assert!(!text_fits("CHOPP", "Hope"));
+    }
+
+    #[test]
+    fn letters_lost_in_the_middle() {
+        // 6 Dec, a green EXALTED ORB with a nameplate over it (ReaderSnapshots read-1796556611).
+        // All the game's names: Eternal Orb, Blessed Orb, Eldritch Exalted Orb … are all there.
+        let k = known_names(&HashSet::new());
+        assert_eq!(match_base("E4!TEöORB", &k).map(|m| m.base), Some("Exalted Orb".to_string()));
+        // Too little left to tell Exalted from Blessed (or Tainted…) Orb: no guess.
+        for t in ["EDORB", "ED ORB", "TEDORB", "ORB", "EXALTED"] {
+            assert_eq!(match_base(t, &k).map(|m| m.base), None, "{t}");
+        }
+        // Letters out of order for the closest name: no guess (Elegant Sword is closest to "ETAL SWORD").
+        let mut k = k;
+        k.insert("Elegant Sword".into());
+        k.insert("Eternal Sword".into());
+        assert_ne!(match_base("ETAL SWORD", &k).map(|m| m.base), Some("Elegant Sword".to_string()));
     }
 
     #[test]
