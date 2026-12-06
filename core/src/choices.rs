@@ -183,6 +183,18 @@ mod tests {
     fn s(v: &[&str]) -> Vec<String> { v.iter().map(|x| x.to_string()).collect() }
 
     #[test]
+    fn altar_downsides_from_a_build_list() {
+        // Shayd's Defiler list, as the Map mods ticks name them (6 Dec).
+        let avoid = s(&["Less recovery", "No regen", "Less block", "Less armour", "Less aura effect", "No leech"]);
+        for l in ["players have 30% less recovery rate of life and energy shield", "players have 40% reduced effect of non-curse auras from skills",
+            "players have 25% less armour", "players have 30% reduced chance to block"] {
+            assert!(danger_of(l, &avoid).is_some(), "{l}");
+        }
+        // Not on this build's list: fine to take.
+        assert!(danger_of("players have -10% to all maximum resistances", &avoid).is_none());
+    }
+
+    #[test]
     fn altar_picks_the_better_reward() {
         let lines = s(&["Map Boss gains:", "Monsters reflect 15% of Elemental Damage", "Final Map Boss drops 1 additional Divine Orb",
             "Eldritch Minions gain:", "+20% to all Elemental Resistances", "Basic Currency Items dropped by slain Enemies have 12% chance to be Duplicated"]);

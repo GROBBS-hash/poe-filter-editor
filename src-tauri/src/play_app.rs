@@ -911,7 +911,7 @@ fn start_altar_watch(app: AppHandle) {
             let lines = screen::read_placed_near_mouse(1500, 1000);
             if visible { out_of_pictures(&w, false); }
             let Ok(lines) = lines else { continue };
-            let avoid = app.state::<AppState>().store.lock().unwrap().settings.map_avoid.clone().unwrap_or_default();
+            let avoid = reader_avoid(&app);
             let placed: Vec<(String, Option<[f32; 4]>)> = lines.into_iter().map(|(t, b)| (t, Some(b))).collect();
             let read = filter_core::choices::read_placed(&placed, &avoid, &|_| None);
             match filter_core::choices::altar_marks(&read) {
@@ -1965,10 +1965,10 @@ pub fn read_choice(app: AppHandle) {
             Ok(l) => l,
             Err(e) => { show_choice(&app, None, Some(e)); return; }
         };
-        let (avoid, game) = {
+        let avoid = reader_avoid(&app);
+        let game = {
             let st = app.state::<AppState>();
-            let s = st.store.lock().unwrap().settings.clone();
-            (s.map_avoid.unwrap_or_default(), active_game(&st))
+            active_game(&st)
         };
         let file = app.state::<AppState>().prices.lock().unwrap().get(&game).cloned();
         let k = file.as_ref().map_or(1.0, filter_core::prices::chaos_per_unit);
@@ -2100,4 +2100,22 @@ pub fn chat_prefs(app: AppHandle, on: bool) -> bool {
 #[tauri::command]
 pub fn chat_get(app: AppHandle) -> (bool, Vec<(String, String)>) {
     (!with_store(&app, |s| s.chat_off), CHAT_COMMANDS.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect())
+}
+
+/// The dangers the altar and remnant reader warns about (6 Dec, he asked): the shown build's ticks on the Map mods
+/// page (their map check names), so it agrees with Ctrl+D. Falls back to Settings' old list when none of the ticks
+/// has a name the reader knows.
+pub(crate) fn reader_avoid(app: &AppHandle) -> Vec<String> {
+    let state = app.state::<AppState>();
+    let (mods, _) = map_mods(&state);
+    let s = state.store.lock().unwrap().settings.clone();
+    let bad = s.map_tool.bad.clone().unwrap_or_else(|| filter_core::mapregex::default_bad(&mods, s.map_avoid.as_deref()));
+    let mut names: Vec<String> = Vec::new();
+    for m in mods.iter().filter(|m| bad.contains(&m.id)) {
+        // Every danger in each of the mod's lines ("less block / less armour" is two).
+        for part in m.text.to_lowercase().split(" / ") {
+            for (w, n) in filter_core::maps::MAP_DANGER { if w.iter().all(|x| part.contains(x)) && !names.iter().any(|y| y == n) { names.push(n.to_string()); } }
+        }
+    }
+    if names.is_empty() { s.map_avoid.unwrap_or_default() } else { names }
 }
