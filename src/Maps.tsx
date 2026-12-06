@@ -151,12 +151,16 @@ export default function Maps() {
   const pasted = st.use_pasted;
   const text = pasted ? st.pasted.trim() : regex;
   const copy = () => { invoke("copy_text", { text }); setCopied(true); };
-  const setPasted = (p: Partial<ToolState>) => { setSt({ ...st, ...p }); setCopied(false); };
-  // Tick the mods the pasted search hides that are on our list, so Ctrl+D warns about the same ones.
-  const readPasted = async () => {
-    const ids = await invoke<number[]>("map_regex_read", { text: st.pasted }).catch(() => [] as number[]);
-    if (ids.length) { setSt({ ...st, bad: ids }); setPasteNote(`Ticked the ${ids.length} mod${ids.length === 1 ? "" : "s"} it hides (below), so Ctrl+D warns about them too.`); }
-    else setPasteNote("Couldn't match its mods to the list below, so the ticks there stay as they were. The search still works in game.");
+  // Using a pasted search ticks the mods it hides (below) by itself, so Ctrl+D warns about the same ones (6 Dec, he asked).
+  const setPasted = async (p: Partial<ToolState>) => {
+    const next = { ...st, ...p };
+    setSt(next); setCopied(false);
+    if (!next.use_pasted || !next.pasted.trim()) { setPasteNote(""); return; }
+    const ids = await invoke<number[]>("map_regex_read", { text: next.pasted }).catch(() => [] as number[]);
+    if (ids.length) {
+      setSt((cur) => (cur && cur.pasted === next.pasted ? { ...cur, bad: ids } : cur));
+      setPasteNote(`Ticked the ${ids.length} mod${ids.length === 1 ? "" : "s"} it hides (below), so Ctrl+D warns about the same ones.`);
+    } else setPasteNote("Couldn't match its mods to the list below, so the ticks there stay as they were. The search still works in game.");
   };
   const switchBuild = async (id: string) => {
     // Keep this build's choices first, then swap (the new build's map search comes back with it).
@@ -185,7 +189,7 @@ export default function Maps() {
               {!current && <option value="">(none shown)</option>}
               {builds.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
-            <span className="muted small">Each build keeps its own search. Picking another one also shows that build on My build.</span>
+            <span className="muted small">Each build keeps its own search; a build new to this starts with the mods it can't run. Picking another one also shows that build on My build.</span>
           </div>
         )}
         <div className="mm-any">
@@ -193,7 +197,7 @@ export default function Maps() {
           <button className={pasted ? "primary" : ""} onClick={() => setPasted({ use_pasted: true })}>Paste one from a guide</button>
         </div>
         {pasted ? <>
-          <p className="muted small">Paste the guide's map search here. This one is used instead of the ticks below (and by Ctrl+D's “Copy map regex”).</p>
+          <p className="muted small">Paste the guide's map search here. This one is used instead of the one made here (Ctrl+D's “Copy map regex” gives it too), and the mods it hides are ticked below so Ctrl+D warns about them.</p>
           <textarea className="map-regex" value={st.pasted} rows={3} placeholder='e.g. "!eflec|s def|t reg" "m q.*[5-9]\d%"'
             onChange={(e) => { setPasted({ pasted: e.target.value }); setPasteNote(""); }} />
         </> : <>
@@ -204,7 +208,6 @@ export default function Maps() {
           <button className="primary" disabled={!text} onClick={copy}>{copied ? "Copied" : "Copy"}</button>
           <span className={`small ${text.length > LIMIT ? "warn-text" : "muted"}`}>{text.length}/{LIMIT} characters
             {text.length > LIMIT ? (pasted ? ": too long for the game's search box." : ": too long for the game's search box. Untick some of the milder mods.") : ""}</span>
-          {pasted && st.pasted.trim() && <button onClick={readPasted} title="Find the mods this search hides in the list below and tick them">Tick its mods below</button>}
         </div>
         {pasted && pasteNote && <p className="note small">{pasteNote}</p>}
         <p className="muted small">In game: Ctrl+D on a map has a “Copy map regex” button too, and the Searches window lists every build's.</p>

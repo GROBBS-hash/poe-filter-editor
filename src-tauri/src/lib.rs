@@ -1946,16 +1946,29 @@ fn pob_remember_stage(state: &AppState, b: &mut PobBuilds) {
     }
 }
 
+/// The map mods a build can't run (what "Suggest from my build" ticks), from its PoB code.
+fn map_bad_for_build(state: &AppState, code: &str) -> Vec<i64> {
+    let Some(build) = filter_core::pob::decode(code).ok().and_then(|x| filter_core::pob::parse(&x).ok()) else { return vec![] };
+    let names: Vec<String> = filter_core::maps::suggest(&build).into_iter().map(|s| s.name).collect();
+    map_mods(state).0.iter().filter(|m| m.danger.as_ref().is_some_and(|d| names.contains(d))).map(|m| m.id).collect()
+}
+
 /// Makes a saved build the one shown (My build, F6, Home, the levelling guide...).
 fn pob_show(app: &AppHandle, state: &AppState, e: &SavedPob) -> Result<(), String> {
     std::fs::write(pob_file(state), &e.code).map_err(err)?;
+    // A build with no map search of its own yet starts with the mods it can't run (6 Dec: he wanted each build's
+    // ticks to fit that build, not copy the last one's). What you want in a map (quantity, tier...) carries over.
+    let fresh_bad = if e.map_tool.is_none() { Some(map_bad_for_build(state, &e.code)) } else { None };
     {
         let mut s = state.store.lock().unwrap();
         s.settings.pob_link = e.link.clone();
         s.settings.pob_stage = e.stage;
         s.settings.pob_follow = e.follow;
-        // A build with no map search of its own yet starts from the one you had.
-        if let Some(m) = &e.map_tool { s.settings.map_tool = m.clone(); }
+        match (&e.map_tool, fresh_bad) {
+            (Some(m), _) => s.settings.map_tool = m.clone(),
+            (None, Some(bad)) => s.settings.map_tool = filter_core::mapregex::MapTool { bad: Some(bad), wants: s.settings.map_tool.wants.clone(), ..Default::default() },
+            _ => {}
+        }
         s.save(&state.store_path).map_err(err)?;
     }
     let _ = app.emit("pob-imported", ());
