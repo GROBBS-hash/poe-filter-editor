@@ -2708,3 +2708,7 @@ button.qm-rule:hover, .qm-rule.can-open:hover { border-color: var(--gold); backg
 .bp-side { flex: none; display: grid; justify-items: end; gap: 2px; }
 .bp-per { color: var(--green); font-weight: 600; white-space: nowrap; }
 .map-build select { max-width: 300px; }
+/* Compare: read your in-game tree from a screenshot (atlasShot.ts). */
+.acmp-shot { border: 1px dashed var(--border); border-radius: 8px; padding: 10px 12px; margin: 2px 0 12px; display: grid; gap: 6px; font-size: 13px; }
+.acmp-shot-row { gap: 12px; align-items: center; }
+.acmp-shot kbd { font: inherit; font-size: 11.5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; }

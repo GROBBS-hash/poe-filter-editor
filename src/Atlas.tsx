@@ -53,7 +53,7 @@ export default function Atlas({ go }: { go?: (tab: string) => void }) {
 
   if (!store) return msg ? <div className="card">{msg}</div> : <PageLoading />;
   const shown = store.list.find((x) => x.id === sel) ?? store.list.find((x) => x.id === store.active) ?? store.list[0];
-  const canCompare = store.list.reduce((n, s) => n + s.variants.length, 0) > 1;
+  const canCompare = store.list.reduce((n, s) => n + s.variants.length, 0) > 0; // one tree: compare it with your game
   const parts: Part[] = [
     { key: "today", name: "Today", icon: ICON.today },
     { key: "build", name: "Build a tree", icon: ICON.build },

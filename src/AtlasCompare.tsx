@@ -1,12 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import AtlasTreeView, { type AtlasData, type AtlasStore, loadAtlas } from "./AtlasTreeView";
 import AtlasTotals from "./AtlasTotals";
+import { readAtlasShot } from "./atlasShot";
 
 /** A saved tree: strategy id and which of its trees ("Early", "Late"…). */
 type Ref = { id: number; v: number };
 const KEY = "atlas-compare";
 const refKey = (r: Ref) => `${r.id}:${r.v}`;
 const parse = (s: string): Ref => { const [id, v] = s.split(":").map(Number); return { id, v: v || 0 }; };
+
+/** Your in-game tree, read from a screenshot (atlasShot.ts): it joins the list as "Your game" (id -1). */
+type GameTree = { nodes: number[]; at: number; unseen: number };
+const GAME = -1, GAME_KEY = "atlas-ingame";
+function readGame(): GameTree | null {
+  try { const x = JSON.parse(localStorage.getItem(GAME_KEY) ?? "null"); return x && Array.isArray(x.nodes) ? x as GameTree : null; } catch { return null; }
+}
+const when = (t: number) => new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 function read(): [Ref, Ref] | null {
   try { const x = JSON.parse(localStorage.getItem(KEY) ?? "null"); return Array.isArray(x) && x.length === 2 ? x as [Ref, Ref] : null; } catch { return null; }
@@ -31,10 +40,17 @@ function Side({ tag, title, nodes, choices, only, kind, find }: {
  * in red, what only B has in green, the notables that differ, and the totals A → B.
  */
 export default function AtlasCompare({ store, shown, pick }: { store: AtlasStore; shown: number | null; pick?: { id: number; n: number } | null }) {
-  const all = useMemo(() => store.list.flatMap((s) => s.variants.map((v, i) => ({
+  const [game, setGame] = useState<GameTree | null>(readGame);
+  const saved = useMemo(() => store.list.flatMap((s) => s.variants.map((v, i) => ({
     ref: { id: s.id, v: i }, label: s.variants.length > 1 ? `${s.name} · ${v.name}` : s.name, nodes: v.nodes, choices: v.choices,
   }))), [store]);
+  const all = useMemo(() => game
+    ? [{ ref: { id: GAME, v: 0 }, label: `Your game (screenshot, ${when(game.at)})`, nodes: game.nodes, choices: [] as [number, number][] }, ...saved]
+    : saved, [game, saved]);
   const [pair, setPair] = useState<[Ref, Ref] | null>(read);
+  const [reading, setReading] = useState<string | null>(null);
+  const [shotMsg, setShotMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const file = useRef<HTMLInputElement | null>(null);
   const [tree, setTree] = useState<AtlasData | null>(null);
   const [find, setFind] = useState<{ side: "A" | "B"; id: number; n: number } | null>(null);
   useEffect(() => { loadAtlas().then(setTree).catch(() => setTree(null)); }, []);
@@ -57,7 +73,55 @@ export default function AtlasCompare({ store, shown, pick }: { store: AtlasStore
     save([na, refKey(b) === refKey(na) ? (refKey(a) !== refKey(na) ? a : firstOther(na) ?? b) : b]);
     window.setTimeout(() => card.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   }, [pick?.n]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!A || !B) return null;
+
+  /** Read a screenshot: it becomes A, the closest saved tree B. */
+  const fromPicture = async (pic: Blob) => {
+    setShotMsg(null); setReading("Reading your screenshot…");
+    await new Promise((r) => window.setTimeout(r, 30)); // let "Reading…" show first
+    try {
+      const t = tree ?? await loadAtlas();
+      const r = await readAtlasShot(pic, t);
+      const g: GameTree = { nodes: r.nodes, at: Date.now(), unseen: r.unseen };
+      try { localStorage.setItem(GAME_KEY, JSON.stringify(g)); } catch { /* fine */ }
+      setGame(g);
+      const mine = new Set(r.nodes);
+      const off = (n: number[]) => { const o = new Set(n); return n.filter((x) => !mine.has(x)).length + r.nodes.filter((x) => !o.has(x)).length; };
+      const near = [...saved].sort((x, y) => off(x.nodes) - off(y.nodes))[0];
+      if (near) save([{ id: GAME, v: 0 }, near.ref]);
+      const pts = r.nodes.length - 1;
+      setShotMsg({ ok: true, text: `Read ${pts} point${pts === 1 ? "" : "s"} from your screenshot` +
+        (near ? `. Closest saved tree: ${near.label}, ${off(near.nodes)} point${off(near.nodes) === 1 ? "" : "s"} different.` : ".") +
+        " Check the count against the game's (top of Atlas Skills): a point under a button or off the picture can't be read." });
+      window.setTimeout(() => card.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    } catch (e) {
+      setShotMsg({ ok: false, text: `${e instanceof Error ? e.message : String(e)}. Open Atlas Skills in game, zoom all the way out (scroll down), press Print Screen, then Ctrl+V here.` });
+    } finally { setReading(null); }
+  };
+  // Ctrl+V anywhere on this page with a picture copied (Print Screen, Win+Shift+S).
+  useEffect(() => {
+    const on = (e: ClipboardEvent) => {
+      const pic = Array.from(e.clipboardData?.items ?? []).find((i) => i.type.startsWith("image/"))?.getAsFile();
+      if (!pic) return;
+      e.preventDefault();
+      void fromPicture(pic);
+    };
+    document.addEventListener("paste", on);
+    return () => document.removeEventListener("paste", on);
+  });
+
+  const shotBox = (
+    <div className="acmp-shot">
+      <div><b>Compare with your game.</b> <span className="muted">Open Atlas Skills in game, zoom all the way out, press <kbd>Print Screen</kbd>, then come here and press <kbd>Ctrl</kbd>+<kbd>V</kbd>.</span></div>
+      <div className="row acmp-shot-row">
+        <button onClick={() => file.current?.click()} disabled={!!reading}>Pick a screenshot…</button>
+        <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void fromPicture(f); }} />
+        {game && !reading && <button className="link small" onClick={() => { setGame(null); setShotMsg(null); try { localStorage.removeItem(GAME_KEY); } catch { /* fine */ } }}>Forget the screenshot</button>}
+        {reading && <span className="muted small">{reading}</span>}
+      </div>
+      {shotMsg && <div className={`small ${shotMsg.ok ? "" : "ff-dn"}`}>{shotMsg.text}</div>}
+    </div>
+  );
+  if (!A || !B) return <div className="card acmp" ref={card}><h2>Compare two trees</h2>{shotBox}</div>;
 
   const inA = new Set(A.nodes), inB = new Set(B.nodes);
   const onlyA = A.nodes.filter((n) => !inB.has(n)), onlyB = B.nodes.filter((n) => !inA.has(n));
@@ -81,6 +145,7 @@ export default function AtlasCompare({ store, shown, pick }: { store: AtlasStore
   return (
     <div className="card acmp" ref={card}>
       <h2>Compare two trees</h2>
+      {shotBox}
       <div className="row acmp-pick">
         <span className="muted">Compare</span>{select(A.ref, (r) => save([r, B.ref]))}
         <button className="link" title="Swap A and B" onClick={() => save([B.ref, A.ref])}>⇄</button>
