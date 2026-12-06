@@ -100,11 +100,10 @@ pub fn is_invitation_area(id: &str) -> bool { id.starts_with("MavenHub") }
 /// The invitation's name from a Ctrl+D check's "name base" text ("Maven's Invitation: The Feared"), if it was one.
 pub fn invitation_label(item_names: &str) -> Option<String> {
     let words: Vec<&str> = item_names.split_whitespace().collect();
-    if !words.iter().any(|w| w.contains("Invitation")) { return None; }
-    // A normal item's name is its base: "X X" -> "X".
-    let half = words.len() / 2;
-    if words.len() % 2 == 0 && words[..half] == words[half..] { return Some(words[..half].join(" ")); }
-    Some(words.join(" "))
+    // From the word before the last "Invitation" on: a rare one's own name comes first (7 Dec: "Nova Passage Maven's
+    // Invitation: The Elderslayers"), and a normal one's name is its base again ("X X").
+    let i = words.iter().rposition(|w| w.starts_with("Invitation"))?;
+    Some(words[i.saturating_sub(1)..].join(" "))
 }
 
 /// Hideouts and towns (the places you go between maps).
@@ -934,6 +933,7 @@ mod tests {
         assert_eq!(m.current.as_ref().unwrap().name, "Maven's Invitation: The Feared");
         assert_eq!(invitation_label("Maven's Invitation: The Formed Maven's Invitation: The Formed").as_deref(), Some("Maven's Invitation: The Formed"));
         assert_eq!(invitation_label("Doom Trail Vaal Temple Map"), None);
+        assert_eq!(invitation_label("Nova Passage Maven's Invitation: The Elderslayers").as_deref(), Some("Maven's Invitation: The Elderslayers"));
     }
 
     #[test]
