@@ -1248,8 +1248,8 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 
 
 ## Still to check in game (keep this list current)
-- [ ] (next release) With the editor running, double-click the desktop "PoE Filter Editor" icon: no second editor or second map tracker; the running editor's window comes up instead. Then tray > Restart editor: it comes back (only one).
-- [ ] (next release) Alt+R on an Eldritch altar with NerfDis (Shayd's 5 mods ticked on Map mods): a "Player gains ... less Recovery Rate of Life and Energy Shield" (or less armour / block, less aura effect, can't regenerate) downside is crossed out as dangerous; a "-% maximum resistances" one isn't (not on that build's list).
+- [ ] (released in 0.2.150) With the editor running, double-click the desktop "PoE Filter Editor" icon: no second editor or second map tracker; the running editor's window comes up instead. Then tray > Restart editor: it comes back (only one).
+- [ ] (released in 0.2.149) Alt+R on an Eldritch altar with NerfDis (Shayd's 5 mods ticked on Map mods): a "Player gains ... less Recovery Rate of Life and Energy Shield" (or less armour / block, less aura effect, can't regenerate) downside is crossed out as dangerous; a "-% maximum resistances" one isn't (not on that build's list).
 - [ ] (released in 0.2.147) Map tracker: after a map, open the Maven's Crucible (or a Maven's invitation) from the map device. On F9 it shows as its own run ("The Maven's Crucible", or the invitation's name if you Ctrl+D'd it first) with its own timer; back in the hideout its drops (Orb of Conflict, Maven's Chisel...) show priced under This map, and the session's maps and div/hour go up with it. Then the next map starts as a new run.
 - [ ] (next release) Wishlist > Wretched Defiler Phase 3 is now two steps: **Step 1 "buy while you farm"** (Greater Spell Echo 3, ES +2 Raise Spectre boots, Tiger + Congregation 3, trigger-craft wand, Minion Damage/Pierce 20/20; each row says its Path of Building gain on NerfDis) and **Step 2 "switch kit"** (does nothing until the switch), **Step 3 "after the switch, set it up like this"** (the how-to, moved below the shopping 6 Dec: "confusing"), then "Later: perfect rolls". Buy buttons checked live 6 Dec. Does the order read clearly?
 - [ ] (next release) Atlas tree > Compare: in game open Atlas Skills, scroll to zoom all the way out, press Print Screen, come back to the editor and press Ctrl+V. It says "Read N points" (the game's count, minus any hidden under the Apply/Cancel buttons), shows "Your game" as A and your closest saved tree as B, with what's different in red and green.
@@ -1982,7 +1982,7 @@ when the game window isn't found. Check in game: the window's spot, and that it 
 - [ ] 21 Nov (4): stepping (arrows or clicking a step) smoothly moves the tree so the new step's green points are on screen.
 
 **Ground reader (F2)**
-- [ ] 6 Dec (next release): Ctrl+D / F2 on a coloured label (e.g. green Exalted Orb) over a bright floor, or with a player's name over it, reads the whole name and prices it.
+- [ ] 6 Dec (released in 0.2.150): Ctrl+D / F2 on a coloured label (e.g. green Exalted Orb) over a bright floor, or with a player's name over it, reads the whole name and prices it.
 - [ ] 20 Nov: two labels on top of each other (e.g. a map right under a shield): F2 on the lower one picks it, not the upper one.
 - [ ] 19 Nov fixes: our own pop-ups no longer get read as the item; names missing a letter are still found;
       the "rarity unsure" note shows on NeverSink tiered gear.
