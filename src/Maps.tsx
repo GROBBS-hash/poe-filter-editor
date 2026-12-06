@@ -181,7 +181,7 @@ export default function Maps() {
       <div className="card">
         <h2>Stash search for your maps <Tip>Paste this into the search box of your map stash or map device. It hides maps with any
           mod you ticked below, and keeps only maps with the minimums you set. Each saved build (My build page) keeps its own.
-          Got one from a guide? Pick "Paste one from a guide".</Tip></h2>
+          Have your own search (yours, a friend's or a guide's)? Pick "Paste your own".</Tip></h2>
         {builds.length > 0 && (
           <div className="row map-build">
             <span className="small">For build</span>
@@ -194,10 +194,10 @@ export default function Maps() {
         )}
         <div className="mm-any">
           <button className={!pasted ? "primary" : ""} onClick={() => setPasted({ use_pasted: false })}>Made here</button>
-          <button className={pasted ? "primary" : ""} onClick={() => setPasted({ use_pasted: true })}>Paste one from a guide</button>
+          <button className={pasted ? "primary" : ""} onClick={() => setPasted({ use_pasted: true })}>Paste your own</button>
         </div>
         {pasted ? <>
-          <p className="muted small">Paste the guide's map search here. This one is used instead of the one made here (Ctrl+D's “Copy map regex” gives it too), and the mods it hides are ticked below so Ctrl+D warns about them.</p>
+          <p className="muted small">Paste any map search here: your own, or one from a guide. This one is used instead of the one made here (Ctrl+D's “Copy map regex” gives it too), and the mods it hides are ticked below so Ctrl+D warns about them.</p>
           <textarea className="map-regex" value={st.pasted} rows={3} placeholder='e.g. "!eflec|s def|t reg" "m q.*[5-9]\d%"'
             onChange={(e) => { setPasted({ pasted: e.target.value }); setPasteNote(""); }} />
         </> : <>
