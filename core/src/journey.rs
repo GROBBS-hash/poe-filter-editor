@@ -79,8 +79,11 @@ pub fn parse_line(line: &str) -> Option<PlayEvent> {
 
 /// Areas the map device opens that aren't named "Map…": Originator memories and Venarius
 /// ("Synthesis_MapGuardian4" = Rewritten Distant Memory, 23 Nov), conquerors and Sirus, the Maven,
-/// breachstones and league bosses. Not the Maven's Crucible hub or sub-areas inside a map.
+/// breachstones and league bosses, and the Maven's Crucible. Not sub-areas inside a map.
 const DEVICE_AREAS: &[&str] = &["Synthesis_Map", "AtlasExilesBoss", "MavenBoss", "BreachBoss", "AbyssLeagueBoss",
+    // The Maven's Crucible ("MavenHub"): Maven's invitations and the Destructive Play boss gauntlet open it from the
+    // hideout's map device (6 Dec: his Crucible runs and their Orb of Conflict / Maven's Chisel drops went uncounted).
+    "MavenHub",
     "AzmeriLeagueBoss", "FaridunLeagueBoss", "ChayulaLeagueTowerBoss",
     // The Simulacrum: "AfflictionTown…" (poedb, 25 Nov). Not in his log yet.
     "AfflictionTown"];
@@ -89,6 +92,19 @@ const DEVICE_AREAS: &[&str] = &["Synthesis_Map", "AtlasExilesBoss", "MavenBoss",
 pub fn is_map_area(id: &str) -> bool {
     (id.starts_with("Map") && !id.contains("Hideout") && !id.starts_with("MapDevice"))
         || DEVICE_AREAS.iter().any(|p| id.starts_with(p))
+}
+
+/// Areas an invitation opens (the Maven's Crucible), as opposed to a map.
+pub fn is_invitation_area(id: &str) -> bool { id.starts_with("MavenHub") }
+
+/// The invitation's name from a Ctrl+D check's "name base" text ("Maven's Invitation: The Feared"), if it was one.
+pub fn invitation_label(item_names: &str) -> Option<String> {
+    let words: Vec<&str> = item_names.split_whitespace().collect();
+    if !words.iter().any(|w| w.contains("Invitation")) { return None; }
+    // A normal item's name is its base: "X X" -> "X".
+    let half = words.len() / 2;
+    if words.len() % 2 == 0 && words[..half] == words[half..] { return Some(words[..half].join(" ")); }
+    Some(words.join(" "))
 }
 
 /// Hideouts and towns (the places you go between maps).
@@ -208,8 +224,10 @@ impl MapTracker {
             }
             PlayEvent::Entered { name, .. } => {
                 // The game's own name for the map ("Strand"), better than the area id.
+                // Not over a name the app gave it (an invitation's, from Ctrl+D).
                 if let (Some((id, ..)), Some(c)) = (&self.pending, self.current.as_mut()) {
-                    if self.inside && c.area == *id && !name.is_empty() { c.name = name.clone(); }
+                    let default = c.name.is_empty() || c.name == map_name(&c.area);
+                    if self.inside && c.area == *id && !name.is_empty() && default { c.name = name.clone(); }
                 }
             }
             PlayEvent::Level { name, .. } => { self.character = Some(name.clone()); }
@@ -837,10 +855,10 @@ mod tests {
 
     #[test]
     fn map_areas() {
-        for id in ["MapWorldsStrand", "Synthesis_MapGuardian4", "Synthesis_MapBoss", "AtlasExilesBoss5", "MavenBoss", "MapAtziri", "AfflictionTown4"] {
+        for id in ["MapWorldsStrand", "Synthesis_MapGuardian4", "Synthesis_MapBoss", "AtlasExilesBoss5", "MavenBoss", "MapAtziri", "AfflictionTown4", "MavenHub"] {
             assert!(is_map_area(id), "{id}");
         }
-        for id in ["HideoutSpace", "MapWorldsHideout", "MavenHub", "2_11_endgame_town", "KalguuranSettlersLeague", "DeepwaterEncounter"] {
+        for id in ["HideoutSpace", "MapWorldsHideout","2_11_endgame_town", "KalguuranSettlersLeague", "DeepwaterEncounter"] {
             assert!(!is_map_area(id), "{id}");
         }
     }
@@ -885,6 +903,37 @@ mod tests {
         // 160 s and 140 s inside, plus the 90 s turnaround it assumes before it has 3 gaps to go on.
         assert_eq!(s.avg_cycle, 240);
         assert!((s.per_hour - 15.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn maven_crucible_is_its_own_run() {
+        // His 6 Dec evening: City Square, hideout, the Maven's Crucible from the map device, hideout, the next City Square.
+        let entered = |t: i64, n: &str| PlayEvent::Entered { time: t, name: n.into() };
+        let mut m = MapTracker::default();
+        m.on_event(&area(0, "MapWorldsCitySquare", 2988114590));
+        m.on_event(&entered(1, "City Square"));
+        m.on_event(&area(41, "HideoutSpace", 1));
+        let ch = m.on_event(&area(166, "MavenHub", 2364674234));
+        assert!(matches!(&ch[0], MapChange::Finished(r) if r.name == "City Square" && r.in_map == 41));
+        assert!(ch.contains(&MapChange::Started));
+        m.on_event(&entered(167, "The Maven's Crucible"));
+        assert_eq!(m.current.as_ref().unwrap().name, "The Maven's Crucible");
+        m.on_event(&area(210, "HideoutSpace", 1));
+        assert!(m.on_event(&area(215, "MavenHub", 2364674234)).contains(&MapChange::Resumed)); // back through its portal
+        m.on_event(&area(225, "HideoutSpace", 1));
+        let ch = m.on_event(&area(310, "MapWorldsCitySquare", 1162801432));
+        assert!(matches!(&ch[0], MapChange::Finished(r) if r.area == "MavenHub" && r.in_map == 54 && r.portals == 1));
+        assert_eq!(map_stats(&m.history, 0).runs, 2);
+        assert!(is_invitation_area("MavenHub") && !is_invitation_area("MavenBoss"));
+
+        // Named after a Ctrl+D'd invitation: the game's "You have entered" doesn't overwrite it.
+        let mut m = MapTracker::default();
+        m.on_event(&area(0, "MavenHub", 7));
+        m.current.as_mut().unwrap().name = invitation_label(" Maven's Invitation: The Feared").unwrap();
+        m.on_event(&entered(1, "The Maven's Crucible"));
+        assert_eq!(m.current.as_ref().unwrap().name, "Maven's Invitation: The Feared");
+        assert_eq!(invitation_label("Maven's Invitation: The Formed Maven's Invitation: The Formed").as_deref(), Some("Maven's Invitation: The Formed"));
+        assert_eq!(invitation_label("Doom Trail Vaal Temple Map"), None);
     }
 
     #[test]

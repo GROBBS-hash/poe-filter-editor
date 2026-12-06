@@ -350,11 +350,19 @@ pub fn on_line(app: &AppHandle, line: &str) {
             MapChange::Started => {
                 // A Ctrl+D map check in the last 10 minutes of this same map: its mods are the ones you just opened
                 // (26 Nov: a Vaal Temple's mods showed on the City Square he opened next).
-                let opened = with_store(app, |s| s.maps.current.as_ref().map(|c| c.name.clone())).unwrap_or_default();
+                let (opened, invite) = with_store(app, |s| s.maps.current.as_ref()
+                    .map(|c| (c.name.clone(), journey::is_invitation_area(&c.area)))).unwrap_or_default();
+                // The Maven's Crucible: a Ctrl+D'd invitation names the run ("Maven's Invitation: The Feared").
                 let check = with_live(|l| {
-                    let ok = l.map_check.as_ref().is_some_and(|(t, names, _)| unix() - t < 600 && journey::same_map(names, &opened));
+                    let ok = l.map_check.as_ref().is_some_and(|(t, names, _)| unix() - t < 600
+                        && if invite { journey::invitation_label(names).is_some() } else { journey::same_map(names, &opened) });
                     if ok { l.map_check.take() } else { None }
                 });
+                if invite {
+                    if let Some(label) = check.as_ref().and_then(|(_, names, _)| journey::invitation_label(names)) {
+                        with_store(app, |s| if let Some(cur) = s.maps.current.as_mut() { cur.name = label; });
+                    }
+                }
                 let value = session_value(app);
                 let atlas = if with_store(app, |s| s.untracked) { None } else { atlas_app::active_id(app) };
                 with_store(app, |s| if let Some(cur) = s.maps.current.as_mut() {
