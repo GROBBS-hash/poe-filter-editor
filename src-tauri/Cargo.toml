@@ -26,6 +26,8 @@ ureq = { version = "2", features = ["json"] }
 tauri-plugin-updater = "2"
 
 [target.'cfg(windows)'.dependencies]
+# One editor at a time (6 Dec): opening it again shows the one that is running.
+tauri-plugin-single-instance = "2"
 libloading = "0.7"
 webview2-com = "0.39"
 windows-core = "0.62"

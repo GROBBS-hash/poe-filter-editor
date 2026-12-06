@@ -3511,7 +3511,15 @@ fn load_state() -> AppState {
 pub fn run() {
     // Started as the Path of Building worker (pob_worker.rs): no window, no editor.
     if pob_worker::worker_main() { return; }
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // One editor at a time (6 Dec: a second copy meant two map trackers, hotkeys fighting and files saved over).
+    // Opening it again just brings up the one that's running. First plugin, so the second copy stops before anything
+    // else starts. Its lock is let go before "Restart editor" and updates restart the editor.
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        if let Some(w) = app.get_webview_window("main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); }
+    }));
+    builder
         .manage(load_state())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
