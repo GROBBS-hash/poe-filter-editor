@@ -96,6 +96,8 @@ export type WishPhase = {
   base?: boolean;
   /** Shown under the phase. */
   after?: string;
+  /** Where the folded-in how-to goes (group index) and its name, when it describes the finished phase rather than the first thing to do. */
+  stepsAt?: number; stepsName?: string;
   groups: WishGroup[];
 };
 export type Guide = { id: string; name: string; intro: string; source: string; phases: WishPhase[];
@@ -1312,7 +1314,8 @@ const SHAYD_WD: Guide = {
             what: "Catarina's wings are \"the clear winner\". Spectral Hood: +3% max chaos res (drop one Born of Chaos). Lion's Claws instead of Warden's Arm makes overleech last longer." },
         ] },
       ] },
-    { id: "endgame", title: "Phase 3", sub: "Endgame: Chaos Inoculation. About 260d from Phase 2 (6 Dec prices), in two steps",
+    { id: "endgame", title: "Phase 3", sub: "Endgame: Chaos Inoculation. About 260d from Phase 2 (6 Dec prices): buy step 1, then step 2, then switch",
+      stepsAt: 2, stepsName: "Step 3: after the switch, set it up like this",
       note: "Buy in the order shown. Step 1 makes you stronger NOW and every piece stays in Phase 3, so nothing is wasted while you farm maps. " +
         "Step 2 does nothing until the switch: buy it all last, then switch in one go (Chaos Inoculation: life becomes 1, about 60 passives move, so ~60 Orbs of Regret). " +
         "Damage numbers are Path of Building on NerfDis himself (6 Dec). Don't buy Phase 2-only upgrades now (Spell Echo, Feeding Frenzy, armour boots, a cheaper wand).",
@@ -1396,7 +1399,7 @@ const SHAYD_WD: Guide = {
           { id: "regrets", icon: "Orb of Regret", name: "About 60 Orbs of Regret", kind: "currency", cost: "~1c each (6 Dec)", div: 0.35,
             what: "For the passive tree rebuild. Use Shayd's \"Endgame\" tree in Path of Building as the target." },
         ] },
-        { name: "Later: after the switch", notes: ["Perfect rolls. Only once everything above is done."], items: [
+        { name: "Later: perfect rolls", notes: ["Only once everything above is done."], items: [
           { id: "bbd", icon: "Bound By Destiny", name: "Bound By Destiny: elemental taken as chaos (only with 4 Hunter items)", kind: "unique", cost: "~10d for 10% (5 Dec)", div: 10,
             what: "Its only useful line needs FOUR Hunter-influenced items (wand, gloves, boots and belt), and Hunter versions cost far more. Until then put another % energy shield + 2% max fire jewel in its socket (~3d).",
             buy: [{ label: "10% elemental taken as chaos", q: { name: "Bound By Destiny", type: "Prismatic Jewel", stats: [{ type: "and", filters: [{ id: "explicit.stat_2251969898", value: { min: 10 } }] }] } },
@@ -1465,12 +1468,12 @@ function withSteps(g: Guide, md: string, into: string[], extra: { id: string; ti
     if (!p) return;
     const group: WishGroup = {
       // A section that is the phase ("Phase 2: Doryani's...") or a whole new phase needs no repeat of its name.
-      name: extra.some((x) => x.id === p.id) ? undefined : /phase/i.test(s.title) ? "How to set it up and play it" : s.title,
+      name: extra.some((x) => x.id === p.id) ? undefined : p.stepsName ?? (/phase/i.test(s.title) ? "How to set it up and play it" : s.title),
       notes: [...(s.notes ?? []), ...s.groups.flatMap((x) => x.notes ?? [])],
       items: s.groups.flatMap((x) => x.items),
     };
     // Setup keeps its own first step ("add the build"); elsewhere the how-to goes before the shopping.
-    const pos = (added[p.id] ?? 0) + (p.id === "setup" ? 1 : 0);
+    const pos = p.stepsAt ?? (added[p.id] ?? 0) + (p.id === "setup" ? 1 : 0);
     p.groups.splice(pos, 0, group);
     added[p.id] = (added[p.id] ?? 0) + 1;
   });
