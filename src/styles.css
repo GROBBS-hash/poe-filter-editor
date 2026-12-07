@@ -2720,7 +2720,6 @@ button.qm-rule:hover, .qm-rule.can-open:hover { border-color: var(--gold); backg
   border-radius: 5px; cursor: pointer; transition: background .15s, color .15s; }
 .gs-opt:hover { color: #e9dcb8; }
 .gs-opt.on { background: linear-gradient(180deg, #e0bb68, #b8923f); color: #1a140a; }
-.gs-opt.p2.on { background: linear-gradient(180deg, #a9d4ff, #5d93cf); color: #0a1320; }
 .gs-auto { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: #7d7563; font-family: inherit; font-size: 11px; font-weight: 500; line-height: 1;
   padding: 5px 8px 5px 9px; margin-left: 2px; border-left: 1px solid rgba(255,255,255,.08); border-radius: 0 5px 5px 0; cursor: pointer; }
 .gs-auto:hover { color: #d8ccae; }
@@ -2729,12 +2728,16 @@ button.qm-rule:hover, .qm-rule.can-open:hover { border-color: var(--gold); backg
 .gs-auto.on .gs-dot { background: var(--green); box-shadow: 0 0 6px rgba(98,207,128,.7); }
 .no-filter { margin: 6px 4px 2px; line-height: 1.4; }
 
-/* PoE 2 mode: the frame and title bar turn cold steel-blue so you can tell which game you're on at a glance. */
-body.game-poe2 .mt-bar { background: linear-gradient(180deg, #121821, #0d1117);
-  border-image: linear-gradient(90deg, rgba(122,176,235,.15), rgba(122,176,235,.75), rgba(122,176,235,.15)) 1; }
-body.game-poe2 .mt-logo { color: #8fc0f5; }
-body.game-poe2 .mt-title { color: #b9d3ef; }
-body.game-poe2 .gs { border-color: rgba(122,176,235,.3); }
-body.game-poe2:has(.mt-bar)::after { border-color: rgba(122,176,235,.4); }
-body.game-poe2 .mt-btn:hover { background: rgba(122,176,235,.14); color: #dcebfb; }
+/* PoE 2 mode (7 Dec, he picked "crimson" from four mock-ups): crimson frame, title bar, highlights, buttons and
+   headings, so you can tell which game you're on at a glance. Prices keep their gold. */
+body.game-poe2 { --gold: #e0675a; --gold-bg: rgba(224,103,90,.14); }
+body.game-poe2 :is(.gear-price, .uf-price, .tw-price, .tw-hero-price, .chip-price, .thr-price, .bv-merc-price) { color: #dcb25a; }
+body.game-poe2 .mt-bar { background: linear-gradient(180deg, #1d1011, #130c0d);
+  border-image: linear-gradient(90deg, rgba(210,80,68,.15), rgba(210,80,68,.8), rgba(210,80,68,.15)) 1; }
+body.game-poe2 .mt-logo { color: #e0675a; }
+body.game-poe2 .mt-title { color: #eaa79d; }
+body.game-poe2 .gs { border-color: rgba(210,80,68,.35); }
+body.game-poe2 .gs-opt.p2.on { background: linear-gradient(180deg, #e0675a, #a93a2f); color: #fff; }
+body.game-poe2:has(.mt-bar)::after { border-color: rgba(210,80,68,.45); }
+body.game-poe2 .mt-btn:hover { background: rgba(210,80,68,.15); color: #f6d2cc; }
 body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
