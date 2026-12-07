@@ -106,6 +106,7 @@ export type WishPhase = {
 };
 export type Guide = { id: string; name: string; intro: string; source: string; phases: WishPhase[];
   /** A PoE 2 guide (shown, and its Buy buttons open trade, in PoE 2 only). */ poe2?: boolean;
+  /** The league its Buy buttons search (else your Stash worth league). */ league?: string;
   /** The intro has more lines (markdown guides). */ introLines?: string[] };
 
 const JEWEL_CRAFT: Step[] = [
@@ -1572,7 +1573,71 @@ const ZOO: Guide = {
   ],
 };
 
-export const GUIDES: Guide[] = [ZOO, SEBK, TUNA, REDVILE_EK, RUETOO_DS, RUETOO_DL, MASTERT_HF, SHAYD_ONE,
+/** PoE 2: his Twister Gemling (EchOmegalul, level 72, Forbidden Rites), 7 Dec 2026. Read from his Path of Building 2 save
+ *  "GROBBS TWISTER" (life 1,704, resistances 57% fire / 75% cold / 41% lightning), compared with Goratha's S-tier Twister
+ *  Gemling (kami-labs.fr write-up of his video) and AnimePrincess's 0.5.5 Twister guide (Mobalytics). Trade prices: live
+ *  PoE 2 trade, Forbidden Rites, 7 Dec (rings with life + fire + lightning resistance about 1 exalted; The Taming about 14 divines).
+ *  He has no divines, so the cheap phases come first. Not checked in Path of Building. */
+const P2RES = { fire: "pseudo.pseudo_total_fire_resistance", lightning: "pseudo.pseudo_total_lightning_resistance" };
+const TWISTER: Guide = {
+  id: "twister-gemling",
+  poe2: true,
+  league: "Forbidden Rites",
+  name: "Twister Gemling (Forbidden Rites)",
+  intro: "Your level 72 Twister Gemling from your \"GROBBS TWISTER\" save, compared with Goratha's S-tier Twister Gemling and " +
+    "AnimePrincess's 0.5.5 guide. Your skill links already match the guides. What's holding you back is defence: 1,704 life, " +
+    "57% fire and 41% lightning resistance (75% is the cap). Fix that for a few exalted first, then save up for The Taming. " +
+    "The aim is the Forbidden Rites challenges before 1.0 on 11 Dec, so every step is about getting to level 90 and through maps without dying.",
+  source: "Goratha's Twister Gemling (kami-labs.fr, from his video) and AnimePrincess's 0.5.5 Twister Gemling guide (Mobalytics), " +
+    "your character from Path of Building 2 (7 Dec). Prices: live PoE 2 trade, Forbidden Rites, 7 Dec. Not checked in Path of Building.",
+  phases: [
+    { id: "res", title: "Phase 1", sub: "Cap fire and lightning resistance, add life (about 2-5 exalted)", base: true,
+      note: "You need +18% fire and +34% lightning. Swapping the ring and belt below does both and adds about 100 life. Check your resistances in the character screen after each swap.",
+      groups: [{ items: [
+        { id: "ring", icon: "", art: ZOO_ART.ring, name: "Ring: 60+ life, 35%+ fire, 35%+ lightning", kind: "rare", cost: "~1 ex", div: 0.002,
+          what: "Replaces Corruption Whorl (your second ring: 28% fire, 16% lightning, no life).",
+          rolls: ["Life, fire and lightning resistance are the must-haves", "Any extra cold or chaos resistance is a bonus"],
+          buy: [{ label: "Ring", q: rareQ("accessory.ring", st(P2.life, { min: 60 }), st(P2RES.fire, { min: 35 }), st(P2RES.lightning, { min: 35 })) }] },
+        { id: "belt", icon: "", name: "Belt: 100+ life, 25%+ fire, 30%+ lightning", kind: "rare", cost: "~1-3 ex", div: 0.004,
+          what: "Replaces Corpse Snare (42 life, 11% fire, no lightning).",
+          warn: "Keep 2 charm slots: your Topaz Charm and Sanguis Heroum need them. Check the base says \"Has 2 Charm Slots\" before you buy.",
+          buy: [{ label: "Belt", q: rareQ("accessory.belt", st(P2.life, { min: 100 }), st(P2RES.fire, { min: 25 }), st(P2RES.lightning, { min: 30 })) }] },
+        { id: "gloves", icon: "", art: ZOO_ART.gloves, name: "Only if still short: gloves with 100+ life and resistances", kind: "rare", cost: "~1-3 ex", div: 0.004,
+          what: "Your Pain Talons are fine (109 life, 22% fire, 27% lightning, flat lightning to attacks). Only swap if you're still under 75% after the ring and belt.",
+          rolls: ["Keep \"Adds # Lightning damage to Attacks\" if you can: AnimePrincess says gloves want flat damage"],
+          buy: [{ label: "Gloves", q: rareQ("armour.gloves", st(P2.life, { min: 100 }), st(P2.eleRes, { min: 60 })) }] },
+      ] }] },
+    { id: "asc", title: "Phase 2", sub: "Last 2 Ascendancy trials (also the Ascendant challenge)", base: true,
+      note: "You're on 2 of 4 trials. Each one gives 2 points and ticks the Forbidden Rites Ascendant challenge.",
+      groups: [{ items: [
+        { id: "trial3", icon: "", name: "**Third trial:** 3-floor Trial of the Sekhemas, or a 10-round Trial of Chaos", kind: "normal", md: true, cost: "trial key", div: 0,
+          what: "Buy the key on trade rather than farming it. Points go to Gem Studded.",
+          buy: [{ label: "Trial keys", q: { term: "Djinn Barya" } }, { label: "Ultimatum", q: { term: "Inscribed Ultimatum" } }] },
+        { id: "trial4", icon: "", name: "**Fourth trial:** 4-floor Sekhemas, or Trial of Chaos up to the Trialmaster", kind: "normal", md: true, cost: "trial key", div: 0,
+          what: "Points go to Integrated Efficiency. AnimePrincess's order: Essence of Virtue, Advanced Thaumaturgy, Gem Studded, Integrated Efficiency." },
+      ] }] },
+    { id: "taming", title: "Phase 3", sub: "The Taming (about 14 divines)",
+      note: "Both guides call it the biggest damage jump: Twister gets all three elemental grounds. Save up from Ritual maps (they also feed the Reliquarian, Master and Cartographer challenges).",
+      groups: [{ items: [
+        { id: "the-taming", icon: "", art: ZOO_ART.ring, name: "The Taming", kind: "unique", cost: "~14 div", div: 14,
+          what: "Prismatic Ring. Also has 7-8% to all elemental resistances.",
+          warn: "It takes a ring slot: check your resistances and Strength still work after the swap (the guide wants about 68 Strength; Glyph Grasp gives you 26).",
+          buy: [{ label: "The Taming", q: { name: "The Taming", type: "Prismatic Ring" } }] },
+      ] }] },
+    { id: "weapon", title: "Phase 4", sub: "Weapon and jewel (only with currency to spare)",
+      note: "Not needed for the challenges. Keep Skysliver: AnimePrincess uses it as the fast early spear.",
+      groups: [{ items: [
+        { id: "ordained", icon: "", name: "The Ordained on a high-crit spear with flat lightning", kind: "unique", cost: "~15-20 div", div: 17,
+          what: "Goratha's endgame spear (per kami-labs). AnimePrincess: powerful but expensive, don't plan around it.",
+          buy: [{ label: "The Ordained", q: { term: "The Ordained" } }] },
+        { id: "time-lost", icon: "", art: ZOO_ART.emerald, name: "Time-Lost Emerald near about 10 notables", kind: "rare", cost: "varies", div: 1,
+          what: "Goratha's jewel slot. Pick one with attack and projectile damage.",
+          buy: [{ label: "Time-Lost Emerald", q: { term: "Time-Lost Emerald" } }] },
+      ] }] },
+  ],
+};
+
+export const GUIDES: Guide[] = [TWISTER, ZOO, SEBK, TUNA, REDVILE_EK, RUETOO_DS, RUETOO_DL, MASTERT_HF, SHAYD_ONE,
   fromMarkdown("mastert-tendrils", "NerfDis Tendrils crafting", "MASTER T's guide page and crafting videos (30 Nov). For the saved build \"Raise Spectre Elementalist\".", TENDRILS_MD),
   fromMarkdown("nerfdis-check", "NerfDis build check", "Research agents and Path of Building on your character, 30 Nov: what to fix, cheap damage, and the rules behind it.", CHECK_MD),
   fromMarkdown("nerfdis-next", "NerfDis next steps (3.30 guide)", "MASTER T's full 3.30 guide video and PoB (1 Dec), checked in Path of Building on your character: what to do next, in order.", NEXT_MD)];

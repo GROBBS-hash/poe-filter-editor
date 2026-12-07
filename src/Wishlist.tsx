@@ -259,7 +259,7 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
                 {g.notes && <div className="wish-notes">{g.notes.map((l, i) => <Line key={i} text={l} />)}</div>}
                 {g.items.map((it) => (
                   <Row key={it.id} it={it} on={(i) => isOn(it, i)} stash={(i) => fromStash(it, i)} toggle={(i) => toggle(keys(it)[i])}
-                    found={found[it.id] ?? 0} league={wealth?.league || (p2 ? "Runes of Aldur" : "Standard")} poe2={p2}
+                    found={found[it.id] ?? 0} league={guideOf(list)?.league || wealth?.league || (p2 ? "Runes of Aldur" : "Standard")} poe2={p2}
                     remove={p.id === OWN_PHASE ? () => update((l) => ({ ...l, extra: l.extra.filter((x) => x.id !== it.id) })) : undefined} />
                 ))}
               </div>
