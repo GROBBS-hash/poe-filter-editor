@@ -610,14 +610,30 @@ fn show_overlay(app: &AppHandle, event: &str, payload: impl Serialize + Clone) {
 
 // ---------- hotkeys ----------
 
-fn send_ctrl_c() {
+/// Is this key held down right now (Windows key code)?
+#[cfg(windows)]
+fn key_held(vk: i32) -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+    (unsafe { GetAsyncKeyState(vk) }) as u16 & 0x8000 != 0
+}
+#[cfg(not(windows))]
+fn key_held(_vk: i32) -> bool { false }
+
+/// Presses `mods` + C for the game's item copy. A modifier the player is already holding (the Ctrl of Ctrl+D)
+/// is neither pressed nor let go: letting it go would leave the game seeing a held plain D, and in PoE 2 D walks,
+/// which closes the stash (7 Dec). Awakened / Exiled Exchange do the same (they skip the keys already down).
+fn send_copy(mods: &[enigo::Key]) {
     use enigo::{Direction, Enigo, Key, Keyboard, Settings};
+    let vk = |k: &Key| match k { Key::Control => 0x11, Key::Alt => 0x12, Key::Shift => 0x10, _ => 0 };
+    let ours: Vec<Key> = mods.iter().copied().filter(|k| !key_held(vk(k))).collect();
     if let Ok(mut e) = Enigo::new(&Settings::default()) {
-        let _ = e.key(Key::Control, Direction::Press);
+        for k in &ours { let _ = e.key(*k, Direction::Press); }
         let _ = e.key(Key::Unicode('c'), Direction::Click);
-        let _ = e.key(Key::Control, Direction::Release);
+        for k in ours.iter().rev() { let _ = e.key(*k, Direction::Release); }
     }
 }
+
+fn send_ctrl_c() { send_copy(&[enigo::Key::Control]); }
 
 /// F2: copy the hovered item, open the quick menu at the mouse.
 fn quick_edit(app: AppHandle) {
@@ -646,16 +662,7 @@ fn quick_edit(app: AppHandle) {
     });
 }
 
-fn send_ctrl_alt_c() {
-    use enigo::{Direction, Enigo, Key, Keyboard, Settings};
-    if let Ok(mut e) = Enigo::new(&Settings::default()) {
-        let _ = e.key(Key::Control, Direction::Press);
-        let _ = e.key(Key::Alt, Direction::Press);
-        let _ = e.key(Key::Unicode('c'), Direction::Click);
-        let _ = e.key(Key::Alt, Direction::Release);
-        let _ = e.key(Key::Control, Direction::Release);
-    }
-}
+fn send_ctrl_alt_c() { send_copy(&[enigo::Key::Control, enigo::Key::Alt]); }
 
 // ---------- price check (Ctrl+D) ----------
 
