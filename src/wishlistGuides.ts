@@ -34,6 +34,8 @@ export type WishItem = {
   find?: string;
   /** A gem must be at least this level to count as found (the stash has low-level ones too). */
   level?: number;
+  /** A picture link (PoE 2 items: the game's own art, not in the PoE 1 picture list). */
+  art?: string;
   /** Trade searches for the Buy button(s). Guides write `{buy: Name}` (see parseBuys). */
   buy?: Buy[];
 };
@@ -80,14 +82,16 @@ export function parseBuys(line: string): { text: string; buys: Buy[] } {
   return { text: text.replace(/\s+$/, "").replace(/\s{2,}/g, " "), buys };
 }
 /** The trade site with the search filled in (instant buyout, cheapest first). */
-export function tradeUrl(league: string, b: Buy): string {
+export function tradeUrl(league: string, b: Buy, poe2 = false): string {
   const lg = encodeURIComponent(league);
+  const site = poe2 ? "https://www.pathofexile.com/trade2" : "https://www.pathofexile.com/trade";
+  const realm = poe2 ? "poe2/" : "";
   if (b.ex) {
-    const ex = { exchange: { status: { option: "online" }, have: ["chaos", "divine"], want: [b.ex] } };
-    return `https://www.pathofexile.com/trade/exchange/${lg}?q=${encodeURIComponent(JSON.stringify(ex))}`;
+    const ex = { exchange: { status: { option: "online" }, have: poe2 ? ["exalted", "divine"] : ["chaos", "divine"], want: [b.ex] } };
+    return `${site}/exchange/${realm}${lg}?q=${encodeURIComponent(JSON.stringify(ex))}`;
   }
   const query = { query: { status: { option: "securable" }, ...b.q }, sort: { price: "asc" } };
-  return `https://www.pathofexile.com/trade/search/${lg}?q=${encodeURIComponent(JSON.stringify(query))}`;
+  return `${site}/search/${realm}${lg}?q=${encodeURIComponent(JSON.stringify(query))}`;
 }
 export type WishGroup = { name?: string; items: WishItem[]; /** Lines shown above the items (markdown guides). */ notes?: string[] };
 export type WishPhase = {
@@ -101,6 +105,7 @@ export type WishPhase = {
   groups: WishGroup[];
 };
 export type Guide = { id: string; name: string; intro: string; source: string; phases: WishPhase[];
+  /** A PoE 2 guide (shown, and its Buy buttons open trade, in PoE 2 only). */ poe2?: boolean;
   /** The intro has more lines (markdown guides). */ introLines?: string[] };
 
 const JEWEL_CRAFT: Step[] = [
@@ -1484,7 +1489,90 @@ function withSteps(g: Guide, md: string, into: string[], extra: { id: string; ti
 const SHAYD_ONE = withSteps(SHAYD_WD, SHAYD_MD, ["setup", "setup", "defiler", "doryani", "endgame", "maps"],
   [{ id: "maps", title: "Maps and bosses", sub: "What to run and what to skip", before: "aspire" }]);
 
-export const GUIDES: Guide[] = [SEBK, TUNA, REDVILE_EK, RUETOO_DS, RUETOO_DL, MASTERT_HF, SHAYD_ONE,
+/** PoE 2: his Spirit Walker zoo (ZooRUs, level 92, Runes of Aldur), 7 Dec 2026. Read from Path of Building 2's last import
+ *  (poe_api_response.json), compared with Zizaran's Maxroll "Companion Spirit Walker" (0.5.5, updated 17 Sep 2026), stage
+ *  "Sylvan Effigy (Expensive)" from its planner data (planners.maxroll.gg/profiles/load/poe2/7c456i0y). Trade prices: live
+ *  PoE 2 trade searches, Runes of Aldur, 7 Dec (1 divine = about 500 exalted, 1 chaos = about 83 exalted, poe.ninja).
+ *  Not checked in Path of Building: PoB doesn't count the Silverfist's damage (the guides say so). */
+const P2ART = "https://web.poecdn.com/gen/image/";
+const ZOO_ART = {
+  primate: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVG9ybWVudGVkU3Bpcml0U29ja2V0YWJsZXMvQXptZXJpU29ja2V0YWJsZU1vbmtleSIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/08d8cb452b/AzmeriSocketableMonkey.png",
+  rage: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9OZXcvTmV3U3VwcG9ydC9SYWdlU3VwcG9ydEdlbSIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/a83c346043/RageSupportGem.png",
+  hulking: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9OZXcvTmV3U3VwcG9ydC9Fbm9ybWl0eVN1cHBvcnRHZW0iLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/c70a884f65/EnormitySupportGem.png",
+  loyalty: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9OZXcvTmV3U3VwcG9ydC9UcnVzdHlDb21wYW5pb25TdXBwb3J0R2VtIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d9e3539e23/TrustyCompanionSupportGem.png",
+  sniper: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9OZXcvU25pcGVyc01hcmtTa2lsbEdlbSIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/5050c00a7b/SnipersMarkSkillGem.png",
+  gloves: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9HbG92ZXMvQmFzZXR5cGVzL0dsb3Zlc0RleDA0IiwidyI6MiwiaCI6Miwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d8dac34445/GlovesDex04.png",
+  boots: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNEZXgwNSIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/316987efab/BootsDex05.png",
+  ring: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvQmFzZXR5cGVzL1RvcGF6UmluZyIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/83315d9397/TopazRing.png",
+  amulet: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQW11bGV0cy9CYXNldHlwZXMvUGVhcmxlc2NlbnRBbXVsZXQiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/faa99c5286/PearlescentAmulet.png",
+  emerald: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL0VtZXJhbGRKZXdlbCIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/0df7b1d23b/EmeraldJewel.png",
+};
+/** PoE 2 trade stat ids (api/trade2/data/stats, 7 Dec). */
+const P2 = {
+  life: "explicit.stat_3299347043", ms: "explicit.stat_2250533757", minionLvl: "explicit.stat_2162097452",
+  eleRes: "pseudo.pseudo_total_elemental_resistance", minionCritDmg: "explicit.stat_1854213750", companionDmg: "explicit.stat_234296660",
+};
+const ZOO: Guide = {
+  id: "zoo-spirit-walker",
+  poe2: true,
+  name: "ZooRUs upgrades",
+  intro: "Your level 92 Spirit Walker zoo, gear read from Path of Building 2's last import and compared with Zizaran's Maxroll " +
+    "\"Companion Spirit Walker\" at its \"Sylvan Effigy (Expensive)\" stage. You already have the hard parts: Sylvan's Effigy, " +
+    "Forgotten Warden, Tyranny's Grip, Idol of Ralakesh, Fox Idol. What's left is cheap: gem swaps for the Silverfist, life on " +
+    "gloves, boots and a ring (yours have little), then jewels for damage. Rare gear is only 1-3 exalted on trade right now.",
+  source: "Zizaran's Maxroll guide (0.5.5, updated 17 Sep 2026) and its planner, your character from Path of Building 2 (7 Dec). " +
+    "Prices: live PoE 2 trade, Runes of Aldur, 7 Dec (1 divine = about 500 exalted, 1 chaos = about 83 exalted). " +
+    "Not checked in Path of Building: it doesn't count the Silverfist's damage.",
+  phases: [
+    { id: "gems", title: "Phase 1", sub: "Gem swaps and the Primate Idol (about 1 divine)", base: true,
+      note: "Biggest damage for the least: your Silverfist is the main hitter and its gems aren't the guide's yet.",
+      groups: [{ items: [
+        { id: "silverfist", icon: "", art: ZOO_ART.hulking, name: "Silverfist gems: Hulking Minions, Rage III, Loyalty", kind: "gem", cost: "~1 ex + Rage III", div: 0.01,
+          what: "Ziz: Rapid Attacks II, Rage III, Hulking Minions, Muster, Loyalty. Yours has Feeding Frenzy II, Rage II and Minion Splash II instead.",
+          rolls: ["Minion Splash II → Hulking Minions (a bigger, harder-hitting Silverfist)", "Rage II → Rage III", "Feeding Frenzy II → Loyalty (you have spares)"],
+          buy: [{ label: "Hulking Minions", q: { type: "Hulking Minions" } }] },
+        { id: "rage3", icon: "", art: ZOO_ART.rage, name: "Rage III", kind: "gem", n: 2, cost: "~1-3 chaos each", div: 0.3,
+          what: "One for the Silverfist, one for Wild Protector. Ziz also runs it on the Azmerian Wolf, Wolf Pack and Spirit Vessel.",
+          buy: [{ label: "Rage III", q: { type: "Rage III" } }] },
+        { id: "primate", icon: "", art: ZOO_ART.primate, name: "Primate Idol in Sylvan's Effigy", kind: "currency", cost: "~5 ex", div: 0.01,
+          what: "Swap out the Snake Idol. Ziz's sceptre idol; with your Idol of Ralakesh and Fox Idol it's the third reservation idol.",
+          buy: [{ label: "Primate Idol", ex: "primate-idol" }] },
+        { id: "sniper", icon: "", art: ZOO_ART.sniper, name: "Try Sniper's Mark instead of Freezing Mark", kind: "gem", cost: "cheap", div: 0,
+          what: "Sylvan's Effigy gives companions 70% more damage on your marked target, any mark. Ziz uses Sniper's Mark (with Eternal Mark, Charged Mark, Single Out) because the Silverfist crits a lot.",
+          buy: [{ label: "Sniper's Mark", q: { type: "Sniper's Mark" } }] },
+      ] }] },
+    { id: "life", title: "Phase 2", sub: "Life on gloves, boots and a ring (about 10 exalted)", base: true,
+      note: "Your gloves have 18 life, your boots and second ring none. Ziz's have 105-138 each. Keep your resistances capped: each search asks for plenty.",
+      groups: [{ items: [
+        { id: "gloves", icon: "", art: ZOO_ART.gloves, name: "Gloves: 100+ life, 60%+ resistances", kind: "rare", cost: "~1-3 ex", div: 0.005,
+          what: "Yours give +38% cold, +29 Dexterity and hold the Boar Idol.",
+          rolls: ["Check your Dexterity still covers your gear and gems", "It needs a socket for the Boar Idol (an Artificer's Orb adds one)"],
+          buy: [{ label: "Gloves", q: rareQ("armour.gloves", st(P2.life, { min: 100 }), st(P2.eleRes, { min: 60 })) }] },
+        { id: "boots", icon: "", art: ZOO_ART.boots, name: "Boots: 30%+ movement speed, 100+ life, 60%+ resistances", kind: "rare", cost: "~1-3 ex", div: 0.005,
+          what: "Yours: 30% speed, +33% cold, and the Idol of Grold. 35% speed ones are about 1-2 ex too.",
+          rolls: ["Needs a socket for the Idol of Grold", "Ziz's: 35% speed, 138 life, fire/cold/chaos resistance"],
+          buy: [{ label: "Boots", q: rareQ("armour.boots", st(P2.ms, { min: 30 }), st(P2.life, { min: 100 }), st(P2.eleRes, { min: 60 })) }] },
+        { id: "ring", icon: "", art: ZOO_ART.ring, name: "Ring: 90+ life, 80%+ resistances", kind: "rare", cost: "~1-3 ex", div: 0.005,
+          what: "Replaces the Topaz Ring (no life). It gives you +30 Intelligence and 135 mana: check you don't need them first.",
+          buy: [{ label: "Ring", q: rareQ("accessory.ring", st(P2.life, { min: 90 }), st(P2.eleRes, { min: 80 })) }] },
+      ] }] },
+    { id: "damage", title: "Phase 3", sub: "Damage jewels (about 4-5 divines each)",
+      note: "Ziz: jewels want minion crit damage and minion/companion damage first, then minion attack speed.",
+      groups: [{ items: [
+        { id: "jewels", icon: "", art: ZOO_ART.emerald, name: "Jewel: companion damage + minion crit damage", kind: "rare", n: 3, cost: "~3-6 div each", div: 4.5,
+          what: "Replace your three jewels, the Sapphire first (only crit chance and presence on it).",
+          buy: [{ label: "Jewel", q: rareQ("jewel", st(P2.minionCritDmg), st(P2.companionDmg)) }] },
+        { id: "amulet", icon: "", art: ZOO_ART.amulet, name: "Amulet: +3 minion skills, only if it keeps your Spirit", kind: "rare", cost: "none listed today", div: 0,
+          what: "Yours is +2 with 45 Spirit and Gigantic Following. Losing the Spirit would drop a companion, so don't swap for +3 alone. Watch for one with both.",
+          buy: [{ label: "+3 minion amulets", q: rareQ("accessory.amulet", st(P2.minionLvl, { min: 3 })) }] },
+        { id: "majesty", icon: "", name: "Carved Majesty (glove idol)", kind: "currency", cost: "none listed today", div: 0,
+          what: "Ziz's expensive glove idol: companions gain Onslaught on hitting your marked target. Only when rich.",
+          buy: [{ label: "Carved Majesty", ex: "carved-majesty" }] },
+      ] }] },
+  ],
+};
+
+export const GUIDES: Guide[] = [ZOO, SEBK, TUNA, REDVILE_EK, RUETOO_DS, RUETOO_DL, MASTERT_HF, SHAYD_ONE,
   fromMarkdown("mastert-tendrils", "NerfDis Tendrils crafting", "MASTER T's guide page and crafting videos (30 Nov). For the saved build \"Raise Spectre Elementalist\".", TENDRILS_MD),
   fromMarkdown("nerfdis-check", "NerfDis build check", "Research agents and Path of Building on your character, 30 Nov: what to fix, cheap damage, and the rules behind it.", CHECK_MD),
   fromMarkdown("nerfdis-next", "NerfDis next steps (3.30 guide)", "MASTER T's full 3.30 guide video and PoB (1 Dec), checked in Path of Building on your character: what to do next, in order.", NEXT_MD)];

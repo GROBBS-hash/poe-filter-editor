@@ -70,7 +70,10 @@ function worth(v: WealthView | null): { now: number; perDay: number | null; when
 }
 
 /** PoE 2's own wishlists start with one empty list (the built-in ones are PoE 1 build guides). */
-const START_POE2: SavedList[] = [{ id: "mine", name: "My wishlist", extra: [], ticks: {} }];
+const START_POE2: SavedList[] = [
+  { id: "mine", name: "My wishlist", extra: [], ticks: {} },
+  { id: "zoo-spirit-walker", name: "ZooRUs upgrades", guide: "zoo-spirit-walker", extra: [], ticks: {} },
+];
 
 export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
   // Each game keeps its own lists (7 Dec).
@@ -187,7 +190,7 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
             </button>
           );
         })}
-        <NewList onPick={newList} />
+        <NewList onPick={newList} poe2={p2} />
       </div>
 
       <div className="card wish-goal">
@@ -256,7 +259,7 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
                 {g.notes && <div className="wish-notes">{g.notes.map((l, i) => <Line key={i} text={l} />)}</div>}
                 {g.items.map((it) => (
                   <Row key={it.id} it={it} on={(i) => isOn(it, i)} stash={(i) => fromStash(it, i)} toggle={(i) => toggle(keys(it)[i])}
-                    found={found[it.id] ?? 0} league={wealth?.league || "Standard"}
+                    found={found[it.id] ?? 0} league={wealth?.league || (p2 ? "Runes of Aldur" : "Standard")} poe2={p2}
                     remove={p.id === OWN_PHASE ? () => update((l) => ({ ...l, extra: l.extra.filter((x) => x.id !== it.id) })) : undefined} />
                 ))}
               </div>
@@ -297,8 +300,8 @@ function buysOf(it: WishItem): Buy[] {
   return [{ label: it.icon, q }];
 }
 
-function Row({ it, on, stash, toggle, found, league, remove }: { it: WishItem; on: (i: number) => boolean; stash: (i: number) => boolean;
-  toggle: (i: number) => void; found: number; league: string; remove?: () => void }) {
+function Row({ it, on, stash, toggle, found, league, poe2, remove }: { it: WishItem; on: (i: number) => boolean; stash: (i: number) => boolean;
+  toggle: (i: number) => void; found: number; league: string; poe2?: boolean; remove?: () => void }) {
   const [open, setOpen] = useState(false);
   const n = it.n ?? 1;
   const done = Array.from({ length: n }, (_, i) => on(i)).filter(Boolean).length;
@@ -314,7 +317,7 @@ function Row({ it, on, stash, toggle, found, league, remove }: { it: WishItem; o
               aria-label={`${it.name}${n > 1 ? ` ${i + 1}` : ""}`}>{on(i) ? "✓" : ""}</button>
           ))}
         </div>
-        {it.md ? (it.icon ? <ItemIcon name={it.icon} base={it.icon} size={30} /> : <TextIcon text={it.name} />) : <ItemIcon name={it.icon} base={it.icon} size={34} />}
+        {it.art ? <img className="item-icon" src={it.art} alt="" width={34} height={34} loading="lazy" /> : it.md ? (it.icon ? <ItemIcon name={it.icon} base={it.icon} size={30} /> : <TextIcon text={it.name} />) : <ItemIcon name={it.icon} base={it.icon} size={34} />}
         <div className="wish-grow">
           <div className={it.md ? "wish-md" : `wish-nm ${KIND_CLASS[it.kind]}`}>{it.md ? <Md text={it.name} /> : it.name}{n > 1 && <span className="muted small"> {done} of {n}</span>}</div>
           {it.what && <div className="muted small">{it.what}</div>}
@@ -323,7 +326,7 @@ function Row({ it, on, stash, toggle, found, league, remove }: { it: WishItem; o
         {found > 0 ? <span className="wish-tag green" title="The last stash scan found this many">In your stash{found > 1 ? ` ×${found}` : ""}</span>
           : buys.length ? <span className="wish-buys">{buys.map((b, i) => (
             <button key={i} className="wish-tag gold wish-buy" title={`Open the trade site: ${b.label}, instant buyout, cheapest first`}
-              onClick={() => invoke("open_url", { url: tradeUrl(league, b) }).catch(() => {})}>Buy{buys.length > 1 ? ` ${b.label}` : ""} ↗</button>))}</span>
+              onClick={() => invoke("open_url", { url: tradeUrl(league, b, poe2) }).catch(() => {})}>Buy{buys.length > 1 ? ` ${b.label}` : ""} ↗</button>))}</span>
           : it.md ? null : it.how ? <span className="wish-tag blue">Craft</span> : <span className="wish-tag gold">Buy</span>}
         {!it.md && <span className="wish-price">{it.cost}</span>}
         {remove && <button className="link" title="Remove from the list" onClick={remove}>×</button>}
@@ -341,13 +344,13 @@ function Row({ it, on, stash, toggle, found, league, remove }: { it: WishItem; o
   );
 }
 
-function NewList({ onPick }: { onPick: (g?: Guide) => void }) {
+function NewList({ onPick, poe2 }: { onPick: (g?: Guide) => void; poe2?: boolean }) {
   const [open, setOpen] = useState(false);
   if (!open) return <button className="wish-pill" onClick={() => setOpen(true)}>+ New list</button>;
   return (
     <span className="wish-new">
       <button onClick={() => { onPick(); setOpen(false); }}>Empty list</button>
-      {GUIDES.map((g) => <button key={g.id} onClick={() => { onPick(g); setOpen(false); }}>From guide: {g.name}</button>)}
+      {GUIDES.filter((g) => !!g.poe2 === !!poe2).map((g) => <button key={g.id} onClick={() => { onPick(g); setOpen(false); }}>From guide: {g.name}</button>)}
       <button className="link" onClick={() => setOpen(false)}>Cancel</button>
     </span>
   );

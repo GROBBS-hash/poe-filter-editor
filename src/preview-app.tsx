@@ -142,7 +142,8 @@ const edit = (base: string, cls: string, look: string | null, off = false, show 
 let rules = [edit("Divine Orb", "Stackable Currency", "My chase look"), edit("Mirror of Kalandra", "Stackable Currency", "My chase look"),
   edit("Chaos Orb", "Stackable Currency", null, true), edit("Iron Ring", "Rings", null, false, false)];
 const relook = () => { rules = rules.map((r) => r.look ? edit(r.detail.base_type, r.detail.item_class, looks.some((l) => l.name === r.look) ? r.look : null, r.off, r.detail.show) : r); };
-let previewGame = { game: "Poe1", auto: true, has_filter: true };
+// ?game=poe2 starts the preview in PoE 2 (switching later only recolours: the fake has no events).
+let previewGame = new URLSearchParams(location.search).get("game") === "poe2" ? { game: "Poe2", auto: true, has_filter: false } : { game: "Poe1", auto: true, has_filter: true };
 mockIPC((cmd, args) => {
   if (cmd === "game_mode") return previewGame;
   if (cmd === "set_game") { const g = (args as { game: string }).game; previewGame = { ...previewGame, game: g, has_filter: g === "Poe1" }; window.dispatchEvent(new Event("preview-game")); return null; }
