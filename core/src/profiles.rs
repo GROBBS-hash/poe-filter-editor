@@ -315,8 +315,17 @@ pub fn render_profile(store: &Store, id: &str, filter_dir: &Path, prices: Option
         Some(settings) if p.game == Game::Poe1 => extra + &crate::dust::blocks(&settings.dust, &segs, nl),
         _ => extra,
     };
-    let warnings = apply_with_extra(&mut segs, &rules, &extra, nl);
-    Ok((render_filter(&segs), warnings))
+    let mut warnings = apply_with_extra(&mut segs, &rules, &extra, nl);
+    let mut text = render_filter(&segs);
+    if p.game == Game::Poe2 {
+        let (t, gone) = drop_gone_poe2_bases(&text);
+        if !gone.is_empty() {
+            let some = gone.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
+            warnings.push(format!("Left out {} item names PoE 2 no longer has (e.g. {some}): your base filter file is older than the game.", gone.len()));
+        }
+        text = t;
+    }
+    Ok((text, warnings))
 }
 
 fn prune_backups(dir: &Path, id: &str, keep: usize) -> io::Result<()> {
@@ -329,4 +338,83 @@ fn prune_backups(dir: &Path, id: &str, keep: usize) -> io::Result<()> {
         fs::remove_file(files.remove(0).path())?;
     }
     Ok(())
+}
+
+static POE2_KNOWN: std::sync::RwLock<Option<std::collections::HashSet<String>>> = std::sync::RwLock::new(None);
+
+/// Every item name the newest NeverSink PoE 2 filter(s) use. The app sets this from its downloaded NeverSink files;
+/// PoE 2 builds then leave out names the game dropped (see drop_gone_poe2_bases).
+pub fn set_poe2_known(names: std::collections::HashSet<String>) { *POE2_KNOWN.write().unwrap() = Some(names); }
+
+/// Is this PoE 2 item name gone from the game? Runes of Aldur renamed or removed lots of bases: no "Expert …" or
+/// "Advanced …" base exists any more ("Runeforged …" / "Runemastered …" now, not one to one), Precursor Tablets are
+/// "Ritual Tablet" etc., the Distilled emotions and Essence of Torment are gone. A filter that still names one won't load
+/// ("line 692: no base types found matching Expert Altar Robe", 7 Dec, his FilterBlade file from 18 Nov). Without the
+/// NeverSink list only the Expert/Advanced names count.
+fn poe2_gone(v: &str, exact: bool, known: Option<&std::collections::HashSet<String>>) -> bool {
+    if v.starts_with("Expert ") || v.starts_with("Advanced ") { return true; }
+    match known {
+        Some(k) if k.len() > 500 => if exact { !k.contains(v) } else { !k.iter().any(|n| n.contains(v)) },
+        _ => false,
+    }
+}
+
+/// Leaves out PoE 2 item names the game no longer has, so the filter loads. A block left with no names is commented
+/// out (it would otherwise show everything). The editor's own section (your edits, price tiers) is left as it is.
+/// Returns the text and the names dropped.
+pub fn drop_gone_poe2_bases(text: &str) -> (String, Vec<String>) {
+    let known = POE2_KNOWN.read().unwrap();
+    drop_gone_with(text, known.as_ref())
+}
+
+fn drop_gone_with(text: &str, known: Option<&std::collections::HashSet<String>>) -> (String, Vec<String>) {
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut lines: Vec<String> = text.split(nl).map(str::to_string).collect();
+    let is_start = |l: &str| { let t = l.trim_start(); l == t && (t.starts_with("Show") || t.starts_with("Hide") || t.starts_with("Minimal")) };
+    let mut dropped: Vec<String> = Vec::new();
+    let mut ours = false;
+    let mut i = 0;
+    while i < lines.len() {
+        let l = lines[i].clone();
+        if l.starts_with(crate::rules::START) { ours = true; }
+        if l.starts_with(crate::rules::END) { ours = false; }
+        let t = l.trim_start();
+        if ours || !(t.starts_with("BaseType") && l.contains('"')) { i += 1; continue; }
+        let exact = t["BaseType".len()..].trim_start().starts_with("==");
+        let q = l.find('"').unwrap();
+        let vals: Vec<&str> = l[q..].split('"').enumerate().filter(|(k, _)| k % 2 == 1).map(|(_, v)| v).collect();
+        let (keep, gone): (Vec<&str>, Vec<&str>) = vals.iter().copied().partition(|v| !poe2_gone(v, exact, known));
+        if gone.is_empty() { i += 1; continue; }
+        for g in gone { if !dropped.iter().any(|d| d == g) { dropped.push(g.to_string()); } }
+        if !keep.is_empty() {
+            lines[i] = format!("{}{}", &l[..q], keep.iter().map(|v| format!("\"{v}\"")).collect::<Vec<_>>().join(" "));
+            i += 1;
+            continue;
+        }
+        let start = (0..=i).rev().find(|&k| is_start(&lines[k])).unwrap_or(i);
+        let mut end = i + 1;
+        while end < lines.len() && !is_start(&lines[end]) && !lines[end].trim().is_empty() && !lines[end].starts_with('#') { end += 1; }
+        for line in &mut lines[start..end] { if !line.trim_start().starts_with('#') { *line = format!("#{line}"); } }
+        i = end;
+    }
+    (lines.join(nl), dropped)
+}
+
+#[cfg(test)]
+mod gone_bases_tests {
+    use super::drop_gone_with;
+    #[test]
+    fn drops_old_names_and_empty_blocks() {
+        let f = "#=== LIVE-EDITOR START ===\nShow\n\tBaseType == \"Mine Tablet\"\n#=== LIVE-EDITOR END ===\nShow # a\n\tRarity Normal\n\tBaseType == \"Attuned Wand\" \"Expert Altar Robe\"\n\tSetFontSize 40\n\nShow # b\n\tBaseType == \"Advanced Altar Robe\"\n\tSetFontSize 30\nShow # c\n\tBaseType == \"Chiming Staff\" \"Distilled Ire\"\n\tBaseType \"Precursor\" \"Wand\"\n";
+        let (out, n) = drop_gone_with(f, None);
+        assert_eq!(n.len(), 2);
+        assert!(out.contains("\tBaseType == \"Attuned Wand\"\n"));
+        assert!(out.contains("#Show # b\n#\tBaseType == \"Advanced Altar Robe\"\n#\tSetFontSize 30\nShow # c"));
+        let mut known: std::collections::HashSet<String> = (0..600).map(|i| format!("x{i}")).collect();
+        known.extend(["Attuned Wand", "Chiming Staff"].map(String::from));
+        let (out, n) = drop_gone_with(f, Some(&known));
+        assert_eq!(n, ["Expert Altar Robe", "Advanced Altar Robe", "Distilled Ire", "Precursor"]);
+        assert!(out.contains("\"Mine Tablet\""), "own section untouched");
+        assert!(out.contains("\tBaseType == \"Chiming Staff\"\n\tBaseType \"Wand\""));
+    }
 }

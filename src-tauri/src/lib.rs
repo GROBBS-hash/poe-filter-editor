@@ -285,6 +285,7 @@ fn start_rebuild_old(app: AppHandle) {
     thread::spawn(move || {
         thread::sleep(Duration::from_secs(12));
         let state = app.state::<AppState>();
+        load_poe2_known(&state);
         let store = (*state.store.lock().unwrap()).clone();
         let mut names = vec![];
         for (id, p) in &store.profiles {
@@ -2536,9 +2537,22 @@ fn overview(state: State<AppState>) -> Overview {
 }
 
 /// Saves, rebuilds the profile's filter, and returns any warnings.
+/// Tells the filter builder which item names PoE 2 has now: every name in the downloaded NeverSink PoE 2 filters
+/// (they follow the game). Names a PoE 2 filter has beyond those are left out, so it still loads after a patch.
+fn load_poe2_known(state: &AppState) {
+    let dir = state.data_dir.join("neversink").join(game_key(Game::Poe2));
+    let mut names = std::collections::HashSet::new();
+    for e in std::fs::read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
+        if !e.file_name().to_string_lossy().ends_with(".filter") { continue; }
+        if let Ok(t) = std::fs::read_to_string(e.path()) { names.extend(known_bases(&parse_filter(&t))); }
+    }
+    if !names.is_empty() { filter_core::profiles::set_poe2_known(names); }
+}
+
 fn save_and_build(state: &AppState, store: &Store, id: &str) -> Result<Vec<String>, String> {
     store.save(&state.store_path).map_err(err)?;
     let game = store.profiles.get(id).ok_or("Profile not found")?.game;
+    if game == Game::Poe2 { load_poe2_known(state); }
     let prices = state.prices.lock().unwrap();
     build_with_prices(store, id, &filter_dir(game), prices.get(&game)).map_err(err)
 }
