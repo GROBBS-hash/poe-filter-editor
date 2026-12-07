@@ -89,7 +89,7 @@ struct Kept {
     hidden: Vec<String>,
 }
 
-fn kept_path(app: &AppHandle) -> PathBuf { app.state::<AppState>().data_dir.join("play_live.json") }
+fn kept_path(app: &AppHandle) -> PathBuf { crate::game_dir(&app.state::<AppState>()).join("play_live.json") }
 /// What the last run left (read once, at the start), until the log has been caught up with.
 static LAST_RUN: Mutex<Option<Kept>> = Mutex::new(None);
 /// Loaded: from now on it may be written.
@@ -241,7 +241,24 @@ fn run_key(r: &MapRun) -> RunKey { (r.area.clone(), r.seed, r.start) }
 static STORE: Mutex<Option<PlayStore>> = Mutex::new(None);
 static LIVE: Mutex<Option<Live>> = Mutex::new(None);
 
-fn store_path(app: &AppHandle) -> PathBuf { app.state::<AppState>().data_dir.join("play.json") }
+fn store_path(app: &AppHandle) -> PathBuf { crate::game_dir(&app.state::<AppState>()).join("play.json") }
+
+/// The app is changing game (7 Dec): this game's tracker, searches and notes are saved and let go.
+pub fn leave_game(app: &AppHandle) {
+    keep_live(app);
+    if STORE.lock().unwrap().is_some() { save_store(app); }
+    KEPT_READY.store(false, Ordering::Relaxed);
+    *STORE.lock().unwrap() = None;
+    *LIVE.lock().unwrap() = None;
+    *LAST_RUN.lock().unwrap() = None;
+    HIDDEN_FOR_MAP.lock().unwrap().clear();
+}
+
+/// Now in the other game: its tracker picks up where it was left (the log watcher then reads that game's log).
+pub fn enter_game(app: &AppHandle) {
+    load_kept(app);
+    emit_all(app);
+}
 
 fn with_store<T>(app: &AppHandle, f: impl FnOnce(&mut PlayStore) -> T) -> T {
     let mut g = STORE.lock().unwrap();
@@ -1677,7 +1694,7 @@ pub fn show_lab(app: AppHandle, lab: String) {
 
 // ---------- cheat sheets and notes ----------
 
-fn sheets_dir(app: &AppHandle) -> PathBuf { app.state::<AppState>().data_dir.join("cheatsheets") }
+fn sheets_dir(app: &AppHandle) -> PathBuf { crate::game_dir(&app.state::<AppState>()).join("cheatsheets") }
 
 #[derive(Serialize, Clone)]
 pub struct Sheet { pub name: String, pub data: String }
@@ -1720,7 +1737,7 @@ pub fn sheets_remove(app: AppHandle, name: String) -> Vec<Sheet> {
     sheets_list(app)
 }
 
-fn notes_path(app: &AppHandle) -> PathBuf { app.state::<AppState>().data_dir.join("notes.txt") }
+fn notes_path(app: &AppHandle) -> PathBuf { crate::game_dir(&app.state::<AppState>()).join("notes.txt") }
 
 #[tauri::command]
 pub fn notes_get(app: AppHandle) -> String { std::fs::read_to_string(notes_path(&app)).unwrap_or_default() }
@@ -1732,7 +1749,6 @@ pub fn notes_save(app: AppHandle, text: String) -> Result<(), String> { std::fs:
 
 /// Show or hide one of the play windows (its hotkey, or the Play tools page's buttons).
 pub fn toggle(app: &AppHandle, label: &str) {
-    if label == "tracker" && crate::poe1_only_off(app) { return; } // the map tracker is PoE 1's for now
     let Some(w) = app.get_webview_window(label) else { return };
     // Put away under the stash: its key brings it back, until the stash closes.
     if label == "tracker" && under_panel() {

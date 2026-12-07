@@ -25,7 +25,10 @@ struct Saved {
 
 static STATE: Mutex<Option<Saved>> = Mutex::new(None);
 
-fn path(app: &AppHandle) -> PathBuf { app.state::<AppState>().data_dir.join("splits.json") }
+fn path(app: &AppHandle) -> PathBuf { crate::game_dir(&app.state::<AppState>()).join("splits.json") }
+
+/// Changing game: saved now, the other game's splits load on next use.
+pub fn forget() { *STATE.lock().unwrap() = None; }
 
 fn with<T>(app: &AppHandle, f: impl FnOnce(&mut Saved) -> T) -> T {
     let mut g = STATE.lock().unwrap();

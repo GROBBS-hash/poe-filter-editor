@@ -131,7 +131,7 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
     if !s.key_atlas.trim().is_empty() && !poe2 { wanted.push((s.key_atlas.as_str(), HotAction::Atlas)); }
     // The play windows' keys (22 Nov): new, so like the atlas key a clash or a key another program owns skips just that one.
     for (key, label) in [(&s.key_level, "level"), (&s.key_tracker, "tracker"), (&s.key_searches, "searches"), (&s.key_sheet, "sheet"), (&s.key_notes, "notes"), (&s.key_splits, "splits")] {
-        if !key.trim().is_empty() && !(poe2 && label == "tracker") { wanted.push((key.as_str(), HotAction::Play(label))); }
+        if !key.trim().is_empty() { wanted.push((key.as_str(), HotAction::Play(label))); }
     }
     if !s.key_wiki.trim().is_empty() { wanted.push((s.key_wiki.as_str(), HotAction::Wiki)); }
     if !s.key_read.trim().is_empty() && !poe2 { wanted.push((s.key_read.as_str(), HotAction::Read)); }
@@ -1171,7 +1171,8 @@ fn saved_infos(state: &AppState) -> Vec<SavedInfo> {
 }
 
 fn saved_store(state: &AppState) -> Result<Vec<SavedInfo>, String> {
-    state.saved.lock().unwrap().save(&state.data_dir.join("saved_searches.json"))?;
+    let file = game_dir(&state).join("saved_searches.json");
+    state.saved.lock().unwrap().save(&file)?;
     Ok(saved_infos(state))
 }
 
@@ -2696,6 +2697,34 @@ fn active_game(state: &AppState) -> Game {
     g
 }
 
+/// Where a game's own saved data lives (7 Dec: "separate settings, separate profile"): PoE 1's in the data folder as
+/// before, PoE 2's in its "poe2" folder. Map runs, the tracker, deaths, splits, searches, notes, cheat sheets, the stash
+/// index and saved trade searches. Goes by `IN_POE2`, so it never waits for the store's lock.
+pub(crate) fn game_dir(state: &AppState) -> PathBuf {
+    if IN_POE2.load(Ordering::Relaxed) {
+        let d = state.data_dir.join("poe2");
+        let _ = std::fs::create_dir_all(&d);
+        d
+    } else { state.data_dir.clone() }
+}
+
+/// Before the app changes game: each game-own store is saved where it belongs and let go, so nothing of one game
+/// is written into the other's files. They load again, from the new game's folder, on first use.
+fn leave_game(app: &AppHandle) {
+    play_app::leave_game(app);
+    deaths_app::forget();
+    splits_app::forget();
+    wealth_app::forget_index();
+}
+
+/// After the change: what loads once at the start loads again for the new game.
+fn enter_game(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let saved = filter_core::saved::Saved::load(&game_dir(&state).join("saved_searches.json"));
+    *state.saved.lock().unwrap() = saved;
+    play_app::enter_game(app);
+}
+
 /// The last game `active_game` saw, for places that can't take the store's lock (the hotkey list).
 static IN_POE2: AtomicBool = AtomicBool::new(false);
 
@@ -2707,6 +2736,7 @@ pub(crate) fn poe1_only_off(app: &AppHandle) -> bool { active_game(&app.state::<
 /// (the one you last edited there first). Tells every window.
 fn switch_game(app: &AppHandle, game: Game) {
     let state = app.state::<AppState>();
+    if active_game(&state) != game { leave_game(app); }
     let changed = {
         let mut store = state.store.lock().unwrap();
         let was = store.game.or_else(|| store.active.as_ref().and_then(|id| store.profiles.get(id)).map(|p| p.game));
@@ -2723,18 +2753,20 @@ fn switch_game(app: &AppHandle, game: Game) {
             if let Some(id) = back.or(first) { store.active = Some(id); }
         }
         store.game = Some(game);
+        IN_POE2.store(game == Game::Poe2, Ordering::Relaxed);
         let _ = store.save(&state.store_path);
         (was != Some(game), was)
     };
     let (changed, was_game) = changed;
     if changed {
+        enter_game(app);
         pob_follow_game(app, was_game, game);
         // The keys for PoE 1-only windows are taken or let go, and those windows put away in PoE 2.
         IN_POE2.store(game == Game::Poe2, Ordering::Relaxed);
         let s = state.store.lock().unwrap().settings.clone();
         let _ = register_hotkeys(app, &s);
         if game == Game::Poe2 {
-            for label in ["atlas", "tracker", "altar", "choice", "merc"] {
+            for label in ["atlas", "altar", "choice", "merc"] {
                 if let Some(w) = app.get_webview_window(label) { let _ = w.hide(); }
             }
         }
@@ -3748,11 +3780,20 @@ pub fn run() {
         )
         .setup(move |app| {
             let _ = APP.set(app.handle().clone());
+            let _ = active_game(&app.state::<AppState>()); // sets IN_POE2 before any game's own data loads
             let settings = app.state::<AppState>().store.lock().unwrap().settings.clone();
             start_price_updates(app.handle().clone());
             price_tick::start(app.handle().clone());
             start_rebuild_old(app.handle().clone());
             let _ = active_game(&app.state::<AppState>()); // sets IN_POE2 for the key list
+            // Started in PoE 2: its own saved trade searches (the store was made with PoE 1's).
+            {
+                let st = app.state::<AppState>();
+                if active_game(&st) == Game::Poe2 {
+                    let saved = filter_core::saved::Saved::load(&game_dir(&st).join("saved_searches.json"));
+                    *st.saved.lock().unwrap() = saved;
+                }
+            }
             if register_hotkeys(app.handle(), &settings).is_err() {
                 // Fall back to the standard keys if saved ones can't be used.
                 let _ = register_hotkeys(app.handle(), &Settings::default());

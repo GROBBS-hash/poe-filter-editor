@@ -25,7 +25,7 @@ type Found = { name: string; tab: string; mods?: string };
 const gemLevel = (f: Found) => Number(/^Level: (\d+)/m.exec(f.mods ?? "")?.[1] ?? 0);
 type FindResult = { items: number; time: number; hits: Found[] };
 
-const START: SavedList[] = [
+const START_POE1: SavedList[] = [
   { id: "sebk-fireball", name: "SebK Fireball swap", guide: "sebk-fireball", extra: [], ticks: {} },
   { id: "mastert-tendrils", name: "NerfDis Tendrils crafting", guide: "mastert-tendrils", extra: [], ticks: {} },
   { id: "nerfdis-check", name: "NerfDis build check", guide: "nerfdis-check", extra: [], ticks: {} },
@@ -69,11 +69,18 @@ function worth(v: WealthView | null): { now: number; perDay: number | null; when
   return { now: last.total / div, perDay, when: last.time };
 }
 
-export default function Wishlist() {
-  const [lists, setLists] = usePersist<SavedList[]>("wishlists", START);
-  const [activeId, setActiveId] = usePersist<string>("wishlist.active", START[0].id);
+/** PoE 2's own wishlists start with one empty list (the built-in ones are PoE 1 build guides). */
+const START_POE2: SavedList[] = [{ id: "mine", name: "My wishlist", extra: [], ticks: {} }];
+
+export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
+  // Each game keeps its own lists (7 Dec).
+  const p2 = game === "Poe2";
+  const sfx = p2 ? ".poe2" : "";
+  const START = p2 ? START_POE2 : START_POE1;
+  const [lists, setLists] = usePersist<SavedList[]>(`wishlists${sfx}`, START);
+  const [activeId, setActiveId] = usePersist<string>(`wishlist.active${sfx}`, START[0].id);
   // Built-in lists added after you first opened the tab appear once (one you delete stays deleted).
-  const [offered, setOffered] = usePersist<string[]>("wishlist.offered", ["sebk-fireball", "mastert-tendrils"]);
+  const [offered, setOffered] = usePersist<string[]>(`wishlist.offered${sfx}`, p2 ? ["mine"] : ["sebk-fireball", "mastert-tendrils"]);
   useEffect(() => {
     const fresh = START.filter((s) => !offered.includes(s.id));
     if (!fresh.length) return;

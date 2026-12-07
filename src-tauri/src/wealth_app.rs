@@ -224,8 +224,11 @@ struct StashIndex { time: u64, league: String, items: Vec<wealth::Found> }
 
 static INDEX: Mutex<Option<StashIndex>> = Mutex::new(None);
 
+/// Changing game: the other game's stash index loads on next use.
+pub fn forget_index() { *INDEX.lock().unwrap() = None; }
+
 fn with_index<T>(state: &AppState, f: impl FnOnce(&mut StashIndex) -> T) -> T {
-    let path = state.data_dir.join("stash_index.json");
+    let path = crate::game_dir(state).join("stash_index.json");
     let mut g = INDEX.lock().unwrap();
     let ix = g.get_or_insert_with(|| std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default());
     let before = (ix.time, ix.items.len());

@@ -6,7 +6,10 @@ use filter_core::deaths::{self, Death, Patterns};
 static DEATHS: Mutex<Option<Vec<Death>>> = Mutex::new(None);
 const KEEP: usize = 300;
 
-fn path(app: &AppHandle) -> PathBuf { app.state::<AppState>().data_dir.join("deaths.json") }
+fn path(app: &AppHandle) -> PathBuf { crate::game_dir(&app.state::<AppState>()).join("deaths.json") }
+
+/// Changing game: the other game's deaths load on next use.
+pub fn forget() { *DEATHS.lock().unwrap() = None; }
 
 fn all(app: &AppHandle) -> Vec<Death> {
     let mut d = DEATHS.lock().unwrap();
