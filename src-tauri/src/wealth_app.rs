@@ -26,6 +26,8 @@ fn with_store<T>(state: &AppState, f: impl FnOnce(&mut WealthStore) -> T) -> T {
     out
 }
 
+pub(crate) const POE2_NO_STASH: &str = "pathofexile.com doesn't let the website login read PoE 2 stashes yet (only PoE 1's), so Stash worth works in PoE 1 only for now";
+
 /// (account, POESESSID, league, PoE 2?)
 pub(crate) fn who(app: &AppHandle) -> Result<(String, String, String, bool), String> {
     let state = app.state::<AppState>();
@@ -36,6 +38,10 @@ pub(crate) fn who(app: &AppHandle) -> Result<(String, String, String, bool), Str
     // The league comes with the game's prices: before they've loaded it isn't known, and reading "Standard" then
     // would put that league's tabs in with the one the stash page was last on (7 Dec).
     let game = active_game(&state);
+    // Checked 7 Dec 2026, logged in: the website login only reaches PoE 1. get-stash-items with realm=poe2 answers
+    // 400 "Invalid query" for every PoE 2 league, and get-characters lists only PoE 1 characters. PoE 2 stashes need
+    // GGG's OAuth app approval (dropped 24 Nov).
+    if game == Game::Poe2 { return Err(POE2_NO_STASH.into()); }
     if !state.prices.lock().unwrap().contains_key(&game) {
         return Err(format!("{} prices haven't loaded yet, so the league isn't known: try again in a minute",
             if game == Game::Poe2 { "PoE 2" } else { "PoE 1" }));

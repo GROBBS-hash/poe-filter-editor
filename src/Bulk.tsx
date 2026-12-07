@@ -7,6 +7,7 @@ import { CurrencyIcon, ItemIcon } from "./icons";
 import { usePersist } from "./usePersist";
 import { PageLoading } from "./Loading";
 import { HighlightInStash, Worth } from "./Wealth";
+import { useIsPoe2 } from "./WinFrame";
 import { inSmall, moneyShortText, useSmall } from "./money";
 import "./bulk.css";
 
@@ -38,6 +39,7 @@ function Pic({ it, size = 32 }: { it: { name: string; icon: string }; size?: num
 
 export default function Bulk() {
   const sm = useSmall();
+  const poe2 = useIsPoe2();
   const [v, setV] = useState<BulkView | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
@@ -137,6 +139,9 @@ export default function Bulk() {
       <ErrNote msg={err} className="card note warn-text" onRetry={() => { setErr(""); (again.current ?? load)(); }} />
 
       {v.items.length === 0 ? (
+        poe2 ? <div className="card"><h2>PoE 2 stashes can't be read yet</h2>
+          <p className="muted">This page works from a Stash worth scan, and pathofexile.com doesn't let the website login read PoE 2
+            stashes (only PoE 1's). Switch to PoE 1 at the top to sell in bulk there.</p></div> :
         <div className="card"><h2>Nothing to sell in bulk yet</h2>
           <p className="muted">Read your stash (here or on Stash worth). Currency, essences, cards, fragments, lifeforce, threads and the like
             that you haven't priced in game show up here, grouped.</p></div>
