@@ -51,21 +51,28 @@ pub struct BasketRow { name: String, count: u32, note: Note, total: f64 }
 #[derive(Serialize)]
 pub struct Basket { rows: Vec<BasketRow>, total: f64, total_text: String, post: String }
 
+/// The game's everyday currency: chaos in PoE 1, exalted in PoE 2 (7 Dec: a PoE 2 Chaos Orb is worth ~90 exalted).
+fn small(app: &AppHandle) -> bulk::Small<'static> {
+    let (poe2, _) = trade_league(app);
+    if poe2 { bulk::exalted(currency_rates(app).get("exalted").copied()) } else { bulk::CHAOS }
+}
+
 /// The basket's price notes, total and Discord post for these picks at poe.ninja minus `discount` %.
 #[tauri::command]
 pub fn bulk_basket(app: AppHandle, picks: Vec<Pick>, discount: f64, title: String, character: String) -> Basket {
     let divine = currency_rates(&app).get("divine").copied();
     let (_, league) = trade_league(&app);
+    let small = small(&app);
     let rows: Vec<BasketRow> = picks.into_iter().filter(|p| p.count > 0 && p.each > 0.0).map(|p| {
-        let note = bulk::price_note(bulk::price_each(p.each, discount), p.count, divine);
+        let note = bulk::price_note(bulk::price_each(p.each, discount), p.count, divine, small);
         let total = note.each * p.count as f64;
         BasketRow { name: p.name, count: p.count, note, total }
     }).collect();
     let total: f64 = rows.iter().map(|r| r.total).sum();
     let lines: Vec<bulk::Line> = rows.iter().map(|r| bulk::Line { name: &r.name, count: r.count, total: r.total }).collect();
     let title = if title.trim().is_empty() { "Bulk".to_string() } else { title.trim().to_string() };
-    let post = if rows.is_empty() { String::new() } else { bulk::post(&title, &league, &lines, divine, discount, &character) };
-    Basket { total_text: bulk::chaos_or_div(total, divine), rows, total, post }
+    let post = if rows.is_empty() { String::new() } else { bulk::post(&title, &league, &lines, divine, discount, &character, small) };
+    Basket { total_text: bulk::chaos_or_div(total, divine, small), rows, total, post }
 }
 
 #[derive(Serialize)]
@@ -73,18 +80,19 @@ pub struct Live { chaos: f64, offers: usize, url: String, /// Close enough to po
     fair: bool }
 
 /// What the trade site's bulk exchange says one of these sells for now (chaos each, stock-weighted middle).
-/// Asks in divines for items worth a divine or more, else chaos (and divines when nobody sells for chaos).
+/// Asks in divines for items worth a divine or more, else chaos (PoE 2: exalted), and divines when nobody sells for that.
 #[tauri::command(async)]
 pub fn bulk_live(app: AppHandle, name: String, each: f64) -> Result<Option<Live>, String> {
     let state = app.state::<AppState>();
     let (poe2, league) = trade_league(&app);
     let Some(id) = trade_api::statics(&state.data_dir, poe2)?.id(&name) else { return Ok(None) };
     let divine = currency_rates(&app).get("divine").copied().unwrap_or(0.0);
-    let pays: &[&str] = if divine > 0.0 && each >= divine { &["divine"] } else { &["chaos", "divine"] };
+    let small = small(&app);
+    let pays: &[&str] = if divine > 0.0 && each >= divine { &["divine"] } else { &[small.name, "divine"] };
     for pay in pays {
         let (qid, v) = trade_api::exchange(poe2, &league, &filter_core::trade::exchange_query(pay, &id, None))?;
         let offers = filter_core::trade::offers(&v);
-        let rate = if *pay == "divine" { divine } else { 1.0 };
+        let rate = if *pay == "divine" { divine } else { small.chaos };
         let rows: Vec<(f64, u32)> = offers.iter().take(20).map(|o| (o.each * rate, o.stock)).collect();
         if let Some(chaos) = bulk::going_rate(&rows).filter(|c| *c > 0.0) {
             return Ok(Some(Live { chaos, offers: rows.len(), url: trade_api::exchange_url(poe2, &league, &qid), fair: bulk::fair_live(chaos, each) }));

@@ -435,7 +435,7 @@ export default function App() {
       {tab === "home" && <Home profile={active} gameName={gameName} onAdd={() => setAdding(true)} keys={keys} go={(t) => setTab(t as Tab)} search={() => setSearching(true)} />}
       {tab === "find" && active && <Find onChange={refresh} pick={findPick} ask={askStart} openSearch={() => setSearching(true)} />}
       {tab === "help" && <Help key={helpStart} start={helpStart} keys={keys} go={(t) => setTab(t as Tab)} />}
-      {tab === "gear" && <Gear />}
+      {tab === "gear" && game !== "Poe2" && <Gear />}
       {tab === "build" && <MyBuild />}
       {tab === "wishlist" && game && <Wishlist key={game} game={game} />}
       {tab === "maps" && game !== "Poe2" && <Maps />}
@@ -490,7 +490,8 @@ function LoadingShell() {
 /** Pages for PoE 1 only, hidden in PoE 2 (7 Dec: "nothing for PoE 1 should work in PoE 2 unless it's a crossover"):
  *  the atlas tree (PoE 1's atlas), map mods (PoE 1's map mods) and crafting (PoE 1's mod data). The rest works in both,
  *  each game with its own saved data. */
-const POE1_ONLY: string[] = ["atlas", "maps", "craft"];
+// Unique finder ("gear"): PoE 1's uniques, levels and trade site.
+const POE1_ONLY: string[] = ["atlas", "maps", "craft", "gear"];
 
 /** The loot filter pages that need a filter of the game the app is in. */
 const FILTER_TABS: string[] = ["profiles", "presets", "themes", "tiers", "prices", "edits", "batch", "find"];

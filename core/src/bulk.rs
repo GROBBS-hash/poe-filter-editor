@@ -74,31 +74,43 @@ pub fn price_each(market: f64, discount: f64) -> f64 {
     (market * (1.0 - discount.clamp(0.0, 90.0) / 100.0)).max(0.0)
 }
 
+/// The game's everyday currency for price notes and posts: chaos in PoE 1, exalted in PoE 2 (where a Chaos Orb is
+/// worth ~90 exalted and nobody prices in it). `chaos` = what one is worth in chaos (the app's money unit).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Small<'a> { pub name: &'a str, pub short: &'a str, pub chaos: f64 }
+
+pub const CHAOS: Small<'static> = Small { name: "chaos", short: "c", chaos: 1.0 };
+
+/// PoE 2's, with what an Exalted Orb is worth in chaos (from the price file); chaos when that's not known.
+pub fn exalted(chaos_per_exalted: Option<f64>) -> Small<'static> {
+    match chaos_per_exalted.filter(|c| *c > 0.0) { Some(c) => Small { name: "exalted", short: "ex", chaos: c }, None => CHAOS }
+}
+
 /// What to type in the game's price box (right-click → Exact price): an amount and a currency.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Note {
     /// "86/24" = 24 items for 86 (the box takes a fraction: the price per item is 86 ÷ 24), or "1.5".
     pub amount: String,
-    /// "chaos" or "divine".
+    /// "chaos" (PoE 2: "exalted") or "divine".
     pub currency: String,
     /// What it really asks per item, in chaos, after rounding (so the page can show the true total).
     pub each: f64,
 }
 
 /// The price note for `count` items at `each` chaos apiece. Items worth a divine or more are priced in divines
-/// (one decimal); cheaper ones in chaos as a whole-number fraction "total/count", reduced where it can be
-/// (380 items at 0.27c → "103/380"; 24 at 4c → "4"). Under 1 chaos for the lot: priced at 1 chaos for the lot.
-pub fn price_note(each: f64, count: u32, divine: Option<f64>) -> Note {
+/// (one decimal); cheaper ones in chaos (PoE 2: exalted, `small`) as a whole-number fraction "total/count", reduced
+/// where it can be (380 items at 0.27c → "103/380"; 24 at 4c → "4"). Under 1 for the lot: priced at 1 for the lot.
+pub fn price_note(each: f64, count: u32, divine: Option<f64>, small: Small) -> Note {
     let count = count.max(1);
     if let Some(d) = divine.filter(|d| *d > 0.0 && each >= *d) {
         let amount = ((each / d) * 10.0).round() / 10.0;
         return Note { amount: trim(amount), currency: "divine".into(), each: amount * d };
     }
-    let total = (each * count as f64).round().max(1.0) as u64;
+    let total = (each / small.chaos * count as f64).round().max(1.0) as u64;
     let g = gcd(total, count as u64);
     let (t, c) = (total / g, count as u64 / g);
     let amount = if c == 1 { t.to_string() } else { format!("{t}/{c}") };
-    Note { amount, currency: "chaos".into(), each: total as f64 / count as f64 }
+    Note { amount, currency: small.name.into(), each: total as f64 * small.chaos / count as f64 }
 }
 
 fn gcd(a: u64, b: u64) -> u64 { if b == 0 { a.max(1) } else { gcd(b, a % b) } }
@@ -113,19 +125,19 @@ fn trim(x: f64) -> String {
 pub struct Line<'a> { pub name: &'a str, pub count: u32, pub total: f64 }
 
 /// A "want to sell" post for Discord (TFT style): one line per item, then the price for the lot.
-pub fn post(title: &str, league: &str, lines: &[Line], divine: Option<f64>, discount: f64, character: &str) -> String {
+pub fn post(title: &str, league: &str, lines: &[Line], divine: Option<f64>, discount: f64, character: &str, small: Small) -> String {
     let total: f64 = lines.iter().map(|l| l.total).sum();
     let mut s = format!("WTS {league} · {title}\n");
-    for l in lines { s += &format!("{}x {} · {}c\n", l.count, l.name, l.total.round() as i64); }
+    for l in lines { s += &format!("{}x {} · {}{}\n", l.count, l.name, (l.total / small.chaos).round() as i64, small.short); }
     let off = if discount > 0.0 { format!(" · {}% under market", trim(discount)) } else { String::new() };
-    s += &format!("All for {}{off}\n", chaos_or_div(total, divine));
+    s += &format!("All for {}{off}\n", chaos_or_div(total, divine, small));
     if !character.trim().is_empty() { s += &format!("IGN: @{}", character.trim()); }
     s.trim_end().to_string()
 }
 
-/// "86c", or "410c (2.3 div)" once it's worth a divine.
-pub fn chaos_or_div(chaos: f64, divine: Option<f64>) -> String {
-    let c = format!("{}c", chaos.round() as i64);
+/// "86c", or "410c (2.3 div)" once it's worth a divine (PoE 2: "86ex").
+pub fn chaos_or_div(chaos: f64, divine: Option<f64>, small: Small) -> String {
+    let c = format!("{}{}", (chaos / small.chaos).round() as i64, small.short);
     match divine.filter(|d| *d > 0.0 && chaos >= *d) {
         Some(d) => format!("{c} ({} div)", trim((chaos / d * 10.0).round() / 10.0)),
         None => c,
@@ -245,25 +257,33 @@ mod tests {
         assert!((price_each(4.0, 10.0) - 3.6).abs() < 1e-9);
         assert!((price_each(4.0, 150.0) - 0.4).abs() < 1e-9, "discount capped at 90%");
         // 380 Alchemy at 0.27c = 102.6 → 103 for 380.
-        let n = price_note(0.27, 380, Some(180.0));
+        let n = price_note(0.27, 380, Some(180.0), CHAOS);
         assert_eq!((n.amount.as_str(), n.currency.as_str()), ("103/380", "chaos"));
         // A whole price per item reduces to one number.
-        assert_eq!(price_note(4.0, 24, Some(180.0)).amount, "4");
-        assert_eq!(price_note(3.6, 24, Some(180.0)).amount, "43/12");
+        assert_eq!(price_note(4.0, 24, Some(180.0), CHAOS).amount, "4");
+        assert_eq!(price_note(3.6, 24, Some(180.0), CHAOS).amount, "43/12");
         // A divine or more each: in divines.
-        let d = price_note(270.0, 2, Some(180.0));
+        let d = price_note(270.0, 2, Some(180.0), CHAOS);
         assert_eq!((d.amount.as_str(), d.currency.as_str()), ("1.5", "divine"));
         assert!((d.each - 270.0).abs() < 1e-9);
         // Tiny lots never ask 0.
-        assert_eq!(price_note(0.01, 5, None).amount, "1/5");
+        assert_eq!(price_note(0.01, 5, None, CHAOS).amount, "1/5");
+        // PoE 2 (7 Dec, Runes of Aldur: 1 chaos = ~93 ex, 1 div = 492 ex): cheap stacks in exalted, not chaos.
+        let ex = exalted(Some(1.0 / 92.7));
+        let n = price_note(5.0 / 92.7, 100, Some(492.0 / 92.7), ex); // 100 at 5 ex
+        assert_eq!((n.amount.as_str(), n.currency.as_str()), ("5", "exalted"));
+        assert!((n.each - 5.0 / 92.7).abs() < 1e-9);
+        assert_eq!(price_note(8.0, 1, Some(492.0 / 92.7), ex).currency, "divine");
+        assert_eq!(chaos_or_div(1.0, None, ex), "93ex");
+        assert_eq!(exalted(None), CHAOS);
     }
 
     #[test]
     fn the_post() {
         let lines = [Line { name: "Deafening Essence of Greed", count: 24, total: 86.0 }, Line { name: "Orb of Alchemy", count: 380, total: 324.0 }];
-        let p = post("Essences & currency", "Keepers", &lines, Some(180.0), 10.0, "MyChar");
+        let p = post("Essences & currency", "Keepers", &lines, Some(180.0), 10.0, "MyChar", CHAOS);
         assert_eq!(p, "WTS Keepers · Essences & currency\n24x Deafening Essence of Greed · 86c\n380x Orb of Alchemy · 324c\nAll for 410c (2.3 div) · 10% under market\nIGN: @MyChar");
-        assert!(!post("x", "L", &lines, None, 0.0, "").contains("IGN"));
+        assert!(!post("x", "L", &lines, None, 0.0, "", CHAOS).contains("IGN"));
     }
 
     #[test]

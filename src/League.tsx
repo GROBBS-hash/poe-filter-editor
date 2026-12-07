@@ -14,7 +14,11 @@ export default function LeaguePicker() {
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const load = () => invoke<View[]>("league_get").then(setViews).catch((e) => setMsg(friendly(e)));
-  useEffect(() => { load(); const un = listen("prices-updated", load); return () => { un.then((f) => f()); }; }, []);
+  useEffect(() => {
+    load();
+    const un = [listen("prices-updated", load), listen("game-changed", load)];
+    return () => { un.forEach((u) => u.then((f) => f())); };
+  }, []);
   const pick = async (v: View, id: string) => {
     setBusy(v.game); setMsg("");
     try {

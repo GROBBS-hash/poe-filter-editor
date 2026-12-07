@@ -55,13 +55,14 @@ pub struct LeagueView {
     choices: Vec<League>,
 }
 
-/// One per game you have a filter for.
+/// One per game you have a filter for, and the game the app is in (7 Dec: in PoE 2 without a PoE 2 filter, its league
+/// couldn't be picked, yet Ctrl+D, Stash worth and wishlists go by it).
 #[tauri::command]
 pub fn league_get(app: AppHandle) -> Vec<LeagueView> {
     let state = app.state::<AppState>();
-    let mut games: Vec<Game> = [Game::Poe1, Game::Poe2].into_iter()
-        .filter(|g| state.store.lock().unwrap().profiles.values().any(|p| p.game == *g)).collect();
-    if games.is_empty() { games.push(active_game(&state)); }
+    let now = active_game(&state);
+    let games: Vec<Game> = [Game::Poe1, Game::Poe2].into_iter()
+        .filter(|g| *g == now || state.store.lock().unwrap().profiles.values().any(|p| p.game == *g)).collect();
     let lists = lists(&state);
     games.into_iter().map(|game| {
         let choices = lists.get(game_key(game)).cloned().unwrap_or_default();

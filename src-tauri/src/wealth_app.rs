@@ -33,6 +33,13 @@ pub(crate) fn who(app: &AppHandle) -> Result<(String, String, String, bool), Str
     if s.poe_account.trim().is_empty() || s.poesessid.trim().is_empty() {
         return Err("Set your account name and POESESSID on the Stash worth page first".into());
     }
+    // The league comes with the game's prices: before they've loaded it isn't known, and reading "Standard" then
+    // would put that league's tabs in with the one the stash page was last on (7 Dec).
+    let game = active_game(&state);
+    if !state.prices.lock().unwrap().contains_key(&game) {
+        return Err(format!("{} prices haven't loaded yet, so the league isn't known: try again in a minute",
+            if game == Game::Poe2 { "PoE 2" } else { "PoE 1" }));
+    }
     settle(app);
     let (poe2, league) = trade_league(app);
     Ok((s.poe_account.trim().to_string(), s.poesessid.trim().to_string(), league, poe2))
@@ -299,7 +306,12 @@ pub(crate) fn view(app: &AppHandle) -> WealthView {
     let state = app.state::<AppState>();
     let s = state.store.lock().unwrap().settings.clone();
     let (_, league) = trade_league(app);
-    let st = with_store(&state, |w| w.clone());
+    let mut st = with_store(&state, |w| w.clone());
+    // Only this game's history: PoE 1 and PoE 2 share the file (each league's tabs are kept apart in it), and both
+    // have a "Standard" league.
+    let g = this_game(app);
+    st.snapshots.retain(|x| wealth::of_game(&x.game, g));
+    st.sessions.retain(|x| wealth::of_game(&x.game, g));
     let t = now();
     let fresh = |r: &Rare, age: u64| st.rare_prices.get(&r.id).filter(|p| t.saturating_sub(p.time) < age);
     let rares_priced = st.rares.iter().filter(|r| fresh(r, RARE_KEEP).is_some_and(|p| p.chaos > 0.0)).count();
@@ -321,8 +333,12 @@ pub(crate) fn last_scan(app: &AppHandle) -> (Vec<Valued>, Option<Snapshot>) {
     settle(app);
     let state = app.state::<AppState>();
     let (_, league) = trade_league(app);
-    with_store(&state, |s| (s.last_items.clone(), s.snapshots.iter().rev().find(|x| x.league == league).cloned()))
+    let g = this_game(app);
+    with_store(&state, |s| (s.last_items.clone(), s.snapshots.iter().rev().find(|x| x.league == league && wealth::of_game(&x.game, g)).cloned()))
 }
+
+/// "poe1" or "poe2": the game the app is in.
+fn this_game(app: &AppHandle) -> &'static str { game_key(active_game(&app.state::<AppState>())) }
 
 #[tauri::command]
 pub fn wealth_get(app: AppHandle) -> WealthView { view(&app) }
@@ -455,6 +471,7 @@ pub async fn wealth_scan(app: AppHandle) -> Result<WealthView, String> {
         let min = state.store.lock().unwrap().settings.wealth_min;
         let mut snap = wealth::snapshot(now(), &league, divine(&app), &valued);
         snap.profile = name;
+        snap.game = this_game(&app).into();
         let mut items = valued.clone();
         items.sort_by(|a, b| b.value.total_cmp(&a.value));
         items.truncate(3000);
@@ -541,7 +558,11 @@ fn add_rares(s: &mut WealthStore, min: f64) {
     let mut sellable = s.last_items.clone();
     if s.skip_rares { sellable.extend(new.iter().cloned()); }
     s.missed = wealth::missed(&sellable, min);
-    if let Some(last) = s.snapshots.last_mut() {
+    // The last scan of this league ("poe2|Runes of Aldur"), not another game's or league's.
+    let (game, league) = s.league.split_once('|').map(|(g, l)| (g.to_string(), l.to_string())).unwrap_or_default();
+    let last = s.snapshots.iter_mut().rev()
+        .find(|x| game.is_empty() || (x.league == league && wealth::of_game(&x.game, &game)));
+    if let Some(last) = last {
         for (v, sign) in old.iter().map(|v| (v, -1.0)).chain(counted.iter().map(|v| (v, 1.0))) {
             last.total += sign * v.value;
             match last.tabs.iter_mut().find(|x| x.0 == v.tab) {
@@ -644,7 +665,7 @@ pub async fn session_start(app: AppHandle, name: String) -> Result<WealthView, S
         with_store(&state, |s| {
             if let Some(mut old) = s.current.take() { old.end = Some(now()); s.sessions.push(old); }
             let atlas = atlas_app::active_id(&app);
-            s.current = Some(Session { name, league, tabs, start: now(), end: None, start_value: total, last_value: total, paused: 0, paused_at: None, atlas });
+            s.current = Some(Session { name, league, tabs, start: now(), end: None, start_value: total, last_value: total, paused: 0, paused_at: None, atlas, game: this_game(&app).into() });
         });
         show_overlay(&app);
         notify(&app);
@@ -792,11 +813,14 @@ pub(crate) fn read_tab_items(app: &AppHandle, index: usize) -> Result<serde_json
 /// Finished earnings sessions (for the Atlas page's "what each tree earned").
 /// What a divine was worth when a map was run: kept with it, or for maps before that was kept, the nearest stash scan's.
 pub(crate) fn run_rates(app: &AppHandle) -> impl Fn(&filter_core::journey::MapRun) -> Option<f64> {
-    let snaps = with_store(&app.state::<AppState>(), |w| w.snapshots.clone());
+    // This game's scans: a PoE 2 divine is worth other chaos than a PoE 1 one.
+    let g = this_game(app);
+    let snaps: Vec<Snapshot> = with_store(&app.state::<AppState>(), |w| w.snapshots.iter().filter(|x| wealth::of_game(&x.game, g)).cloned().collect());
     move |r| r.divine.or_else(|| wealth::divine_at(&snaps, r.start))
 }
 
 pub(crate) fn finished_sessions(app: &AppHandle) -> Vec<Session> {
     let state = app.state::<AppState>();
-    with_store(&state, |w| w.sessions.clone())
+    let g = this_game(app);
+    with_store(&state, |w| w.sessions.iter().filter(|x| wealth::of_game(&x.game, g)).cloned().collect())
 }

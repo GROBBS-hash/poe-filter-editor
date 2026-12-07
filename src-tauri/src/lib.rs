@@ -2772,7 +2772,11 @@ fn switch_game(app: &AppHandle, game: Game) {
         }
     }
     let _ = app.emit("game-changed", game);
-    if changed { let _ = app.emit("active-changed", ()); }
+    if changed {
+        let _ = app.emit("active-changed", ());
+        // Stash worth and the earnings overlay show the new game's scans and session (7 Dec).
+        wealth_app::notify(app);
+    }
 }
 
 #[derive(Serialize)]

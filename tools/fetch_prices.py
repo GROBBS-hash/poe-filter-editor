@@ -304,12 +304,24 @@ def league_file(out_dir, name, game, ex, st, league):
     return True
 
 
+def current_first(game, leagues):
+    """The league poe.ninja is following goes first (it's what "Automatic" uses). Its league list starts with the
+    oldest running league: in Dec 2026 PoE 2's said "Forbidden Rites" while everyone played "Runes of Aldur", which
+    only its index-state marks ("indexed": true, softcore)."""
+    state = get(f"/{game}/api/data/index-state") or {}
+    now = [l.get("name") for l in state.get("economyLeagues") or [] if l.get("indexed") and not l.get("hardcore")]
+    if len(now) != 1:
+        return leagues
+    pick = [l for l in leagues if (l.get("id") or l.get("name")) == now[0]]
+    return pick + [l for l in leagues if l not in pick]
+
+
 def main(out_dir):
     os.makedirs(out_dir, exist_ok=True)
     games = (("poe1", POE1_EXCHANGE, POE1_STASH), ("poe2", POE2_EXCHANGE, POE2_STASH))
     leagues, listed = {}, {}
     for game, ex, st in games:
-        leagues[game] = get(f"/{game}/api/economy/leagues") or []
+        leagues[game] = current_first(game, get(f"/{game}/api/economy/leagues") or [])
         if not leagues[game]:
             print(f"{game}: no leagues", file=sys.stderr)
             continue

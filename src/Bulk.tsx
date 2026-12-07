@@ -53,7 +53,9 @@ export default function Bulk() {
     load();
     const a = listen<[number, number, string]>("wealth-progress", (e) => setProgress(e.payload));
     const b = listen("prices-updated", () => load());
-    return () => { a.then((f) => f()); b.then((f) => f()); };
+    // The other game: its own scan, prices and league.
+    const c = listen("game-changed", () => load());
+    return () => { a.then((f) => f()); b.then((f) => f()); c.then((f) => f()); };
   }, [load]);
 
   const byName = useMemo(() => new Map((v?.items ?? []).map((i) => [i.name, i])), [v]);

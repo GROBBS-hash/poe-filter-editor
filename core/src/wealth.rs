@@ -396,7 +396,13 @@ pub struct Snapshot {
     /// Which scan profile it was ("" = the whole stash).
     #[serde(default)]
     pub profile: String,
+    /// "poe1" or "poe2" ("" = from before 7 Dec, PoE 1): both games have a "Standard" league, and their divines differ.
+    #[serde(default)]
+    pub game: String,
 }
+
+/// Is a scan or session of `game` ("poe1" / "poe2", "" for ones from before games were told apart: PoE 1's) from `want`?
+pub fn of_game(game: &str, want: &str) -> bool { if game.is_empty() { want == "poe1" } else { game == want } }
 
 pub fn snapshot(time: u64, league: &str, divine: Option<f64>, valued: &[Valued]) -> Snapshot {
     let mut tabs: Vec<(String, f64)> = Vec::new();
@@ -404,7 +410,7 @@ pub fn snapshot(time: u64, league: &str, divine: Option<f64>, valued: &[Valued])
         match tabs.iter_mut().find(|t| t.0 == v.tab) { Some(t) => t.1 += v.value, None => tabs.push((v.tab.clone(), v.value)) }
     }
     tabs.sort_by(|a, b| b.1.total_cmp(&a.1));
-    Snapshot { time, league: league.into(), total: valued.iter().map(|v| v.value).sum(), divine, tabs, profile: String::new() }
+    Snapshot { time, league: league.into(), total: valued.iter().map(|v| v.value).sum(), divine, tabs, profile: String::new(), game: String::new() }
 }
 
 /// What a divine was worth around then: the stash scan nearest in time, up to three days off.
@@ -452,6 +458,9 @@ pub struct Session {
     /// The atlas tree in use when it started (Atlas page id), so earnings can be compared per tree.
     #[serde(default)]
     pub atlas: Option<u64>,
+    /// "poe1" or "poe2" ("" = PoE 1, from before 7 Dec).
+    #[serde(default)]
+    pub game: String,
 }
 
 impl Session {
@@ -607,7 +616,7 @@ mod tests {
         let tab = |i, n: &str| Tab { index: i, name: n.into(), kind: String::new(), colour: String::new(), id: n.into() };
         let mut s = WealthStore { tabs: vec![tab(4, "Dump")], ..Default::default() };
         save_profile(&mut s, "Dump", vec![4], None).unwrap();
-        s.current = Some(Session { name: "Strand".into(), league: "Covens".into(), tabs: vec![4], start: 100, end: None, start_value: 1.0, last_value: 5.0,
+        s.current = Some(Session { name: "Strand".into(), league: "Covens".into(), tabs: vec![4], start: 100, end: None, start_value: 1.0, last_value: 5.0, game: String::new(),
             paused: 0, paused_at: None, atlas: None });
         assert_eq!(switch_league(&mut s, "poe1|Covens", &[4], 100), None); // saved before leagues were kept apart
         assert_eq!(switch_league(&mut s, "poe1|Covens", &[4], 150), None);
@@ -700,6 +709,9 @@ mod tests {
         assert_eq!(snap.tabs, vec![("Dump".to_string(), snap.total)]);
         assert_eq!(divine_at(&[snap.clone(), Snapshot { time: 90_000, divine: Some(150.0), ..snap.clone() }], 80_000), Some(150.0));
         assert_eq!(divine_at(&[snap.clone()], 9_000_000), None, "too long ago to go by");
+        // Scans from before games were told apart are PoE 1's (7 Dec).
+        assert!(of_game(&snap.game, "poe1") && !of_game(&snap.game, "poe2"));
+        assert!(of_game("poe2", "poe2") && !of_game("poe2", "poe1"));
         let m = missed(&v, 10.0);
         assert_eq!(m.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["Divine Orb"], "chaos and listed items aren't 'missed'");
         let tabs = tabs_from_json(&json!({ "tabs": [ { "n": "Dump", "i": 0, "type": "PremiumStash", "colour": { "r": 255, "g": 0, "b": 16 } },
@@ -799,7 +811,7 @@ Eater of Worlds Item"), "{t}");
     }
     #[test]
     fn sessions_per_hour() {
-        let mut s = Session { atlas: None, name: "Strand alch & go".into(), league: "Covens".into(), tabs: vec![0], start: 1000, end: None,
+        let mut s = Session { atlas: None, game: String::new(), name: "Strand alch & go".into(), league: "Covens".into(), tabs: vec![0], start: 1000, end: None,
             start_value: 500.0, last_value: 500.0, paused: 0, paused_at: None };
         assert_eq!(s.per_hour(1030), 0.0);
         s.last_value = 800.0; // +300 in 30 minutes
