@@ -488,7 +488,7 @@ fn read_from_ground(app: &AppHandle) -> Result<Picked, String> {
     let mut hid = false;
     for label in ["overlay", "trade"] {
         if let Some(w) = app.get_webview_window(label) {
-            if w.is_visible().unwrap_or(false) { let _ = w.hide(); hid = true; }
+            if w.is_visible().unwrap_or(false) { if label == "trade" { hide_trade(&w) } else { let _ = w.hide(); } hid = true; }
         }
     }
     if hid { thread::sleep(Duration::from_millis(120)); }
@@ -1085,6 +1085,18 @@ fn show_trade_quietly(w: &tauri::WebviewWindow) {
     { let _ = w.show(); let _ = w.set_focus(); }
 }
 
+/// Hides the price window. It's shown behind Tauri's back (`show_trade_quietly`), so Tauri thinks it's already hidden
+/// and its own hide() does nothing (7 Dec: the window stayed up for good): hide it through Windows too.
+fn hide_trade(w: &tauri::WebviewWindow) {
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
+        if let Ok(h) = w.hwnd() { unsafe { let _ = ShowWindow(HWND(h.0 as _), SW_HIDE); } }
+    }
+    let _ = w.hide();
+}
+
 /// While the price window is up without focus: a click outside it (the click still reaches the game) or Escape closes it.
 #[cfg(windows)]
 fn start_trade_closer(app: AppHandle) {
@@ -1102,7 +1114,7 @@ fn start_trade_closer(app: AppHandle) {
             let hwnd = HWND(h.0 as _);
             let (visible, front) = unsafe { (IsWindowVisible(hwnd).as_bool(), GetForegroundWindow() == hwnd) };
             if !visible || front { was_down = true; continue; }
-            if key_held(VK_ESCAPE) { let _ = w.hide(); continue; }
+            if key_held(VK_ESCAPE) { hide_trade(&w); continue; }
             let down = key_held(VK_LBUTTON) || key_held(VK_RBUTTON);
             if down && !was_down {
                 let mut p = POINT::default();
@@ -1110,7 +1122,7 @@ fn start_trade_closer(app: AppHandle) {
                     (Ok(o), Ok(sz)) => p.x >= o.x && p.x < o.x + sz.width as i32 && p.y >= o.y && p.y < o.y + sz.height as i32,
                     _ => true,
                 };
-                if !inside { let _ = w.hide(); }
+                if !inside { hide_trade(&w); }
             }
             was_down = down;
         }
@@ -1527,7 +1539,7 @@ fn copy_text(app: AppHandle, text: String) -> Result<(), String> {
 
 #[tauri::command]
 fn hide_trade_window(app: AppHandle) {
-    if let Some(w) = app.get_webview_window("trade") { let _ = w.hide(); }
+    if let Some(w) = app.get_webview_window("trade") { hide_trade(&w); }
 }
 
 /// The game is in front, or one of our windows over it is and the game can be put back in front (the editor's
