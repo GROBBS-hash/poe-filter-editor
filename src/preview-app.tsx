@@ -142,7 +142,11 @@ const edit = (base: string, cls: string, look: string | null, off = false, show 
 let rules = [edit("Divine Orb", "Stackable Currency", "My chase look"), edit("Mirror of Kalandra", "Stackable Currency", "My chase look"),
   edit("Chaos Orb", "Stackable Currency", null, true), edit("Iron Ring", "Rings", null, false, false)];
 const relook = () => { rules = rules.map((r) => r.look ? edit(r.detail.base_type, r.detail.item_class, looks.some((l) => l.name === r.look) ? r.look : null, r.off, r.detail.show) : r); };
+let previewGame = { game: "Poe1", auto: true, has_filter: true };
 mockIPC((cmd, args) => {
+  if (cmd === "game_mode") return previewGame;
+  if (cmd === "set_game") { const g = (args as { game: string }).game; previewGame = { ...previewGame, game: g, has_filter: g === "Poe1" }; window.dispatchEvent(new Event("preview-game")); return null; }
+  if (cmd === "set_game_auto") { previewGame = { ...previewGame, auto: (args as { on: boolean }).on }; return null; }
   if (cmd === "overview") return { profiles: [{ id: "mid", name: "Mid-Game", game: "Poe1", base_file: "", output_file: "Mid-Game.filter", rules: rules.map((r, index) => ({ index, shadowed_by: null, ...r })) }], active: "mid", poe1_dir: "", poe2_dir: "", batch_on: false };
   if (cmd === "list_looks") return looks.map((l) => ({ ...l, used_by: rules.filter((r) => r.look === l.name).length }));
   if (cmd === "save_look") {

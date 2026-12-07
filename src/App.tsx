@@ -383,6 +383,7 @@ export default function App() {
             <option key={p.id} value={p.id}>{p.name} ({p.game === "Poe1" ? "PoE 1" : "PoE 2"})</option>
           ))}
         </select>
+        <NoFilterHint profiles={ov.profiles} onAdd={() => setAdding(true)} />
         <button className="side-search" onClick={() => setSearching(true)} title="Find any item, Tiers rule, page or help answer, or type a change in your own words">
           <Icon d={ICONS.find} /><span>Search</span><kbd>Ctrl+F</kbd>
         </button>
@@ -464,6 +465,24 @@ function LoadingShell() {
         <span className="skel" style={{ height: 150, borderRadius: 14 }} />
         <span className="skel" style={{ height: 220, borderRadius: 14 }} />
       </main>
+    </div>
+  );
+}
+
+/** In PoE 2 mode with only PoE 1 filters (or the other way round): say so under the filter picker, with a way to make one. */
+function NoFilterHint({ profiles, onAdd }: { profiles: { game: string }[]; onAdd: () => void }) {
+  const [game, setGame] = useState<string | null>(null);
+  useEffect(() => {
+    const load = () => { invoke<{ game: string }>("game_mode").then((m) => setGame(m.game)).catch(() => {}); };
+    load();
+    const un = listen("game-changed", load);
+    return () => { un.then((f) => f()); };
+  }, []);
+  if (!game || profiles.some((p) => p.game === game)) return null;
+  const name = game === "Poe2" ? "PoE 2" : "PoE 1";
+  return (
+    <div className="no-filter muted small">
+      No {name} filter yet. <button className="link" onClick={onAdd}>Set one up</button>
     </div>
   );
 }

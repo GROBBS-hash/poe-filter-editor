@@ -407,10 +407,7 @@ fn read_item(app: &AppHandle, text: &str) -> Option<Item> {
 /// The real area level from the game's log, if we can find it.
 fn area_level(app: &AppHandle) -> Option<u32> {
     let state = app.state::<AppState>();
-    let poe2 = {
-        let store = state.store.lock().unwrap();
-        store.active.as_ref().and_then(|id| store.profiles.get(id)).map(|p| p.game == Game::Poe2).unwrap_or(false)
-    };
+    let poe2 = active_game(&state) == Game::Poe2;
     read_area_level(&find_log(poe2, &[])?)
 }
 
@@ -1553,16 +1550,25 @@ fn start_whisper_watcher(app: AppHandle) {
         let mut log: Option<(PathBuf, u64)> = None;
         let mut last_look = std::time::Instant::now().checked_sub(Duration::from_secs(60)).unwrap_or_else(std::time::Instant::now);
         let mut partial = String::new();
+        let mut log_game: Option<Game> = None;
         loop {
             thread::sleep(Duration::from_millis(400));
             let state = app.state::<AppState>();
+            // Switched between PoE 1 and PoE 2 (7 Dec): follow the other game's log straight away.
+            let game = active_game(&state);
+            if log_game.is_some_and(|g| g != game) {
+                log = None;
+                partial.clear();
+                last_look = std::time::Instant::now().checked_sub(Duration::from_secs(60)).unwrap_or_else(std::time::Instant::now);
+            }
+            log_game = Some(game);
             // The play windows (levelling, map tracker) read the log too, so it's always followed (22 Nov);
             // only the trade pop-ups depend on the trade helper being on.
             let trades_on = state.store.lock().unwrap().settings.trade_helper;
             if log.is_none() {
                 if last_look.elapsed() < Duration::from_secs(30) { continue; }
                 last_look = std::time::Instant::now();
-                let poe2 = active_game(&state) == Game::Poe2;
+                let poe2 = game == Game::Poe2;
                 // Start at the end: only new whispers. Where you are and who you play come from the end of the log.
                 log = find_log(poe2, &[]).and_then(|p| std::fs::metadata(&p).ok().map(|m| (p, m.len())));
                 if let Some((p, _)) = &log { play_app::prime(&app, p); }
@@ -2509,13 +2515,17 @@ fn import_pack(state: State<AppState>, text: Option<String>, path: Option<String
 }
 
 #[tauri::command]
-fn set_active(state: State<AppState>, id: String) -> Result<(), String> {
+fn set_active(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
     let mut store = state.store.lock().unwrap();
     if !store.profiles.contains_key(&id) {
         return Err("Profile not found".into());
     }
+    // Picking a filter for the other game puts the app in that game.
+    store.game = store.profiles.get(&id).map(|p| p.game);
     store.active = Some(id);
-    store.save(&state.store_path).map_err(err)
+    store.save(&state.store_path).map_err(err)?;
+    if let Some(g) = store.game { let _ = app.emit("game-changed", g); }
+    Ok(())
 }
 
 #[tauri::command]
@@ -2634,9 +2644,86 @@ fn apply_to_tier(state: State<AppState>, type_path: Vec<String>, tier: String, s
     Ok(ActionResult { label, warnings })
 }
 
+/// The game the app is in: the title bar switch / the game window last in front (7 Dec), else the active filter's game.
 fn active_game(state: &AppState) -> Game {
     let store = state.store.lock().unwrap();
-    store.active.as_ref().and_then(|id| store.profiles.get(id)).map(|p| p.game).unwrap_or(Game::Poe1)
+    store.game.or_else(|| store.active.as_ref().and_then(|id| store.profiles.get(id)).map(|p| p.game)).unwrap_or(Game::Poe1)
+}
+
+/// Puts the app in PoE 1 or PoE 2. The filter being edited follows when you have one for that game
+/// (the one you last edited there first). Tells every window.
+fn switch_game(app: &AppHandle, game: Game) {
+    let state = app.state::<AppState>();
+    let changed = {
+        let mut store = state.store.lock().unwrap();
+        let was = store.game.or_else(|| store.active.as_ref().and_then(|id| store.profiles.get(id)).map(|p| p.game));
+        if was == Some(game) && store.game.is_some() { return; }
+        // Remember the filter used in the game we're leaving, for coming back.
+        if let Some((id, g)) = store.active.clone().and_then(|id| store.profiles.get(&id).map(|p| (id, p.game))) {
+            store.last_filter.insert(game_key(g).into(), id);
+        }
+        let on_game = |store: &filter_core::profiles::Store, id: &str| store.profiles.get(id).is_some_and(|p| p.game == game);
+        let active_ok = store.active.as_deref().is_some_and(|id| on_game(&store, id));
+        if !active_ok {
+            let back = store.last_filter.get(game_key(game)).cloned().filter(|id| on_game(&store, id));
+            let first = store.profiles.values().find(|p| p.game == game).map(|p| p.id.clone());
+            if let Some(id) = back.or(first) { store.active = Some(id); }
+        }
+        store.game = Some(game);
+        let _ = store.save(&state.store_path);
+        was != Some(game)
+    };
+    let _ = app.emit("game-changed", game);
+    if changed { let _ = app.emit("active-changed", ()); }
+}
+
+#[derive(Serialize)]
+struct GameMode { game: Game, auto: bool, has_filter: bool }
+
+/// The title bar's PoE 1 / PoE 2 switch.
+#[tauri::command]
+fn game_mode(state: State<AppState>) -> GameMode {
+    let game = active_game(&state);
+    let store = state.store.lock().unwrap();
+    GameMode { game, auto: store.settings.game_auto, has_filter: store.profiles.values().any(|p| p.game == game) }
+}
+
+#[tauri::command]
+fn set_game(app: AppHandle, game: Game) { switch_game(&app, game); }
+
+#[tauri::command]
+fn set_game_auto(app: AppHandle, state: State<AppState>, on: bool) -> Result<(), String> {
+    let mut store = state.store.lock().unwrap();
+    store.settings.game_auto = on;
+    store.save(&state.store_path).map_err(err)?;
+    drop(store);
+    let _ = app.emit("game-changed", active_game(&state));
+    Ok(())
+}
+
+/// Which game's window is in front: "Path of Exile 2" or "Path of Exile" (the window titles; 7 Dec).
+#[cfg(windows)]
+fn game_window_in_front() -> Option<Game> {
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW};
+    let title = unsafe {
+        let mut buf = [0u16; 256];
+        let n = GetWindowTextW(GetForegroundWindow(), &mut buf).max(0) as usize;
+        String::from_utf16_lossy(&buf[..n])
+    };
+    match title.trim() { "Path of Exile 2" => Some(Game::Poe2), "Path of Exile" => Some(Game::Poe1), _ => None }
+}
+#[cfg(not(windows))]
+fn game_window_in_front() -> Option<Game> { None }
+
+/// Auto-detect: when a game's window comes to the front, the app switches to that game (if "Automatic" is on).
+fn start_game_watcher(app: AppHandle) {
+    thread::spawn(move || loop {
+        thread::sleep(Duration::from_millis(1000));
+        let Some(g) = game_window_in_front() else { continue };
+        let state = app.state::<AppState>();
+        let (auto, set) = { let s = state.store.lock().unwrap(); (s.settings.game_auto, s.game) };
+        if auto && (set != Some(g) || active_game(&state) != g) { switch_game(&app, g); }
+    });
 }
 
 /// Sound files you've put in the game's filter folder (usable as drop sounds).
@@ -3611,6 +3698,7 @@ pub fn run() {
             phone_app::start_shop_watch(app.handle().clone());
             phone_app::start_page(app.handle());
             start_tree_watcher(app.handle().clone());
+            start_game_watcher(app.handle().clone());
             start_live_searches(app.handle().clone());
             wealth_app::start_session_timer(app.handle().clone());
             win_place::start_main(app.handle());
@@ -3680,6 +3768,9 @@ pub fn run() {
             create_profile,
             list_filters,
             set_active,
+            game_mode,
+            set_game,
+            set_game_auto,
             fork_profile,
             delete_profile,
             apply_quick_action,

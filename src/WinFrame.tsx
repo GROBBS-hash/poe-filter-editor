@@ -1,4 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState, type ReactNode } from "react";
 
 /**
@@ -71,6 +73,7 @@ export function MainTitleBar() {
         <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 2.6l6.6 4.6-1.6 10.9L12 21.4l-5-3.3-1.6-10.9z" fill="currentColor" /><path d="M12 5.6l1.4 6.2L12 18l-1.4-6.2z" fill="#16110a" /></svg>
       </span>
       <span className="mt-title">PoE Lodestone</span>
+      <GameSwitch />
       <span className="mt-btns">
         <button className="mt-btn" title="Minimise" onClick={() => w.minimize()}><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2 6.5h8" /></svg></button>
         <button className="mt-btn" title={max ? "Restore" : "Maximise"} onClick={() => w.toggleMaximize()}>
@@ -146,4 +149,36 @@ export function useFitHeight(width: number, min = 200) {
     fit();
     return () => { clearTimeout(later); ro.disconnect(); mo.disconnect(); };
   }, [width, min]);
+}
+
+type GameMode = { game: "Poe1" | "Poe2"; auto: boolean; has_filter: boolean };
+
+/**
+ * PoE 1 / PoE 2 switch in the title bar (7 Dec, he asked for "a nice clean toggle at the top"). "Auto" switches by itself
+ * when a game's window comes to the front. Sets body.game-poe2, which recolours the app so you can tell at a glance.
+ */
+export function GameSwitch() {
+  const [m, setM] = useState<GameMode | null>(null);
+  const load = () => { invoke<GameMode>("game_mode").then(setM).catch(() => {}); };
+  useEffect(() => {
+    load();
+    const a = listen("game-changed", load);
+    const b = listen("active-changed", load);
+    return () => { a.then((f) => f()); b.then((f) => f()); };
+  }, []);
+  useEffect(() => { document.body.classList.toggle("game-poe2", m?.game === "Poe2"); }, [m?.game]);
+  if (!m) return null;
+  const pick = (game: GameMode["game"]) => { if (game !== m.game) invoke("set_game", { game }).then(load).catch(() => {}); };
+  return (
+    <span className="gs" role="radiogroup" aria-label="Which game">
+      <button role="radio" aria-checked={m.game === "Poe1"} className={`gs-opt ${m.game === "Poe1" ? "on" : ""}`} onClick={() => pick("Poe1")}
+        title="Path of Exile 1: prices, trade, logs and windows for PoE 1">PoE 1</button>
+      <button role="radio" aria-checked={m.game === "Poe2"} className={`gs-opt p2 ${m.game === "Poe2" ? "on" : ""}`} onClick={() => pick("Poe2")}
+        title="Path of Exile 2: prices, trade, logs and windows for PoE 2">PoE 2</button>
+      <button className={`gs-auto ${m.auto ? "on" : ""}`} onClick={() => invoke("set_game_auto", { on: !m.auto }).then(load).catch(() => {})}
+        title={m.auto ? "Automatic: switches by itself to the game you have open. Click to switch it off." : "Off: stays on the game you pick. Click to switch by itself to the game you have open."}>
+        <span className="gs-dot" />Auto
+      </button>
+    </span>
+  );
 }
