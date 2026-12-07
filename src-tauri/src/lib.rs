@@ -125,14 +125,16 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
     for (i, c) in s.chat_keys.iter().enumerate() {
         if !c.key.trim().is_empty() && !c.command.trim().is_empty() { wanted.push((c.key.as_str(), HotAction::Chat(i))); }
     }
+    // PoE 1-only keys aren't taken in PoE 2, so the game gets them (7 Dec).
+    let poe2 = IN_POE2.load(Ordering::Relaxed);
     // Last, so a clash skips the atlas key and keeps the older ones.
-    if !s.key_atlas.trim().is_empty() { wanted.push((s.key_atlas.as_str(), HotAction::Atlas)); }
+    if !s.key_atlas.trim().is_empty() && !poe2 { wanted.push((s.key_atlas.as_str(), HotAction::Atlas)); }
     // The play windows' keys (22 Nov): new, so like the atlas key a clash or a key another program owns skips just that one.
     for (key, label) in [(&s.key_level, "level"), (&s.key_tracker, "tracker"), (&s.key_searches, "searches"), (&s.key_sheet, "sheet"), (&s.key_notes, "notes"), (&s.key_splits, "splits")] {
-        if !key.trim().is_empty() { wanted.push((key.as_str(), HotAction::Play(label))); }
+        if !key.trim().is_empty() && !(poe2 && label == "tracker") { wanted.push((key.as_str(), HotAction::Play(label))); }
     }
     if !s.key_wiki.trim().is_empty() { wanted.push((s.key_wiki.as_str(), HotAction::Wiki)); }
-    if !s.key_read.trim().is_empty() { wanted.push((s.key_read.as_str(), HotAction::Read)); }
+    if !s.key_read.trim().is_empty() && !poe2 { wanted.push((s.key_read.as_str(), HotAction::Read)); }
     if !s.key_find.trim().is_empty() { wanted.push((s.key_find.as_str(), HotAction::Find)); }
     if !s.key_editor.trim().is_empty() { wanted.push((s.key_editor.as_str(), HotAction::Editor)); }
     let mut parsed = Vec::new();
@@ -2561,11 +2563,12 @@ fn set_active(app: AppHandle, state: State<AppState>, id: String) -> Result<(), 
     if !store.profiles.contains_key(&id) {
         return Err("Profile not found".into());
     }
-    // Picking a filter for the other game puts the app in that game.
-    store.game = store.profiles.get(&id).map(|p| p.game);
+    // Picking a filter for the other game puts the app in that game (builds, keys and windows follow).
+    let g = store.profiles.get(&id).map(|p| p.game);
     store.active = Some(id);
     store.save(&state.store_path).map_err(err)?;
-    if let Some(g) = store.game { let _ = app.emit("game-changed", g); }
+    drop(store);
+    if let Some(g) = g { switch_game(&app, g); }
     Ok(())
 }
 
@@ -2688,8 +2691,17 @@ fn apply_to_tier(state: State<AppState>, type_path: Vec<String>, tier: String, s
 /// The game the app is in: the title bar switch / the game window last in front (7 Dec), else the active filter's game.
 fn active_game(state: &AppState) -> Game {
     let store = state.store.lock().unwrap();
-    store.game.or_else(|| store.active.as_ref().and_then(|id| store.profiles.get(id)).map(|p| p.game)).unwrap_or(Game::Poe1)
+    let g = store.game.or_else(|| store.active.as_ref().and_then(|id| store.profiles.get(id)).map(|p| p.game)).unwrap_or(Game::Poe1);
+    IN_POE2.store(g == Game::Poe2, Ordering::Relaxed);
+    g
 }
+
+/// The last game `active_game` saw, for places that can't take the store's lock (the hotkey list).
+static IN_POE2: AtomicBool = AtomicBool::new(false);
+
+/// PoE 1-only features (atlas tree, map mods and tracker, crafting, Mercenaries, league mechanic reads...) are off in
+/// PoE 2 (7 Dec: "nothing for PoE 1 should work in PoE 2 unless it's a crossover feature").
+pub(crate) fn poe1_only_off(app: &AppHandle) -> bool { active_game(&app.state::<AppState>()) == Game::Poe2 }
 
 /// Puts the app in PoE 1 or PoE 2. The filter being edited follows when you have one for that game
 /// (the one you last edited there first). Tells every window.
@@ -2715,7 +2727,18 @@ fn switch_game(app: &AppHandle, game: Game) {
         (was != Some(game), was)
     };
     let (changed, was_game) = changed;
-    if changed { pob_follow_game(app, was_game, game); }
+    if changed {
+        pob_follow_game(app, was_game, game);
+        // The keys for PoE 1-only windows are taken or let go, and those windows put away in PoE 2.
+        IN_POE2.store(game == Game::Poe2, Ordering::Relaxed);
+        let s = state.store.lock().unwrap().settings.clone();
+        let _ = register_hotkeys(app, &s);
+        if game == Game::Poe2 {
+            for label in ["atlas", "tracker", "altar", "choice", "merc"] {
+                if let Some(w) = app.get_webview_window(label) { let _ = w.hide(); }
+            }
+        }
+    }
     let _ = app.emit("game-changed", game);
     if changed { let _ = app.emit("active-changed", ()); }
 }
@@ -3729,6 +3752,7 @@ pub fn run() {
             start_price_updates(app.handle().clone());
             price_tick::start(app.handle().clone());
             start_rebuild_old(app.handle().clone());
+            let _ = active_game(&app.state::<AppState>()); // sets IN_POE2 for the key list
             if register_hotkeys(app.handle(), &settings).is_err() {
                 // Fall back to the standard keys if saved ones can't be used.
                 let _ = register_hotkeys(app.handle(), &Settings::default());

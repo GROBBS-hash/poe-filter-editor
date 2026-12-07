@@ -118,6 +118,7 @@ fn show(app: &AppHandle) {
 
 /// Every new log line (from the log watcher in lib.rs).
 pub fn on_line(app: &AppHandle, line: &str) {
+    if crate::poe1_only_off(app) { return; } // Mercenaries are PoE 1's
     if line.contains("] : You have entered ") {
         // You've left it: Ctrl+D prices normally again. The window stays until you hide it.
         with(app, |l| { l.area += 1; l.active = false; });
@@ -160,6 +161,7 @@ pub fn on_line(app: &AppHandle, line: &str) {
 
 /// Ctrl+D: true when the copy went to the Mercenary window (one is here and hasn't been dealt with long ago).
 pub fn take_copy(app: &AppHandle, text: &str) -> bool {
+    if crate::poe1_only_off(app) { return false; }
     let on = with(app, |l| l.active && !l.view.name.is_empty() && l.since.elapsed() < Duration::from_secs(15 * 60));
     if !on { return false; }
     // Its skill list copies nothing: read it off the screen (and learn the support under the mouse, if it's new).

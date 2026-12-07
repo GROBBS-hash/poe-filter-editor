@@ -894,7 +894,7 @@ fn start_altar_watch(app: AppHandle) {
             thread::sleep(Duration::from_millis(350));
             let Some(w) = app.get_webview_window("altar") else { continue };
             let hide = |w: &tauri::WebviewWindow| { if w.is_visible().unwrap_or(false) { let _ = w.hide(); } };
-            let on = with_store(&app, |s| !s.altar_off && s.maps.inside);
+            let on = !crate::poe1_only_off(&app) && with_store(&app, |s| !s.altar_off && s.maps.inside);
             if !on || !game_in_front() { hide(&w); shown_at = None; continue; }
             let Ok(p) = w.cursor_position() else { continue };
             let moved = (p.x - last.0).hypot(p.y - last.1);
@@ -1732,6 +1732,7 @@ pub fn notes_save(app: AppHandle, text: String) -> Result<(), String> { std::fs:
 
 /// Show or hide one of the play windows (its hotkey, or the Play tools page's buttons).
 pub fn toggle(app: &AppHandle, label: &str) {
+    if label == "tracker" && crate::poe1_only_off(app) { return; } // the map tracker is PoE 1's for now
     let Some(w) = app.get_webview_window(label) else { return };
     // Put away under the stash: its key brings it back, until the stash closes.
     if label == "tracker" && under_panel() {
@@ -1961,6 +1962,7 @@ pub fn check_alerts(app: &AppHandle) {
 /// The choice reader's key: reads the text around the mouse (an Eldritch altar, an Expedition remnant, a reward screen)
 /// and says which to pick, what's dangerous for you, and what the items are worth.
 pub fn read_choice(app: AppHandle) {
+    if crate::poe1_only_off(&app) { return; } // PoE 1's league mechanics
     thread::spawn(move || {
         let lines = match screen::read_lines_near_mouse(1500, 1000) {
             Ok(l) => l,

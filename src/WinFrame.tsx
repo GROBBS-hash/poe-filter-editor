@@ -182,3 +182,15 @@ export function GameSwitch() {
     </span>
   );
 }
+
+/** True while the app is in PoE 2 (any window), for hiding PoE 1-only parts. */
+export function useIsPoe2() {
+  const [poe2, setPoe2] = useState(false);
+  useEffect(() => {
+    const load = () => { invoke<GameMode>("game_mode").then((m) => setPoe2(m.game === "Poe2")).catch(() => {}); };
+    load();
+    const un = listen("game-changed", load);
+    return () => { un.then((f) => f()); };
+  }, []);
+  return poe2;
+}

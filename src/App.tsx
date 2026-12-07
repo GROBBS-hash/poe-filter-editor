@@ -403,7 +403,7 @@ export default function App() {
           <Icon d={ICONS.find} /><span>Search</span><kbd>Ctrl+F</kbd>
         </button>
         <nav className="menu">
-          {MENU.map((g) => (
+          {MENU.map((g) => ({ ...g, items: g.items.filter((i) => !(game === "Poe2" && POE1_ONLY.includes(i.id))) })).filter((g) => g.items.length).map((g) => (
             <div key={g.group || "top"} className={`menu-group ${g.colour ? "has-g" : ""}`} style={g.colour ? { "--g": g.colour } as CSSProperties : undefined}>
               {g.group && <div className="menu-gname" title={g.sub}>{g.group}</div>}
               {g.items.map(item)}
@@ -437,17 +437,17 @@ export default function App() {
       {tab === "help" && <Help key={helpStart} start={helpStart} keys={keys} go={(t) => setTab(t as Tab)} />}
       {tab === "gear" && <Gear />}
       {tab === "build" && <MyBuild />}
-      {tab === "wishlist" && <Wishlist />}
-      {tab === "maps" && <Maps />}
-      {tab === "atlas" && game === "Poe2" && <div className="card no-game-filter"><h3>PoE 1 only for now</h3>
-        <p className="muted">The atlas tree planner knows PoE 1's atlas, not PoE 2's. Your PoE 1 plans are kept: switch to PoE 1 at the top to see them.</p></div>}
+      {tab === "wishlist" && game !== "Poe2" && <Wishlist />}
+      {tab === "maps" && game !== "Poe2" && <Maps />}
+      {game === "Poe2" && POE1_ONLY.includes(tab) && <div className="card no-game-filter"><h3>PoE 1 only</h3>
+        <p className="muted">This page is for Path of Exile 1. Everything on it is kept: switch to PoE 1 at the top to see it.</p></div>}
       {tab === "atlas" && game !== "Poe2" && <Atlas go={(t) => setTab(t as Tab)} />}
       {tab === "wealth" && <Wealth />}
       {tab === "bulk" && <Bulk />}
       {tab === "pricecheck" && <PriceCheck keys={keys} />}
       {tab === "play" && <PlayTools />}
-      {tab === "runs" && <PlayTools view="maps" />}
-      {tab === "craft" && <Craft />}
+      {tab === "runs" && game !== "Poe2" && <PlayTools view="maps" />}
+      {tab === "craft" && game !== "Poe2" && <Craft />}
       {tab === "tiers" && active && <Tiers profile={active} onChange={refresh} focus={focus?.kind === "neversink" || (focus?.kind === "price" && focus.section) ? focus : null} />}
       {tab === "presets" && active && <Find key="presets" view="presets" onChange={refresh} />}
       {tab === "batch" && active && <Batch on={ov.batch_on} onChange={refresh} />}
@@ -486,6 +486,10 @@ function LoadingShell() {
     </div>
   );
 }
+
+/** Pages for PoE 1 only, hidden in PoE 2 (7 Dec: "nothing for PoE 1 should work in PoE 2 unless it's a crossover"):
+ *  the atlas tree, map mods and the map tracker's runs, crafting (PoE 1's mods), and wishlists (PoE 1 guides). */
+const POE1_ONLY: string[] = ["atlas", "maps", "runs", "craft", "wishlist"];
 
 /** The loot filter pages that need a filter of the game the app is in. */
 const FILTER_TABS: string[] = ["profiles", "presets", "themes", "tiers", "prices", "edits", "batch", "find"];

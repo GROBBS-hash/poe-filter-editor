@@ -77,7 +77,7 @@ export default function Home({ profile, keys, go, search, gameName, onAdd }: {
         { done: (atlas?.list.length ?? 0) > 0, text: <>Pick an atlas tree for the endgame, shown in game with <kbd>{keys.key_atlas ?? "F7"}</kbd></>, page: "atlas", button: "Atlas tree" },
       ]} go={go} />
 
-      <Tonight go={go} />
+      {gameName !== "PoE 2" && <Tonight go={go} />}
 
       <div className="home-grid">
         {!profile ? (
@@ -120,15 +120,15 @@ export default function Home({ profile, keys, go, search, gameName, onAdd }: {
             : <span className="muted">No build yet. Paste a Path of Building link to see your gems, gear and tree in game.</span>}
         </Tile>
 
-        <Tile title="Atlas strategy" action="Atlas tree" onAction={() => go("atlas")}>
-          {gameName === "PoE 2" ? <span className="muted">The atlas planner is for PoE 1 only for now.</span> : strat
+        {gameName !== "PoE 2" && <Tile title="Atlas strategy" action="Atlas tree" onAction={() => go("atlas")}>
+          {strat
             ? <><div className="home-big">{strat.name}</div><div className="muted small">{keys.key_atlas ?? "F7"} shows it in game</div></>
             : <span className="muted">None yet. Import one from maxroll or pathofexile.com.</span>}
-        </Tile>
+        </Tile>}
 
-        <Tile title="Crafting" action="Crafting" onAction={() => go("craft")}>
+        {gameName !== "PoE 2" && <Tile title="Crafting" action="Crafting" onAction={() => go("craft")}>
           <span className="muted">Press {keys.key_price ?? "Ctrl+D"} on an item and click <b>Craft this</b>, or pick a base here to find the cheapest way to a mod.</span>
-        </Tile>
+        </Tile>}
       </div>
 
       <section className="home-keys">

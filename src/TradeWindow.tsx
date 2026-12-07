@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useIsPoe2 } from "./WinFrame";
 import { CurrencyIcon, ItemIcon } from "./icons";
 import { mapItemIcon } from "./mapIcons";
 import BaseUniques from "./BaseUniques";
@@ -625,6 +626,7 @@ function MarketStats({ res, divine }: { res: Result; divine: number | null }) {
 
 /** The Ctrl+D price window. */
 export default function TradeWindow() {
+  const poe2 = useIsPoe2(); // crafting and dust are PoE 1's (7 Dec)
   const [check, setCheck] = useState<Check | null>(null);
   const [setup, setSetup] = useState<Setup | null>(null);
   const [res, setRes] = useState<Result | null>(null);
@@ -890,7 +892,7 @@ export default function TradeWindow() {
             setUntick(null); setSetup(s); run(s); }} />
       )}
       <BaseWorth item={it} />
-      <UniqueDust item={it} />
+      {!poe2 && <UniqueDust item={it} />}
       {it.rarity === "Unique" && !it.name && it.base_type && <BaseUniques base={it.base_type} divine={divine} />}
 
       {check.map && <MapCheck map={check.map} rarity={it.rarity} corrupted={/\nCorrupted/.test(setup?.raw ?? "")} />}
@@ -1138,7 +1140,7 @@ export default function TradeWindow() {
       {awk ? (
       <div className="tw-foot tw-awk-foot">
         {(res?.url || bulk?.url) && <button className="link small" onClick={() => invoke("open_url", { url: res?.url || bulk?.url })}><FootIco k="site" />Trade site</button>}
-        {check.setup?.raw && check.setup.item.rarity !== "Unique" && /^(armour|weapon|accessory)\./.test(check.setup.category ?? "") && (
+        {!poe2 && check.setup?.raw && check.setup.item.rarity !== "Unique" && /^(armour|weapon|accessory)\./.test(check.setup.category ?? "") && (
           <button className="link small" title="See what else can roll on it and the cheapest way to get a mod"
             onClick={() => { try { localStorage.setItem(CRAFT_ITEM_KEY, check.setup?.raw ?? ""); } catch { /* not passed */ } invoke("open_editor", { tab: "craft" }); }}>
             <FootIco k="craft" />Craft</button>)}
@@ -1157,7 +1159,7 @@ export default function TradeWindow() {
       <div className="tw-foot">
       {res && res.url && <button className="link small tw-open-site" onClick={() => invoke("open_url", { url: res.url })}>Open on the trade site</button>}
       {/* Gear you can craft on: open the Crafting page with this item (shared localStorage, see Craft.tsx). */}
-      {check.setup?.raw && check.setup.item.rarity !== "Unique" && /^(armour|weapon|accessory)\./.test(check.setup.category ?? "") && (
+      {!poe2 && check.setup?.raw && check.setup.item.rarity !== "Unique" && /^(armour|weapon|accessory)\./.test(check.setup.category ?? "") && (
         <button className="link small tw-open-site" title="See what else can roll on it and the cheapest way to get a mod"
           onClick={() => { try { localStorage.setItem(CRAFT_ITEM_KEY, check.setup?.raw ?? ""); } catch { /* not passed */ } invoke("open_editor", { tab: "craft" }); }}>
           Craft this</button>)}
