@@ -652,6 +652,9 @@ fn send_copy(mods: &[enigo::Key]) {
     if let Ok(mut e) = Enigo::new(&Settings::default()) {
         for k in &ours { let _ = e.key(*k, Direction::Press); }
         let _ = e.key(Key::Unicode('c'), Direction::Click);
+        // Let go a moment later, like Exiled Exchange 2 ("the game was dropping the release inputs"). In PoE 2 a dropped
+        // Alt release left the item's tooltip pinned on screen after Ctrl+D (7 Dec).
+        thread::sleep(Duration::from_millis(15));
         for k in ours.iter().rev() { let _ = e.key(*k, Direction::Release); }
     }
 }
