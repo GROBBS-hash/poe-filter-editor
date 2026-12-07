@@ -39,7 +39,7 @@ function BaseChooser({ p, dir, onChange, onMsg }: { p: ProfileInfo; dir: string;
   );
 }
 
-export default function Profiles({ ov, active, onChange, onNew }: { ov: Overview; active: ProfileInfo; onChange: () => void; onNew: () => void }) {
+export default function Profiles({ ov, active, game, onChange, onNew }: { ov: Overview; active: ProfileInfo; game?: "Poe1" | "Poe2" | null; onChange: () => void; onNew: () => void }) {
   const [name, setName] = useState("");
   const [inherit, setInherit] = useState(true);
   const [msg, setMsg] = useState("");
@@ -70,7 +70,7 @@ export default function Profiles({ ov, active, onChange, onNew }: { ov: Overview
         </div>
         <p className="muted small">Change strictness any time: your edits, price tiers and theme carry over.</p>
         <ul className="rules profiles-list">
-          {ov.profiles.map((p) => (
+          {ov.profiles.filter((p) => !game || p.game === game).map((p) => (
             <li key={p.id}>
               <span>
                 <b>{p.name}</b> <span className="muted small">

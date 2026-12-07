@@ -451,7 +451,7 @@ export default function App() {
       {tab === "tiers" && active && <Tiers profile={active} onChange={refresh} focus={focus?.kind === "neversink" || (focus?.kind === "price" && focus.section) ? focus : null} />}
       {tab === "presets" && active && <Find key="presets" view="presets" onChange={refresh} />}
       {tab === "batch" && active && <Batch on={ov.batch_on} onChange={refresh} />}
-      {tab === "profiles" && active && <Profiles ov={ov} active={active} onChange={refresh} onNew={() => setAdding(true)} />}
+      {tab === "profiles" && active && <Profiles ov={ov} active={active} game={game} onChange={refresh} onNew={() => setAdding(true)} />}
         </div>
         </ErrorBoundary>
       </main>
