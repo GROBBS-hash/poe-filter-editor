@@ -1590,43 +1590,38 @@ const AP_Q: Record<string, Record<string, unknown>> = {
   belt: {"filters": {"type_filters": {"filters": {"category": {"option": "accessory.belt"}}}}, "stats": [{"type": "and", "filters": [{"id": "explicit.stat_2923486259", "value": {"min": 20}}, {"id": "pseudo.pseudo_total_elemental_resistance", "value": {"min": 21}}, {"id": "explicit.stat_4080418644", "value": {"min": 31}}, {"id": "explicit.stat_1389754388", "value": {"min": 4}}, {"id": "explicit.stat_809229260", "value": {"min": 187}}]}]},
   boots: {"filters": {"type_filters": {"filters": {"category": {"option": "armour.boots"}}}}, "stats": [{"type": "and", "filters": [{"id": "explicit.stat_3299347043", "value": {"min": 20}}, {"id": "pseudo.pseudo_total_elemental_resistance", "value": {"min": 67}}, {"id": "explicit.stat_2250533757", "value": {"min": 20}}, {"id": "explicit.stat_3325883026", "value": {"min": 6}}, {"id": "explicit.stat_1050105434", "value": {"min": 20}}]}]}
 };
-const AP_URL = "mobalytics.gg/poe-2/profile/animeprincess/builds/0-5-5-twister-gemling-comprehensive-leveling-guide";
+/** Only items a level 72 character can wear. */
+const lvl72 = (q: ReturnType<typeof rareQ>) =>
+  ({ ...q, filters: { ...q.filters, req_filters: { filters: { lvl: { max: 72 } } } } });
+const AP_URL ="mobalytics.gg/poe-2/profile/animeprincess/builds/0-5-5-twister-gemling-comprehensive-leveling-guide";
 const TWISTER: Guide = {
   id: "twister-gemling",
   poe2: true,
   league: "Forbidden Rites",
   name: "Twister Gemling (Forbidden Rites)",
-  intro: "Following AnimePrincess's Twister Gemling guide (0.5.5 Forbidden Rites, verified, updated 2 Dec, her own character is level 97 " +
-    "in this league), its \"Budget Endgame\" setup, against your level 72 from your \"GROBBS TWISTER\" save. Her rule for the endgame: " +
-    "\"cap all 3 elemental res, and if possible cap chaos res as well, because the meta of farming Ritual requires very high chaos res\". " +
-    "You're at 57% fire, 41% lightning and 0% chaos, so that comes first. Then cheap gem fixes, then The Taming.",
+  intro: "DO THESE IN ORDER. 1) Belt, ring and boots (about 8 exalted for all three): fixes your fire (57%), lightning (41%) and " +
+    "chaos (0%) resistance, the reason you die. 2) Free gem changes. 3) Last two ascendancy trials. 4) Her rare gear as currency " +
+    "comes in. 5) The Taming. Guide: AnimePrincess's Twister Gemling (0.5.5, updated 2 Dec, her character is level 97), \"Budget Endgame\". " +
+    "Checked 7 Dec against your level 72 \"GROBBS TWISTER\" save. The league may end before 6 pm Tue 8 Dec your time, so do 1 and 2 first.",
   source: "AnimePrincess, " + AP_URL + " (Budget Endgame, updated 2 Dec 2026): her gems, ascendancy order, anoint, Atlas tip and trade searches. " +
     "Your character from Path of Building 2 (7 Dec). Prices: live PoE 2 trade, Forbidden Rites, 7 Dec. Not checked in Path of Building.",
   phases: [
-    { id: "setup", title: "Setup", sub: "Load her build into the game and Path of Building", base: true,
+    { id: "res", title: "Do first", sub: "1) Belt, ring, boots: cap your resistances (about 8 exalted for all three)", base: true,
+      note: "Your fire is 57%, lightning 41% and chaos 0%. Fire and lightning should be 75%. These three get fire and lightning to 75% and chaos to about 27%. Buy all three, then check your resistances in game (press C). Prices from live trade 7 Dec, 8 pm.",
       groups: [{ items: [
-        { id: "planner", icon: "", name: "**In-game Build Planner:** her guide page → Build Planner Export → Download Build File", kind: "normal", md: true, cost: "", div: 0,
-          what: "Put the .build file in Documents\\My Games\\Path of Exile 2\\BuildPlanner, restart the game if it doesn't show, then press P → the blue Build Planner icon (top left) → pick it. It marks her passives, gems and gear in game. All her stages are in the one file: pick Budget Endgame." },
-        { id: "pob", icon: "", name: "**Path of Building 2:** her page → Path of Building Code → Copy Code, then Import in PoB 2", kind: "normal", md: true, cost: "", div: 0,
-          what: "Compare her Budget Endgame tree and gear against your GROBBS TWISTER save." },
-        { id: "weapon-sets", icon: "", name: "**Weapon sets:** Set 1 = fastest spear, empty off-hand (Whirling Slash, Barrage). Set 2 = damage spear + sceptre (Twister, Ice-Tipped Arrows, companion)", kind: "normal", md: true, cost: "", div: 0,
-          what: "Her words: \"The build will not function as intended if the skills are on the wrong weapon set.\" Attack speed passives on Set 1, Twister damage/projectile/duration passives on Set 2." },
+        { id: "belt", icon: "", name: "Belt: life, 40%+ fire, 20%+ lightning (e.g. \"Phoenix Clasp\" Heavy Belt: 146 life, 44% fire, 24% lightning)", kind: "rare", cost: "~5 ex", div: 0.01,
+          what: "Replaces Corpse Snare (42 life, 11% fire). About +100 life, +33% fire and +24% lightning.",
+          warn: "Keep 2 charm slots: your Topaz Charm and Sanguis Heroum need them. Hover it and check it says \"Has 2 Charm Slots\" before you buy.",
+          buy: [{ label: "Belt", q: lvl72(rareQ("accessory.belt", st(P2.life, { min: 60 }), st(P2RES.fire, { min: 40 }), st(P2RES.lightning, { min: 20 }))) }] },
+        { id: "ring", icon: "", art: ZOO_ART.ring, name: "Ring: 40%+ lightning, some fire, Dexterity if you can (e.g. \"Storm Spiral\" Ruby Ring: 43% lightning, +33 Dexterity)", kind: "rare", cost: "~2 ex", div: 0.004,
+          what: "Replaces Corruption Whorl, your Ruby Ring (28% fire, 16% lightning). Keep your other ring (Glyph Grasp): it has your Strength.",
+          warn: "Pick one with Dexterity if you also buy the boots below: they don't give the +12 Dexterity your boots do now.",
+          buy: [{ label: "Ring", q: lvl72(rareQ("accessory.ring", st(P2RES.lightning, { min: 40 }), st(P2RES.fire, { min: 15 }))) }] },
+        { id: "chaos-boots", icon: "", art: ZOO_ART.boots, name: "Boots: 30%+ movement speed, 100+ life, 20%+ chaos, 25%+ cold (e.g. \"Kraken Slippers\": 35% speed, 27% chaos)", kind: "rare", cost: "~1 ex", div: 0.002,
+          what: "Replaces Cataclysm Goad. Same kind of boots, same cold resistance, plus 27% chaos resistance and 10% more speed. About 47 less life (the belt more than makes up for it).",
+          buy: [{ label: "Boots", q: lvl72(rareQ("armour.boots", st(P2.ms, { min: 30 }), st(P2.life, { min: 100 }), st(P2RES.chaos, { min: 20 }), st("pseudo.pseudo_total_cold_resistance", { min: 25 }))) }] },
       ] }] },
-    { id: "res", title: "Phase 1", sub: "Cap fire, lightning and chaos resistance, add life (a few exalted)", base: true,
-      note: "You need +18% fire, +34% lightning and as much chaos as you can get (she says capped if you farm Ritual). The ring and belt below are the cheapest fix; her own searches are in Phase 4 for when you have more.",
-      groups: [{ items: [
-        { id: "ring", icon: "", art: ZOO_ART.ring, name: "Ring: 60+ life, 35%+ fire, 35%+ lightning", kind: "rare", cost: "~1 ex", div: 0.002,
-          what: "Replaces Corruption Whorl (your second ring: 28% fire, 16% lightning, no life). Chaos resistance on it is a bonus.",
-          buy: [{ label: "Ring", q: rareQ("accessory.ring", st(P2.life, { min: 60 }), st(P2RES.fire, { min: 35 }), st(P2RES.lightning, { min: 35 })) }] },
-        { id: "belt", icon: "", name: "Belt: 100+ life, 25%+ fire, 30%+ lightning, chaos if you can", kind: "rare", cost: "~1-3 ex", div: 0.004,
-          what: "Replaces Corpse Snare (42 life, 11% fire, no lightning).",
-          warn: "Keep 2 charm slots: your Topaz Charm and Sanguis Heroum need them. Check the base says \"Has 2 Charm Slots\" before you buy.",
-          buy: [{ label: "Belt", q: rareQ("accessory.belt", st(P2.life, { min: 100 }), st(P2RES.fire, { min: 25 }), st(P2RES.lightning, { min: 30 })) }] },
-        { id: "chaos", icon: "", name: "Chaos resistance: get it on your next helmet, body or boots", kind: "rare", cost: "~1-5 ex", div: 0.01,
-          what: "You have 0%. Her body armour search asks for 12%+ chaos, her amulet 16%+, her belt 20%+. Swap whichever piece is weakest.",
-          buy: [{ label: "Body armour", q: rareQ("armour.chest", st(P2.life, { min: 100 }), st(P2RES.chaos, { min: 15 }), st(P2.eleRes, { min: 40 })) }] },
-      ] }] },
-    { id: "gems", title: "Phase 2", sub: "Her gem setup (cheap: supports and spirit gems)", base: true,
+    { id: "gems", title: "Do second", sub: "2) Her gem setup (free or cheap: supports and spirit gems)", base: true,
       note: "Your Twister and Whirling Slash are close already. After your 3rd ascendancy you need an equal number of red, blue and green supports (Gem Studded): she puts Cold Attunement on two Spear Stabs you never use just to balance the colours.",
       groups: [{ items: [
         { id: "g-twister", icon: "", name: "Twister: Retreat II, Elemental Armament II, Projectile Acceleration III, Salvo, Prolonged Duration II", kind: "gem", cost: "cheap", div: 0,
@@ -1648,7 +1643,7 @@ const TWISTER: Guide = {
         { id: "anoint", icon: "", name: "Anoint: Precision Salvo", kind: "currency", cost: "~14 ex", div: 0.03,
           what: "Her budget anoint, about 14 exalted and dropping. Anoint your amulet with it." },
       ] }] },
-    { id: "asc", title: "Phase 3", sub: "Last 2 Ascendancy trials (also the Ascendant challenge)", base: true,
+    { id: "asc", title: "Do third", sub: "3) Last 2 Ascendancy trials (also the Ascendant challenge)", base: true,
       note: "You're on 2 of 4. Her order: Essence of Virtue, Advanced Thaumaturgy (swap out Motoric Implants once your gems have quality), Gem Studded, Integrated Efficiency.",
       groups: [{ items: [
         { id: "trial3", icon: "", name: "**Third trial:** 3-floor Trial of the Sekhemas, or a 10-round Trial of Chaos", kind: "normal", md: true, cost: "trial key", div: 0,
@@ -1657,7 +1652,7 @@ const TWISTER: Guide = {
         { id: "trial4", icon: "", name: "**Fourth trial:** 4-floor Sekhemas, or Trial of Chaos up to the Trialmaster", kind: "normal", md: true, cost: "trial key", div: 0,
           what: "Points go to Integrated Efficiency." },
       ] }] },
-    { id: "gear", title: "Phase 4", sub: "Her Budget Endgame rare gear (her own trade searches)",
+    { id: "gear", title: "Later", sub: "4) Her Budget Endgame rare gear (her own trade searches)",
       note: "From her page: \"click the 'sum' button underneath the first item's stats\" to sort best first. Damage comes from the spear first, then glove and ring prefixes, then the amulet. Evasion mainly from body armour and helmet. Buy these as currency comes in, weakest slot first.",
       groups: [{ items: [
         { id: "ap-spear", icon: "", name: "Spear (damage, weapon set 2)", kind: "rare", cost: "varies", div: 0.5, what: "Her DPS spear search.", buy: [{ label: "Spear", q: AP_Q.spear }] },
@@ -1671,7 +1666,7 @@ const TWISTER: Guide = {
         { id: "ap-uniques", icon: "", name: "Her uniques: Nascent Hope, Beira's Anguish (you have Sanguis Heroum and Lavianga's Spirits)", kind: "unique", cost: "varies", div: 0.1, what: "On her Budget Endgame page.",
           buy: [{ label: "Nascent Hope", q: { term: "Nascent Hope" } }, { label: "Beira's Anguish", q: { term: "Beira's Anguish" } }] },
       ] }] },
-    { id: "taming", title: "Phase 5", sub: "The Taming (about 14 divines)",
+    { id: "taming", title: "Big goal", sub: "5) The Taming (about 14 divines)",
       note: "Her first big upgrade: Twister gets all three elemental grounds. She rushed Ritual on the Atlas first (the build is great at Ritual) to farm currency and the three Berek's rings that The Taming is made from. That also feeds your Reliquarian, Master and Cartographer challenges.",
       groups: [{ items: [
         { id: "the-taming", icon: "", art: ZOO_ART.ring, name: "The Taming", kind: "unique", cost: "~14 div", div: 14,
@@ -1681,6 +1676,15 @@ const TWISTER: Guide = {
         { id: "ordained", icon: "", name: "Then The Ordained", kind: "unique", cost: "~15-20 div", div: 17,
           what: "Her next chase item after The Taming. Not needed for the challenges.",
           buy: [{ label: "The Ordained", q: { term: "The Ordained" } }] },
+      ] }] },
+    { id: "setup", title: "Extras", sub: "Optional: load her build into the game and Path of Building", base: true,
+      groups: [{ items: [
+        { id: "planner", icon: "", name: "**In-game Build Planner:** her guide page → Build Planner Export → Download Build File", kind: "normal", md: true, cost: "", div: 0,
+          what: "Put the .build file in Documents\\My Games\\Path of Exile 2\\BuildPlanner, restart the game if it doesn't show, then press P → the blue Build Planner icon (top left) → pick it. It marks her passives, gems and gear in game. All her stages are in the one file: pick Budget Endgame." },
+        { id: "pob", icon: "", name: "**Path of Building 2:** her page → Path of Building Code → Copy Code, then Import in PoB 2", kind: "normal", md: true, cost: "", div: 0,
+          what: "Compare her Budget Endgame tree and gear against your GROBBS TWISTER save." },
+        { id: "weapon-sets", icon: "", name: "**Weapon sets:** Set 1 = fastest spear, empty off-hand (Whirling Slash, Barrage). Set 2 = damage spear + sceptre (Twister, Ice-Tipped Arrows, companion)", kind: "normal", md: true, cost: "", div: 0,
+          what: "Her words: \"The build will not function as intended if the skills are on the wrong weapon set.\" Attack speed passives on Set 1, Twister damage/projectile/duration passives on Set 2." },
       ] }] },
   ],
 };
