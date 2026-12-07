@@ -8,6 +8,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CurrencyIcon } from "./icons";
 import { useIsPoe2 } from "./WinFrame";
+import Poe2Listed from "./Poe2Listed";
 import { inSmall, moneyShortText, moneyText, MoneyShort, SmallPrice, useSmall } from "./money";
 import SideList, { Part, useSidePart } from "./SideList";
 
@@ -343,12 +344,7 @@ export default function Wealth() {
 
   return (
     <>
-      {poe2 && (
-        <div className="card"><h2>PoE 2 stashes can't be read yet</h2>
-          <p className="muted">pathofexile.com only lets the website login read <b>PoE 1</b> stashes and characters: for PoE 2 it
-            answers "Invalid query" (checked 7 Dec). Reading a PoE 2 stash needs GGG's own app approval, which isn't something the
-            editor has. Switch to PoE 1 at the top for Stash worth there. In PoE 2, Ctrl+D prices any item you hover.</p></div>
-      )}
+      {poe2 && <Poe2Listed account={v.account} divine={v.divine} />}
       {!poe2 && (!connected || showSetup) && (
         <div className="card">
           <h2>Connect your stash</h2>

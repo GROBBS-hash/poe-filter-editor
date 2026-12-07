@@ -146,6 +146,13 @@ const relook = () => { rules = rules.map((r) => r.look ? edit(r.detail.base_type
 let previewGame = new URLSearchParams(location.search).get("game") === "poe2" ? { game: "Poe2", auto: true, has_filter: false } : { game: "Poe1", auto: true, has_filter: true };
 mockIPC((cmd, args) => {
   if (cmd === "game_mode") return previewGame;
+  if (cmd === "poe2_listed_get" || cmd === "poe2_listed_read") return { time: 1765100000, league: "Runes of Aldur", account: "Preview", total: 199,
+    items: [
+      { name: "Gifts from Above Prismatic Ring", tab: "~price 15 exalted", icon: "", stack: 1, kind: "Unique", market: 2600, amount: 15, currency: "exalted", asking: 1390, instant: false },
+      { name: "Breach Tablet", tab: "Tablets", icon: "", stack: 1, kind: "Magic", market: 7000, amount: 20, currency: "divine", asking: 10010 * 9.27, instant: false },
+      { name: "Thaumaturgic Flux", tab: "~price 15 exalted", icon: "", stack: 1, kind: "Gem", market: 1500, amount: 15, currency: "exalted", asking: 1390, instant: false },
+      { name: "Sharpened Ruby of Frenzy", tab: "~price 15 exalted", icon: "", stack: 1, kind: "Rare", market: null, amount: 15, currency: "exalted", asking: 1390, instant: false },
+    ] };
   if (cmd === "money_unit") return previewGame.game === "Poe2" ? { small: "exalted", per_chaos: 92.7 } : { small: "chaos", per_chaos: 1 };
   if (cmd === "set_game") { const g = (args as { game: string }).game; previewGame = { ...previewGame, game: g, has_filter: g === "Poe1" }; window.dispatchEvent(new Event("preview-game")); return null; }
   if (cmd === "set_game_auto") { previewGame = { ...previewGame, auto: (args as { on: boolean }).on }; return null; }
