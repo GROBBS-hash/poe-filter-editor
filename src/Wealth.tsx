@@ -7,6 +7,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CurrencyIcon } from "./icons";
+import { inSmall, moneyShortText, moneyText, MoneyShort, SmallPrice, useSmall } from "./money";
 import SideList, { Part, useSidePart } from "./SideList";
 
 export type Tab = { index: number; name: string; kind: string; colour: string; id?: string };
@@ -38,10 +39,20 @@ export function clock(t: number) {
   return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m ${String(sec).padStart(2, "0")}s`;
 }
 
-/** "1,234c (5.9 div)" with orb icons. */
+/** "1,234c (5.9 div)" with orb icons. PoE 2 (mock-up A, 7 Dec): "12ex", or "61 div = 30,000ex" once it's a divine. */
 export function Worth({ c, divine, big }: { c: number; divine: number | null; big?: boolean }) {
+  const sm = useSmall();
   const sign = c < 0 ? "−" : "";
   const a = Math.abs(c);
+  if (sm.id === "exalted") {
+    const div = divine && a >= divine ? +(a / divine).toFixed(a / divine >= 10 ? 0 : 1) : null;
+    return (
+      <span className={big ? "w-big" : ""}>
+        {div != null ? <>{sign}{div}<CurrencyIcon id="divine" /><span className="muted"> = {sign}<SmallPrice c={a} /></span></>
+          : <>{sign}<SmallPrice c={a} /></>}
+      </span>
+    );
+  }
   return (
     <span className={big ? "w-big" : ""}>
       {sign}{a >= 100 ? Math.round(a).toLocaleString() : +a.toFixed(1)}<CurrencyIcon id="chaos" />
@@ -64,7 +75,7 @@ function History({ snaps, divine }: { snaps: Snapshot[]; divine: number | null }
     <div>
       <svg className="w-chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
         <path d={d} fill="none" stroke="#e8c96a" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-        {pts.map((p) => <circle key={p.time} cx={x(p.time)} cy={y(p.total)} r={2.5} fill="#e8c96a"><title>{new Date(p.time * 1000).toLocaleString()}: {Math.round(p.total)}c</title></circle>)}
+        {pts.map((p) => <circle key={p.time} cx={x(p.time)} cy={y(p.total)} r={2.5} fill="#e8c96a"><title>{new Date(p.time * 1000).toLocaleString()}: {moneyText(p.total, null)}</title></circle>)}
       </svg>
       <div className="muted small row-between"><span>{new Date(t0 * 1000).toLocaleDateString()}</span>
         <span>low <Worth c={lo} divine={divine} /> · high <Worth c={hi} divine={divine} /></span>
@@ -114,7 +125,7 @@ function ByTab({ tabs, items, divine }: { tabs: [string, number][]; items: Value
                   <td>{m.icon && <img src={m.icon} alt="" width={24} height={24} />}</td>
                   <td>{m.name}{m.stack > 1 ? ` ×${m.stack}` : ""}{m.places > 1 && <span className="muted small"> in {m.places} places</span>}
                     {m.rare && <RareTag />}
-                    {m.stack > 1 && <div className="muted small">{+(m.value / m.stack).toFixed(2)}c each</div>}</td>
+                    {m.stack > 1 && <div className="muted small">{moneyText(m.value / m.stack, null)} each</div>}</td>
                   <td className="muted small">{m.listed ? <span className="w-listed">listed</span> : m.places === 1 ? `${m.x + 1},${m.y + 1}` : ""}</td>
                   <td><Worth c={m.value} divine={divine} /></td>
                 </tr>
@@ -269,6 +280,7 @@ function Profiles({ v, setV, setErr, busy }: { v: WealthView; setV: (w: WealthVi
 export { PoeLogin } from "./LoginNeeded";
 
 export default function Wealth() {
+  const sm = useSmall(); // PoE 2 shows exalted (mock-up A)
   const [v, setV] = useState<WealthView | null>(null);
   const [account, setAccount] = useState("");
   const [sessid, setSessid] = useState("");
@@ -363,23 +375,26 @@ export default function Wealth() {
         <div className="tiles">
           <div className="tile gold">
             <div className="tile-lab">{v.active ? v.active : "Stash"} worth</div>
-            <div className="tile-val">{Math.round(last.total).toLocaleString()}<CurrencyIcon id="chaos" /></div>
-            {(v.divine ?? last.divine) ? <div className="tile-sub">= {+(last.total / (v.divine ?? last.divine)!).toFixed(2)} div</div> : null}
+            {sm.id === "exalted" && (v.divine ?? last.divine) && last.total >= (v.divine ?? last.divine)!
+              ? <><div className="tile-val">{+(last.total / (v.divine ?? last.divine)!).toFixed(1)}<CurrencyIcon id="divine" /></div>
+                <div className="tile-sub">= <SmallPrice c={last.total} /></div></>
+              : <><div className="tile-val"><SmallPrice c={last.total} /></div>
+                {(v.divine ?? last.divine) ? <div className="tile-sub">= {+(last.total / (v.divine ?? last.divine)!).toFixed(2)} div</div> : null}</>}
           </div>
           <div className="tile">
             <div className="tile-lab">Since the scan before</div>
-            {prev ? <div className={`tile-val ${last.total >= prev.total ? "up" : "down"}`}>{last.total >= prev.total ? "+" : "−"}{Math.round(Math.abs(last.total - prev.total)).toLocaleString()}<CurrencyIcon id="chaos" /></div>
+            {prev ? <div className={`tile-val ${last.total >= prev.total ? "up" : "down"}`}>{last.total >= prev.total ? "+" : "−"}<MoneyShort c={Math.abs(last.total - prev.total)} divine={v.divine ?? last.divine} /></div>
               : <div className="tile-val muted">–</div>}
             <div className="tile-sub">scanned {new Date(last.time * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>
           </div>
           <div className="tile">
             <div className="tile-lab">Worth selling</div>
             <div className="tile-val">{v.missed.length}</div>
-            <div className="tile-sub">{Math.round(v.missed.reduce((a, m) => a + m.value, 0)).toLocaleString()}c not listed yet</div>
+            <div className="tile-sub">{moneyShortText(v.missed.reduce((a, m) => a + m.value, 0), v.divine)} not listed yet</div>
           </div>
           <div className="tile">
             <div className="tile-lab">Earning now</div>
-            {cur ? <div className="tile-val">{Math.round(perHour(cur, now)).toLocaleString()}<CurrencyIcon id="chaos" /><span className="tile-sub"> /h</span></div>
+            {cur ? <div className="tile-val"><MoneyShort c={perHour(cur, now)} divine={v.divine} /><span className="tile-sub"> /h</span></div>
               : <div className="tile-val muted">–</div>}
             <div className="tile-sub">{cur ? `${cur.name} · ${clock(seconds(cur, now))}` : "Start a session below"}</div>
           </div>
@@ -446,7 +461,7 @@ export default function Wealth() {
         <div className="card">
           <h2>Worth selling ({v.missed.length})</h2>
           <p className="muted small">Items from your last scan worth at least
-            <input className="num w-min" type="number" min={0} value={v.min} onChange={(e) => prefs({ min: +e.target.value })} /> chaos
+            <input className="num w-min" type="number" min={0} value={+inSmall(v.min).toFixed(2)} onChange={(e) => prefs({ min: +e.target.value / sm.per })} /> {sm.id}
             that don't have a price note yet. Scan again after changing this.</p>
           {v.missed.length > 0 && <HighlightInStash names={v.missed.map((m) => m.name)} />}
           {v.missed.length === 0 ? <p className="muted small">{last ? "Nothing unlisted above that value." : "Scan your stash first."}</p> : (
@@ -456,7 +471,7 @@ export default function Wealth() {
                   <td>{m.icon && <img src={m.icon} alt="" width={24} height={24} />}</td>
                   <td>{m.name}{m.stack > 1 ? ` ×${m.stack}` : ""}{(m.places ?? 1) > 1 && <span className="muted small"> in {m.places} places</span>}
                     {m.rare && <RareTag />}
-                    {m.stack > 1 && <div className="muted small">{+(m.value / m.stack).toFixed(2)}c each</div>}</td>
+                    {m.stack > 1 && <div className="muted small">{moneyText(m.value / m.stack, null)} each</div>}</td>
                   <td className="muted small">{m.tab}{(m.places ?? 1) === 1 ? ` · ${m.x + 1},${m.y + 1}` : ""}</td>
                   <td><Worth c={m.value} divine={v.divine} /></td>
                 </tr>

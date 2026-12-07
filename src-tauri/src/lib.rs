@@ -1142,6 +1142,21 @@ fn currency_rates(app: &AppHandle) -> std::collections::HashMap<String, f64> {
     filter_core::trade::rates(|name| f.and_then(|f| price_of(f, None, name, "Currency")).map(|v| v * k))
 }
 
+#[derive(Serialize)]
+struct MoneyUnit { small: &'static str, per_chaos: f64 }
+
+/// What prices are shown in under a divine (7 Dec, he picked mock-up A): chaos in PoE 1, exalted in PoE 2 (a PoE 2
+/// Chaos Orb is ~90 exalted). Money stays counted in chaos everywhere; pages turn it into this to show it.
+/// `per_chaos`: how many of it one chaos is.
+#[tauri::command]
+fn money_unit(app: AppHandle) -> MoneyUnit {
+    let (poe2, _) = trade_league(&app);
+    match currency_rates(&app).get("exalted").copied().filter(|c| poe2 && *c > 0.0) {
+        Some(c) => MoneyUnit { small: "exalted", per_chaos: 1.0 / c },
+        None => MoneyUnit { small: "chaos", per_chaos: 1.0 },
+    }
+}
+
 /// The trade site search for a price window setup (with transfigured gems' search names).
 fn trade_query(app: &AppHandle, poe2: bool, setup: &filter_core::trade::TradeSetup) -> serde_json::Value {
     let mut q = filter_core::trade::query(setup);
@@ -1351,9 +1366,11 @@ fn trade_bulk(app: AppHandle, want: String, pay: String, minimum: Option<u32>, m
     let (id, v) = trade_api::exchange(poe2, &league, &filter_core::trade::exchange_query(&pay, &want, minimum.filter(|m| *m > 1)))?;
     let divine = currency_rates(&app).get("divine").copied();
     let offers = filter_core::trade::offers(&v);
-    // Judged on every seller for chaos (not only the twenty shown, nor the ones with a big stock).
-    let asking = Some(market.unwrap_or(0.0)).filter(|_| pay == "chaos" && minimum.is_none_or(|m| m <= 1))
-        .and_then(|m| filter_core::bulk::asking(&offers.iter().map(|o| o.each).collect::<Vec<_>>(), m, sold, card.unwrap_or(false)));
+    // Judged on every seller for chaos (PoE 2: exalted, counted in chaos; not only the twenty shown, nor the ones
+    // with a big stock).
+    let rate = match pay.as_str() { "chaos" => Some(1.0), "exalted" if poe2 => currency_rates(&app).get("exalted").copied(), _ => None };
+    let asking = rate.filter(|_| minimum.is_none_or(|m| m <= 1)).zip(Some(market.unwrap_or(0.0)))
+        .and_then(|(r, m)| filter_core::bulk::asking(&offers.iter().map(|o| o.each * r).collect::<Vec<_>>(), m, sold, card.unwrap_or(false)));
     Ok(BulkResult { offers: offers.into_iter().take(20).collect(), url: trade_api::exchange_url(poe2, &league, &id), divine, asking })
 }
 
@@ -4036,7 +4053,7 @@ pub fn run() {
             list_farm_presets,
             apply_farm_preset,
             list_level_presets,
-            get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_tool_stats, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
+            get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_tool_stats, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, money_unit, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
             move_tier_item,
             stack_choices,
             gear_setup,

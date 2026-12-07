@@ -5,6 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useIsPoe2 } from "./WinFrame";
+import { moneyText, inSmall, smallUnit, toChaos, useSmall } from "./money";
 import { CurrencyIcon, ItemIcon } from "./icons";
 import { mapItemIcon } from "./mapIcons";
 import BaseUniques from "./BaseUniques";
@@ -77,14 +78,14 @@ function ago(iso: string) {
   return m < 60 ? `${m}m` : m < 60 * 48 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
 }
 
-/** Chaos, or divines when it's worth more than one. */
-function money(c: number, divine: number | null) {
-  if (divine && c >= divine) return `${(c / divine).toFixed(c / divine < 10 ? 1 : 0)} div`;
-  return `${c < 1 ? +c.toFixed(2) : c < 10 ? +c.toFixed(1) : Math.round(c)}c`;
-}
+/** Chaos (PoE 2: exalted), or divines when it's worth more than one. */
+function money(c: number, divine: number | null) { return moneyText(c, divine); }
 
-/** A price with its orb picture, e.g. "180 [chaos]". */
-function Price({ n, cur }: { n: number; cur: string }) {
+/** A price with its orb picture, e.g. "180 [chaos]". An amount in "chaos" is the app's money and shows in PoE 2 as
+ *  exalted; `real`: it's what a seller asks in that very currency, shown as it is. */
+function Price({ n: n0, cur: cur0, real }: { n: number; cur: string; real?: boolean }) {
+  const sm = useSmall();
+  const [n, cur] = cur0 === "chaos" && !real ? [inSmall(n0), sm.id] : [n0, cur0];
   const v = n < 1 ? +n.toFixed(3) : n < 10 ? +n.toFixed(2) : n < 100 ? +n.toFixed(1) : Math.round(n);
   return <span className="tw-pr">{v}{["chaos", "divine", "exalted"].includes(cur) ? <CurrencyIcon id={cur} /> : <> {UNIT[cur] ?? cur}</>}</span>;
 }
@@ -120,6 +121,7 @@ function Other({ n, cur, divine }: { n: number; cur: string; divine: number | nu
   if (!divine) return null;
   if (cur === "chaos") return n / divine < 0.01 ? null : <span className="tw-other">= <Price n={n / divine} cur="divine" /></span>;
   if (cur === "divine") return <span className="tw-other">= <Price n={n * divine} cur="chaos" /></span>;
+  if (cur === "exalted" && smallUnit().id === "exalted") { const c = toChaos(n, cur, divine); return c / divine < 0.01 ? null : <span className="tw-other">= <Price n={c / divine} cur="divine" /></span>; }
   return null;
 }
 
@@ -230,7 +232,7 @@ const tierClass = (t: number) => (t <= 1 ? "t1" : t === 2 ? "t2" : t === 3 ? "t3
  *  number down, so weigh every offer by how many it has in stock and take the middle (a stock-weighted median).
  *  Offers well under that with little stock are marked as likely fixers. */
 function bulkTypical(offers: Offer[], divine: number | null, market: number | null = null) {
-  const chaos = (o: Offer) => (o.pay_currency === "divine" && divine ? o.each * divine : o.each);
+  const chaos = (o: Offer) => toChaos(o.each, o.pay_currency, divine);
   const rows = offers.map((o) => ({ c: chaos(o), stock: Math.max(1, o.stock || 1) })).sort((a, b) => a.c - b.c);
   const total = rows.reduce((s, r) => s + r.stock, 0);
   let acc = 0, typical = rows[0]?.c ?? 0;
@@ -627,6 +629,7 @@ function MarketStats({ res, divine }: { res: Result; divine: number | null }) {
 /** The Ctrl+D price window. */
 export default function TradeWindow() {
   const poe2 = useIsPoe2(); // crafting and dust are PoE 1's (7 Dec)
+  useSmall(); // prices shown in exalted in PoE 2: re-shown when the game or prices change
   const [check, setCheck] = useState<Check | null>(null);
   const [setup, setSetup] = useState<Setup | null>(null);
   const [res, setRes] = useState<Result | null>(null);
@@ -636,7 +639,8 @@ export default function TradeWindow() {
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
   const [bulk, setBulk] = useState<Bulk | null>(null);
-  const [pay, setPay] = useState<"chaos" | "divine">("chaos");
+  // What bulk sellers are asked to take: chaos (PoE 2: exalted) or divines.
+  const [pay, setPay] = useState<string>(smallUnit().id);
   // Awakened's stock filter: only sellers with at least as many as your stack (off by default).
   const [minStock, setMinStock] = useState(false);
   // Likely price fixers are hidden until you ask to see them.
@@ -696,12 +700,12 @@ export default function TradeWindow() {
 
   /** poe.ninja's chaos price and recent sales of what's being checked, for judging bulk offers. */
   const thin = useRef<{ market: number | null; sold: number | null; card: boolean }>({ market: null, sold: null, card: false });
-  const runBulk = useCallback(async (want: string, p: "chaos" | "divine", minimum: number | null = null) => {
+  const runBulk = useCallback(async (want: string, p: string, minimum: number | null = null) => {
     setBusy(true); setErr(""); setBulk(null);
     try {
       let b = await invoke<Bulk>("trade_bulk", { want, pay: p, minimum, ...thin.current });
       // Pricier items are usually only sold for divines: when chaos finds nobody, try divines.
-      if (b.offers.length === 0 && p === "chaos") {
+      if (b.offers.length === 0 && p !== "divine") {
         const d = await invoke<Bulk>("trade_bulk", { want, pay: "divine", minimum }).catch(() => null);
         if (d && d.offers.length) { b = d; setPay("divine"); }
       }
@@ -719,14 +723,14 @@ export default function TradeWindow() {
   useEffect(() => {
     const a = listen<Check>("price-check", (e) => {
       const c = e.payload;
-      setCheck(c); setSetup(c.setup); setRes(null); setSearched(null); setBulk(null); setErr(c.error ? friendly(c.error) : ""); setCopied(null); setPay("chaos"); setMinStock(false); setShowFixers(false);
+      setCheck(c); setSetup(c.setup); setRes(null); setSearched(null); setBulk(null); setErr(c.error ? friendly(c.error) : ""); setCopied(null); setPay(smallUnit().id); setMinStock(false); setShowFixers(false);
       setSaving(null); setShowSaved(!c.setup); setPreset(null); setMapMods(false); setReporting(null); setReported(""); setAsBase(false); setOwnSetup(null); setUntick(null); setShowFixed(false); window.scrollTo(0, 0);
       invoke<Saved[]>("saved_list").then(setSaved).catch(() => {});
       if (c.bulk) {
         // Worth half a divine or more: sellers mostly take divines, so ask for those first.
         const nin = c.ninja ? (c.ninja[1] === "divine" && c.divine ? c.ninja[0] * c.divine : c.ninja[1] === "chaos" ? c.ninja[0] : 0) : 0;
         thin.current = { market: nin > 0 ? nin : null, sold: c.sold ?? c.listed ?? null, card: c.setup?.item.item_class === "Divination Cards" };
-        const p = c.divine && nin >= c.divine * 0.5 ? "divine" : "chaos";
+        const p = c.divine && nin >= c.divine * 0.5 ? "divine" : smallUnit().id;
         setPay(p); runBulk(c.bulk, p);
       }
       else if (c.setup && needsTrade(c) && !c.map?.no_sale) run(c.setup);
@@ -1073,7 +1077,7 @@ export default function TradeWindow() {
             <span>{bulk?.offers[0] && dead ? <>What sellers ask</> : bulk?.offers[0] && bt ? <>{asking ? "Sellers ask" : ninjaC != null ? "Market price" : "Going rate"} <b><Price n={asking?.each ?? ninjaC ?? bt.typical} cur="chaos" /></b> each
               {" "}<Other n={asking?.each ?? ninjaC ?? bt.typical} cur="chaos" divine={bulk.divine} /></> : busy ? "checking…" : "no offers"}</span>
             <span className="tw-pay">
-              {(["chaos", "divine"] as const).map((p) => (
+              {[smallUnit().id, "divine"].map((p) => (
                 <button key={p} className={pay === p ? "on" : ""} onClick={() => { setPay(p); runBulk(check.bulk!, p, minStock ? stack : null); }}>
                   pay in <CurrencyIcon id={p} /></button>
               ))}
@@ -1093,7 +1097,7 @@ export default function TradeWindow() {
                 <React.Fragment key={i}>
                   {i === ratioAt && ninjaC != null && <MarketRatio c={ninjaC} divine={bulk.divine} />}
                   {(!bt?.fixer(o) || showFixers) && <li className={bt?.fixer(o) ? "fixer" : ""} title={bt?.fixer(o) ? "Much cheaper than the market price with very little stock: often a price fixer" : undefined}>
-                    <span className="tw-price"><Price n={o.each} cur={o.pay_currency} /></span>
+                    <span className="tw-price"><Price n={o.each} cur={o.pay_currency} real /></span>
                     <span className="muted small"><Other n={o.each} cur={o.pay_currency} divine={bulk.divine} />{o.get > 1 ? ` · ${o.pay} for ${o.get}` : ""}{bt?.fixer(o) && <span className="tw-fixer">low stock</span>}</span>
                     <span className="tw-seller muted small" title={`${o.stock} in stock: fills ${fills} trade${fills === 1 ? "" : "s"} of ${o.get}`}>
                       {o.stock < o.get && <span className="tw-warn-ico">⚠ </span>}{o.stock} in stock{o.get > 1 ? ` · fills ${fills}` : ""} · {o.account}</span>
@@ -1121,8 +1125,8 @@ export default function TradeWindow() {
             <div className="tw-th"><span>Price</span><span>{ilvls ? "ilvl" : ""}</span><span>Listed</span><span>Seller</span><span /></div>
             {collapsed.map(({ l, n, i }) => (
               <div key={i} className="tw-tr">
-                <span className="tw-price"><Price n={l.amount} cur={l.currency} />
-                  {l.chaos != null && !["chaos", "divine"].includes(l.currency) && <span className="tw-eq">{money(l.chaos, divine)}</span>}
+                <span className="tw-price"><Price n={l.amount} cur={l.currency} real />
+                  {l.chaos != null && ![smallUnit().id, "divine"].includes(l.currency) && <span className="tw-eq">{money(l.chaos, divine)}</span>}
                   {n > 1 && <span className="tw-times" title={`The same seller lists ${n} of these at this price`}>× {n}</span>}</span>
                 <span className="muted">{ilvls ? l.ilvl || "" : ""}</span>
                 <span className="muted">{ago(l.indexed)}</span>

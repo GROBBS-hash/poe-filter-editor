@@ -7,6 +7,7 @@ import { CurrencyIcon, ItemIcon } from "./icons";
 import { usePersist } from "./usePersist";
 import { PageLoading } from "./Loading";
 import { HighlightInStash, Worth } from "./Wealth";
+import { inSmall, moneyShortText, useSmall } from "./money";
 import "./bulk.css";
 
 /** Sell in bulk (Money → Sell in bulk, 23 Nov; GROBBS picked mock-up B "groups + sell basket"):
@@ -25,7 +26,8 @@ const ago = (t: number) => {
   const s = Math.max(0, Date.now() / 1000 - t);
   return s < 120 ? "just now" : s < 7200 ? `${Math.round(s / 60)} minutes ago` : s < 172800 ? `${Math.round(s / 3600)} hours ago` : `${Math.round(s / 86400)} days ago`;
 };
-const num = (c: number) => (c >= 100 ? Math.round(c).toLocaleString() : c >= 1 ? +c.toFixed(1) : +c.toFixed(3));
+/** An amount in chaos, as shown: chaos in PoE 1, exalted in PoE 2 (mock-up A, 7 Dec). */
+const num = (c0: number) => { const c = inSmall(c0); return c >= 100 ? Math.round(c).toLocaleString() : c >= 1 ? +c.toFixed(1) : +c.toFixed(3); };
 
 /** The stash's own picture when the scan kept it, else the app's picture list. */
 function Pic({ it, size = 32 }: { it: { name: string; icon: string }; size?: number }) {
@@ -35,6 +37,7 @@ function Pic({ it, size = 32 }: { it: { name: string; icon: string }; size?: num
 }
 
 export default function Bulk() {
+  const sm = useSmall();
   const [v, setV] = useState<BulkView | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
@@ -62,8 +65,9 @@ export default function Bulk() {
   const groupOf = (g: string) => (v?.items ?? []).filter((i) => i.group === g);
   const shownGroup = v?.groups.includes(group) ? group : v?.groups[0] ?? "";
   const rows = groupOf(shownGroup);
-  const cheap = rows.filter((i) => i.each * i.have < min);
-  const listed = rows.filter((i) => i.each * i.have >= min);
+  // "Hide stacks under" is in the unit shown (exalted in PoE 2).
+  const cheap = rows.filter((i) => inSmall(i.each * i.have) < min);
+  const listed = rows.filter((i) => inSmall(i.each * i.have) >= min);
 
   // The basket's notes, total and post come from the app (same rounding as the game's price box).
   const market = (name: string) => picks[name]?.live ?? byName.get(name)?.each ?? 0;
@@ -147,7 +151,7 @@ export default function Bulk() {
                 return (
                   <button key={g} className={`bk-cat${g === shownGroup ? " on" : ""}`} onClick={() => setGroup(g)}>
                     <Pic it={its[0]} />
-                    <span><b>{g}</b><span className="muted small">{its.length} {its.length === 1 ? "kind" : "kinds"} · {num(worth)}c{picked ? ` · ${picked} picked` : ""}</span></span>
+                    <span><b>{g}</b><span className="muted small">{its.length} {its.length === 1 ? "kind" : "kinds"} · {sm.id === "exalted" ? moneyShortText(worth, divine) : `${num(worth)}c`}{picked ? ` · ${picked} picked` : ""}</span></span>
                   </button>
                 );
               })}
@@ -172,15 +176,15 @@ export default function Bulk() {
                         {it.set && it.have >= it.set && <span className="bk-tag">{Math.floor(it.have / it.set)} full set{it.have >= it.set * 2 ? "s" : ""}</span>}
                         <div className="muted small">{it.tabs}</div></td>
                       <td className="n">{it.have.toLocaleString()}</td>
-                      <td className="n">{num(it.each)}<CurrencyIcon id="chaos" /></td>
-                      <td className="n">{num(it.each * it.have)}<CurrencyIcon id="chaos" /></td>
+                      <td className="n">{num(it.each)}<CurrencyIcon id={sm.id} /></td>
+                      <td className="n">{num(it.each * it.have)}<CurrencyIcon id={sm.id} /></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               <div className="row muted small bk-min">
-                {cheap.length > 0 && <span>{cheap.length} worth under {min}c a stack hidden ·</span>}
-                <label>Hide stacks under <input type="number" min={0} value={min} onChange={(e) => setMin(Math.max(0, +e.target.value || 0))} /> chaos</label>
+                {cheap.length > 0 && <span>{cheap.length} worth under {min}{sm.short} a stack hidden ·</span>}
+                <label>Hide stacks under <input type="number" min={0} value={min} onChange={(e) => setMin(Math.max(0, +e.target.value || 0))} /> {sm.id}</label>
               </div>
             </div>
           </div>
@@ -203,7 +207,7 @@ export default function Bulk() {
 
                 <h3>What to type in game</h3>
                 <p className="muted small">Put them in a public premium tab, right-click each → <b>Exact price</b>, type the amount, pick the currency.
-                  “43/12” means 12 for 43 chaos: the game works out the price of one.</p>
+                  “43/12” means 12 for 43 {sm.id}: the game works out the price of one.</p>
                 <table className="w-table bk-notes"><tbody>
                   {(basket?.rows ?? []).map((r) => {
                     const it = byName.get(r.name);
@@ -215,9 +219,9 @@ export default function Bulk() {
                           <div className="bk-sub">
                             sell <input className="bk-count" type="number" min={1} max={it?.have} value={r.count}
                               onChange={(e) => setCount(r.name, Math.max(1, Math.min(it?.have ?? 1, Math.round(+e.target.value || 1))))} /> of {it?.have.toLocaleString()}
-                            {live != null && <> · live {num(live)}c (poe.ninja {num(it?.each ?? 0)}c)</>}
+                            {live != null && <> · live {num(live)}{sm.short} (poe.ninja {num(it?.each ?? 0)}{sm.short})</>}
                             {live === null && picks[r.name]?.odd == null && <> · nobody selling on the exchange</>}
-                            {picks[r.name]?.odd != null && <> · exchange asks {num(picks[r.name]!.odd!)}c, too far off: kept poe.ninja</>}
+                            {picks[r.name]?.odd != null && <> · exchange asks {num(picks[r.name]!.odd!)}{sm.short}, too far off: kept poe.ninja</>}
                           </div></td>
                         <td className="n"><span className="bk-note">{r.note.amount}</span> <CurrencyIcon id={r.note.currency} /></td>
                         <td><button className="small" onClick={() => copy(r.name, r.note.amount)}>{copied === r.name ? "Copied" : "Copy"}</button></td>

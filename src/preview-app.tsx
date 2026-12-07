@@ -146,6 +146,7 @@ const relook = () => { rules = rules.map((r) => r.look ? edit(r.detail.base_type
 let previewGame = new URLSearchParams(location.search).get("game") === "poe2" ? { game: "Poe2", auto: true, has_filter: false } : { game: "Poe1", auto: true, has_filter: true };
 mockIPC((cmd, args) => {
   if (cmd === "game_mode") return previewGame;
+  if (cmd === "money_unit") return previewGame.game === "Poe2" ? { small: "exalted", per_chaos: 92.7 } : { small: "chaos", per_chaos: 1 };
   if (cmd === "set_game") { const g = (args as { game: string }).game; previewGame = { ...previewGame, game: g, has_filter: g === "Poe1" }; window.dispatchEvent(new Event("preview-game")); return null; }
   if (cmd === "set_game_auto") { previewGame = { ...previewGame, auto: (args as { on: boolean }).on }; return null; }
   if (cmd === "carry_look") return { theme: "NeverSink: Cobalt (PoE 2)", new_theme: null, exact: 2, by_level: 1, items: 7, hides: 0,
