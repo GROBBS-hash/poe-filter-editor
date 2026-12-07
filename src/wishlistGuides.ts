@@ -1573,66 +1573,114 @@ const ZOO: Guide = {
   ],
 };
 
-/** PoE 2: his Twister Gemling (EchOmegalul, level 72, Forbidden Rites), 7 Dec 2026. Read from his Path of Building 2 save
- *  "GROBBS TWISTER" (life 1,704, resistances 57% fire / 75% cold / 41% lightning), compared with Goratha's S-tier Twister
- *  Gemling (kami-labs.fr write-up of his video) and AnimePrincess's 0.5.5 Twister guide (Mobalytics). Trade prices: live
- *  PoE 2 trade, Forbidden Rites, 7 Dec (rings with life + fire + lightning resistance about 1 exalted; The Taming about 14 divines).
- *  He has no divines, so the cheap phases come first. Not checked in Path of Building. */
-const P2RES = { fire: "pseudo.pseudo_total_fire_resistance", lightning: "pseudo.pseudo_total_lightning_resistance" };
+/** PoE 2: his Twister Gemling (EchOmegalul, level 72, Forbidden Rites), 7 Dec 2026, following AnimePrincess's
+ *  "[1.0] TWISTER GEMLING Legionnaire – Comprehensive League Starter Guide" (Mobalytics, 0.5.5 Forbidden Rites, Verified,
+ *  updated 2 Dec 2026, her level 97 Forbidden Rites character), variant "Budget Endgame". His side read from his Path of
+ *  Building 2 save "GROBBS TWISTER" (life 1,704; resistances 57% fire / 75% cold / 41% lightning / 0% chaos). Her gear Buy
+ *  buttons are her own trade searches from the page (same stats and minimums). Live PoE 2 trade, Forbidden Rites, 7 Dec:
+ *  rings with life + fire + lightning resistance about 1 exalted, The Taming about 14 divines. He has no divines. */
+const P2RES = { fire: "pseudo.pseudo_total_fire_resistance", lightning: "pseudo.pseudo_total_lightning_resistance", chaos: "pseudo.pseudo_total_chaos_resistance" };
+const AP_Q: Record<string, Record<string, unknown>> = {
+  spear: {"filters": {"type_filters": {"filters": {"category": {"option": "weapon.spear"}}}}, "stats": [{"type": "and", "filters": [{"id": "explicit.stat_2694482655", "value": {"min": 17}}, {"id": "explicit.stat_210067635", "value": {"min": 21}}, {"id": "explicit.stat_691932474", "value": {"min": 61}}]}]},
+  ring: {"filters": {"type_filters": {"filters": {"category": {"option": "accessory.ring"}}}}, "stats": [{"type": "and", "filters": [{"id": "pseudo.pseudo_total_elemental_resistance", "value": {"min": 31}}, {"id": "explicit.stat_1573130764", "value": {"min": 11}}, {"id": "explicit.stat_4080418644", "value": {"min": 21}}, {"id": "explicit.stat_2891184298", "value": {"min": 20}}, {"id": "explicit.stat_1754445556", "value": {"min": 1}}, {"id": "explicit.stat_4067062424", "value": {"min": 14}}]}]},
+  helmet: {"filters": {"type_filters": {"filters": {"category": {"option": "armour.helmet"}}}}, "stats": [{"type": "and", "filters": [{"id": "explicit.stat_3299347043", "value": {"min": 60}}, {"id": "pseudo.pseudo_total_elemental_resistance", "value": {"min": 57}}, {"id": "explicit.stat_328541901", "value": {"min": 21}}, {"id": "explicit.stat_53045048", "value": {"min": 108}}]}]},
+  body: {"filters": {"type_filters": {"filters": {"category": {"option": "armour.chest"}}}}, "stats": [{"type": "and", "filters": [{"id": "explicit.stat_2923486259", "value": {"min": 12}}, {"id": "explicit.stat_3299347043", "value": {"min": 200}}, {"id": "pseudo.pseudo_total_elemental_resistance", "value": {"min": 31}}, {"id": "explicit.stat_915769802", "value": {"min": 228}}, {"id": "explicit.stat_124859000", "value": {"min": 134}}]}]},
+  amulet: {"filters": {"type_filters": {"filters": {"category": {"option": "accessory.amulet"}}}}, "stats": [{"type": "and", "filters": [{"id": "explicit.stat_2897413282", "value": {"min": 17}}, {"id": "explicit.stat_3917489142", "value": {"min": 12}}, {"id": "explicit.stat_2923486259", "value": {"min": 16}}, {"id": "pseudo.pseudo_total_all_elemental_resistances", "value": {"min": 15}}, {"id": "explicit.stat_3299347043", "value": {"min": 40}}, {"id": "explicit.stat_2106365538", "value": {"min": 33}}]}]},
+  gloves: {"filters": {"type_filters": {"filters": {"category": {"option": "armour.gloves"}}}}, "stats": [{"type": "and", "filters": [{"id": "pseudo.pseudo_total_elemental_resistance", "value": {"min": 47}}, {"id": "explicit.stat_3032590688", "value": {"min": 5}}, {"id": "explicit.stat_1573130764", "value": {"min": 13}}, {"id": "explicit.stat_1754445556", "value": {"min": 1}}, {"id": "explicit.stat_707457662", "value": {"min": 8}}]}]},
+  belt: {"filters": {"type_filters": {"filters": {"category": {"option": "accessory.belt"}}}}, "stats": [{"type": "and", "filters": [{"id": "explicit.stat_2923486259", "value": {"min": 20}}, {"id": "pseudo.pseudo_total_elemental_resistance", "value": {"min": 21}}, {"id": "explicit.stat_4080418644", "value": {"min": 31}}, {"id": "explicit.stat_1389754388", "value": {"min": 4}}, {"id": "explicit.stat_809229260", "value": {"min": 187}}]}]},
+  boots: {"filters": {"type_filters": {"filters": {"category": {"option": "armour.boots"}}}}, "stats": [{"type": "and", "filters": [{"id": "explicit.stat_3299347043", "value": {"min": 20}}, {"id": "pseudo.pseudo_total_elemental_resistance", "value": {"min": 67}}, {"id": "explicit.stat_2250533757", "value": {"min": 20}}, {"id": "explicit.stat_3325883026", "value": {"min": 6}}, {"id": "explicit.stat_1050105434", "value": {"min": 20}}]}]}
+};
+const AP_URL = "mobalytics.gg/poe-2/profile/animeprincess/builds/0-5-5-twister-gemling-comprehensive-leveling-guide";
 const TWISTER: Guide = {
   id: "twister-gemling",
   poe2: true,
   league: "Forbidden Rites",
   name: "Twister Gemling (Forbidden Rites)",
-  intro: "Your level 72 Twister Gemling from your \"GROBBS TWISTER\" save, compared with Goratha's S-tier Twister Gemling and " +
-    "AnimePrincess's 0.5.5 guide. Your skill links already match the guides. What's holding you back is defence: 1,704 life, " +
-    "57% fire and 41% lightning resistance (75% is the cap). Fix that for a few exalted first, then save up for The Taming. " +
-    "The aim is the Forbidden Rites challenges before 1.0 on 11 Dec, so every step is about getting to level 90 and through maps without dying.",
-  source: "Goratha's Twister Gemling (kami-labs.fr, from his video) and AnimePrincess's 0.5.5 Twister Gemling guide (Mobalytics), " +
-    "your character from Path of Building 2 (7 Dec). Prices: live PoE 2 trade, Forbidden Rites, 7 Dec. Not checked in Path of Building.",
+  intro: "Following AnimePrincess's Twister Gemling guide (0.5.5 Forbidden Rites, verified, updated 2 Dec, her own character is level 97 " +
+    "in this league), its \"Budget Endgame\" setup, against your level 72 from your \"GROBBS TWISTER\" save. Her rule for the endgame: " +
+    "\"cap all 3 elemental res, and if possible cap chaos res as well, because the meta of farming Ritual requires very high chaos res\". " +
+    "You're at 57% fire, 41% lightning and 0% chaos, so that comes first. Then cheap gem fixes, then The Taming.",
+  source: "AnimePrincess, " + AP_URL + " (Budget Endgame, updated 2 Dec 2026): her gems, ascendancy order, anoint, Atlas tip and trade searches. " +
+    "Your character from Path of Building 2 (7 Dec). Prices: live PoE 2 trade, Forbidden Rites, 7 Dec. Not checked in Path of Building.",
   phases: [
-    { id: "res", title: "Phase 1", sub: "Cap fire and lightning resistance, add life (about 2-5 exalted)", base: true,
-      note: "You need +18% fire and +34% lightning. Swapping the ring and belt below does both and adds about 100 life. Check your resistances in the character screen after each swap.",
+    { id: "setup", title: "Setup", sub: "Load her build into the game and Path of Building", base: true,
+      groups: [{ items: [
+        { id: "planner", icon: "", name: "**In-game Build Planner:** her guide page → Build Planner Export → Download Build File", kind: "normal", md: true, cost: "", div: 0,
+          what: "Put the .build file in Documents\\My Games\\Path of Exile 2\\BuildPlanner, restart the game if it doesn't show, then press P → the blue Build Planner icon (top left) → pick it. It marks her passives, gems and gear in game. All her stages are in the one file: pick Budget Endgame." },
+        { id: "pob", icon: "", name: "**Path of Building 2:** her page → Path of Building Code → Copy Code, then Import in PoB 2", kind: "normal", md: true, cost: "", div: 0,
+          what: "Compare her Budget Endgame tree and gear against your GROBBS TWISTER save." },
+        { id: "weapon-sets", icon: "", name: "**Weapon sets:** Set 1 = fastest spear, empty off-hand (Whirling Slash, Barrage). Set 2 = damage spear + sceptre (Twister, Ice-Tipped Arrows, companion)", kind: "normal", md: true, cost: "", div: 0,
+          what: "Her words: \"The build will not function as intended if the skills are on the wrong weapon set.\" Attack speed passives on Set 1, Twister damage/projectile/duration passives on Set 2." },
+      ] }] },
+    { id: "res", title: "Phase 1", sub: "Cap fire, lightning and chaos resistance, add life (a few exalted)", base: true,
+      note: "You need +18% fire, +34% lightning and as much chaos as you can get (she says capped if you farm Ritual). The ring and belt below are the cheapest fix; her own searches are in Phase 4 for when you have more.",
       groups: [{ items: [
         { id: "ring", icon: "", art: ZOO_ART.ring, name: "Ring: 60+ life, 35%+ fire, 35%+ lightning", kind: "rare", cost: "~1 ex", div: 0.002,
-          what: "Replaces Corruption Whorl (your second ring: 28% fire, 16% lightning, no life).",
-          rolls: ["Life, fire and lightning resistance are the must-haves", "Any extra cold or chaos resistance is a bonus"],
+          what: "Replaces Corruption Whorl (your second ring: 28% fire, 16% lightning, no life). Chaos resistance on it is a bonus.",
           buy: [{ label: "Ring", q: rareQ("accessory.ring", st(P2.life, { min: 60 }), st(P2RES.fire, { min: 35 }), st(P2RES.lightning, { min: 35 })) }] },
-        { id: "belt", icon: "", name: "Belt: 100+ life, 25%+ fire, 30%+ lightning", kind: "rare", cost: "~1-3 ex", div: 0.004,
+        { id: "belt", icon: "", name: "Belt: 100+ life, 25%+ fire, 30%+ lightning, chaos if you can", kind: "rare", cost: "~1-3 ex", div: 0.004,
           what: "Replaces Corpse Snare (42 life, 11% fire, no lightning).",
           warn: "Keep 2 charm slots: your Topaz Charm and Sanguis Heroum need them. Check the base says \"Has 2 Charm Slots\" before you buy.",
           buy: [{ label: "Belt", q: rareQ("accessory.belt", st(P2.life, { min: 100 }), st(P2RES.fire, { min: 25 }), st(P2RES.lightning, { min: 30 })) }] },
-        { id: "gloves", icon: "", art: ZOO_ART.gloves, name: "Only if still short: gloves with 100+ life and resistances", kind: "rare", cost: "~1-3 ex", div: 0.004,
-          what: "Your Pain Talons are fine (109 life, 22% fire, 27% lightning, flat lightning to attacks). Only swap if you're still under 75% after the ring and belt.",
-          rolls: ["Keep \"Adds # Lightning damage to Attacks\" if you can: AnimePrincess says gloves want flat damage"],
-          buy: [{ label: "Gloves", q: rareQ("armour.gloves", st(P2.life, { min: 100 }), st(P2.eleRes, { min: 60 })) }] },
+        { id: "chaos", icon: "", name: "Chaos resistance: get it on your next helmet, body or boots", kind: "rare", cost: "~1-5 ex", div: 0.01,
+          what: "You have 0%. Her body armour search asks for 12%+ chaos, her amulet 16%+, her belt 20%+. Swap whichever piece is weakest.",
+          buy: [{ label: "Body armour", q: rareQ("armour.chest", st(P2.life, { min: 100 }), st(P2RES.chaos, { min: 15 }), st(P2.eleRes, { min: 40 })) }] },
       ] }] },
-    { id: "asc", title: "Phase 2", sub: "Last 2 Ascendancy trials (also the Ascendant challenge)", base: true,
-      note: "You're on 2 of 4 trials. Each one gives 2 points and ticks the Forbidden Rites Ascendant challenge.",
+    { id: "gems", title: "Phase 2", sub: "Her gem setup (cheap: supports and spirit gems)", base: true,
+      note: "Your Twister and Whirling Slash are close already. After your 3rd ascendancy you need an equal number of red, blue and green supports (Gem Studded): she puts Cold Attunement on two Spear Stabs you never use just to balance the colours.",
+      groups: [{ items: [
+        { id: "g-twister", icon: "", name: "Twister: Retreat II, Elemental Armament II, Projectile Acceleration III, Salvo, Prolonged Duration II", kind: "gem", cost: "cheap", div: 0,
+          what: "Yours: Retreat III, Projectile Acceleration III, Salvo, Prolonged Duration II. Add Elemental Armament II (move it off Ice-Tipped Arrows)." },
+        { id: "g-barrage", icon: "", name: "Barrage: Rapid Casting II, Prolonged Duration II, Heightened Charges", kind: "gem", cost: "cheap", div: 0,
+          what: "Yours has only Rapid Casting I." },
+        { id: "g-ita", icon: "", name: "Ice-Tipped Arrows: Rapid Casting II, Cold Attunement, Culling Strike II", kind: "gem", cost: "cheap", div: 0,
+          what: "Yours: Cold Attunement, Elemental Armament II, Short Fuse I." },
+        { id: "g-mark", icon: "", name: "Freezing Mark: Prolonged Duration II, Mark of Siphoning II", kind: "gem", cost: "cheap", div: 0,
+          what: "Yours: Prolonged Duration I." },
+        { id: "g-ws", icon: "", name: "Whirling Slash (keep level 1): Rage III, Rapid Attacks III, Punch Through, Blind II", kind: "gem", cost: "cheap", div: 0,
+          what: "Yours has the first three. Add Blind II." },
+        { id: "g-frenzy", icon: "", name: "Combat Frenzy: Charge Profusion I, Cool Headed", kind: "gem", cost: "cheap", div: 0,
+          what: "Yours has no supports on it." },
+        { id: "g-banner", icon: "", name: "War Banner (Prolonged Duration II, Magnified Area II) and Wind Dancer (Magnified Area I, Rage II)", kind: "gem", cost: "cheap", div: 0,
+          what: "You have neither. She places War Banner before every boss: Freezing Mark, Ice-Tipped Arrows, Barrage, Whirling Slash x3, War Banner, Twister at the boss and a wall." },
+        { id: "g-spirit", icon: "", name: "Spirit: Purity of Lightning and a Trail beast companion (Last Gasp, Elemental Army)", kind: "gem", cost: "cheap", div: 0,
+          what: "Her spirit goes to Purity of Lightning, Wind Dancer, Combat Frenzy and the companion, not Malice and the Heralds like yours. Your companion is a Diretusk Boar: she uses a rare beast with a Trail modifier (lightning best) for elemental ground. Tame one in Act 3 Infested Barrens: refresh the camp waypoint until a Trail beast shows." },
+        { id: "anoint", icon: "", name: "Anoint: Precision Salvo", kind: "currency", cost: "~14 ex", div: 0.03,
+          what: "Her budget anoint, about 14 exalted and dropping. Anoint your amulet with it." },
+      ] }] },
+    { id: "asc", title: "Phase 3", sub: "Last 2 Ascendancy trials (also the Ascendant challenge)", base: true,
+      note: "You're on 2 of 4. Her order: Essence of Virtue, Advanced Thaumaturgy (swap out Motoric Implants once your gems have quality), Gem Studded, Integrated Efficiency.",
       groups: [{ items: [
         { id: "trial3", icon: "", name: "**Third trial:** 3-floor Trial of the Sekhemas, or a 10-round Trial of Chaos", kind: "normal", md: true, cost: "trial key", div: 0,
           what: "Buy the key on trade rather than farming it. Points go to Gem Studded.",
           buy: [{ label: "Trial keys", q: { term: "Djinn Barya" } }, { label: "Ultimatum", q: { term: "Inscribed Ultimatum" } }] },
         { id: "trial4", icon: "", name: "**Fourth trial:** 4-floor Sekhemas, or Trial of Chaos up to the Trialmaster", kind: "normal", md: true, cost: "trial key", div: 0,
-          what: "Points go to Integrated Efficiency. AnimePrincess's order: Essence of Virtue, Advanced Thaumaturgy, Gem Studded, Integrated Efficiency." },
+          what: "Points go to Integrated Efficiency." },
       ] }] },
-    { id: "taming", title: "Phase 3", sub: "The Taming (about 14 divines)",
-      note: "Both guides call it the biggest damage jump: Twister gets all three elemental grounds. Save up from Ritual maps (they also feed the Reliquarian, Master and Cartographer challenges).",
+    { id: "gear", title: "Phase 4", sub: "Her Budget Endgame rare gear (her own trade searches)",
+      note: "From her page: \"click the 'sum' button underneath the first item's stats\" to sort best first. Damage comes from the spear first, then glove and ring prefixes, then the amulet. Evasion mainly from body armour and helmet. Buy these as currency comes in, weakest slot first.",
+      groups: [{ items: [
+        { id: "ap-spear", icon: "", name: "Spear (damage, weapon set 2)", kind: "rare", cost: "varies", div: 0.5, what: "Her DPS spear search.", buy: [{ label: "Spear", q: AP_Q.spear }] },
+        { id: "ap-body", icon: "", name: "Body armour: high evasion, life, chaos and elemental resistance", kind: "rare", cost: "varies", div: 0.2, what: "Her body armour search.", buy: [{ label: "Body armour", q: AP_Q.body }] },
+        { id: "ap-helmet", icon: "", name: "Helmet", kind: "rare", cost: "varies", div: 0.1, what: "Her helmet search.", buy: [{ label: "Helmet", q: AP_Q.helmet }] },
+        { id: "ap-gloves", icon: "", art: ZOO_ART.gloves, name: "Gloves (flat damage to attacks + resistances)", kind: "rare", cost: "varies", div: 0.1, what: "Her gloves search.", buy: [{ label: "Gloves", q: AP_Q.gloves }] },
+        { id: "ap-ring", icon: "", art: ZOO_ART.ring, name: "Ring (flat damage + resistances)", kind: "rare", cost: "varies", div: 0.1, what: "Her ring search. Two of these until The Taming takes one slot.", buy: [{ label: "Ring", q: AP_Q.ring }] },
+        { id: "ap-amulet", icon: "", art: ZOO_ART.amulet, name: "Amulet (defence: chaos + elemental resistance, life)", kind: "rare", cost: "varies", div: 0.1, what: "Her budget amulet fixes defence and gives no damage.", buy: [{ label: "Amulet", q: AP_Q.amulet }] },
+        { id: "ap-belt", icon: "", name: "Belt", kind: "rare", cost: "varies", div: 0.05, what: "Her belt search (chaos resistance first).", buy: [{ label: "Belt", q: AP_Q.belt }] },
+        { id: "ap-boots", icon: "", art: ZOO_ART.boots, name: "Boots", kind: "rare", cost: "varies", div: 0.05, what: "Her boots search.", buy: [{ label: "Boots", q: AP_Q.boots }] },
+        { id: "ap-uniques", icon: "", name: "Her uniques: Nascent Hope, Beira's Anguish (you have Sanguis Heroum and Lavianga's Spirits)", kind: "unique", cost: "varies", div: 0.1, what: "On her Budget Endgame page.",
+          buy: [{ label: "Nascent Hope", q: { term: "Nascent Hope" } }, { label: "Beira's Anguish", q: { term: "Beira's Anguish" } }] },
+      ] }] },
+    { id: "taming", title: "Phase 5", sub: "The Taming (about 14 divines)",
+      note: "Her first big upgrade: Twister gets all three elemental grounds. She rushed Ritual on the Atlas first (the build is great at Ritual) to farm currency and the three Berek's rings that The Taming is made from. That also feeds your Reliquarian, Master and Cartographer challenges.",
       groups: [{ items: [
         { id: "the-taming", icon: "", art: ZOO_ART.ring, name: "The Taming", kind: "unique", cost: "~14 div", div: 14,
-          what: "Prismatic Ring. Also has 7-8% to all elemental resistances.",
-          warn: "It takes a ring slot: check your resistances and Strength still work after the swap (the guide wants about 68 Strength; Glyph Grasp gives you 26).",
-          buy: [{ label: "The Taming", q: { name: "The Taming", type: "Prismatic Ring" } }] },
-      ] }] },
-    { id: "weapon", title: "Phase 4", sub: "Weapon and jewel (only with currency to spare)",
-      note: "Not needed for the challenges. Keep Skysliver: AnimePrincess uses it as the fast early spear.",
-      groups: [{ items: [
-        { id: "ordained", icon: "", name: "The Ordained on a high-crit spear with flat lightning", kind: "unique", cost: "~15-20 div", div: 17,
-          what: "Goratha's endgame spear (per kami-labs). AnimePrincess: powerful but expensive, don't plan around it.",
+          what: "Prismatic Ring. Also has 7-8% to all elemental resistances. Or put it together from Berek's Grip, Berek's Pass and Berek's Respite.",
+          warn: "It takes a ring slot: check your resistances and Strength still work after the swap.",
+          buy: [{ label: "The Taming", q: { name: "The Taming", type: "Prismatic Ring" } }, { label: "Berek's Grip", q: { term: "Berek's Grip" } }, { label: "Berek's Pass", q: { term: "Berek's Pass" } }, { label: "Berek's Respite", q: { term: "Berek's Respite" } }] },
+        { id: "ordained", icon: "", name: "Then The Ordained", kind: "unique", cost: "~15-20 div", div: 17,
+          what: "Her next chase item after The Taming. Not needed for the challenges.",
           buy: [{ label: "The Ordained", q: { term: "The Ordained" } }] },
-        { id: "time-lost", icon: "", art: ZOO_ART.emerald, name: "Time-Lost Emerald near about 10 notables", kind: "rare", cost: "varies", div: 1,
-          what: "Goratha's jewel slot. Pick one with attack and projectile damage.",
-          buy: [{ label: "Time-Lost Emerald", q: { term: "Time-Lost Emerald" } }] },
       ] }] },
   ],
 };
