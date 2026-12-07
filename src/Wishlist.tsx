@@ -73,6 +73,7 @@ function worth(v: WealthView | null): { now: number; perDay: number | null; when
 const START_POE2: SavedList[] = [
   { id: "mine", name: "My wishlist", extra: [], ticks: {} },
   { id: "zoo-spirit-walker", name: "ZooRUs upgrades", guide: "zoo-spirit-walker", extra: [], ticks: {} },
+  { id: "twister-gemling", name: "Twister Gemling (Forbidden Rites)", guide: "twister-gemling", extra: [], ticks: {} },
 ];
 
 export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
