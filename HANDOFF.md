@@ -25,6 +25,11 @@ in tauri.conf.json, so updates keep installing over the same program and setting
 productName makes the NSIS installer put a second copy beside the old one; switch it later together with a one-time
 fresh install (uninstall old, install new), and tell GROBBS first. The repo/folder name also stays.
 
+## PoE 1 and PoE 2 (from 7 Dec 2026)
+Title bar switch (auto from the game window). Each game has its own filters, builds, tracker data, wishlists etc.
+(`game_dir`: PoE 2's files in the data folder's poe2). PoE 1-only pages hidden in PoE 2 (`POE1_ONLY`).
+**PoE 2 feature research and ranked ideas: `docs/poe2-research.md`** (PoE 2 1.0 launches 11 Dec 2026).
+
 ## Design notes (impeccable plugin, from 21 Nov 2026)
 GROBBS uses the `impeccable` design plugin for UI polish. `PRODUCT.md` (repo root) holds the product facts it reads:
 public release planned, "one app for everything", PoE 1 and PoE 2. No DESIGN.md yet (`/impeccable document` would

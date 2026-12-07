@@ -60,6 +60,12 @@ pub fn parse_line(line: &str) -> Option<PlayEvent> {
         let seed = rest.split("with seed ").nth(1).and_then(|s| s.trim().parse().ok()).unwrap_or(0);
         return Some(PlayEvent::Area { time, level: lvl.trim().parse().ok()?, id: id.to_string(), seed });
     }
+    // PoE 2 never writes "You have entered": the area's name is on its scene line instead (7 Dec), after a "(null)" one.
+    if let Some(i) = line.find("[SCENE] Set Source [") {
+        let name = line[i + "[SCENE] Set Source [".len()..].trim_end().trim_end_matches(']').trim();
+        if name.is_empty() || name.starts_with('(') { return None; }
+        return Some(PlayEvent::Entered { time, name: name.to_string() });
+    }
     let body = &line[line.find("] ")? + 2..];
     let msg = body.strip_prefix(": ")?;
     if let Some(name) = msg.strip_prefix("You have entered ") {
@@ -867,6 +873,9 @@ mod tests {
         assert_eq!(parse_line(&format!("2026/11/18 19:48:01 1 a [DEBUG Client 9] Generating level 83 area \"MapWorldsStrand\" with seed 31415")),
             Some(PlayEvent::Area { time: log_time("2026/11/18 19:48:01").unwrap(), level: 83, id: "MapWorldsStrand".into(), seed: 31415 }));
         assert!(matches!(parse_line(&format!("{T} : You have entered Strand.")), Some(PlayEvent::Entered { name, .. }) if name == "Strand"));
+        // PoE 2's area name line, and the "(null)" one before it.
+        assert!(matches!(parse_line("2025/12/29 16:13:38 21136937 7fbd122f [INFO Client 20132] [SCENE] Set Source [Clearfell]"), Some(PlayEvent::Entered { name, .. }) if name == "Clearfell"));
+        assert_eq!(parse_line("2025/12/29 16:13:38 21136937 7fbd122f [INFO Client 20132] [SCENE] Set Source [(null)]"), None);
         assert!(matches!(parse_line(&format!("{T} : Bob_Witch (Necromancer) is now level 71")), Some(PlayEvent::Level { name, class, level: 71, .. }) if name == "Bob_Witch" && class == "Necromancer"));
         assert!(matches!(parse_line(&format!("{T} : Bob_Witch has been slain.")), Some(PlayEvent::Slain { name, .. }) if name == "Bob_Witch"));
         assert_eq!(parse_line(&format!("{T} @From Bob: hi")), None);
