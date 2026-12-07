@@ -98,13 +98,36 @@ fn start_hotkey_focus_watcher(app: AppHandle) {
         if want {
             let s = app.state::<AppState>().store.lock().unwrap().settings.clone();
             KEYS_QUIET.store(true, Ordering::Relaxed);
-            let _ = register_hotkeys_now(&app, &s);
+            let r = register_hotkeys_now(&app, &s);
             KEYS_QUIET.store(false, Ordering::Relaxed);
+            // 7 Dec, PoE 2: "ctrl+d moves me, cant price check". A failed try used to count as done, so the keys stayed
+            // off until the game went to the back and came forward again. Now it lets go and tries again in 2 seconds.
+            if let Err(e) = r {
+                key_log(&app, &format!("couldn't take the keys: {e}"));
+                let _ = app.global_shortcut().unregister_all();
+                thread::sleep(Duration::from_secs(2));
+                continue;
+            }
+            key_log(&app, "keys on (game in front)");
         } else {
             let _ = app.global_shortcut().unregister_all();
         }
         KEYS_ON.store(want, Ordering::Relaxed);
     });
+}
+
+/// A short log of when the hotkeys were taken and why one failed (hotkeys.log in the data folder, last ~200 lines),
+/// to find out why a key didn't work in game.
+fn key_log(app: &AppHandle, what: &str) {
+    let path = app.state::<AppState>().data_dir.join("hotkeys.log");
+    let old = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut lines: Vec<&str> = old.lines().collect();
+    if lines.len() > 200 { lines.drain(..lines.len() - 200); }
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let _ = std::fs::write(&path, format!("{}{}{now} {what}
+", lines.join("
+"), if lines.is_empty() { "" } else { "
+" }));
 }
 
 /// (Re)registers hotkeys from settings (checking every key works), then lets them go again straight away if the
@@ -168,6 +191,7 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
             Ok(()) => { map.insert(sc.id(), action); }
             // Another price checker (e.g. Awakened PoE Trade) may own Ctrl+D: carry on without it.
             Err(e) if action == HotAction::Price => {
+                key_log(app, &format!("price check key unavailable: {e}"));
                 let _ = warn(format!("Price check key unavailable (another program may own it): {e}"));
             }
             Err(e) if action == HotAction::Atlas => {
