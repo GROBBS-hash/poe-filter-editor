@@ -1491,6 +1491,15 @@ fn active_filter_name(app: &AppHandle) -> Option<String> {
 /// Types "/itemfilter <name>" into the game's chat: one keypress, one command.
 fn reload_in_game(app: &AppHandle, wait_for_focus_ms: u64) -> Result<(), String> {
     let name = active_filter_name(app).ok_or("Set up a filter first")?;
+    // In PoE 2 with only PoE 1 filters: don't ask PoE 2 to load a PoE 1 filter (7 Dec).
+    {
+        let state = app.state::<AppState>();
+        let game = active_game(&state);
+        let store = state.store.lock().unwrap();
+        if store.active.as_ref().and_then(|id| store.profiles.get(id)).is_some_and(|p| p.game != game) {
+            return Err(format!("No {} filter yet: set one up in the editor first", if game == Game::Poe2 { "PoE 2" } else { "PoE 1" }));
+        }
+    }
     type_in_chat(&format!("/itemfilter {name}"), wait_for_focus_ms)
 }
 

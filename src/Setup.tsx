@@ -13,9 +13,9 @@ const ago = (secs: number) => {
 };
 
 /** First-time setup (also used for "New filter"). Three short steps, then how to load it in game. */
-export default function Setup({ ov, onDone, onCancel }: { ov: Overview; onDone: () => void; onCancel?: () => void }) {
+export default function Setup({ ov, onDone, onCancel, startGame }: { ov: Overview; onDone: () => void; onCancel?: () => void; startGame?: Game }) {
   const [step, setStep] = useState(0);
-  const [game, setGame] = useState<Game>("Poe1");
+  const [game, setGame] = useState<Game>(startGame ?? "Poe1");
   const [found, setFound] = useState<Found[] | null>(null);
   const [start, setStart] = useState<Start>({ kind: "neversink", level: 2 });
   const [name, setName] = useState(ov.profiles.length ? "" : "League Start");

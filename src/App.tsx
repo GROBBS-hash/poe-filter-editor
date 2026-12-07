@@ -233,6 +233,14 @@ function LoginBar() {
 
 export default function App() {
   const [ov, setOv] = useState<Overview | null>(null);
+  // The game the app is in (title bar switch / the game in front): only its filters are shown.
+  const [game, setGame] = useState<"Poe1" | "Poe2" | null>(null);
+  useEffect(() => {
+    const load = () => { invoke<{ game: "Poe1" | "Poe2" }>("game_mode").then((m) => setGame(m.game)).catch(() => {}); };
+    load();
+    const un = listen("game-changed", load);
+    return () => { un.then((f) => f()); };
+  }, []);
   // The editor always opens on Home; Alt+← takes you back to the page you were on last time.
   const [tab, setTabRaw] = useState<Tab>("home");
   const [searching, setSearching] = useState(false);
@@ -344,10 +352,14 @@ export default function App() {
 
   if (!ov) return error ? <div className="page">{error}</div> : <LoadingShell />;
   if (ov.profiles.length === 0 || adding) {
-    return <Setup ov={ov} onDone={() => { setAdding(false); refresh(); }} onCancel={ov.profiles.length ? () => setAdding(false) : undefined} />;
+    return <Setup ov={ov} startGame={game ?? undefined} onDone={() => { setAdding(false); refresh(); }} onCancel={ov.profiles.length ? () => setAdding(false) : undefined} />;
   }
 
-  const active = ov.profiles.find((p) => p.id === ov.active) ?? ov.profiles[0];
+  // Only the filters for the game the app is in (7 Dec: "we can't edit a PoE 1 filter in PoE 2").
+  const shown = game ? ov.profiles.filter((p) => p.game === game) : ov.profiles;
+  const active = shown.find((p) => p.id === ov.active) ?? shown[0] ?? null;
+  const gameName = game === "Poe2" ? "PoE 2" : "PoE 1";
+  const noFilter = <NoGameFilter name={gameName} onAdd={() => setAdding(true)} />;
 
   const current = ALL.find((i) => i.id === tab);
   const pages = MENU.flatMap((g) => g.items.map((i) => i.id));
@@ -377,13 +389,16 @@ export default function App() {
       <aside className="side">
         <div className="brand">PoE Lodestone</div>
         <label className="side-label">Editing</label>
-        <select className="profile-pick" value={active.id}
-          onChange={async (e) => { await invoke("set_active", { id: e.target.value }); refresh(); }}>
-          {ov.profiles.map((p) => (
-            <option key={p.id} value={p.id}>{p.name} ({p.game === "Poe1" ? "PoE 1" : "PoE 2"})</option>
-          ))}
-        </select>
-        <NoFilterHint profiles={ov.profiles} onAdd={() => setAdding(true)} />
+        {active ? (
+          <select className="profile-pick" value={active.id}
+            onChange={async (e) => { await invoke("set_active", { id: e.target.value }); refresh(); }}>
+            {shown.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        ) : (
+          <button className="profile-pick no-filter-pick" onClick={() => setAdding(true)} title={`Make a loot filter for ${gameName}`}>
+            No {gameName} filter yet · <span className="link">Set one up</span>
+          </button>
+        )}
         <button className="side-search" onClick={() => setSearching(true)} title="Find any item, Tiers rule, page or help answer, or type a change in your own words">
           <Icon d={ICONS.find} /><span>Search</span><kbd>Ctrl+F</kbd>
         </button>
@@ -412,12 +427,13 @@ export default function App() {
           <h1><span className="head-icon" style={{ "--c": tabColour(tab) } as CSSProperties}><Icon d={ICONS[tab]} /></span>{current?.name}</h1>
           <div className="muted small">{current?.hint}</div>
         </div>
-      {tab === "edits" && <Edits profile={active} onChange={refresh} focus={focus?.kind === "edit" ? focus : null} />}
-      {tab === "prices" && <Prices profile={active} />}
-      {tab === "themes" && <Themes profile={active} onChange={refresh} />}
+      {!active && FILTER_TABS.includes(tab) && noFilter}
+      {tab === "edits" && active && <Edits profile={active} onChange={refresh} focus={focus?.kind === "edit" ? focus : null} />}
+      {tab === "prices" && active && <Prices profile={active} />}
+      {tab === "themes" && active && <Themes profile={active} onChange={refresh} />}
       {tab === "settings" && <SettingsPage />}
-      {tab === "home" && <Home profile={active} keys={keys} go={(t) => setTab(t as Tab)} search={() => setSearching(true)} />}
-      {tab === "find" && <Find onChange={refresh} pick={findPick} ask={askStart} openSearch={() => setSearching(true)} />}
+      {tab === "home" && <Home profile={active} gameName={gameName} onAdd={() => setAdding(true)} keys={keys} go={(t) => setTab(t as Tab)} search={() => setSearching(true)} />}
+      {tab === "find" && active && <Find onChange={refresh} pick={findPick} ask={askStart} openSearch={() => setSearching(true)} />}
       {tab === "help" && <Help key={helpStart} start={helpStart} keys={keys} go={(t) => setTab(t as Tab)} />}
       {tab === "gear" && <Gear />}
       {tab === "build" && <MyBuild />}
@@ -430,10 +446,10 @@ export default function App() {
       {tab === "play" && <PlayTools />}
       {tab === "runs" && <PlayTools view="maps" />}
       {tab === "craft" && <Craft />}
-      {tab === "tiers" && <Tiers profile={active} onChange={refresh} focus={focus?.kind === "neversink" || (focus?.kind === "price" && focus.section) ? focus : null} />}
-      {tab === "presets" && <Find key="presets" view="presets" onChange={refresh} />}
-      {tab === "batch" && <Batch on={ov.batch_on} onChange={refresh} />}
-      {tab === "profiles" && <Profiles ov={ov} active={active} onChange={refresh} onNew={() => setAdding(true)} />}
+      {tab === "tiers" && active && <Tiers profile={active} onChange={refresh} focus={focus?.kind === "neversink" || (focus?.kind === "price" && focus.section) ? focus : null} />}
+      {tab === "presets" && active && <Find key="presets" view="presets" onChange={refresh} />}
+      {tab === "batch" && active && <Batch on={ov.batch_on} onChange={refresh} />}
+      {tab === "profiles" && active && <Profiles ov={ov} active={active} onChange={refresh} onNew={() => setAdding(true)} />}
         </div>
         </ErrorBoundary>
       </main>
@@ -469,20 +485,17 @@ function LoadingShell() {
   );
 }
 
-/** In PoE 2 mode with only PoE 1 filters (or the other way round): say so under the filter picker, with a way to make one. */
-function NoFilterHint({ profiles, onAdd }: { profiles: { game: string }[]; onAdd: () => void }) {
-  const [game, setGame] = useState<string | null>(null);
-  useEffect(() => {
-    const load = () => { invoke<{ game: string }>("game_mode").then((m) => setGame(m.game)).catch(() => {}); };
-    load();
-    const un = listen("game-changed", load);
-    return () => { un.then((f) => f()); };
-  }, []);
-  if (!game || profiles.some((p) => p.game === game)) return null;
-  const name = game === "Poe2" ? "PoE 2" : "PoE 1";
+/** The loot filter pages that need a filter of the game the app is in. */
+const FILTER_TABS: string[] = ["profiles", "presets", "themes", "tiers", "prices", "edits", "batch", "find"];
+
+/** In PoE 2 with only PoE 1 filters (or the other way round): the filter pages say so, with a way to make one. */
+function NoGameFilter({ name, onAdd }: { name: string; onAdd: () => void }) {
   return (
-    <div className="no-filter muted small">
-      No {name} filter yet. <button className="link" onClick={onAdd}>Set one up</button>
+    <div className="card no-game-filter">
+      <h3>No {name} filter yet</h3>
+      <p className="muted">Your filters are for the other game, and a filter only works in the game it was made for.
+        Make one for {name} here: pick how strict it is, and everything on these pages works for it.</p>
+      <button className="primary" onClick={onAdd}>Set up a {name} filter</button>
     </div>
   );
 }

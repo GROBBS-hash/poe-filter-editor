@@ -2741,3 +2741,7 @@ body.game-poe2 .gs-opt.p2.on { background: linear-gradient(180deg, #e0675a, #a93
 body.game-poe2:has(.mt-bar)::after { border-color: rgba(210,80,68,.45); }
 body.game-poe2 .mt-btn:hover { background: rgba(210,80,68,.15); color: #f6d2cc; }
 body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
+.no-filter-pick { text-align: left; color: var(--muted); cursor: pointer; }
+.no-filter-pick .link { color: var(--gold); }
+.no-game-filter { max-width: 560px; }
+.no-game-filter p { margin: 6px 0 14px; line-height: 1.5; }

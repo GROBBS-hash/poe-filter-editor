@@ -30,8 +30,9 @@ function Tile({ title, children, action, onAction }: { title: string; children: 
 }
 
 /** The first page: what's set up, what changed lately, and the keys that matter in game. */
-export default function Home({ profile, keys, go, search }: {
-  profile: ProfileInfo; keys: Record<string, string>; go: (tab: string) => void; search: () => void;
+export default function Home({ profile, keys, go, search, gameName, onAdd }: {
+  profile: ProfileInfo | null; keys: Record<string, string>; go: (tab: string) => void; search: () => void;
+  gameName: string; onAdd: () => void;
 }) {
   const [history, setHistory] = useState<Change[] | null>(null);
   const [prices, setPrices] = useState<PriceInfo | null>(null);
@@ -40,15 +41,16 @@ export default function Home({ profile, keys, go, search }: {
   const [reloaded, setReloaded] = useState("");
 
   useEffect(() => {
+    if (!profile) { setHistory([]); setPrices(null); return; }
     invoke<Change[]>("get_history", { id: profile.id }).then(setHistory).catch(() => setHistory([]));
     invoke<PriceInfo>("get_price_settings", { id: profile.id }).then(setPrices).catch(() => setPrices(null));
-  }, [profile.id]);
+  }, [profile?.id]);
   useEffect(() => {
     invoke<PobState | null>("pob_get").then(setBuild).catch(() => setBuild(null));
     invoke<AtlasStore>("atlas_list").then(setAtlas).catch(() => setAtlas(null));
   }, []);
 
-  const built = profile.strictness != null
+  const built = profile?.strictness != null
     ? <>NeverSink <b>{STRICTNESS_NAMES[profile.strictness]}</b>{profile.base_version ? <span className="muted"> · version {profile.base_version}</span> : null}</>
     : <>Your own filter file</>;
   const recent = (history ?? []).slice().sort((a, b) => b.at - a.at).slice(0, 3);
@@ -65,7 +67,7 @@ export default function Home({ profile, keys, go, search }: {
       </button>
 
       <GettingStarted steps={[
-        { done: profile.rules.length > 0, text: <>Change how an item drops: hover it in game and press <kbd>{keys.key_quick_edit ?? "F2"}</kbd></>, page: "find", button: "Or pick one here" },
+        { done: (profile?.rules.length ?? 0) > 0, text: <>Change how an item drops: hover it in game and press <kbd>{keys.key_quick_edit ?? "F2"}</kbd></>, page: "find", button: "Or pick one here" },
         { done: build != null, text: <>Add your Path of Building build, to see its gems and gear in game</>, page: "build", button: "My build" },
         { done: (atlas?.list.length ?? 0) > 0, text: <>Pick an atlas tree for the endgame, shown in game with <kbd>{keys.key_atlas ?? "F7"}</kbd></>, page: "atlas", button: "Atlas tree" },
       ]} go={go} />
@@ -73,6 +75,12 @@ export default function Home({ profile, keys, go, search }: {
       <Tonight go={go} />
 
       <div className="home-grid">
+        {!profile ? (
+        <Tile title="Your filter" action={`Set up a ${gameName} filter`} onAction={onAdd}>
+          <div className="home-big">No {gameName} filter yet</div>
+          <div className="muted small">Your filters are for the other game. Make one for {gameName} to change how its loot drops.</div>
+        </Tile>
+        ) : (
         <Tile title="Your filter" action="Filters" onAction={() => go("profiles")}>
           <div className="home-big">{profile.name} <span className="muted small">{profile.game === "Poe1" ? "PoE 1" : "PoE 2"}</span></div>
           <div>{built}</div>
@@ -84,6 +92,7 @@ export default function Home({ profile, keys, go, search }: {
           }}>Reload in game</button>
           {reloaded && <span className="muted small"> {reloaded}</span>}
         </Tile>
+        )}
 
         <Tile title="Recent changes" action="My edits" onAction={() => go("edits")}>
           {history === null ? <span className="muted">Loading…</span>
