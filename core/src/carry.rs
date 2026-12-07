@@ -1,0 +1,240 @@
+//! Copy your filter's look from one game to the other (7 Dec 2026: "a lot of players make their filter exactly how they
+//! want on one of the games ... they might want it very similar or feel like home in the other version").
+//!
+//! PoE 1 and PoE 2 have different loot and NeverSink sorts them differently, so nothing is copied blindly:
+//! - **Theme**: your own and the plain ones carry over as they are. A NeverSink style carries over as the same style for
+//!   the other game when it has one (Cobalt, Vaal), otherwise as a new theme of your own with its colours by importance.
+//! - **Tier looks** (a tier you recoloured): onto the same tier when the other filter has it, otherwise onto the other
+//!   filter's tiers in the same section (currency, uniques...) with the same importance (from NeverSink's beams), when
+//!   there are only a few such tiers (one look on many tiers would change far more than you did).
+//! - **Item looks** (an edit for named items): only when every item it names exists in the other game's filter.
+//! - **Hides** (optional): hidden tiers onto the same tier, hidden items when they exist there.
+//! Copied edits go after the target's own, so they're ordinary edits: undo, switch off or change them like any other.
+
+use crate::evaluate::style_of;
+use crate::filter::{quoted_values, Block, Segment};
+use crate::rules::Rule;
+use crate::themes::{builtin_themes, level_of, Level, Theme};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CarryOpts {
+    pub theme: bool,
+    pub tier_looks: bool,
+    pub item_looks: bool,
+    #[serde(default)]
+    pub hides: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct CarryReport {
+    /// The theme the target gets (a built-in or one of yours, or `new_theme`).
+    pub theme: Option<String>,
+    /// A theme made for this copy (a NeverSink style the other game hasn't got), to add to your themes.
+    pub new_theme: Option<Theme>,
+    /// Tier looks put on the very same tier.
+    pub exact: usize,
+    /// Tier looks put on tiers of the same kind and importance.
+    pub by_level: usize,
+    /// Item looks copied.
+    pub items: usize,
+    /// Hides copied.
+    pub hides: usize,
+    /// What couldn't be copied, in words.
+    pub skipped: Vec<String>,
+    /// The edits to add to the target.
+    pub rules: Vec<Rule>,
+}
+
+fn blocks(segs: &[Segment]) -> impl Iterator<Item = &Block> {
+    segs.iter().filter_map(|s| if let Segment::Block(b) = s { Some(b) } else { None })
+}
+
+fn find<'a>(segs: &'a [Segment], path: &[String], tier: &str) -> Option<&'a Block> {
+    blocks(segs).find(|b| b.type_path == path && b.tier.as_deref() == Some(tier))
+}
+
+fn level_name(l: Level) -> &'static str {
+    match l { Level::Chase => "chase", Level::High => "high", Level::Good => "good", Level::Medium => "medium", Level::Low => "low", Level::Junk => "junk" }
+}
+
+/// A look that found no same tier goes on at most this many tiers like it.
+const MAX_SPREAD: usize = 3;
+
+fn tier_label(path: &[String], tier: &str) -> String { format!("{} {tier}", path.join(" › ")) }
+
+/// The game's word for the other game's theme name ("NeverSink: Cobalt" ↔ "NeverSink: Cobalt (PoE 2)").
+fn carry_theme(theme: &Theme, to_game: &str, from_game: &str) -> (Option<String>, Option<Theme>) {
+    let Some(id) = theme.neversink_style.as_deref() else { return (Some(theme.name.clone()), None) };
+    if theme.game.as_deref() == Some(to_game) { return (Some(theme.name.clone()), None); }
+    let style = id.split_once('_').map(|(_, s)| s).unwrap_or(id);
+    let want = format!("{to_game}_{style}");
+    if let Some(t) = builtin_themes().into_iter().find(|t| t.neversink_style.as_deref() == Some(want.as_str())) {
+        return (Some(t.name), None);
+    }
+    let base = theme.name.trim_end_matches(" (PoE 2)");
+    let from = if from_game == "poe2" { "PoE 2" } else { "PoE 1" };
+    let name = format!("{base} (from {from})");
+    let made = Theme { name: name.clone(), levels: theme.levels.clone(), classic: None, neversink_style: None, game: None };
+    (Some(name), Some(made))
+}
+
+/// Every quoted name on a rule's `BaseType` / `Class` lines.
+fn names_in(conditions: &[String]) -> Vec<String> {
+    conditions.iter().map(|c| c.trim())
+        .filter(|c| c.starts_with("BaseType") || c.starts_with("Class"))
+        .flat_map(|c| quoted_values(c)).collect()
+}
+
+/// Builds the copy. `src_*` is the filter you copy from (its NeverSink file as parsed, its edits parents first, its
+/// theme), `dst_*` the one you copy to. Nothing is changed here: the caller adds `rules` and sets `theme`.
+pub fn carry(src_segs: &[Segment], src_rules: &[Rule], src_theme: Option<&Theme>, src_game: &str,
+    dst_segs: &[Segment], dst_text: &str, dst_rules: &[Rule], dst_game: &str, opts: &CarryOpts) -> CarryReport {
+    let mut r = CarryReport::default();
+    if opts.theme {
+        if let Some(t) = src_theme {
+            let (name, made) = carry_theme(t, dst_game, src_game);
+            r.theme = name;
+            r.new_theme = made;
+        }
+    }
+    let have = |rule: &Rule, added: &[Rule]| dst_rules.contains(rule) || added.contains(rule);
+    // Tiers the target already has an edit for keep it (the copy never fights your own edits there).
+    let dst_tier_edited = |path: &[String], tier: &str| dst_rules.iter()
+        .any(|x| matches!(x, Rule::Tier { type_path, tier: t, off: false, .. } if type_path == path && t == tier));
+    let quoted = |n: &str| dst_text.contains(&format!("\"{n}\""));
+
+    // Looks that found no same tier, by kind of item and importance: the first one wins.
+    // Keyed by the filter section (`currency`, `uniques`...) and importance: a look never spreads to another section.
+    let mut by_kind: BTreeMap<(String, &'static str), (Vec<String>, Option<String>, String)> = BTreeMap::new();
+    let mut later: Vec<Rule> = Vec::new();
+    for rule in src_rules.iter().filter(|x| !x.is_off()) {
+        match rule {
+            Rule::Tier { type_path, tier, show, actions, .. } => {
+                let hide = *show == Some(false);
+                if hide && !opts.hides { continue; }
+                if !hide && (actions.is_none() || !opts.tier_looks) { continue; }
+                let target = find(dst_segs, type_path, tier);
+                if target.is_some() {
+                    if dst_tier_edited(type_path, tier) {
+                        r.skipped.push(format!("{}: you've already changed it there", tier_label(type_path, tier)));
+                        continue;
+                    }
+                    let mut copy = rule.clone();
+                    // Tier conditions (stack sizes, item tiers) are about that game's loot: keep only show/hide and look.
+                    if let Rule::Tier { min_stack, min_item_tier, conds, .. } = &mut copy { *min_stack = None; *min_item_tier = None; *conds = None; }
+                    if have(&copy, &r.rules) { continue; }
+                    if hide { r.hides += 1 } else { r.exact += 1 }
+                    r.rules.push(copy);
+                } else if hide {
+                    r.skipped.push(format!("Hidden {}: not in the other game's filter", tier_label(type_path, tier)));
+                } else if let Some(b) = find(src_segs, type_path, tier) {
+                    let st = style_of(&b.lines);
+                    let key = (type_path.join(">"), level_name(level_of(&st)));
+                    by_kind.entry(key).or_insert((actions.clone().unwrap_or_default(), rule.look().map(str::to_string), tier_label(type_path, tier)));
+                } else {
+                    r.skipped.push(format!("{}: not found in your filter's NeverSink file any more", tier_label(type_path, tier)));
+                }
+            }
+            Rule::Override { show, conditions, label, .. } => {
+                if !*show && !opts.hides { continue; }
+                if *show && !opts.item_looks { continue; }
+                let missing: Vec<String> = names_in(conditions).into_iter().filter(|n| !quoted(n)).collect();
+                if !missing.is_empty() {
+                    let some = missing.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
+                    r.skipped.push(format!("{label}: {some}{} not in the other game", if missing.len() > 3 { "…" } else { "" }));
+                    continue;
+                }
+                if have(rule, &r.rules) { continue; }
+                if *show { r.items += 1 } else { r.hides += 1 }
+                later.push(rule.clone());
+            }
+            Rule::MoveBase { .. } => {}
+        }
+    }
+    // Same kind, same importance: every such tier in the target that shows, isn't yours already and wasn't just copied.
+    if !by_kind.is_empty() {
+        let mut spots: BTreeMap<(String, &'static str), Vec<(Vec<String>, String)>> = BTreeMap::new();
+        for b in blocks(dst_segs) {
+            let Some(tier) = b.tier.as_deref() else { continue };
+            if b.visibility != "Show" || b.type_path.is_empty() { continue; }
+            if dst_tier_edited(&b.type_path, tier) { continue; }
+            if r.rules.iter().any(|x| matches!(x, Rule::Tier { type_path, tier: t, .. } if *type_path == b.type_path && t == tier)) { continue; }
+            let st = style_of(&b.lines);
+            let key = (b.type_path.join(">"), level_name(level_of(&st)));
+            if by_kind.contains_key(&key) { spots.entry(key).or_default().push((b.type_path.clone(), tier.to_string())); }
+        }
+        for (key, (actions, look, from)) in &by_kind {
+            match spots.get(key) {
+                None => r.skipped.push(format!("{from}: no tier like it in the other game's filter")),
+                // One of your looks on many tiers would change far more than you did: left for you to place.
+                Some(v) if v.len() > MAX_SPREAD => r.skipped.push(format!("{from}: {} tiers like it in the other game, too many to guess", v.len())),
+                Some(v) => for (type_path, tier) in v {
+                    r.rules.push(Rule::Tier { type_path: type_path.clone(), tier: tier.clone(), show: None, actions: Some(actions.clone()),
+                        min_stack: None, min_item_tier: None, conds: None, off: false, look: look.clone() });
+                    r.by_level += 1;
+                },
+            }
+        }
+    }
+    r.rules.extend(later);
+    r
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::filter::parse_filter;
+
+    const P1: &str = "Show # $type->currency $tier->t1\n\tBaseType == \"Mirror of Kalandra\"\n\tSetFontSize 45\n\tPlayEffect Red\n\tMinimapIcon 0 Red Star\n\n\
+Show # $type->currency $tier->t3\n\tBaseType == \"Chaos Orb\"\n\tPlayEffect Yellow\n\n";
+    const P2: &str = "Show # $type->currency $tier->t1\n\tBaseType == \"Mirror of Kalandra\"\n\tPlayEffect Red\n\tMinimapIcon 0 Red Star\n\n\
+Show # $type->currency $tier->t1exalted\n\tBaseType == \"Divine Orb\"\n\tPlayEffect Red\n\tMinimapIcon 0 Red Star\n\n\
+Show # $type->currency $tier->t2\n\tBaseType == \"Exalted Orb\"\n\tPlayEffect Yellow\n\n";
+
+    fn tier(path: &str, t: &str, show: Option<bool>, look: Option<&str>) -> Rule {
+        Rule::Tier { type_path: vec![path.into()], tier: t.into(), show, actions: look.map(|l| vec![l.to_string()]),
+            min_stack: Some(3), min_item_tier: None, conds: None, off: false, look: None }
+    }
+    fn opts(hides: bool) -> CarryOpts { CarryOpts { theme: true, tier_looks: true, item_looks: true, hides } }
+
+    #[test]
+    fn same_tier_then_same_kind_and_importance() {
+        let (a, b) = (parse_filter(P1), parse_filter(P2));
+        let src = vec![tier("currency", "t1", None, Some("SetTextColor 1 2 3 255")), tier("currency", "t3", None, Some("SetTextColor 9 9 9 255"))];
+        let r = carry(&a, &src, None, "poe1", &b, P2, &[], "poe2", &opts(false));
+        assert_eq!(r.exact, 1);
+        // t3 (Yellow beam, good currency) isn't in PoE 2's file: it goes on PoE 2's good currency (t2), not on t1exalted.
+        assert_eq!(r.by_level, 1);
+        assert!(r.rules.iter().any(|x| matches!(x, Rule::Tier { tier, actions: Some(a), .. } if tier == "t2" && a[0].contains("9 9 9"))));
+        // Stack sizes are about the other game's loot: not copied.
+        assert!(r.rules.iter().all(|x| matches!(x, Rule::Tier { min_stack: None, .. })));
+    }
+
+    #[test]
+    fn items_only_when_they_exist_and_hides_only_when_asked() {
+        let (a, b) = (parse_filter(P1), parse_filter(P2));
+        let item = |name: &str, show: bool| Rule::Override { label: name.into(), show, conditions: vec![format!("BaseType == \"{name}\"")],
+            actions: vec!["SetFontSize 45".into()], off: false, look: None };
+        let src = vec![item("Divine Orb", true), item("Blessed Orb", true), item("Exalted Orb", false), tier("currency", "t1", Some(false), None)];
+        let r = carry(&a, &src, None, "poe1", &b, P2, &[], "poe2", &opts(false));
+        assert_eq!((r.items, r.hides), (1, 0));
+        assert!(r.skipped.iter().any(|s| s.contains("Blessed Orb")));
+        let r = carry(&a, &src, None, "poe1", &b, P2, &[], "poe2", &opts(true));
+        assert_eq!((r.items, r.hides), (1, 2));
+    }
+
+    #[test]
+    fn neversink_style_maps_to_the_same_style_or_becomes_yours() {
+        let all = builtin_themes();
+        let cobalt = all.iter().find(|t| t.neversink_style.as_deref() == Some("poe1_cobalt")).unwrap();
+        let (name, made) = carry_theme(cobalt, "poe2", "poe1");
+        assert!(made.is_none());
+        assert_eq!(name.as_deref(), all.iter().find(|t| t.neversink_style.as_deref() == Some("poe2_cobalt")).map(|t| t.name.as_str()));
+        let abyss = all.iter().find(|t| t.neversink_style.as_deref() == Some("poe1_abyss")).unwrap();
+        let (name, made) = carry_theme(abyss, "poe2", "poe1");
+        assert_eq!(name.as_deref(), Some("NeverSink: Abyss (from PoE 1)"));
+        assert_eq!(made.unwrap().levels, abyss.levels);
+    }
+}

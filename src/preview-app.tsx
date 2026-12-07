@@ -148,7 +148,10 @@ mockIPC((cmd, args) => {
   if (cmd === "game_mode") return previewGame;
   if (cmd === "set_game") { const g = (args as { game: string }).game; previewGame = { ...previewGame, game: g, has_filter: g === "Poe1" }; window.dispatchEvent(new Event("preview-game")); return null; }
   if (cmd === "set_game_auto") { previewGame = { ...previewGame, auto: (args as { on: boolean }).on }; return null; }
-  if (cmd === "overview") return { profiles: [{ id: "mid", name: "Mid-Game", game: "Poe1", base_file: "", output_file: "Mid-Game.filter", rules: rules.map((r, index) => ({ index, shadowed_by: null, ...r })) }], active: "mid", poe1_dir: "", poe2_dir: "", batch_on: false };
+  if (cmd === "carry_look") return { theme: "NeverSink: Cobalt (PoE 2)", new_theme: null, exact: 2, by_level: 1, items: 7, hides: 0,
+    skipped: ["Style: Orb of Alteration: Orb of Alteration not in the other game", "maps › t16: no tier like it in the other game's filter"] };
+  if (cmd === "overview") return { profiles: [{ id: "mid", name: "Mid-Game", game: "Poe1", base_file: "", output_file: "Mid-Game.filter", rules: rules.map((r, index) => ({ index, shadowed_by: null, ...r })) },
+    { id: "d2", name: "Red maps - D2 sounds", game: "Poe2", base_file: "", output_file: "D2.filter", rules: [] }], active: "mid", poe1_dir: "", poe2_dir: "", batch_on: false };
   if (cmd === "list_looks") return looks.map((l) => ({ ...l, used_by: rules.filter((r) => r.look === l.name).length }));
   if (cmd === "save_look") {
     const a = args as { look: { name: string; style: ReturnType<typeof lookStyle> }; oldName: string | null };

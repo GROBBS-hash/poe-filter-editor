@@ -125,7 +125,7 @@ const STYLE_KEYS: [&str; 14] = ["SetFontSize", "SetTextColor", "SetBorderColor",
     "PlayAlertSoundPositional", "CustomAlertSound", "CustomAlertSoundOptional", "DisableDropSound", "EnableDropSound",
     "DisableDropSoundIfAlertSound", "EnableDropSoundIfAlertSound", "PlayEffect", "MinimapIcon"];
 
-fn quoted_values(line: &str) -> Vec<String> {
+pub fn quoted_values(line: &str) -> Vec<String> {
     line.split('"').skip(1).step_by(2).map(str::to_string).collect()
 }
 

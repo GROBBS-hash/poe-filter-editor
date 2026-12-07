@@ -6,6 +6,7 @@ pub mod atlas_search;
 pub mod bases;
 pub mod buildcheck;
 pub mod bulk;
+pub mod carry;
 pub mod compare;
 pub mod conds;
 pub mod choices;

@@ -158,7 +158,84 @@ function ThemeEditor({ start, isNew, examples, onSave, onCancel }: {
   );
 }
 
-export default function Themes({ profile, onChange }: { profile: ProfileInfo; onChange: () => void }) {
+type CarryReport = { theme?: string | null; new_theme?: Theme | null; exact: number; by_level: number; items: number; hides: number; skipped: string[] };
+const gameName = (g: string) => (g === "Poe2" ? "PoE 2" : "PoE 1");
+
+/** Copy a filter's look from the other game (7 Dec: players who made their filter just right in one game want the other
+ *  to "feel like home"). Shows what would come over first; the copy is one undo step in My edits. */
+function CarryLook({ profile, others, onDone }: { profile: ProfileInfo; others: ProfileInfo[]; onDone: () => void }) {
+  const [from, setFrom] = useState(others[0]?.id ?? "");
+  const [opts, setOpts] = useState({ theme: true, tier_looks: true, item_looks: true, hides: false });
+  const [plan, setPlan] = useState<CarryReport | null>(null);
+  const [msg, setMsg] = useState("");
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open || !from) return;
+    let on = true;
+    setPlan(null);
+    invoke<CarryReport>("carry_look", { from, to: profile.id, opts, apply: false }).then((r) => { if (on) setPlan(r); }).catch((e) => on && setMsg(String(e)));
+    return () => { on = false; };
+  }, [open, from, opts, profile.id]);
+  if (!others.length) return null;
+  const other = gameName(others[0].game);
+  const src = others.find((p) => p.id === from);
+  const count = plan ? plan.exact + plan.by_level + plan.items + plan.hides : 0;
+  const go = async () => {
+    try {
+      const r = await invoke<CarryReport>("carry_look", { from, to: profile.id, opts, apply: true });
+      setMsg(`Done: “${profile.name}” now has ${src?.name}'s look${r.theme ? ` (theme ${r.theme})` : ""}, ${r.exact + r.by_level + r.items + r.hides} edits added. Press F4 in game. Undo it in My edits if you don't like it.`);
+      setOpen(false);
+      onDone();
+    } catch (e) { setMsg(String(e)); }
+  };
+  const tick = (k: keyof typeof opts, label: string, tip: string) => (
+    <label className="carry-opt" title={tip}><input type="checkbox" checked={opts[k]} onChange={(e) => setOpts({ ...opts, [k]: e.target.checked })} /> {label}</label>);
+  return (
+    <div className="card carry">
+      <div className="row between">
+        <h2>Copy your look from {other} <Tip>PoE 1 and PoE 2 drop different items and NeverSink sorts them differently, so nothing
+          is copied blindly. The theme carries over (a NeverSink style as the same style, or as your own theme when {gameName(profile.game)} hasn't got it).
+          A tier you recoloured goes on the same tier, or on a similar tier in the same section. Looks for named items come over only when those items exist in {gameName(profile.game)}.
+          What can't come over is listed, with why. Everything copied is an ordinary edit you can undo, switch off or change.</Tip></h2>
+        {!open && <button onClick={() => setOpen(true)}>Copy from {other}…</button>}
+      </div>
+      {!open && <p className="muted small">Made your {other} filter just how you like it? Give “{profile.name}” the same look so it feels like home.</p>}
+      {open && <>
+        <div className="row carry-row">
+          <span>From</span>
+          <select value={from} onChange={(e) => setFrom(e.target.value)}>
+            {others.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <span>to “{profile.name}”</span>
+        </div>
+        <div className="row carry-row">
+          {tick("theme", "Theme", "The colour theme of the whole filter")}
+          {tick("tier_looks", "Tier looks", "Tiers you gave your own look")}
+          {tick("item_looks", "Item looks", "Edits that give named items your own look")}
+          {tick("hides", "What I hid", "Tiers and items you hid. Off by default: what's worth picking up differs between the games.")}
+        </div>
+        {!plan ? <p className="muted small">Working out what would come over…</p> : <div className="carry-plan">
+          <ul>
+            {opts.theme && <li>{plan.theme ? <>Theme: <b>{plan.theme}</b>{plan.new_theme ? " (added to your themes: " + gameName(profile.game) + " hasn't got this NeverSink style)" : ""}</> : <span className="muted">No theme on {src?.name}: “{profile.name}” keeps its own</span>}</li>}
+            {(plan.exact > 0 || plan.by_level > 0) && <li>{plan.exact + plan.by_level} tier looks{plan.by_level ? ` (${plan.by_level} on similar tiers)` : ""}</li>}
+            {plan.items > 0 && <li>{plan.items} item looks</li>}
+            {plan.hides > 0 && <li>{plan.hides} hides</li>}
+            {count === 0 && !plan.theme && <li className="muted">Nothing that fits {gameName(profile.game)}.</li>}
+          </ul>
+          {plan.skipped.length > 0 && <details><summary className="muted small">{plan.skipped.length} can't come over (why)</summary>
+            <ul className="muted small">{plan.skipped.map((s, i) => <li key={i}>{s}</li>)}</ul></details>}
+          <div className="row">
+            <button disabled={count === 0 && !plan.theme} onClick={go}>Copy to “{profile.name}”</button>
+            <button className="link" onClick={() => setOpen(false)}>Cancel</button>
+          </div>
+        </div>}
+      </>}
+      {msg && <div className="note">{msg}</div>}
+    </div>
+  );
+}
+
+export default function Themes({ profile, others = [], onChange }: { profile: ProfileInfo; others?: ProfileInfo[]; onChange: () => void }) {
   const [list, setList] = useState<{ builtin: Theme[]; custom: Theme[] } | null>(null);
   const [editing, setEditing] = useState<{ theme: Theme; oldName: string | null } | null>(null);
   const [msg, setMsg] = useState("");
@@ -248,6 +325,7 @@ export default function Themes({ profile, onChange }: { profile: ProfileInfo; on
         <p className="muted small">Recolour the whole filter in one click. Sounds and your own edits stay as they are.</p>
         {msg && <div className="note">{msg}</div>}
       </div>
+      <CarryLook profile={profile} others={others} onDone={() => { load(); onChange(); }} />
       {(() => {
         const game = profile.game === "Poe1" ? "poe1" : "poe2";
         const fits = (t: Theme) => !t.game || t.game === game;

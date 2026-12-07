@@ -430,7 +430,7 @@ export default function App() {
       {!active && FILTER_TABS.includes(tab) && noFilter}
       {tab === "edits" && active && <Edits profile={active} onChange={refresh} focus={focus?.kind === "edit" ? focus : null} />}
       {tab === "prices" && active && <Prices profile={active} />}
-      {tab === "themes" && active && <Themes profile={active} onChange={refresh} />}
+      {tab === "themes" && active && <Themes profile={active} others={(ov?.profiles ?? []).filter((p) => p.game !== active.game)} onChange={refresh} />}
       {tab === "settings" && <SettingsPage />}
       {tab === "home" && <Home profile={active} gameName={gameName} onAdd={() => setAdding(true)} keys={keys} go={(t) => setTab(t as Tab)} search={() => setSearching(true)} />}
       {tab === "find" && active && <Find onChange={refresh} pick={findPick} ask={askStart} openSearch={() => setSearching(true)} />}

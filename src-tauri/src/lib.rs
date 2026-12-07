@@ -3378,6 +3378,35 @@ fn set_profile_theme(state: State<AppState>, id: String, name: Option<String>) -
     save_and_build(&state, &store, &id)
 }
 
+/// Copy a filter's look from the other game (7 Dec): theme, tier looks, item looks, optionally hides. `apply` false only
+/// says what would be copied; true adds it to `to` as ordinary edits (one undo step) and rebuilds that filter.
+#[tauri::command]
+fn carry_look(state: State<AppState>, from: String, to: String, opts: filter_core::carry::CarryOpts, apply: bool)
+    -> Result<filter_core::carry::CarryReport, String> {
+    let mut store = state.store.lock().unwrap();
+    let src = store.profiles.get(&from).ok_or("Filter not found")?;
+    let dst = store.profiles.get(&to).ok_or("Filter not found")?;
+    let gname = |g: Game| if g == Game::Poe2 { "poe2" } else { "poe1" };
+    let read = |p: &filter_core::profiles::Profile| std::fs::read_to_string(filter_dir(p.game).join(&p.base_file))
+        .map_err(|e| format!("Couldn't read {}'s filter file: {e}", p.name));
+    let (src_text, dst_text) = (read(src)?, read(dst)?);
+    let builtin = builtin_themes();
+    let theme = src.theme.as_deref().and_then(|n| filter_core::themes::find_theme(n, &store.themes, &builtin)).cloned();
+    let report = filter_core::carry::carry(&parse_filter(&src_text), &store.resolved_rules(&from), theme.as_ref(), gname(src.game),
+        &parse_filter(&dst_text), &dst_text, &store.resolved_rules(&to), gname(dst.game), &opts);
+    if !apply { return Ok(report); }
+    let from_name = src.name.clone();
+    remember(&state, &store, &to, &format!("Copied the look of \"{from_name}\""));
+    if let Some(t) = &report.new_theme {
+        if !store.themes.iter().any(|x| x.name == t.name) { store.themes.push(t.clone()); }
+    }
+    let p = store.profiles.get_mut(&to).ok_or("Filter not found")?;
+    if report.theme.is_some() { p.theme = report.theme.clone(); }
+    p.rules.extend(report.rules.iter().cloned());
+    save_and_build(&state, &store, &to)?;
+    Ok(report)
+}
+
 /// Rebuilds every filter using one of these themes.
 fn rebuild_using(state: &AppState, store: &Store, names: &[String]) {
     let ids: Vec<String> = store.profiles.values()
@@ -3899,6 +3928,7 @@ pub fn run() {
             list_sounds,
             sound_data,
             undo_last,
+            carry_look,
             delete_rule,
             rebuild,
             get_rule,

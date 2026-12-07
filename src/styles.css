@@ -2745,3 +2745,9 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .no-filter-pick .link { color: var(--gold); }
 .no-game-filter { max-width: 560px; }
 .no-game-filter p { margin: 6px 0 14px; line-height: 1.5; }
+
+/* Copy your look from the other game (Themes page, 7 Dec). */
+.carry .carry-row { gap: 10px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.carry .carry-opt { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+.carry .carry-plan ul { margin: 6px 0 8px 18px; }
+.carry details { margin-bottom: 8px; }
