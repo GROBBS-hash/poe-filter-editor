@@ -1594,7 +1594,8 @@ fn other_builds_map_regex(app: &AppHandle) -> Vec<SearchString> {
     let (mods, _) = map_mods(&state);
     let b = pob_builds_load(&state);
     let avoid = state.store.lock().unwrap().settings.map_avoid.clone();
-    b.list.iter().filter(|e| Some(&e.id) != b.active.as_ref())
+    let g = active_game(&state);
+    b.of(g).filter(|e| Some(&e.id) != b.active_for(g))
         .filter_map(|e| Some((e, e.map_tool.as_ref()?.active(&mods, avoid.as_deref()))))
         .filter(|(_, r)| !r.trim().is_empty())
         .map(|(e, r)| SearchString { name: format!("Map regex: {}", e.name), text: r }).collect()

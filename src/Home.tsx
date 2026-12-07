@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ProfileInfo, STRICTNESS_NAMES } from "./types";
@@ -46,8 +47,12 @@ export default function Home({ profile, keys, go, search, gameName, onAdd }: {
     invoke<PriceInfo>("get_price_settings", { id: profile.id }).then(setPrices).catch(() => setPrices(null));
   }, [profile?.id]);
   useEffect(() => {
-    invoke<PobState | null>("pob_get").then(setBuild).catch(() => setBuild(null));
+    const loadBuild = () => { invoke<PobState | null>("pob_get").then(setBuild).catch(() => setBuild(null)); };
+    loadBuild();
     invoke<AtlasStore>("atlas_list").then(setAtlas).catch(() => setAtlas(null));
+    // Switching game swaps the shown build (7 Dec).
+    const un = listen("pob-imported", loadBuild);
+    return () => { un.then((f) => f()); };
   }, []);
 
   const built = profile?.strictness != null
@@ -116,7 +121,7 @@ export default function Home({ profile, keys, go, search, gameName, onAdd }: {
         </Tile>
 
         <Tile title="Atlas strategy" action="Atlas tree" onAction={() => go("atlas")}>
-          {strat
+          {gameName === "PoE 2" ? <span className="muted">The atlas planner is for PoE 1 only for now.</span> : strat
             ? <><div className="home-big">{strat.name}</div><div className="muted small">{keys.key_atlas ?? "F7"} shows it in game</div></>
             : <span className="muted">None yet. Import one from maxroll or pathofexile.com.</span>}
         </Tile>

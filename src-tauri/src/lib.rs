@@ -1895,8 +1895,16 @@ fn pob_load(state: &AppState) -> Option<PobState> {
 }
 
 /// Your saved builds (My build page): one is shown (its code is also in pob.txt), the rest wait to be swapped in.
+/// Each game has its own list and shown build (7 Dec): `active` is PoE 1's (as before), `active_poe2` PoE 2's.
 #[derive(serde::Serialize, serde::Deserialize, Default)]
-struct PobBuilds { active: Option<String>, list: Vec<SavedPob> }
+struct PobBuilds { active: Option<String>, list: Vec<SavedPob>, #[serde(default)] active_poe2: Option<String> }
+
+impl PobBuilds {
+    fn active_for(&self, g: Game) -> Option<&String> { match g { Game::Poe1 => self.active.as_ref(), Game::Poe2 => self.active_poe2.as_ref() } }
+    fn set_active(&mut self, g: Game, id: Option<String>) { match g { Game::Poe1 => self.active = id, Game::Poe2 => self.active_poe2 = id } }
+    /// This game's builds.
+    fn of(&self, g: Game) -> impl Iterator<Item = &SavedPob> { self.list.iter().filter(move |e| e.game() == g) }
+}
 
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
 struct SavedPob {
@@ -1911,7 +1919,10 @@ struct SavedPob {
     #[serde(default)] level: u32,
     /// This build's map stash search and trade choices (5 Dec): they swap in with the build.
     #[serde(default)] map_tool: Option<filter_core::mapregex::MapTool>,
+    /// The game it's for (none = PoE 1, builds saved before 7 Dec).
+    #[serde(default)] game: Option<Game>,
 }
+impl SavedPob { fn game(&self) -> Game { self.game.unwrap_or(Game::Poe1) } }
 
 fn pob_builds_file(state: &AppState) -> PathBuf { state.store_path.with_file_name("pob_builds.json") }
 
@@ -1947,7 +1958,7 @@ fn pob_builds_load(state: &AppState) -> PobBuilds {
                 let id = pob_new_id(&b);
                 let s = state.store.lock().unwrap();
                 b.list.push(SavedPob { id: id.clone(), name: pob_name(&build), link: s.settings.pob_link.clone(), code: code.trim().into(),
-                    stage: s.settings.pob_stage, follow: s.settings.pob_follow, class: pob_class(&build), level: build.level, map_tool: Some(s.settings.map_tool.clone()) });
+                    stage: s.settings.pob_stage, follow: s.settings.pob_follow, class: pob_class(&build), level: build.level, map_tool: Some(s.settings.map_tool.clone()), game: None });
                 drop(s);
                 b.active = Some(id);
                 let _ = filter_core::keep::save(&pob_builds_file(state), &b, true);
@@ -1959,8 +1970,12 @@ fn pob_builds_load(state: &AppState) -> PobBuilds {
 
 /// Before swapping away, the shown build keeps the stage you were on.
 fn pob_remember_stage(state: &AppState, b: &mut PobBuilds) {
+    let g = active_game(state);
+    let id = b.active_for(g).cloned();
+    pob_remember_stage_of(state, b, id);
+}
+fn pob_remember_stage_of(state: &AppState, b: &mut PobBuilds, active: Option<String>) {
     let s = state.store.lock().unwrap();
-    let active = b.active.clone();
     if let Some(e) = b.list.iter_mut().find(|e| Some(&e.id) == active.as_ref()) {
         e.stage = s.settings.pob_stage;
         e.follow = s.settings.pob_follow;
@@ -2012,8 +2027,9 @@ fn pob_import(app: AppHandle, state: State<AppState>, link: String, replace: Opt
     let link = if filter_core::pob::raw_url(&link).is_some() { link.trim().to_string() } else { "(pasted code)".into() };
     let mut b = pob_builds_load(&state);
     pob_remember_stage(&state, &mut b);
+    let game = active_game(&state);
     let at = replace.as_ref().and_then(|id| b.list.iter().position(|e| &e.id == id))
-        .or_else(|| if link == "(pasted code)" { None } else { b.list.iter().position(|e| e.link == link) });
+        .or_else(|| if link == "(pasted code)" { None } else { b.list.iter().position(|e| e.link == link && e.game() == game) });
     let entry = match at {
         Some(i) => {
             let e = &mut b.list[i];
@@ -2026,12 +2042,12 @@ fn pob_import(app: AppHandle, state: State<AppState>, link: String, replace: Opt
         }
         None => {
             let e = SavedPob { id: pob_new_id(&b), name: pob_name(&build), link, code: code.trim().into(), stage: Some(build.active),
-                follow: false, class: pob_class(&build), level: build.level, map_tool: None };
+                follow: false, class: pob_class(&build), level: build.level, map_tool: None, game: Some(game) };
             b.list.push(e.clone());
             e
         }
     };
-    b.active = Some(entry.id.clone());
+    b.set_active(game, Some(entry.id.clone()));
     filter_core::keep::save(&pob_builds_file(&state), &b, true).map_err(err)?;
     pob_show(&app, &state, &entry)?;
     pob_load(&state).ok_or_else(|| "Couldn't read the build back".into())
@@ -2044,8 +2060,9 @@ struct PobListItem { id: String, name: String, link: String, class: String, leve
 #[tauri::command]
 fn pob_list(state: State<AppState>) -> Vec<PobListItem> {
     let b = pob_builds_load(&state);
-    b.list.iter().map(|e| PobListItem { id: e.id.clone(), name: e.name.clone(), link: e.link.clone(), class: e.class.clone(),
-        level: e.level, active: Some(&e.id) == b.active.as_ref() }).collect()
+    let g = active_game(&state);
+    b.of(g).map(|e| PobListItem { id: e.id.clone(), name: e.name.clone(), link: e.link.clone(), class: e.class.clone(),
+        level: e.level, active: Some(&e.id) == b.active_for(g) }).collect()
 }
 
 /// A saved build's Path of Building code, to copy or edit (28 Nov, he asked to "copy the Pobb code, and/or edit the code here").
@@ -2061,7 +2078,7 @@ fn pob_switch(app: AppHandle, state: State<AppState>, id: String) -> Result<(), 
     if !b.list.iter().any(|e| e.id == id) { return Err("That build isn't saved any more".into()); }
     pob_remember_stage(&state, &mut b);
     let e = b.list.iter().find(|e| e.id == id).cloned().ok_or("That build isn't saved any more")?;
-    b.active = Some(id);
+    b.set_active(e.game(), Some(id));
     filter_core::keep::save(&pob_builds_file(&state), &b, true).map_err(err)?;
     pob_show(&app, &state, &e)
 }
@@ -2079,25 +2096,40 @@ fn pob_rename(state: State<AppState>, id: String, name: String) -> Result<(), St
 #[tauri::command]
 fn pob_remove(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
     let mut b = pob_builds_load(&state);
-    let was_shown = b.active.as_deref() == Some(id.as_str());
+    let g = active_game(&state);
+    let was_shown = b.active_for(g).map(|s| s.as_str()) == Some(id.as_str());
     b.list.retain(|e| e.id != id);
     if !was_shown { return filter_core::keep::save(&pob_builds_file(&state), &b, true).map_err(err); }
-    b.active = b.list.last().map(|e| e.id.clone());
+    let last = b.of(g).last().cloned();
+    b.set_active(g, last.as_ref().map(|e| e.id.clone()));
     filter_core::keep::save(&pob_builds_file(&state), &b, true).map_err(err)?;
-    match b.list.last() {
-        Some(e) => pob_show(&app, &state, e),
-        None => {
-            let _ = std::fs::remove_file(pob_file(&state));
-            {
-                let mut s = state.store.lock().unwrap();
-                s.settings.pob_link.clear();
-                s.settings.pob_stage = None;
-                s.save(&state.store_path).map_err(err)?;
-            }
-            let _ = app.emit("pob-imported", ());
-            Ok(())
-        }
+    match last {
+        Some(e) => pob_show(&app, &state, &e),
+        None => pob_clear_shown(&app, &state),
     }
+}
+
+/// No build shown (none left, or none saved for this game yet).
+fn pob_clear_shown(app: &AppHandle, state: &AppState) -> Result<(), String> {
+    let _ = std::fs::remove_file(pob_file(state));
+    {
+        let mut s = state.store.lock().unwrap();
+        s.settings.pob_link.clear();
+        s.settings.pob_stage = None;
+        s.save(&state.store_path).map_err(err)?;
+    }
+    let _ = app.emit("pob-imported", ());
+    Ok(())
+}
+
+/// The app switched game (7 Dec): the build you leave keeps its stage, and that game's own build is shown (or none).
+fn pob_follow_game(app: &AppHandle, from: Option<Game>, to: Game) {
+    let state = app.state::<AppState>();
+    let mut b = pob_builds_load(&state);
+    if let Some(f) = from { let id = b.active_for(f).cloned(); pob_remember_stage_of(&state, &mut b, id); }
+    let shown = b.active_for(to).and_then(|id| b.list.iter().find(|e| &e.id == id)).cloned();
+    let _ = filter_core::keep::save(&pob_builds_file(&state), &b, true);
+    let _ = match shown { Some(e) => pob_show(app, &state, &e), None => pob_clear_shown(app, &state) };
 }
 
 #[tauri::command]
@@ -2680,8 +2712,10 @@ fn switch_game(app: &AppHandle, game: Game) {
         }
         store.game = Some(game);
         let _ = store.save(&state.store_path);
-        was != Some(game)
+        (was != Some(game), was)
     };
+    let (changed, was_game) = changed;
+    if changed { pob_follow_game(app, was_game, game); }
     let _ = app.emit("game-changed", game);
     if changed { let _ = app.emit("active-changed", ()); }
 }
@@ -3708,6 +3742,14 @@ pub fn run() {
             phone_app::start_page(app.handle());
             start_tree_watcher(app.handle().clone());
             start_game_watcher(app.handle().clone());
+            // Started in PoE 2 with a PoE 1 build still shown (from before builds were kept per game, 7 Dec): hide it.
+            {
+                let st = app.state::<AppState>();
+                let b = pob_builds_load(&st);
+                if active_game(&st) == Game::Poe2 && b.active_poe2.is_none() && pob_file(&st).exists() {
+                    pob_follow_game(app.handle(), Some(Game::Poe1), Game::Poe2);
+                }
+            }
             start_live_searches(app.handle().clone());
             wealth_app::start_session_timer(app.handle().clone());
             win_place::start_main(app.handle());

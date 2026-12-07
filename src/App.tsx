@@ -439,7 +439,9 @@ export default function App() {
       {tab === "build" && <MyBuild />}
       {tab === "wishlist" && <Wishlist />}
       {tab === "maps" && <Maps />}
-      {tab === "atlas" && <Atlas go={(t) => setTab(t as Tab)} />}
+      {tab === "atlas" && game === "Poe2" && <div className="card no-game-filter"><h3>PoE 1 only for now</h3>
+        <p className="muted">The atlas tree planner knows PoE 1's atlas, not PoE 2's. Your PoE 1 plans are kept: switch to PoE 1 at the top to see them.</p></div>}
+      {tab === "atlas" && game !== "Poe2" && <Atlas go={(t) => setTab(t as Tab)} />}
       {tab === "wealth" && <Wealth />}
       {tab === "bulk" && <Bulk />}
       {tab === "pricecheck" && <PriceCheck keys={keys} />}
