@@ -1065,10 +1065,54 @@ fn show_price(app: &AppHandle, payload: PriceCheck, text: &str, compare: bool) {
         place_beside_panel(&w);
         if let Some(s) = payload.setup.as_ref() { save_sample(&state.data_dir, &s.item, "", &payload); }
         let _ = w.emit("price-check", payload);
-        let _ = w.show();
-        let _ = w.set_focus();
+        show_trade_quietly(&w);
     }
 }
+
+/// Shows the price window without taking the keyboard from the game (7 Dec: "when we've price checked something ... all
+/// our other keys and clicking away doesn't do anything because that closes our window", and Ctrl+click to stash took
+/// two clicks). The game keeps focus; `start_trade_closer` closes the window when you click outside it or press Escape.
+/// Click into the window (to change a search) and it takes focus as before, closing on blur.
+fn show_trade_quietly(w: &tauri::WebviewWindow) {
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+        if let Ok(h) = w.hwnd() { unsafe { let _ = ShowWindow(HWND(h.0 as _), SW_SHOWNOACTIVATE); } }
+        let _ = w.set_always_on_top(true);
+    }
+    #[cfg(not(windows))]
+    { let _ = w.show(); let _ = w.set_focus(); }
+}
+
+/// While the price window is up without focus: a click outside it (the click still reaches the game) or Escape closes it.
+#[cfg(windows)]
+fn start_trade_closer(app: AppHandle) {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    const VK_LBUTTON: i32 = 0x01; const VK_RBUTTON: i32 = 0x02; const VK_ESCAPE: i32 = 0x1B;
+    thread::spawn(move || {
+        let mut was_down = true; // ignore a button already held when the window came up
+        loop {
+            thread::sleep(Duration::from_millis(30));
+            let Some(w) = app.get_webview_window("trade") else { continue };
+            if !w.is_visible().unwrap_or(false) || w.is_focused().unwrap_or(false) { was_down = true; continue; }
+            if key_held(VK_ESCAPE) { let _ = w.hide(); continue; }
+            let down = key_held(VK_LBUTTON) || key_held(VK_RBUTTON);
+            if down && !was_down {
+                let mut p = POINT::default();
+                let inside = unsafe { GetCursorPos(&mut p) }.is_ok() && match (w.outer_position(), w.outer_size()) {
+                    (Ok(o), Ok(sz)) => p.x >= o.x && p.x < o.x + sz.width as i32 && p.y >= o.y && p.y < o.y + sz.height as i32,
+                    _ => true,
+                };
+                if !inside { let _ = w.hide(); }
+            }
+            was_down = down;
+        }
+    });
+}
+#[cfg(not(windows))]
+fn start_trade_closer(_app: AppHandle) {}
 
 #[derive(Serialize)]
 struct TradeResult {
@@ -3857,6 +3901,7 @@ pub fn run() {
             }
             start_batch_watcher(app.handle().clone());
             start_hotkey_focus_watcher(app.handle().clone());
+            start_trade_closer(app.handle().clone());
             start_whisper_watcher(app.handle().clone());
             splits_app::start(app.handle().clone());
             play_app::start_watchers(app.handle().clone());
