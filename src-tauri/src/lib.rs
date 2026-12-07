@@ -1088,15 +1088,20 @@ fn show_trade_quietly(w: &tauri::WebviewWindow) {
 /// While the price window is up without focus: a click outside it (the click still reaches the game) or Escape closes it.
 #[cfg(windows)]
 fn start_trade_closer(app: AppHandle) {
-    use windows::Win32::Foundation::POINT;
-    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    use windows::Win32::Foundation::{HWND, POINT};
+    use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetForegroundWindow, IsWindowVisible};
     const VK_LBUTTON: i32 = 0x01; const VK_RBUTTON: i32 = 0x02; const VK_ESCAPE: i32 = 0x1B;
     thread::spawn(move || {
         let mut was_down = true; // ignore a button already held when the window came up
         loop {
             thread::sleep(Duration::from_millis(30));
             let Some(w) = app.get_webview_window("trade") else { continue };
-            if !w.is_visible().unwrap_or(false) || w.is_focused().unwrap_or(false) { was_down = true; continue; }
+            // Asked of Windows itself: the window's own "focused" flag can stay on after it was hidden while focused
+            // (7 Dec: the price window then never closed).
+            let Ok(h) = w.hwnd() else { continue };
+            let hwnd = HWND(h.0 as _);
+            let (visible, front) = unsafe { (IsWindowVisible(hwnd).as_bool(), GetForegroundWindow() == hwnd) };
+            if !visible || front { was_down = true; continue; }
             if key_held(VK_ESCAPE) { let _ = w.hide(); continue; }
             let down = key_held(VK_LBUTTON) || key_held(VK_RBUTTON);
             if down && !was_down {
