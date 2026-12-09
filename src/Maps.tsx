@@ -21,9 +21,11 @@ type Result = { listings: Listing[]; summary: [number, number] | null; total: nu
 /** The stash search box takes up to 250 characters. */
 const LIMIT = 250;
 
-const NUMBERS: [keyof Wants, string][] = [
-  ["quantity", "Item quantity"], ["pack_size", "Pack size"], ["rarity", "Item rarity"], ["more_maps", "More maps"],
-  ["more_currency", "More currency"], ["more_scarabs", "More threads"], ["more_cards", "More divination cards"],
+/** The three numbers every 3.30 map shows ("quantity" is the game's Atlas Drops line). */
+const NUMBERS: [keyof Wants, string][] = [["quantity", "Atlas drops"], ["pack_size", "Monster pack size"], ["rarity", "Item rarity"]];
+/** Lines older maps had; 3.30 maps on trade (9 Dec) no longer show them. */
+const OLD_NUMBERS: [keyof Wants, string][] = [
+  ["more_maps", "More maps"], ["more_currency", "More currency"], ["more_scarabs", "More threads"], ["more_cards", "More divination cards"],
 ];
 const KINDS: [string, string][] = [["", "Any map"], ["originator", "8-mod (Originator)"], ["conqueror", "Conqueror"], ["elder", "Elder"], ["shaper", "Shaper"],
   ["blighted", "Blighted"], ["ravaged", "Blight-ravaged"]];
@@ -215,7 +217,7 @@ export default function Maps() {
 
       <div className="card">
         <h2>What you want in a map</h2>
-        <p className="muted small">Leave a box empty to not mind. Minimums are in %.</p>
+        <p className="muted small">Type the least you want, e.g. Atlas drops 80. The stash search above then lights up only maps with at least that much. Leave a box empty to not mind. All in %.</p>
         <div className="map-wants">
           {NUMBERS.map(([k, label]) => (
             <label key={k}><span>{label}</span>
@@ -223,6 +225,15 @@ export default function Maps() {
                 onChange={(e) => setWants({ [k]: num(e.target.value) } as Partial<Wants>)} /></label>
           ))}
         </div>
+        <details className="small"><summary>Older map lines (more maps, currency, threads, cards)</summary>
+          <div className="map-wants">
+            {OLD_NUMBERS.map(([k, label]) => (
+            <label key={k}><span>{label}</span>
+              <input className="num" type="number" min={0} value={(st.wants[k] as number | null) ?? ""} placeholder="any"
+                onChange={(e) => setWants({ [k]: num(e.target.value) } as Partial<Wants>)} /></label>
+            ))}
+          </div>
+        </details>
         <h3>For buying on trade</h3>
         <div className="map-wants">
           <label><span>Map tier at least</span>

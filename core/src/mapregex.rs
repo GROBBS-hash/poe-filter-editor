@@ -170,7 +170,7 @@ pub fn at_least(n: u32) -> String {
 
 /// The start of each map stat line the stash search looks for (English client).
 const STAT_TEXT: &[(&str, &str)] = &[
-    ("quantity", "as d"), ("pack_size", "r pa"), ("rarity", "m rar"), ("more_maps", "re maps"),
+    ("quantity", "las d"), ("pack_size", "r pa"), ("rarity", "m rar"), ("more_maps", "re maps"),
     ("more_currency", "cy:"), ("more_scarabs", "e thr"), ("more_cards", "e div"),
 ];
 
@@ -331,7 +331,7 @@ mod tests {
         assert_eq!(bad, vec![regen.id]);
         let w = MapWants { quantity: Some(80), pack_size: Some(30), ..Default::default() };
         let r = regex(&mods, &bad, &w);
-        assert_eq!(r, format!(r#""!{}" "as d.*([8-9]\d|\d{{3}})%" "r pa.*([3-9]\d|\d{{3}})%""#, regen.token));
+        assert_eq!(r, format!(r#""!{}" "las d.*([8-9]\d|\d{{3}})%" "r pa.*([3-9]\d|\d{{3}})%""#, regen.token));
         let q = trade_query(&mods, &bad, &MapWants { kind: "conqueror".into(), more_maps: Some(50), ..Default::default() });
         assert_eq!(q["query"]["stats"][0]["type"], "not");
         assert_eq!(q["query"]["stats"][0]["filters"][0]["id"], regen.trade_id.clone().unwrap().as_str());
