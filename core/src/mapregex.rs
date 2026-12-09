@@ -65,7 +65,7 @@ pub struct MapWants {
     pub more_cards: Option<u32>,
     /// Trade only.
     pub tier_min: Option<u32>,
-    /// "any", "conqueror", "elder", "shaper", "originator" (8-mod), "blighted", "ravaged" — trade only.
+    /// "any", "conqueror", "elder", "shaper", "originator" (8-mod), "blighted", "ravaged". Trade; "originator" also goes in the stash search.
     pub kind: String,
     /// Trade: allow corrupted maps.
     pub corrupted_ok: bool,
@@ -118,14 +118,25 @@ pub struct MapTool {
     /// A search pasted from a guide (5 Dec, he asked), and whether it's the one used instead of the one made here.
     pub pasted: String,
     pub use_pasted: bool,
+    /// Add your minimums (Atlas drops, pack size…) to the pasted search too (9 Dec, he asked for it as an option).
+    pub pasted_add_wants: bool,
 }
 
 impl MapTool {
     /// The stash search in use: the pasted one when chosen, otherwise the one made from the ticks and minimums.
     pub fn active(&self, mods: &[MapModEntry], avoid: Option<&[String]>) -> String {
-        if self.use_pasted && !self.pasted.trim().is_empty() { return self.pasted.trim().to_string(); }
+        if self.use_pasted && !self.pasted.trim().is_empty() { return self.pasted_with_wants(); }
         let bad = self.bad.clone().unwrap_or_else(|| default_bad(mods, avoid));
         regex(mods, &bad, &self.wants)
+    }
+}
+
+/// The pasted search, with your minimums after it when that's switched on.
+impl MapTool {
+    pub fn pasted_with_wants(&self) -> String {
+        let p = self.pasted.trim();
+        let extra = if self.pasted_add_wants { regex(&[], &[], &self.wants) } else { String::new() };
+        if extra.is_empty() { p.to_string() } else { format!("{p} {extra}") }
     }
 }
 
@@ -189,6 +200,8 @@ pub fn regex(mods: &[MapModEntry], bad: &[i64], wants: &MapWants) -> String {
             "more_currency" => w.more_currency, "more_scarabs" => w.more_scarabs, _ => w.more_cards };
         if let Some(n) = v.filter(|n| *n > 0) { parts.push(format!("\"{text}.*{}%\"", at_least(n))); }
     }
+    // Originator maps (8 mods) carry "Area is Influenced by the Originator's Memories" (9 Dec, he asked).
+    if w.kind == "originator" { parts.push("\"riginator\"".into()); }
     parts.join(" ")
 }
 
@@ -261,7 +274,10 @@ mod tests {
         assert_eq!(bad_from_regex(&mods, "!abc|ur$"), vec![4, 3]);
         let tool = MapTool { pasted: "  \"!abc\" ".into(), use_pasted: true, ..Default::default() };
         assert_eq!(tool.active(&mods, None), "\"!abc\"");
+        let add = MapTool { pasted_add_wants: true, wants: MapWants { quantity: Some(80), ..Default::default() }, ..tool.clone() };
+        assert_eq!(add.active(&[], None), r#""!abc" "las d.*([8-9]\d|\d{3})%""#);
         let off = MapTool { use_pasted: false, ..tool };
+        assert_eq!(regex(&[], &[], &MapWants { kind: "originator".into(), ..Default::default() }), r#""riginator""#);
         assert_eq!(off.active(&mods, None), "");
         // The real list: a search made here reads back to the same mods.
         let (m, i) = bundled();

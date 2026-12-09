@@ -12,7 +12,7 @@ type Wants = { quantity: number | null; pack_size: number | null; rarity: number
   extras?: Extra[]; extras_any?: boolean; price_max?: number | null; instant?: boolean };
 /** A line the map must have: the trade site's stat, its words, and the least it must be ("#" lines). */
 type Extra = { id: string; text: string; min: number | null };
-type ToolState = { mods: MapMod[]; bad: number[]; wants: Wants; source: string; pasted: string; use_pasted: boolean };
+type ToolState = { mods: MapMod[]; bad: number[]; wants: Wants; source: string; pasted: string; use_pasted: boolean; pasted_add_wants?: boolean };
 /** A saved build (My build page): each keeps its own map search. */
 type Build = { id: string; name: string; active: boolean };
 type Listing = { amount: number; currency: string; chaos: number | null; account: string; indexed: string; whisper: string; instant?: boolean };
@@ -99,6 +99,8 @@ export default function Maps() {
   const [st, setSt] = useState<ToolState | null>(null);
   const [err, setErr] = useState("");
   const [regex, setRegex] = useState("");
+  /** Just the minimums part (Atlas drops, pack size…), to add after a pasted search. */
+  const [mins, setMins] = useState("");
   const [copied, setCopied] = useState(false);
   const [q, setQ] = useState("");
   const [nightmare, setNightmare] = useState(false);
@@ -125,8 +127,9 @@ export default function Maps() {
   useEffect(() => {
     if (!st) return;
     invoke<string>("map_tool_regex", { bad: st.bad, wants: st.wants }).then(setRegex).catch(() => {});
+    invoke<string>("map_tool_regex", { bad: [], wants: st.wants }).then(setMins).catch(() => {});
     if (!loaded.current) { loaded.current = true; return; }
-    const t = window.setTimeout(() => invoke("map_tool_save", { bad: st.bad, wants: st.wants, pasted: st.pasted, usePasted: st.use_pasted }).catch(() => {}), 400);
+    const t = window.setTimeout(() => invoke("map_tool_save", { bad: st.bad, wants: st.wants, pasted: st.pasted, usePasted: st.use_pasted, pastedAddWants: !!st.pasted_add_wants }).catch(() => {}), 400);
     return () => window.clearTimeout(t);
   }, [st]);
 
@@ -151,7 +154,8 @@ export default function Maps() {
     } catch (e) { setSuggestNote(String(e)); }
   };
   const pasted = st.use_pasted;
-  const text = pasted ? st.pasted.trim() : regex;
+  const addMins = !!st.pasted_add_wants;
+  const text = pasted ? [st.pasted.trim(), addMins && st.pasted.trim() ? mins : ""].filter(Boolean).join(" ") : regex;
   const copy = () => { invoke("copy_text", { text }); setCopied(true); };
   // Using a pasted search ticks the mods it hides (below) by itself, so Ctrl+D warns about the same ones (6 Dec, he asked).
   const setPasted = async (p: Partial<ToolState>) => {
@@ -166,7 +170,7 @@ export default function Maps() {
   };
   const switchBuild = async (id: string) => {
     // Keep this build's choices first, then swap (the new build's map search comes back with it).
-    await invoke("map_tool_save", { bad: st.bad, wants: st.wants, pasted: st.pasted, usePasted: st.use_pasted }).catch(() => {});
+    await invoke("map_tool_save", { bad: st.bad, wants: st.wants, pasted: st.pasted, usePasted: st.use_pasted, pastedAddWants: !!st.pasted_add_wants }).catch(() => {});
     await invoke("pob_switch", { id }).catch((e) => setErr(String(e)));
     setPasteNote("");
   };
@@ -202,6 +206,9 @@ export default function Maps() {
           <p className="muted small">Paste any map search here: your own, or one from a guide. This one is used instead of the one made here (Ctrl+D's “Copy map regex” gives it too), and the mods it hides are ticked below so Ctrl+D warns about them.</p>
           <textarea className="map-regex" value={st.pasted} rows={3} placeholder='e.g. "!eflec|s def|t reg" "m q.*[5-9]\d%"'
             onChange={(e) => { setPasted({ pasted: e.target.value }); setPasteNote(""); }} />
+          <label className="check small"><input type="checkbox" checked={addMins} onChange={(e) => { setSt({ ...st, pasted_add_wants: e.target.checked }); setCopied(false); }} />
+            <span>Also add my minimums (Atlas drops, pack size, rarity… from “What you want in a map” below)</span></label>
+          {addMins && st.pasted.trim() && (mins ? <p className="muted small">What gets copied: <code>{text}</code></p> : <p className="muted small">No minimums set yet: type some below.</p>)}
         </> : <>
           <p className="muted small">Paste into your map stash's search box.</p>
           <textarea className="map-regex" readOnly value={regex || "Tick a mod or set a minimum below."} rows={3} />
@@ -234,6 +241,8 @@ export default function Maps() {
             ))}
           </div>
         </details>
+        <label className="check"><input type="checkbox" checked={st.wants.kind === "originator"} onChange={(e) => setWants({ kind: e.target.checked ? "originator" : "" })} />
+          <span>Originator maps only (8 mods, “Influenced by the Originator's Memories”). Also used for buying on trade below.</span></label>
         <h3>For buying on trade</h3>
         <div className="map-wants">
           <label><span>Map tier at least</span>

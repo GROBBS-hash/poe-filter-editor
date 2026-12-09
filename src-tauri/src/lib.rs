@@ -1441,7 +1441,7 @@ fn map_mods(state: &AppState) -> (Vec<filter_core::mapregex::MapModEntry>, Strin
 
 #[derive(Serialize)]
 struct MapToolState { mods: Vec<filter_core::mapregex::MapModEntry>, bad: Vec<i64>, wants: filter_core::mapregex::MapWants, source: String,
-    pasted: String, use_pasted: bool }
+    pasted: String, use_pasted: bool, pasted_add_wants: bool }
 
 /// The map tool page: every map mod, which you can't run, and what you want.
 #[tauri::command]
@@ -1451,16 +1451,18 @@ async fn map_tool_get(app: AppHandle) -> Result<MapToolState, String> {
         let (mods, source) = map_mods(&state);
         let s = state.store.lock().unwrap().settings.clone();
         let bad = s.map_tool.bad.clone().unwrap_or_else(|| filter_core::mapregex::default_bad(&mods, s.map_avoid.as_deref()));
-        MapToolState { mods, bad, wants: s.map_tool.wants, source, pasted: s.map_tool.pasted, use_pasted: s.map_tool.use_pasted }
+        MapToolState { mods, bad, wants: s.map_tool.wants, source, pasted: s.map_tool.pasted, use_pasted: s.map_tool.use_pasted, pasted_add_wants: s.map_tool.pasted_add_wants }
     }).await.map_err(err)
 }
 
 #[tauri::command]
-fn map_tool_save(state: State<AppState>, bad: Vec<i64>, wants: filter_core::mapregex::MapWants, pasted: Option<String>, use_pasted: Option<bool>) -> Result<(), String> {
+fn map_tool_save(state: State<AppState>, bad: Vec<i64>, wants: filter_core::mapregex::MapWants, pasted: Option<String>, use_pasted: Option<bool>,
+    pasted_add_wants: Option<bool>) -> Result<(), String> {
     let mut s = state.store.lock().unwrap();
     let old = s.settings.map_tool.clone();
     s.settings.map_tool = filter_core::mapregex::MapTool { bad: Some(bad), wants,
-        pasted: pasted.unwrap_or(old.pasted).chars().take(2000).collect(), use_pasted: use_pasted.unwrap_or(old.use_pasted) };
+        pasted: pasted.unwrap_or(old.pasted).chars().take(2000).collect(), use_pasted: use_pasted.unwrap_or(old.use_pasted),
+        pasted_add_wants: pasted_add_wants.unwrap_or(old.pasted_add_wants) };
     s.save(&state.store_path).map_err(err)
 }
 
