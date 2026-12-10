@@ -65,8 +65,12 @@ pub struct MapWants {
     pub more_cards: Option<u32>,
     /// Trade only.
     pub tier_min: Option<u32>,
-    /// "any", "conqueror", "elder", "shaper", "originator" (8-mod), "nightmare", "blighted", "ravaged". Trade; "originator" also goes in the stash search.
+    /// "any", "conqueror", "elder", "shaper", "nightmare", "blighted", "ravaged" (trade). "originator" is the old way of
+    /// saying `originator` (before 10 Dec), still read.
     pub kind: String,
+    /// Originator maps only (8 mods): goes with any kind (10 Dec, he wanted an Elder/Shaper guardian map that's also an
+    /// Originator map). Trade and the stash search.
+    pub originator: bool,
     /// Trade: allow corrupted maps.
     pub corrupted_ok: bool,
     /// Trade: lines the map must have ("Area is dominated by Terror Shrines"), and whether any one of them is enough.
@@ -75,6 +79,11 @@ pub struct MapWants {
     /// Trade: at most this many chaos, and only instant buyout.
     pub price_max: Option<u32>,
     pub instant: bool,
+}
+
+impl MapWants {
+    /// Originator maps only, either way it was saved.
+    pub fn is_originator(&self) -> bool { self.originator || self.kind == "originator" }
 }
 
 /// A line to ask for when buying maps: the trade site's stat, its words, and the least it must be.
@@ -170,7 +179,7 @@ pub fn wants_from_regex(text: &str) -> MapWants {
     for p in parts {
         let p = p.trim();
         if p.starts_with('!') { continue; }
-        if p.to_lowercase().contains("riginator") { w.kind = "originator".into(); continue; }
+        if p.to_lowercase().contains("riginator") { w.originator = true; continue; }
         let Some((start, num)) = p.split_once(".*") else { continue };
         let Some(num) = num.strip_suffix('%') else { continue };
         let start = start.to_lowercase().replace('\\', "");
@@ -197,7 +206,7 @@ pub fn with_pasted(own: &MapWants, pasted: &MapWants) -> MapWants {
     w.more_currency = hi(own.more_currency, pasted.more_currency);
     w.more_scarabs = hi(own.more_scarabs, pasted.more_scarabs);
     w.more_cards = hi(own.more_cards, pasted.more_cards);
-    if pasted.kind == "originator" && (own.kind.is_empty() || own.kind == "any") { w.kind = "originator".into(); }
+    if pasted.is_originator() { w.originator = true; }
     w
 }
 
@@ -247,7 +256,7 @@ pub fn regex(mods: &[MapModEntry], bad: &[i64], wants: &MapWants) -> String {
         if let Some(n) = v.filter(|n| *n > 0) { parts.push(format!("\"{text}.*{}%\"", at_least(n))); }
     }
     // Originator maps (8 mods) carry "Area is Influenced by the Originator's Memories" (9 Dec, he asked).
-    if w.kind == "originator" { parts.push("\"riginator\"".into()); }
+    if w.is_originator() { parts.push("\"riginator\"".into()); }
     parts.join(" ")
 }
 
@@ -274,8 +283,8 @@ pub fn trade_query(mods: &[MapModEntry], bad: &[i64], w: &MapWants) -> Value {
         (w.more_scarabs, "pseudo.pseudo_map_more_scarab_drops"), (w.more_cards, "pseudo.pseudo_map_more_card_drops")] {
         if let Some(n) = v { and.push(json!({ "id": id, "value": { "min": n } })); }
     }
+    if w.is_originator() { and.push(json!({ "id": "implicit.stat_2696470877" })); }
     match w.kind.as_str() {
-        "originator" => and.push(json!({ "id": "implicit.stat_2696470877" })),
         "shaper" => and.push(json!({ "id": "implicit.stat_1792283443", "value": { "option": 1 } })),
         "elder" => and.push(json!({ "id": "implicit.stat_1792283443", "value": { "option": 2 } })),
         "blighted" => map_f["map_blighted"] = json!({ "option": "true" }),
@@ -321,7 +330,11 @@ mod tests {
         // What we make reads back the same.
         let own = MapWants { quantity: Some(85), pack_size: Some(30), rarity: Some(120), kind: "originator".into(), ..Default::default() };
         let w = wants_from_regex(&regex(&[], &[], &own));
-        assert_eq!((w.quantity, w.pack_size, w.rarity, w.kind.as_str()), (Some(85), Some(30), Some(120), "originator"));
+        assert_eq!((w.quantity, w.pack_size, w.rarity, w.originator), (Some(85), Some(30), Some(120), true));
+        // Elder guardian + Originator together (both implicits asked for).
+        let q = trade_query(&[], &[], &MapWants { kind: "elder".into(), originator: true, ..Default::default() });
+        let ids: Vec<String> = q["query"]["stats"].as_array().unwrap().iter().flat_map(|g| g["filters"].as_array().unwrap().iter().map(|f| f["id"].as_str().unwrap().to_string())).collect();
+        assert!(ids.contains(&"implicit.stat_2696470877".to_string()) && ids.contains(&"implicit.stat_1792283443".to_string()), "{ids:?}");
         // A guide's poe.re style search: mods are skipped, older "m q" quantity counts as Atlas drops.
         let w = wants_from_regex(r#""!eflec|s def|t reg" "m q.*([8-9]\d|\d{3})%" "re maps.*\d{3}%""#);
         assert_eq!((w.quantity, w.more_maps, w.pack_size), (Some(80), Some(100), None));

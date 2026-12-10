@@ -8,7 +8,7 @@ import { MechArt } from "./mechArt";
 
 type MapMod = { id: number; text: string; token: string; scary: number; nightmare: boolean; trade_id: string | null; danger: string | null };
 type Wants = { quantity: number | null; pack_size: number | null; rarity: number | null; more_maps: number | null; more_currency: number | null;
-  more_scarabs: number | null; more_cards: number | null; tier_min: number | null; kind: string; corrupted_ok: boolean;
+  more_scarabs: number | null; more_cards: number | null; tier_min: number | null; kind: string; corrupted_ok: boolean; originator?: boolean;
   extras?: Extra[]; extras_any?: boolean; price_max?: number | null; instant?: boolean };
 /** A line the map must have: the trade site's stat, its words, and the least it must be ("#" lines). */
 type Extra = { id: string; text: string; min: number | null };
@@ -27,7 +27,7 @@ const NUMBERS: [keyof Wants, string][] = [["quantity", "Atlas drops"], ["pack_si
 const OLD_NUMBERS: [keyof Wants, string][] = [
   ["more_maps", "More maps"], ["more_currency", "More currency"], ["more_scarabs", "More threads"], ["more_cards", "More divination cards"],
 ];
-const KINDS: [string, string][] = [["", "Any map"], ["originator", "8-mod (Originator)"], ["nightmare", "Nightmare"], ["conqueror", "Conqueror"], ["elder", "Elder"], ["shaper", "Shaper"],
+const KINDS: [string, string][] = [["", "Any map"], ["nightmare", "Nightmare"], ["conqueror", "Conqueror"], ["elder", "Elder guardian"], ["shaper", "Shaper guardian"],
   ["blighted", "Blighted"], ["ravaged", "Blight-ravaged"]];
 /** One click for the ones people buy maps for (checked on the trade site, 25 Nov). */
 const QUICK: { m: string; label: string; id: string; text: string }[] = [
@@ -189,7 +189,11 @@ export default function Maps() {
   };
   // The pasted search's minimums, as words ("Atlas drops 80%+"), shown by the trade button.
   const fromPasted = [...NUMBERS, ...OLD_NUMBERS].filter(([k]) => pastedWants[k] != null).map(([k, l]) => `${l} ${pastedWants[k]}%+`)
-    .concat(pastedWants.kind === "originator" ? ["8-mod (Originator) maps only"] : []);
+    .concat(pastedWants.originator || pastedWants.kind === "originator" ? ["8-mod (Originator) maps only"] : []);
+  const orig = !!st.wants.originator || st.wants.kind === "originator";
+  const kind = st.wants.kind === "originator" ? "" : st.wants.kind;
+  // Checked on trade 10 Dec: no Shaper guardian or Nightmare map is ever an Originator map; Elder guardian and conqueror ones can be.
+  const noSuch = orig && (kind === "shaper" || kind === "nightmare") ? (kind === "shaper" ? "Shaper guardian" : "Nightmare") : "";
   const num = (v: string) => (v === "" ? null : Math.max(0, Math.min(999, Math.round(+v) || 0)));
 
   return (
@@ -251,7 +255,7 @@ export default function Maps() {
             ))}
           </div>
         </details>
-        <label className="check"><input type="checkbox" checked={st.wants.kind === "originator"} onChange={(e) => setWants({ kind: e.target.checked ? "originator" : "" })} />
+        <label className="check"><input type="checkbox" checked={orig} onChange={(e) => setWants({ originator: e.target.checked, kind })} />
           <span>Originator maps only (8 mods, “Influenced by the Originator's Memories”). Also used for buying on trade below.</span></label>
         <h3>For buying on trade</h3>
         <div className="map-wants">
@@ -260,7 +264,7 @@ export default function Maps() {
               disabled={st.wants.kind === "nightmare"} title={st.wants.kind === "nightmare" ? "Nightmare maps have no tier on trade" : undefined}
               onChange={(e) => setWants({ tier_min: num(e.target.value) })} /></label>
           <label><span>Kind of map</span>
-            <select value={st.wants.kind} onChange={(e) => setWants({ kind: e.target.value })}>
+            <select value={kind} onChange={(e) => setWants({ kind: e.target.value, originator: orig })}>
               {KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <label className="check"><input type="checkbox" checked={st.wants.corrupted_ok} onChange={(e) => setWants({ corrupted_ok: e.target.checked })} />
             <span>Corrupted maps are fine</span></label>
@@ -276,6 +280,8 @@ export default function Maps() {
           {res && <button onClick={() => invoke("open_url", { url: res.url })}>Open on the trade site</button>}
         </div>
         {pastedText && <p className="muted small">Uses your pasted search: maps without the mods it hides{fromPasted.length ? <>, and {fromPasted.join(", ")}</> : null}. If you also typed a minimum above, the higher one counts.</p>}
+        {noSuch && <div className="note warn-text">{noSuch} maps are never Originator maps (none on trade), so this finds nothing. Untick "Originator maps only", or pick Elder guardian or Conqueror: those can be both.</div>}
+        {(kind === "shaper" || kind === "elder") && <p className="muted small">Trade listings don't show which guardian is inside (Minotaur, Hydra…), so it can't search for one. A Blessed Orb on the map rerolls the guardian.</p>}
         {tradeErr && <div className="note warn-text">{tradeErr}</div>}
         {res && (
           <div className="map-trade">

@@ -554,6 +554,8 @@ pub fn plan(st: &[Status], n: usize) -> Vec<Plan> {
     let maven = left(st, OTHERWORLDLY).is_some_and(|s| s.steps.iter().any(|x| !x.done && x.name.contains("Maven")));
     let zana = left(st, ZANA).is_some();
     let mut plans: Vec<Plan> = maps.into_iter().map(|(map, kind)| {
+        // Shaper guardian and Nightmare maps are never Originator maps (none on trade, 10 Dec); Elder guardian and conqueror ones can be.
+        let zana = zana && !SHAPER_GUARDIANS.contains(&map.as_str()) && !NIGHTMARE.contains(&map.as_str());
         let base = RunSpec { map: map.clone(), tier: 16, rare: true, drops: 100, threads: 8, fate_tier: 3, maven, originator: zana, mods: if zana { 6 } else { 0 }, ..Default::default() };
         // The Thread types: the ones closest to finishing a challenge (the setup box's "Which Threads"), else the
         // best by count, then more types that still move something (each slot adds 8 Threads).
