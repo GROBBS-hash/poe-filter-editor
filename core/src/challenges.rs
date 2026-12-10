@@ -98,6 +98,8 @@ pub struct Progress {
     pub total: Option<u32>,
     /// Unix seconds.
     pub read_at: Option<i64>,
+    /// Challenge -> the game's own wording of what it needs (from the page).
+    pub descs: BTreeMap<String, String>,
 }
 
 /// One block the page script found: a challenge's title, whether it looked complete, a count, and its sub-items.
@@ -164,6 +166,9 @@ pub fn from_site(page: &SitePage, now: i64) -> Progress {
         if b.d == Some(true) || full || prog.is_none() && b.d.is_none() && !b.s.iter().any(|x| x.1 == Some(false)) {
             p.done.insert(c.name.clone());
         }
+        if let Some((text, _, _)) = b.s.iter().find(|x| x.1.is_none() && x.0.len() > 25 && count_of(&x.0).is_none() && match_step(c, &x.0).is_none()) {
+            p.descs.insert(c.name.clone(), text.split_whitespace().collect::<Vec<_>>().join(" "));
+        }
         for (text, done, prog) in &b.s {
             let Some(s) = match_step(c, text) else { continue };
             let count = count_of(prog).or_else(|| count_of(text));
@@ -199,6 +204,8 @@ pub struct Status {
     /// Ticked or unticked by you.
     pub manual: bool,
     pub steps: Vec<StepStatus>,
+    /// The game's own wording, when the website was read.
+    pub said: Option<String>,
 }
 
 /// Map names as the tracker saw them, how many times each.
@@ -232,7 +239,7 @@ pub fn status(p: &Progress, manual: &BTreeMap<String, bool>, runs: &Runs) -> Vec
         };
         let manual_c = manual.get(&c.name).copied();
         let done = manual_c.unwrap_or_else(|| p.done.contains(&c.name) || have >= c.need);
-        Status { name: c.name.clone(), desc: c.desc.clone(), mode: c.mode, need: c.need, unit: c.unit.clone(), done, have: if done { have.max(c.need) } else { have }, manual: manual_c.is_some(), steps }
+        Status { name: c.name.clone(), desc: c.desc.clone(), mode: c.mode, need: c.need, unit: c.unit.clone(), done, have: if done { have.max(c.need) } else { have }, manual: manual_c.is_some(), steps, said: p.descs.get(&c.name).cloned() }
     }).collect()
 }
 
@@ -263,6 +270,8 @@ pub struct Hit {
     pub challenge: String,
     /// What it adds: a step's name, or "+N" for a count.
     pub what: String,
+    /// What the run must have for it to count, in plain words.
+    pub needs: Vec<String>,
 }
 
 fn left<'a>(st: &'a [Status], ch: &str) -> Option<&'a Status> { st.iter().find(|s| s.name == ch && !s.done) }
@@ -286,52 +295,52 @@ const SHAPER_GUARDIANS: [&str; 4] = ["Maze of the Minotaur", "Lair of the Hydra"
 /// What one run moves forward, counting only what isn't done yet.
 pub fn map_hits(run: &RunSpec, st: &[Status]) -> Vec<Hit> {
     let mut out = Vec::new();
-    let mut add = |c: &str, w: String| out.push(Hit { challenge: c.to_string(), what: w });
+    let mut add = |c: &str, w: String, needs: &[&str]| out.push(Hit { challenge: c.to_string(), what: w, needs: needs.iter().map(|x| x.to_string()).collect() });
     let t16 = run.tier >= 16;
     let drops = run.drops >= 100;
     let guardian = SHAPER_GUARDIANS.iter().chain(GUARDIANS.iter()).any(|g| squash(g) == squash(&run.map));
     if run.fate_tier > 0 {
-        if left(st, FORETOLD).is_some() { add(FORETOLD, "+1".into()); }
-        if run.tier >= 11 && left(st, SIGIL).is_some() { add(SIGIL, format!("+{}", run.fate_tier)); }
-        if let Some(s) = step_left(st, WITCH, "Kill a Unique Monster empowered by at least 1 Fate") { add(WITCH, s); }
+        if left(st, FORETOLD).is_some() { add(FORETOLD, "+1".into(), &["A Fate on the map boss (any tier)", "Kill the boss"]); }
+        if run.tier >= 11 && left(st, SIGIL).is_some() { add(SIGIL, format!("+{}", run.fate_tier), &["Red map (tier 11+)", "Fate on the map boss: each tier counts (tier 3 = +3)", "Kill the boss"]); }
+        if let Some(s) = step_left(st, WITCH, "Kill a Unique Monster empowered by at least 1 Fate") { add(WITCH, s, &["Kill a unique monster that has a Fate"]); }
     }
-    if run.threads > 0 && left(st, TANGLED).is_some() { add(TANGLED, format!("+{}", run.threads)); }
-    if run.drops > 0 && left(st, ADVENTURE).is_some() { add(ADVENTURE, format!("+{}%", run.drops)); }
-    if run.originator && run.mods > 0 && left(st, ZANA).is_some() { add(ZANA, format!("+{}", run.mods)); }
-    if let Some(s) = step_left(st, INTREPID, &run.map) { add(INTREPID, s); }
-    if let Some(s) = step_left(st, UNIQUES, &run.map) { add(UNIQUES, s); }
+    if run.threads > 0 && left(st, TANGLED).is_some() { add(TANGLED, format!("+{}", run.threads), &["Threads in the map device: each Thread counts", "Complete the map"]); }
+    if run.drops > 0 && left(st, ADVENTURE).is_some() { add(ADVENTURE, format!("+{}%", run.drops), &["Complete the map: its Atlas Drops % adds up"]); }
+    if run.originator && run.mods > 0 && left(st, ZANA).is_some() { add(ZANA, format!("+{}", run.mods), &["Originator map (Zana memory)", "Complete it: each explicit mod counts"]); }
+    if let Some(s) = step_left(st, INTREPID, &run.map) { add(INTREPID, s, &["Complete the map (kill its boss), any tier or rarity"]); }
+    if let Some(s) = step_left(st, UNIQUES, &run.map) { add(UNIQUES, s, &["Complete the unique map (kill its boss)"]); }
     if NIGHTMARE.iter().any(|n| squash(n) == squash(&run.map)) {
-        if let Some(s) = step_left(st, NESTS, &run.map) { add(NESTS, s); }
+        if let Some(s) = step_left(st, NESTS, &run.map) { add(NESTS, s, &["Complete the Nightmare map (kill its boss)", "5 runs of the same one"]); }
     }
     if run.maven {
-        if let Some(s) = step_left(st, OTHERWORLDLY, "Defeat Maven-Witnessed Map Bosses") { add(OTHERWORLDLY, s); }
+        if let Some(s) = step_left(st, OTHERWORLDLY, "Defeat Maven-Witnessed Map Bosses") { add(OTHERWORLDLY, s, &["The Maven watching the map", "Kill the map boss"]); }
     }
     if let Some(th) = &run.thread {
         if let Some((_, enc)) = THREAD_ENCOUNTER.iter().find(|(t, _)| squash(t) == squash(th)) {
-            if let Some(s) = step_left(st, AUTHORITIES, enc) { add(AUTHORITIES, s); }
+            if let Some(s) = step_left(st, AUTHORITIES, enc) { add(AUTHORITIES, s, &["Finish the Thread's league encounters in the map"]); }
         }
         if run.tier >= 14 && run.rare && drops {
-            if let Some(s) = step_left(st, WOVEN, th) { add(WOVEN, s); }
+            if let Some(s) = step_left(st, WOVEN, th) { add(WOVEN, s, &["Rare map, tier 14+", "100%+ Atlas Drops", "8 Threads, all the same type", "Complete the map (10 of each type)"]); }
         }
     }
     if t16 && run.rare {
         if run.thread.is_some() {
-            if let Some(s) = step_left(st, GRAND, "Rare tier 16 maps with 8 Threads of one mechanic") { add(GRAND, s); }
+            if let Some(s) = step_left(st, GRAND, "Rare tier 16 maps with 8 Threads of one mechanic") { add(GRAND, s, &["Rare map, tier 16", "8 Threads, all the same type", "Complete the map"]); }
         } else if guardian && drops {
-            if let Some(s) = step_left(st, GRAND, "Rare Shaper, Elder, Conqueror or Memory Guardian Maps with 100%+ Atlas Drops") { add(GRAND, s); }
+            if let Some(s) = step_left(st, GRAND, "Rare Shaper, Elder, Conqueror or Memory Guardian Maps with 100%+ Atlas Drops") { add(GRAND, s, &["Rare guardian map, tier 16", "100%+ Atlas Drops", "Complete the map"]); }
         }
     }
     if t16 && drops && run.fate_tier >= 3 {
         if let Some(f) = &run.fate {
-            if let Some(s) = step_left(st, BRANDING, f) { add(BRANDING, s); }
+            if let Some(s) = step_left(st, BRANDING, f) { add(BRANDING, s, &["Tier 16 map", "100%+ Atlas Drops", "This tier 3 Fate on the map boss", "Kill the boss"]); }
         }
         if run.rare {
-            if let Some(s) = step_left(st, OMENS, &run.map) { add(OMENS, s); }
+            if let Some(s) = step_left(st, OMENS, &run.map) { add(OMENS, s, &["Rare map, tier 16", "100%+ Atlas Drops", "Tier 3 Fate on the final boss", "Kill the final boss"]); }
         }
     }
     // Grand Goal's "tier 3 Fate boss" step: its own step, so it counts alongside the Threads one.
     if t16 && run.rare && run.fate_tier >= 3 {
-        if let Some(s) = step_left(st, GRAND, "Map bosses in rare tier 16 maps with a tier 3 Fate") { out.push(Hit { challenge: GRAND.into(), what: s }); }
+        if let Some(s) = step_left(st, GRAND, "Map bosses in rare tier 16 maps with a tier 3 Fate") { add(GRAND, s, &["Rare map, tier 16", "Tier 3 Fate on the map boss", "Kill the boss"]); }
     }
     out
 }
@@ -412,8 +421,16 @@ mod tests {
         let f = std::env::var("CHALLENGES_PAGE").unwrap();
         let page: SitePage = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
         let st = status(&from_site(&page, 0), &Default::default(), &Default::default());
-        for s in &st { println!("{} {} {}/{}", if s.done { "DONE" } else { "    " }, s.name, s.have, s.need); }
+        for s in &st { println!("{} {} {}/{}  [{}]", if s.done { "DONE" } else { "    " }, s.name, s.have, s.need, s.said.as_deref().unwrap_or("-")); }
         println!("{} done", st.iter().filter(|s| s.done).count());
+        // PREVIEW_OUT=src/preview-challenges.json refreshes the browser preview's sample from this read.
+        if let Ok(out) = std::env::var("PREVIEW_OUT") {
+            let done = st.iter().filter(|s| s.done).count() as u32;
+            let v = serde_json::json!({ "league": data().league, "done": done, "of": st.len(), "site_total": null,
+                "next_reward": next_reward(done), "read_at": 1_797_000_000, "list": st, "plans": plan(&st, 4),
+                "current": { "name": "Lair of the Hydra", "hits": [], "could": [], "checked": false }, "logged_in": true });
+            std::fs::write(out, serde_json::to_string_pretty(&v).unwrap()).unwrap();
+        }
     }
 
     use super::*;

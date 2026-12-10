@@ -10,8 +10,8 @@ import "./challenges.css";
 
 type Mode = "each" | "any" | "total";
 type StepStatus = { name: string; times: number | null; done: boolean; count: number | null; from: string | null };
-type Status = { name: string; desc: string; mode: Mode; need: number; unit: string | null; done: boolean; have: number; manual: boolean; steps: StepStatus[] };
-export type Hit = { challenge: string; what: string };
+type Status = { name: string; desc: string; mode: Mode; need: number; unit: string | null; done: boolean; have: number; manual: boolean; steps: StepStatus[]; said?: string | null };
+export type Hit = { challenge: string; what: string; needs?: string[] };
 type Plan = { map: string; kind: string; setup: string[]; hits: Hit[]; score: number };
 type CurrentMap = { name: string; hits: Hit[]; could: Hit[]; checked: boolean };
 type View = {
@@ -39,7 +39,8 @@ const ago = (t: number) => {
 };
 const num = (n: number) => n.toLocaleString();
 /** "12 / 50 Fate bosses", "3 / 5". */
-const progressText = (s: Status) => `${num(Math.min(s.have, s.need))} / ${num(s.need)}${s.unit ? ` ${s.unit}` : ""}`;
+const progressText = (s: Status) => `${num(Math.min(s.have, s.need))} / ${num(s.need)}${unitText(s.unit)}`;
+const unitText = (u: string | null) => !u ? "" : u.startsWith("%") ? u : ` ${u}`;
 const short = (name: string) => name.replace(/^(The |Act \d+: )/, "");
 
 /** Challenges by name, the hits each gets (one chip per challenge). */
@@ -49,9 +50,48 @@ function HitChips({ hits, max = 99 }: { hits: Hit[]; max?: number }) {
   const list = [...by.entries()];
   return (
     <span className="chl-chips">
-      {list.slice(0, max).map(([c, w]) => <span key={c} className="chl-chip" title={w.join(", ")}>{c}{w.some((x) => x.startsWith("+")) ? ` ${w.join(" ")}` : ""}</span>)}
+      {list.slice(0, max).map(([c, w]) => <span key={c} className="chl-chip" title={[w.join(", "), ...hits.filter((h) => h.challenge === c).flatMap((h) => h.needs ?? [])].filter((x, i, a) => a.indexOf(x) === i).join("\n")}>{c}{w.some((x) => x.startsWith("+")) ? ` ${w.join(" ")}` : ""}</span>)}
       {list.length > max && <span className="chl-chip more">+{list.length - max}</span>}
     </span>
+  );
+}
+
+/** One run's challenges as rows: what it adds, progress before and after, and what the run needs for it to count. */
+function RunHits({ hits, list }: { hits: Hit[]; list: Status[] }) {
+  const by = new Map<string, Hit[]>();
+  for (const h of hits) by.set(h.challenge, [...(by.get(h.challenge) ?? []), h]);
+  return (
+    <div className="chl-hits">
+      {[...by.entries()].map(([c, hs]) => {
+        const s = list.find((x) => x.name === c);
+        const needs = [...new Set(hs.flatMap((h) => h.needs ?? []))];
+        const adds = hs.map((h) => h.what);
+        let now = "", after = "";
+        if (s) {
+          const plus = adds.filter((a) => a.startsWith("+")).reduce((n, a) => n + (parseInt(a.slice(1).replace(/\D/g, "")) || 0), 0);
+          const stepped = hs.map((h) => s.steps.find((x) => x.name === h.what)).filter(Boolean) as StepStatus[];
+          const counted = stepped.find((x) => x.times);
+          if (s.mode === "total") { now = num(s.have); after = num(Math.min(s.need, s.have + plus)); }
+          else if (counted) { now = `${counted.count ?? 0}`; after = `${Math.min(counted.times!, (counted.count ?? 0) + 1)} of ${counted.times}`; }
+          else { now = `${s.have}`; after = `${Math.min(s.need, s.have + stepped.length)} of ${s.need}`; }
+          if (s.mode === "total") after += ` of ${num(s.need)}${unitText(s.unit)}`;
+        }
+        return (
+          <div key={c} className="chl-hit">
+            <div className="chl-hit-head">
+              <span className="chl-hit-name">{c}</span>
+              <span className="chl-hit-what">{adds.map((a) => a.startsWith("+") ? a : short(a)).join(", ")}</span>
+              {s && <span className="chl-hit-prog">{now} <span className="muted">→</span> <b>{after}</b></span>}
+            </div>
+            <div className="chl-needs">
+              <span className="muted small">Counts when:</span>
+              {needs.map((n) => <span key={n} className="chl-need">{n}</span>)}
+            </div>
+            {s?.said && <details className="chl-said"><summary>The game's wording</summary>“{s.said}”</details>}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -62,6 +102,7 @@ export default function Challenges() {
   const [reading, setReading] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
+  const [runOpen, setRunOpen] = useState(0);
   useEffect(() => {
     const un = listen<{ ok: boolean; message: string }>("challenges-read", (e) => {
       setMsg(e.payload);
@@ -102,11 +143,15 @@ export default function Challenges() {
             <div className="chl-plan-body">
               <div><b>{p.map || "Any tier 16 map"}</b> <span className="muted small">{p.kind}</span></div>
               <div className="small chl-setup">{p.setup.slice(1).join(" · ")}</div>
-              <HitChips hits={p.hits} />
+              {runOpen === i ? <RunHits hits={p.hits} list={v.list} /> : <HitChips hits={p.hits} />}
+              <button className="link small chl-more" onClick={() => setRunOpen(runOpen === i ? -1 : i)}>
+                {runOpen === i ? "Hide what each needs" : "Show what each challenge needs"}</button>
             </div>
             <span className="chl-score">{p.score} at once</span>
           </div>
         ))}
+        <p className="muted small">To check a run counted: after it, press Read my progress again;
+          the numbers on the left of each arrow should have moved to the ones on the right.</p>
       </div>
 
       <div className="card">
@@ -136,7 +181,7 @@ function Row({ s, open, toggle, tick }: { s: Status; open: boolean; toggle: () =
       </div>
       {open && (
         <div className="chl-detail">
-          <div className="muted small">{s.desc}</div>
+          <div className="muted small">{s.said ? `The game: “${s.said}”` : s.desc}</div>
           {s.steps.length > 0 && (
             <div className={`chl-steps ${many ? "many" : ""}`}>
               {(many ? leftSteps : s.steps).map((x) => (

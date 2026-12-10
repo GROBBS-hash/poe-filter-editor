@@ -38,3 +38,20 @@
 .chl-could { margin-top: 5px; color: #ffcf8a; }
 .chl-check { margin: 5px 0 0; padding-left: 16px; font-size: 12.5px; line-height: 1.5; }
 .chl-mini { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; margin-top: 3px; }
+
+/* Best runs: each challenge with its progress and what the run needs (10 Dec, he asked to see what each one needs). */
+.chl-hits { display: flex; flex-direction: column; margin-top: 2px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.chl-hit { border-top: 1px solid var(--line); }
+.chl-hit:first-child { border-top: 0; }
+.chl-hit-head { display: flex; align-items: baseline; gap: 10px; padding: 6px 10px 3px; font-size: 13px; }
+.chl-hit-name { font-weight: 600; flex: 0 0 auto; }
+.chl-hit-what { flex: 1; min-width: 0; color: #c9b8ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chl-hit-prog { flex: 0 0 auto; font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--text-2); }
+.chl-hit-prog b { color: var(--green); font-weight: 600; }
+.chl-needs { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 0 10px 6px 10px; }
+.chl-need { font-size: 11.5px; padding: 1px 8px; border-radius: 6px; background: rgba(95,211,138,.08); border: 1px solid rgba(95,211,138,.25); color: var(--text); }
+.chl-need::before { content: "✓ "; color: var(--green); }
+.chl-said { padding: 0 10px 7px 10px; font-size: 12px; color: var(--muted); }
+.chl-said summary { cursor: pointer; width: fit-content; }
+.chl-said[open] { font-style: italic; }
+.chl-more { align-self: flex-start; }
