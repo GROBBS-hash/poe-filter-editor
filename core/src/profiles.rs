@@ -107,6 +107,8 @@ pub struct Settings {
     pub price_instant_all: bool,
     /// Ctrl+D prices only from instant buyout listings (sellers you can't whisper or haggle with). On by default.
     pub price_buyout_only: bool,
+    /// Ctrl+D on a map: list the league challenges it counts for (assumes 8 Threads and a tier 3 Fate). Off by default.
+    pub price_challenges: bool,
     /// Show/hide the atlas strategy window over the game.
     pub key_atlas: String,
     /// Open the build window on its Tree tab when the game's passive tree key is pressed (and close it again).
@@ -150,7 +152,7 @@ impl Default for Settings {
             key_price: "Ctrl+D".into(), map_avoid: None,
             trade_helper: true, thanks_message: "thanks, good luck!".into(), chat_keys: vec![], map_tool: Default::default(),
             poe_account: String::new(), poesessid: String::new(), leagues: BTreeMap::new(), wealth_tabs: vec![], wealth_min: 10.0, earn_minutes: 3,
-            price_compare: true, price_rolls: true, price_instant_all: false, price_buyout_only: true, build_with_tree: false, key_tree: "P".into(), key_atlas: "F7".into(),
+            price_compare: true, price_rolls: true, price_instant_all: false, price_buyout_only: true, price_challenges: false, build_with_tree: false, key_tree: "P".into(), key_atlas: "F7".into(),
             key_level: "F8".into(), key_tracker: "F9".into(), key_searches: "F10".into(), key_sheet: "F11".into(), key_notes: String::new(), key_splits: "Alt+T".into(), key_challenges: String::new(), key_wiki: "Alt+W".into(), key_read: "Alt+R".into(), key_find: "Alt+F".into(), key_editor: "`".into(), game_auto: true }
     }
 }

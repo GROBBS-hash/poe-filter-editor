@@ -14,7 +14,7 @@ type Settings = {
   key_quick_edit: string; key_batch: string; key_reload: string; key_cycle: string; key_build: string; key_price?: string; key_atlas?: string;
   cycle_enabled: boolean; fallback_area_level: number; claude_api_key: string; map_avoid?: string[] | null;
   trade_helper?: boolean; thanks_message?: string; chat_keys?: { key: string; command: string }[];
-  price_compare?: boolean; price_rolls?: boolean; price_instant_all?: boolean; price_buyout_only?: boolean; build_with_tree?: boolean; key_tree?: string;
+  price_compare?: boolean; price_rolls?: boolean; price_instant_all?: boolean; price_buyout_only?: boolean; price_challenges?: boolean; build_with_tree?: boolean; key_tree?: string;
   key_level?: string; key_tracker?: string; key_searches?: string; key_sheet?: string; key_notes?: string; key_splits?: string; key_challenges?: string; key_wiki?: string; key_read?: string; key_find?: string; key_editor?: string;
 };
 const CHAT_IDEAS = ["/hideout", "/kingsmarch", "/menagerie", "/delve", "/exit", "/invite", "/kick", "/afk", "/remaining"];
@@ -155,6 +155,9 @@ export default function SettingsPage() {
           <span>Search rares and gear straight away too
             <span className="muted small" style={{ display: "block" }}>Uniques, currency and unidentified items always search straight away. With this off
               (like Awakened), rares and gear wait for you to tick the stats you care about and press Search.</span></span></label>
+        <label className="check"><input type="checkbox" checked={s.price_challenges ?? false} onChange={(e) => set({ price_challenges: e.target.checked })} />
+          <span>On maps, show which league challenges the map counts for
+            <span className="muted small" style={{ display: "block" }}>It can't see the Threads or Fate you'll put on the map, so it guesses 8 Threads and a tier 3 Fate.</span></span></label>
         <p className="muted small">How the price window looks is under <button className="link" onClick={() => pickSec("looks")}>Looks</button>.</p>
       </div></>}
 

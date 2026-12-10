@@ -157,8 +157,13 @@ pub fn from_site(page: &SitePage, now: i64) -> Progress {
     for b in &page.blocks {
         let Some(c) = d.challenges.iter().find(|c| squash(&c.name) == squash(&b.t))
             .or_else(|| d.challenges.iter().find(|c| !b.t.is_empty() && squash(&b.t).contains(&squash(&c.name)))) else { continue };
-        if b.d == Some(true) { p.done.insert(c.name.clone()); }
-        if let Some((n, _)) = b.p.as_deref().and_then(count_of) { p.counts.insert(c.name.clone(), n); }
+        // The site marks unfinished challenges ("incomplete"); finished ones carry no mark, or a full "n/m".
+        let prog = b.p.as_deref().and_then(count_of);
+        if let Some((n, _)) = prog { p.counts.insert(c.name.clone(), n); }
+        let full = prog.is_some_and(|(n, of)| of > 0 && n >= of);
+        if b.d == Some(true) || full || prog.is_none() && b.d.is_none() && !b.s.iter().any(|x| x.1 == Some(false)) {
+            p.done.insert(c.name.clone());
+        }
         for (text, done, prog) in &b.s {
             let Some(s) = match_step(c, text) else { continue };
             let count = count_of(prog).or_else(|| count_of(text));
@@ -400,6 +405,17 @@ pub fn next_reward(done: u32) -> Option<(u32, String)> {
 
 #[cfg(test)]
 mod tests {
+    /// His real read: CHALLENGES_PAGE=<challenges_page.json> cargo test -p filter-core real_page -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn real_page() {
+        let f = std::env::var("CHALLENGES_PAGE").unwrap();
+        let page: SitePage = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
+        let st = status(&from_site(&page, 0), &Default::default(), &Default::default());
+        for s in &st { println!("{} {} {}/{}", if s.done { "DONE" } else { "    " }, s.name, s.have, s.need); }
+        println!("{} done", st.iter().filter(|s| s.done).count());
+    }
+
     use super::*;
 
     #[test]

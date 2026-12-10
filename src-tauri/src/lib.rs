@@ -1061,7 +1061,7 @@ fn show_price(app: &AppHandle, payload: PriceCheck, text: &str, compare: bool) {
                 // Name and base both: a unique map's area is its name, any other map's area is in its base.
                 let names = format!("{} {}", it.name.as_deref().unwrap_or(""), it.base_type);
                 play_app::note_map_check(&names, m.mods.iter().map(|x| x.text.clone()).collect());
-                if !invitation { payload.challenges = challenges_app::for_map(&app, &it, m, &text); }
+                if !invitation && state.store.lock().unwrap().settings.price_challenges { payload.challenges = challenges_app::for_map(&app, &it, m, &text); }
             }
         }
     }
