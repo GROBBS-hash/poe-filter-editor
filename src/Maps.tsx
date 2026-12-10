@@ -5,6 +5,8 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CurrencyIcon, ItemIcon } from "./icons";
 import { MechArt } from "./mechArt";
+import { RoomBar } from "./RoomBar";
+import "./stash-searches.css";
 
 type MapMod = { id: number; text: string; token: string; scary: number; nightmare: boolean; trade_id: string | null; danger: string | null };
 type Wants = { quantity: number | null; pack_size: number | null; rarity: number | null; more_maps: number | null; more_currency: number | null;
@@ -229,8 +231,8 @@ export default function Maps() {
         </>}
         <div className="row">
           <button className="primary" disabled={!text} onClick={copy}>{copied ? "Copied" : "Copy"}</button>
-          <span className={`small ${text.length > LIMIT ? "warn-text" : "muted"}`}>{text.length}/{LIMIT} characters
-            {text.length > LIMIT ? (pasted ? ": too long for the game's search box." : ": too long for the game's search box. Untick some of the milder mods.") : ""}</span>
+          <RoomBar used={text.length} />
+          {text.length > LIMIT && <span className="small warn-text">{pasted ? "Too long for the game's search box." : "Too long for the game's search box. Untick some of the milder mods."}</span>}
         </div>
         {pasted && pasteNote && <p className="note small">{pasteNote}</p>}
         <p className="muted small">In game: Ctrl+D on a map has a “Copy map regex” button too, and the Searches window lists every build's.</p>
@@ -309,14 +311,15 @@ export default function Maps() {
           <label className="check"><input type="checkbox" checked={nightmare} onChange={(e) => setNightmare(e.target.checked)} /><span>Show nightmare mods</span></label>
         </div>
         {suggestNote && <p className="note small">{suggestNote}</p>}
-        <p className="muted small">Mods you can't run: Ctrl+D warns about them and the stash search hides them.</p>
+        <p className="muted small">Mods you can't run: Ctrl+D warns about them and the stash search hides them. The number after each is how many characters it adds to the search (the game allows 250).</p>
         <div className="map-mods">
           {shown.map((m) => (
             <label key={m.id} className={`map-mod ${st.bad.includes(m.id) ? "on" : ""}`}>
               <input type="checkbox" checked={st.bad.includes(m.id)} onChange={() => toggle(m.id)} />
               <span>{m.text}
                 {m.danger && <span className="tw-map-tag">{m.danger}</span>}
-                {m.nightmare && <span className="map-nm">nightmare</span>}</span>
+                {m.nightmare && <span className="map-nm">nightmare</span>}
+                <span className="ss-cost" title="Characters it adds to the stash search">· {m.token.length + 1}</span></span>
             </label>
           ))}
         </div>

@@ -147,6 +147,10 @@ const relook = () => { rules = rules.map((r) => r.look ? edit(r.detail.base_type
 let previewGame = new URLSearchParams(location.search).get("game") === "poe2" ? { game: "Poe2", auto: true, has_filter: false } : { game: "Poe1", auto: true, has_filter: true };
 mockIPC((cmd, args) => {
   if (cmd === "game_mode") return previewGame;
+  if (cmd === "stash_price_list") return [[["The Apothecary", 1850, "apot"], ["House of Mirrors", 1200, "e of m"], ["The Doctor", 640, "doct"], ["Unrequited Love", 410, "requi"],
+    ["The Fiend", 220, "fien"], ["Brother's Gift", 95, "r's g"], ["The Nurse", 60, "nurs"], ["Seven Years Bad Luck", 31, "n yea"], ["The Enlightened", 18, "nligh"], ["Rain of Chaos", 0.4, "in of"]], "chaos"];
+  if (cmd === "searches_get") return { saved: [], made: [{ name: "My build's gems (vendor)", text: '"holy fl|infused ch|controlled d|elemental f|arcane s"' },
+    { name: "My map regex (Map mods page)", text: '"!eflec|t reg|s as e|ss rec" "las d.*([8-9]\\d|\\d{3})%"' }] };
   if (cmd === "poe2_listed_get" || cmd === "poe2_listed_read") return { time: 1765100000, league: "Runes of Aldur", account: "Preview", total: 199,
     items: [
       { name: "Gifts from Above Prismatic Ring", tab: "~price 15 exalted", icon: "", stack: 1, kind: "Unique", market: 2600, amount: 15, currency: "exalted", asking: 1390, instant: false },

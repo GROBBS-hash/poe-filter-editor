@@ -21,6 +21,7 @@ import Gear from "./Gear";
 import MyBuild from "./MyBuild";
 import Wishlist from "./Wishlist";
 import Maps from "./Maps";
+import StashSearches from "./StashSearches";
 import Wealth from "./Wealth";
 import Bulk from "./Bulk";
 import PlayTools from "./Play";
@@ -35,7 +36,7 @@ import { HOTKEYS, keyOf, pressed } from "./hotkeys";
 /** Where the main window's look is kept (Settings writes it too). */
 export const APP_LOOK_KEY = "app.look";
 
-type Tab = "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "wishlist" | "maps" | "atlas" | "wealth" | "bulk" | "pricecheck" | "craft" | "play" | "runs" | "challenges" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings";
+type Tab = "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "wishlist" | "maps" | "searches" | "atlas" | "wealth" | "bulk" | "pricecheck" | "craft" | "play" | "runs" | "challenges" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings";
 
 /** Small line icons for the side menu. */
 /** Each page's colour: a tinted tile behind its menu icon (and page title) so the menu is easy to scan. */
@@ -43,7 +44,7 @@ const COLOURS: Record<Tab, string> = {
   find: "#6aa8ff", tiers: "#ff8a65", presets: "#b48cff", themes: "#ff7eb6", prices: "#5fd38a",
   edits: "#4fd1c5", batch: "#ffa95a",
   build: "#7ad0ff", wishlist: "#7ad0ff", gear: "#f0b45a",
-  maps: "#8bd67a", atlas: "#a78bfa", wealth: "#f5c542", bulk: "#f5c542", pricecheck: "#f5c542", craft: "#ff9f6b", play: "#6fd0a6", runs: "#8bd67a", challenges: "#e9b46a",
+  maps: "#8bd67a", searches: "#8bd67a", atlas: "#a78bfa", wealth: "#f5c542", bulk: "#f5c542", pricecheck: "#f5c542", craft: "#ff9f6b", play: "#6fd0a6", runs: "#8bd67a", challenges: "#e9b46a",
   profiles: "#9fb0c8", settings: "#9fb0c8", help: "#6aa8ff", home: "#e2b96f",
 };
 
@@ -62,6 +63,7 @@ const ICONS: Record<Tab, string> = {
   build: "M12 3v4M12 17v4M3 12h4M17 12h4M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8",
   wishlist: "M5 6l1.5 1.5L9 5M5 12l1.5 1.5L9 11M5 18l1.5 1.5L9 17M12 6.5h8M12 12.5h8M12 18.5h8",
   maps: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14",
+  searches: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21",
   atlas: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 3v18M4 7.5l8 4.5 8-4.5",
   wealth: "M4 7h16v12H4zM4 7l2-3h12l2 3M9 12h6",
   pricecheck: "M3 12V4h8l10 10-8 8zM7.5 7.5h.01",
@@ -105,6 +107,7 @@ const MENU: { group: string; sub?: string; colour?: string; items: MenuItem[] }[
   { group: "Endgame", sub: "Your atlas tree, maps you can run, and windows over the game", colour: G_CHANGES, items: [
     { id: "atlas", name: "Atlas tree", hint: "Atlas tree plans from maxroll or pathofexile.com, over the game with F7" },
     { id: "maps", name: "Map mods", hint: "Map mods your build can't run, a stash search for good maps, and maps to buy" },
+    { id: "searches", name: "Stash searches", hint: "Searches for your stash and vendors: maps, gear, flasks, chaos recipe, items worth money, your build. Save any to F10" },
     { id: "runs", name: "My maps", hint: "Your map runs and what each dropped, death notes, and this session (from the map tracker, F9)" },
     { id: "challenges", name: "Challenges", hint: "League challenges: what you have left, and map runs that tick off several at once" },
     { id: "play", name: "Game windows", hint: "Set up the windows over the game: levelling route (F8), map tracker (F9), searches (F10), cheat sheets (F11), notes" },
@@ -442,6 +445,7 @@ export default function App() {
       {tab === "build" && <MyBuild />}
       {tab === "wishlist" && game && <Wishlist key={game} game={game} />}
       {tab === "maps" && game !== "Poe2" && <Maps />}
+      {tab === "searches" && game !== "Poe2" && <StashSearches />}
       {game === "Poe2" && POE1_ONLY.includes(tab) && <div className="card no-game-filter"><h3>PoE 1 only</h3>
         <p className="muted">This page is for Path of Exile 1. Everything on it is kept: switch to PoE 1 at the top to see it.</p></div>}
       {tab === "atlas" && game !== "Poe2" && <Atlas go={(t) => setTab(t as Tab)} />}
@@ -495,7 +499,7 @@ function LoadingShell() {
  *  the atlas tree (PoE 1's atlas), map mods (PoE 1's map mods) and crafting (PoE 1's mod data). The rest works in both,
  *  each game with its own saved data. */
 // Unique finder ("gear"): PoE 1's uniques, levels and trade site.
-const POE1_ONLY: string[] = ["atlas", "maps", "craft", "gear"];
+const POE1_ONLY: string[] = ["atlas", "maps", "searches", "craft", "gear"];
 
 /** The loot filter pages that need a filter of the game the app is in. */
 const FILTER_TABS: string[] = ["profiles", "presets", "themes", "tiers", "prices", "edits", "batch", "find"];

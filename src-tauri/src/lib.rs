@@ -3325,6 +3325,22 @@ fn price_count_below(state: State<AppState>, id: String, group: filter_core::pri
     Ok((values.values().filter(|v| **v < limit).count(), values.len()))
 }
 
+/// Stash searches page ("Worth money"): poe.ninja's items in one category, dearest first, each with a short piece
+/// of its name for the stash search (found in no other priced item's name). Values are in the file's unit.
+#[tauri::command]
+fn stash_price_list(state: State<AppState>, cat: String) -> Result<(Vec<(String, f64, String)>, String), String> {
+    let game = active_game(&state);
+    let prices = state.prices.lock().unwrap();
+    let f = prices.get(&game).ok_or("No poe.ninja prices yet: they download when the editor starts, so try again in a minute")?;
+    let all: Vec<String> = f.items.iter().map(|i| i.name.clone()).collect();
+    let mut seen = std::collections::HashSet::new();
+    let mut v: Vec<(String, f64)> = f.items.iter().filter(|i| i.cat == cat).map(|i| (i.name.clone(), i.value)).collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let v = v.into_iter().filter(|(n, _)| seen.insert(n.clone()))
+        .map(|(n, x)| { let t = filter_core::journey::short_token(&n, &all); (n, x, t) }).collect();
+    Ok((v, f.unit.clone()))
+}
+
 /// The Prices screen: this filter's tier settings and the latest price data.
 #[tauri::command]
 fn get_price_settings(state: State<AppState>, id: String) -> Result<PricePage, String> {
@@ -4130,7 +4146,7 @@ pub fn run() {
             tonight_app::tonight_get,
             bases_app::base_worth, bases_app::bases_get, bases_app::bases_save, dust_app::dust_picks, dust_app::unique_dust, worn_app::worn_compare, worn_app::worn_refresh, worn_app::worn_set, worn_app::upgrade_plans, worn_app::upgrade_search, worn_app::pob_check, worn_app::pob_power,
             play_app::maps_done, play_app::maps_history, play_app::maps_clear, play_app::watch_action, play_app::searches_get,
-            play_app::searches_save, play_app::search_type, play_app::stash_highlight, play_app::sheets_list, play_app::sheets_add, play_app::lab_layout, play_app::show_lab,
+            play_app::searches_save, play_app::search_type, stash_price_list, play_app::stash_highlight, play_app::sheets_list, play_app::sheets_add, play_app::lab_layout, play_app::show_lab,
             play_app::sheets_remove, play_app::notes_get, play_app::notes_save, play_app::play_toggle, play_app::play_windows_state, play_app::play_hide,
             play_app::trade_price_check, play_app::show_stash_spot, play_app::hide_stash_spot, play_app::alerts_get, play_app::alerts_save, play_app::play_prefs, play_app::play_prefs_get, play_app::altar_auto_get, play_app::altar_auto_set, play_app::price_names,
             play_app::chat_prefs, play_app::chat_get, splits_app::splits_view, splits_app::splits_hide, challenges_app::challenges_view, challenges_app::challenges_tick, challenges_app::challenges_clear_ticks, challenges_app::challenges_read, merc_app::merc_view, merc_app::merc_remove, merc_app::merc_details, merc_app::merc_recruit_details, merc_app::merc_hide, phone_app::phone_get, phone_app::phone_save, phone_app::phone_test, phone_app::phone_check_shop, phone_app::phone_new_key, play_app::pause_setup, play_app::pause_prefs, play_app::tracker_over_panels, play_app::tracker_use_atlas, play_app::tracker_set_tracking, play_app::maps_set_atlas, play_app::loot_prefs_save, wealth_app::poe_login,
