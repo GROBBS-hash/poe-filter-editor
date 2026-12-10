@@ -100,8 +100,19 @@ function Moves({ v, compact = false }: { v: View; compact?: boolean }) {
       {v.moves_at && !moves.length && <div className="muted small">Nothing moved on the website yet. It can lag a few minutes: the next map's read will catch it.</div>}
       {moves.map((m) => (
         <div key={m.challenge} className={`chl-move ${m.finished ? "fin" : ""}`}>
-          <span>{m.finished ? "🏆 " : ""}{m.challenge}</span>
-          <span className="chl-move-num">{m.finished ? "Done!" : <>{num(m.from)} <span className="muted">→</span> <b>{num(m.to)}</b>{compact ? <span className="muted"> / {num(m.need)}</span> : <span className="muted"> of {num(m.need)}{unitText(m.unit)}</span>}</>}</span>
+          <div className="chl-move-top">
+            <span className="chl-move-name">{m.finished ? "🏆 " : ""}{m.challenge}</span>
+            {m.to > m.from && <span className="chl-gain">+{num(m.to - m.from)}{compact ? "" : unitText(m.unit)}</span>}
+            <span className="chl-move-num">
+              {m.finished ? <b>Done!</b> : <>{!compact && <><span className="chl-was">{num(m.from)}</span> <span className="muted">→</span> </>}<b>{num(m.to)}</b></>}
+              <span className="chl-goal" title="The finish">🏁 {num(m.need)}</span>
+            </span>
+          </div>
+          {/* Grey: where you were. Green: what this map added. Dark: left to the finish (the 🏁 end). */}
+          <div className="chl-track">
+            <i className="was" style={{ width: `${Math.min(100, (m.from / m.need) * 100)}%` }} />
+            <i className="gain" style={{ width: `${Math.max(m.to > m.from ? 1.2 : 0, Math.min(100, ((m.to - m.from) / m.need) * 100))}%` }} />
+          </div>
         </div>
       ))}
       {missed.length > 0 && <div className="chl-missed">Didn't count: {missed.join(", ")}.{compact ? "" : " Check its How list under Best runs (Fate tier, Atlas Drops, rare, tier 16)."}</div>}

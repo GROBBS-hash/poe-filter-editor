@@ -60,11 +60,24 @@
 .chl-auto { margin-top: -4px; }
 .chl-moves { display: flex; flex-direction: column; gap: 4px; }
 .chl-moves-head { display: flex; gap: 8px; align-items: baseline; }
-.chl-move { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 2px 0; }
-.chl-moves.compact .chl-move { font-size: 12.5px; padding: 0; }
-.chl-move-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.chl-move-num b { color: var(--green); font-weight: 600; }
-.chl-move.fin { color: var(--gold); font-weight: 600; }
+.chl-move { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; padding: 6px 0; border-top: 1px solid var(--line); }
+.chl-move:first-of-type { border-top: 0; }
+.chl-moves.compact .chl-move { font-size: 12.5px; padding: 3px 0; gap: 3px; }
+.chl-move-top { display: flex; align-items: baseline; gap: 8px; }
+.chl-move-name { font-weight: 600; }
+.chl-gain { font-size: 11.5px; font-weight: 700; color: #0f2417; background: var(--green); border-radius: 999px; padding: 0 7px; font-variant-numeric: tabular-nums; }
+.chl-move-num { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; display: flex; align-items: baseline; gap: 5px; }
+.chl-was { color: var(--text-2); }
+.chl-move-num b { color: var(--green); font-weight: 700; font-size: 1.08em; }
+.chl-goal { margin-left: 8px; padding: 0 7px; border-radius: 6px; border: 1px solid var(--line); color: var(--text); font-weight: 600; background: var(--input); }
+.chl-moves.compact .chl-goal { margin-left: 4px; padding: 0 4px; }
+.chl-track { display: flex; height: 8px; border-radius: 4px; background: var(--input); overflow: hidden; box-shadow: inset -3px 0 0 rgba(255,255,255,.35); }
+.chl-moves.compact .chl-track { height: 5px; }
+.chl-track i { display: block; height: 100%; }
+.chl-track .was { background: rgba(255,255,255,.28); }
+.chl-track .gain { background: var(--green); box-shadow: 0 0 8px rgba(95,211,138,.6); }
+.chl-move.fin .chl-move-name, .chl-move.fin .chl-move-num b { color: var(--gold); }
+.chl-move.fin .chl-track .was, .chl-move.fin .chl-track .gain { background: var(--gold); box-shadow: none; }
 .chl-missed { color: #ffcf8a; font-size: 12.5px; margin-top: 2px; }
 
 /* Your map setup now: keep / drop (10 Dec: "you no longer have to run Threads because you've done all these"). */
@@ -89,3 +102,6 @@
 .chl-steptip.block { display: block; padding: 0; }
 .chl-easy { color: var(--gold); }
 .chl-skip { margin-left: 8px; font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 4px; background: var(--input); color: var(--text-2); vertical-align: 1px; }
+.chl-moves.compact .chl-move-top { gap: 5px; }
+.chl-moves.compact .chl-move-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.chl-moves.compact .chl-gain { font-size: 10.5px; padding: 0 5px; }
