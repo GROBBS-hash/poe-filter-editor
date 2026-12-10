@@ -155,6 +155,52 @@ pub fn bad_from_regex(mods: &[MapModEntry], text: &str) -> Vec<i64> {
     out
 }
 
+/// Each map stat line's full words (lower case), to tell which line a pasted "<start>.*<number>%" part is about.
+const STAT_WORDS: &[(&str, &[&str])] = &[
+    ("quantity", &["atlas drops", "item quantity"]), ("pack_size", &["monster pack size"]), ("rarity", &["item rarity"]),
+    ("more_maps", &["more maps"]), ("more_currency", &["more currency:"]), ("more_scarabs", &["more threads", "more scarabs"]),
+    ("more_cards", &["more divination cards"]),
+];
+
+/// The minimums a pasted search asks for ("las d.*([8-9]\d|\d{3})%" = Atlas drops 80 or more), and "Originator only"
+/// (11 Dec, he asked): so buying on trade follows a guide's search too, not only its mods.
+pub fn wants_from_regex(text: &str) -> MapWants {
+    let mut w = MapWants::default();
+    let parts: Vec<&str> = if text.contains('"') { text.split('"').skip(1).step_by(2).collect() } else { text.split_whitespace().collect() };
+    for p in parts {
+        let p = p.trim();
+        if p.starts_with('!') { continue; }
+        if p.to_lowercase().contains("riginator") { w.kind = "originator".into(); continue; }
+        let Some((start, num)) = p.split_once(".*") else { continue };
+        let Some(num) = num.strip_suffix('%') else { continue };
+        let start = start.to_lowercase().replace('\\', "");
+        let keys: Vec<&str> = STAT_WORDS.iter().filter(|(_, ws)| ws.iter().any(|x| x.contains(start.as_str()))).map(|(k, _)| *k).collect();
+        let [key] = keys[..] else { continue };
+        // The least whole number the number part takes (the game's search isn't anchored, so this is the minimum it lets through).
+        let Ok(re) = regex::Regex::new(&format!("^(?:{num})$")) else { continue };
+        let Some(n) = (1..=999u32).find(|n| re.is_match(&n.to_string())) else { continue };
+        let slot = match key { "quantity" => &mut w.quantity, "pack_size" => &mut w.pack_size, "rarity" => &mut w.rarity,
+            "more_maps" => &mut w.more_maps, "more_currency" => &mut w.more_currency, "more_scarabs" => &mut w.more_scarabs, _ => &mut w.more_cards };
+        *slot = Some(slot.map_or(n, |o| o.max(n)));
+    }
+    w
+}
+
+/// Your own wants, raised to what a pasted search asks for (the higher of the two), for buying on trade.
+pub fn with_pasted(own: &MapWants, pasted: &MapWants) -> MapWants {
+    let hi = |a: Option<u32>, b: Option<u32>| match (a, b) { (Some(x), Some(y)) => Some(x.max(y)), (x, y) => x.or(y) };
+    let mut w = own.clone();
+    w.quantity = hi(own.quantity, pasted.quantity);
+    w.pack_size = hi(own.pack_size, pasted.pack_size);
+    w.rarity = hi(own.rarity, pasted.rarity);
+    w.more_maps = hi(own.more_maps, pasted.more_maps);
+    w.more_currency = hi(own.more_currency, pasted.more_currency);
+    w.more_scarabs = hi(own.more_scarabs, pasted.more_scarabs);
+    w.more_cards = hi(own.more_cards, pasted.more_cards);
+    if pasted.kind == "originator" && (own.kind.is_empty() || own.kind == "any") { w.kind = "originator".into(); }
+    w
+}
+
 fn range(a: u8, b: u8) -> String {
     match (a, b) { (0, 9) => r"\d".into(), _ if a == b => a.to_string(), _ => format!("[{a}-{b}]") }
 }
@@ -266,6 +312,20 @@ pub fn default_bad(mods: &[MapModEntry], avoid: Option<&[String]>) -> Vec<i64> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn reads_minimums_from_a_pasted_search() {
+        // What we make reads back the same.
+        let own = MapWants { quantity: Some(85), pack_size: Some(30), rarity: Some(120), kind: "originator".into(), ..Default::default() };
+        let w = wants_from_regex(&regex(&[], &[], &own));
+        assert_eq!((w.quantity, w.pack_size, w.rarity, w.kind.as_str()), (Some(85), Some(30), Some(120), "originator"));
+        // A guide's poe.re style search: mods are skipped, older "m q" quantity counts as Atlas drops.
+        let w = wants_from_regex(r#""!eflec|s def|t reg" "m q.*([8-9]\d|\d{3})%" "re maps.*\d{3}%""#);
+        assert_eq!((w.quantity, w.more_maps, w.pack_size), (Some(80), Some(100), None));
+        // Trade takes the higher of yours and the pasted one.
+        let m = with_pasted(&MapWants { quantity: Some(90), rarity: Some(50), ..Default::default() }, &w);
+        assert_eq!((m.quantity, m.more_maps, m.rarity), (Some(90), Some(100), Some(50)));
+    }
+
     #[test]
     fn reads_a_pasted_search() {
         let m = |id: i64, token: &str| MapModEntry { id, text: String::new(), token: token.into(), scary: 0, nightmare: false, trade_id: None, danger: None };

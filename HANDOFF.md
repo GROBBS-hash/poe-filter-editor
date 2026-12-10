@@ -720,6 +720,10 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
   (data.poe.re, downloaded daily with UA `poe-filter-editor/0.1 (local app)`, fallback copy in core/data/poere).
   Their data terms: fine for own/small free tools with credit (shown on the page); ask them before selling or a big release.
   Not verified in game yet: the stat-line fragments (from poe.re's English settings) and the trade map filter names.
+  Pasted search on trade (10 Dec, not released yet; he asked for poe.re's "paste your regex, buy maps without it"): with
+  "Paste your own" on, the trade search also takes the pasted search's minimums and "riginator" (`mapregex::wants_from_regex`:
+  each `"<words>.*<number>%"` part matched to a stat line's words, minimum = least number 1-999 its number part matches;
+  `with_pasted` = the higher of his own and the pasted). Its mods were already ticked on paste. Shown under the trade button.
 
 - Reader fixes (19 Nov): our own pop-ups are hidden before the screen picture (their "item level 68+" text was read
   as a hover box → wrong base/rarity); a hover box name missing a letter ("HROATSTABBER") is accepted; `rarity_unsure`
@@ -1257,6 +1261,7 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 
 ## Still to check in game (keep this list current)
 - [x] (0.2.160, 10 Dec: "it looks to work") **Challenges page reads your progress:** (count was 15, should be 18: fixed in 0.2.161, check it says 18/40 after the next read) Endgame > Challenges > "Read my progress from pathofexile.com". If a window with a human check pops up, tick it. After a few seconds it should say "Read N challenges" and the Done count should match the game (press H in game, or the website). If it's wrong or finds nothing, tell Claude (it saved what it saw).
+- [ ] (not released yet) **Buy maps with a pasted search:** Endgame > Maps > Paste your own, paste a guide's map search with a minimum in it (e.g. Atlas drops 80%), then "Find maps like this on trade": the note under the button lists what it read, and the maps found have none of its mods and at least that much.
 - [ ] (not released yet) **PoE 2 Challenges page:** switch to PoE 2: Endgame > Challenges says the Conquerors of Wraeclast list isn't out yet and when the league starts. After launch, once Claude adds the list, the page fills in by itself within an hour (no update).
 - [ ] (0.2.166) **Which Threads to run:** the setup box's "Which Threads" lists the 3 Thread types to put in (closest to finishing a challenge first, e.g. Blight for Atlas Authorities 23/30) and why; Best runs and the tracker use the same 3. He asked 10 Dec: "which threads we still need to run ... run as many threads as we can, but at the same time run those specific ones". Code: `thread_picks` (only an any-N challenge's closest N-have+1 steps count, so a type far from finishing doesn't win), `plan` uses its picks for the 3 slots.
 - [ ] (0.2.165) **After-map lines are clearer:** each line has a green +gain tag, old → new number, a 🏁 finish number, and a bar (grey = before, green = this map, gold when done). He asked 10 Dec: "more apparent that we've moved from the white number to the green number and that the 1,000 threads is the finish point".

@@ -1157,6 +1157,7 @@ dependencies = [
  "base64 0.22.1",
  "flate2",
  "image",
+ "regex",
  "roxmltree",
  "serde",
  "serde_json",

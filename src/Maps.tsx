@@ -109,7 +109,14 @@ export default function Maps() {
   const [tradeErr, setTradeErr] = useState("");
   const [builds, setBuilds] = useState<Build[]>([]);
   const [pasteNote, setPasteNote] = useState("");
+  /** What the pasted search asks for (Atlas drops 80+, Originator only…): buying on trade uses it too. */
+  const [pastedWants, setPastedWants] = useState<Partial<Wants>>({});
   const loaded = useRef(false);
+  const pastedText = st?.use_pasted ? st.pasted.trim() : "";
+  useEffect(() => {
+    if (!pastedText) { setPastedWants({}); return; }
+    invoke<Partial<Wants>>("map_regex_wants", { text: pastedText }).then(setPastedWants).catch(() => setPastedWants({}));
+  }, [pastedText]);
 
   // Each saved build keeps its own map search: swapping builds (here or on My build) swaps it in.
   useEffect(() => {
@@ -177,9 +184,12 @@ export default function Maps() {
   const current = builds.find((b) => b.active);
   const trade = async () => {
     setBusy(true); setTradeErr(""); setRes(null);
-    try { setRes(await invoke<Result>("map_tool_trade", { bad: st.bad, wants: st.wants })); } catch (e) { setTradeErr(String(e)); }
+    try { setRes(await invoke<Result>("map_tool_trade", { bad: st.bad, wants: st.wants, pasted: pastedText || null })); } catch (e) { setTradeErr(String(e)); }
     setBusy(false);
   };
+  // The pasted search's minimums, as words ("Atlas drops 80%+"), shown by the trade button.
+  const fromPasted = [...NUMBERS, ...OLD_NUMBERS].filter(([k]) => pastedWants[k] != null).map(([k, l]) => `${l} ${pastedWants[k]}%+`)
+    .concat(pastedWants.kind === "originator" ? ["8-mod (Originator) maps only"] : []);
   const num = (v: string) => (v === "" ? null : Math.max(0, Math.min(999, Math.round(+v) || 0)));
 
   return (
@@ -264,6 +274,7 @@ export default function Maps() {
           <button className="primary" disabled={busy} onClick={trade}>{busy ? "Searching…" : "Find maps like this on trade"}</button>
           {res && <button onClick={() => invoke("open_url", { url: res.url })}>Open on the trade site</button>}
         </div>
+        {pastedText && <p className="muted small">Uses your pasted search: maps without the mods it hides{fromPasted.length ? <>, and {fromPasted.join(", ")}</> : null}. If you also typed a minimum above, the higher one counts.</p>}
         {tradeErr && <div className="note warn-text">{tradeErr}</div>}
         {res && (
           <div className="map-trade">

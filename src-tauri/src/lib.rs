@@ -1485,6 +1485,12 @@ fn map_regex_read(state: State<AppState>, text: String) -> Vec<i64> {
     filter_core::mapregex::bad_from_regex(&map_mods(&state).0, &text)
 }
 
+/// The minimums a pasted search asks for (shown on the Maps page; buying on trade uses them).
+#[tauri::command]
+fn map_regex_wants(text: String) -> filter_core::mapregex::MapWants {
+    filter_core::mapregex::wants_from_regex(&text)
+}
+
 /// Your saved map regex on the clipboard (from the Ctrl+D map window): the pasted one if you chose it.
 #[tauri::command]
 fn map_regex_copy(app: AppHandle) -> Result<String, String> {
@@ -1498,10 +1504,15 @@ fn map_regex_copy(app: AppHandle) -> Result<String, String> {
 
 /// Maps for sale on the trade site without your bad mods and with your minimums.
 #[tauri::command]
-async fn map_tool_trade(app: AppHandle, bad: Vec<i64>, wants: filter_core::mapregex::MapWants) -> Result<TradeResult, String> {
+async fn map_tool_trade(app: AppHandle, bad: Vec<i64>, wants: filter_core::mapregex::MapWants, pasted: Option<String>) -> Result<TradeResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
         *LAST_MANUAL.lock().unwrap() = Some(std::time::Instant::now());
         let state = app.state::<AppState>();
+        // A pasted search's minimums (Atlas drops, pack size…) and "Originator only" count on trade too.
+        let wants = match pasted.filter(|p| !p.trim().is_empty()) {
+            Some(p) => filter_core::mapregex::with_pasted(&wants, &filter_core::mapregex::wants_from_regex(&p)),
+            None => wants,
+        };
         let q = filter_core::mapregex::trade_query(&map_mods(&state).0, &bad, &wants);
         let (poe2, league) = trade_league(&app);
         let (id, ids, total) = trade_api::search(poe2, &league, &q)?;
@@ -4094,7 +4105,7 @@ pub fn run() {
             list_farm_presets,
             apply_farm_preset,
             list_level_presets,
-            get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_tool_stats, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
+            get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
             move_tier_item,
             stack_choices,
             gear_setup,
