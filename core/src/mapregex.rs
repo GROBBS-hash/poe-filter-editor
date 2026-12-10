@@ -65,7 +65,7 @@ pub struct MapWants {
     pub more_cards: Option<u32>,
     /// Trade only.
     pub tier_min: Option<u32>,
-    /// "any", "conqueror", "elder", "shaper", "originator" (8-mod), "blighted", "ravaged". Trade; "originator" also goes in the stash search.
+    /// "any", "conqueror", "elder", "shaper", "originator" (8-mod), "nightmare", "blighted", "ravaged". Trade; "originator" also goes in the stash search.
     pub kind: String,
     /// Trade: allow corrupted maps.
     pub corrupted_ok: bool,
@@ -257,7 +257,9 @@ pub fn trade_query(mods: &[MapModEntry], bad: &[i64], w: &MapWants) -> Value {
     for m in mods.iter().filter(|m| bad.contains(&m.id)) {
         if let Some(id) = &m.trade_id { if !not.iter().any(|v| v["id"] == *id) { not.push(json!({ "id": id })); } }
     }
-    let mut map_f = json!({ "map_tier": { "min": w.tier_min.unwrap_or(16) } });
+    // Nightmare maps are their own base ("Nightmare Map") and have no map tier on trade (checked 10 Dec), so no tier for them.
+    let nightmare = w.kind == "nightmare";
+    let mut map_f = if nightmare { json!({}) } else { json!({ "map_tier": { "min": w.tier_min.unwrap_or(16) } }) };
     if let Some(n) = w.quantity { map_f["map_bonus"] = json!({ "min": n }); }
     if let Some(n) = w.pack_size { map_f["map_packsize"] = json!({ "min": n }); }
     if let Some(n) = w.rarity { map_f["map_iir"] = json!({ "min": n }); }
@@ -302,7 +304,9 @@ pub fn trade_query(mods: &[MapModEntry], bad: &[i64], w: &MapWants) -> Value {
     if let Some(n) = w.price_max.filter(|n| *n > 0) { filters["trade_filters"] = json!({ "filters": { "price": { "max": n } } }); }
     if misc.as_object().map(|o| !o.is_empty()).unwrap_or(false) { filters["misc_filters"] = json!({ "filters": misc }); }
     let status = if w.instant { "securable" } else { "available" };
-    json!({ "query": { "status": { "option": status }, "filters": filters, "stats": stats }, "sort": { "price": "asc" } })
+    let mut q = json!({ "query": { "status": { "option": status }, "filters": filters, "stats": stats }, "sort": { "price": "asc" } });
+    if nightmare { q["query"]["type"] = json!("Nightmare Map"); }
+    q
 }
 
 /// The mods to tick by default: those matching your map check list (None = all known dangers).
@@ -426,6 +430,9 @@ mod tests {
         assert_eq!(q["query"]["stats"][0], json!({ "type": "and", "filters": [{ "id": "enchant.stat_667284445" }, { "id": "enchant.stat_1715784068", "value": { "min": 40.0 } }] }));
         assert_eq!(q["query"]["filters"]["trade_filters"]["filters"]["price"]["max"], 120);
         assert_eq!(q["query"]["status"]["option"], "securable");
+        let n = trade_query(&[], &[], &MapWants { kind: "nightmare".into(), ..Default::default() });
+        assert_eq!(n["query"]["type"], "Nightmare Map");
+        assert!(n["query"]["filters"]["map_filters"]["filters"].get("map_tier").is_none());
         w.extras_any = true;
         assert_eq!(trade_query(&[], &[], &w)["query"]["stats"][0]["type"], "count");
         let w = MapWants { kind: "blighted".into(), extras: vec![x("implicit.stat_3624393862|4", Some(1.0))], ..Default::default() };

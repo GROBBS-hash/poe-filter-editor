@@ -27,7 +27,7 @@ const NUMBERS: [keyof Wants, string][] = [["quantity", "Atlas drops"], ["pack_si
 const OLD_NUMBERS: [keyof Wants, string][] = [
   ["more_maps", "More maps"], ["more_currency", "More currency"], ["more_scarabs", "More threads"], ["more_cards", "More divination cards"],
 ];
-const KINDS: [string, string][] = [["", "Any map"], ["originator", "8-mod (Originator)"], ["conqueror", "Conqueror"], ["elder", "Elder"], ["shaper", "Shaper"],
+const KINDS: [string, string][] = [["", "Any map"], ["originator", "8-mod (Originator)"], ["nightmare", "Nightmare"], ["conqueror", "Conqueror"], ["elder", "Elder"], ["shaper", "Shaper"],
   ["blighted", "Blighted"], ["ravaged", "Blight-ravaged"]];
 /** One click for the ones people buy maps for (checked on the trade site, 25 Nov). */
 const QUICK: { m: string; label: string; id: string; text: string }[] = [
@@ -257,6 +257,7 @@ export default function Maps() {
         <div className="map-wants">
           <label><span>Map tier at least</span>
             <input className="num" type="number" min={1} max={17} value={st.wants.tier_min ?? ""} placeholder="16"
+              disabled={st.wants.kind === "nightmare"} title={st.wants.kind === "nightmare" ? "Nightmare maps have no tier on trade" : undefined}
               onChange={(e) => setWants({ tier_min: num(e.target.value) })} /></label>
           <label><span>Kind of map</span>
             <select value={st.wants.kind} onChange={(e) => setWants({ kind: e.target.value })}>
