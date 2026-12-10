@@ -557,10 +557,13 @@ pub fn plan(st: &[Status], n: usize) -> Vec<Plan> {
         let base = RunSpec { map: map.clone(), tier: 16, rare: true, drops: 100, threads: 8, fate_tier: 3, maven, originator: zana, mods: if zana { 6 } else { 0 }, ..Default::default() };
         // The Thread types: the ones closest to finishing a challenge (the setup box's "Which Threads"), else the
         // best by count, then more types that still move something (each slot adds 8 Threads).
-        let chosen: Vec<String> = thread_picks(st).into_iter().filter(|p| p.pick && p.name != ANY_THREAD).map(|p| p.name).collect();
-        let thread = chosen.first().cloned().or_else(|| best_of(&threads, |t| map_hits(&RunSpec { thread: t.clone(), ..base.clone() }, st).len()));
+        let picks = thread_picks(st);
+        let chosen: Vec<String> = picks.iter().filter(|p| p.pick && p.name != ANY_THREAD).map(|p| p.name.clone()).collect();
+        // Only "any one type" left (Grand Goal): no particular type, so don't name one.
+        let any_only = chosen.is_empty() && picks.iter().any(|p| p.name == ANY_THREAD);
+        let thread = if any_only { Some("any".to_string()) } else { chosen.first().cloned().or_else(|| best_of(&threads, |t| map_hits(&RunSpec { thread: t.clone(), ..base.clone() }, st).len())) };
         let mut more: Vec<String> = chosen.iter().skip(1).cloned().collect();
-        if thread.is_some() && chosen.is_empty() {
+        if thread.is_some() && chosen.is_empty() && !any_only {
             for _ in 0..2 {
                 let now = map_hits(&RunSpec { thread: thread.clone(), more_threads: more.clone(), ..base.clone() }, st).len();
                 let pick = types.iter().map(|t| t.to_string())
@@ -579,6 +582,7 @@ pub fn plan(st: &[Status], n: usize) -> Vec<Plan> {
         let mut setup = vec![format!("{} · tier 16 rare", if map.is_empty() { "Any map".to_string() } else { map.clone() }), "At least 100% Atlas Drops".to_string()];
         let types: Vec<String> = thread.iter().chain(more.iter()).map(|t| format!("8 {t}")).collect();
         setup.push(match (types.len(), n_threads) {
+            _ if any_only => format!("{n_threads} Threads: 8 of any one type in each slot (the cheapest)"),
             (0, _) => "8 Threads of one type".into(),
             (k, n) if n == 8 * k as u32 + 8 => format!("{} Threads: {} + 8 of any one type", n, types.join(" + ")),
             (k, n) if n > 8 * k as u32 => format!("{} Threads: {} + any 8 in each other slot", n, types.join(" + ")),
@@ -605,6 +609,77 @@ pub fn next_reward(done: u32) -> Option<(u32, String)> {
     data().rewards.iter().find(|(n, _)| *n > done).cloned()
 }
 
+/// Something your next map (the "any tier 16 map" run) finishes, going by the last read (10 Dec, he asked to know
+/// before the map that it's the last one, not after the website catches up).
+#[derive(Clone, Debug, Serialize)]
+pub struct LastOne {
+    pub challenge: String,
+    /// The whole challenge finishes with it (else only the steps below).
+    pub finishes: bool,
+    /// What gets there: "Ultimatum 9/10", "Tangled Threads 990/1000".
+    pub steps: Vec<String>,
+}
+
+/// What the next map finishes, and the setup parts and Thread types you can drop after it.
+pub fn last_map(st: &[Status]) -> (Vec<LastOne>, Vec<String>) {
+    let Some(run) = plan(st, 999).into_iter().find(|p| p.map.is_empty()) else { return (vec![], vec![]) };
+    let mut out: Vec<LastOne> = Vec::new();
+    let mut after: Vec<Status> = st.to_vec();
+    let mut by: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for h in &run.hits { by.entry(h.challenge.clone()).or_default().push(h.what.clone()); }
+    for (ch, whats) in by {
+        let Some(i) = st.iter().position(|s| s.name == ch && !s.done) else { continue };
+        let s = &st[i];
+        let mut steps = Vec::new();
+        let mut gained = 0u32;
+        let unit = s.unit.as_deref().map(|u| format!(" {u}")).unwrap_or_default();
+        if s.mode == Mode::Total {
+            let n: u32 = whats.iter().filter_map(|w| w.trim_start_matches('+').trim_end_matches('%').parse::<u32>().ok()).sum();
+            if n == 0 || s.have + n < s.need { continue; }
+            steps.push(format!("{}/{}{unit}", s.have, s.need));
+            after[i].have = s.need;
+            after[i].done = true;
+            out.push(LastOne { challenge: ch, finishes: true, steps });
+            continue;
+        }
+        for w in &whats {
+            let Some(j) = s.steps.iter().position(|x| &x.name == w && !x.done) else { continue };
+            let x = &s.steps[j];
+            match x.times {
+                Some(t) => {
+                    let per = if x.name == GRAND_THREADS { 3 } else { 1 };
+                    let c = x.count.unwrap_or(0);
+                    if c + per >= t {
+                        steps.push(format!("{} {c}/{t}", x.name));
+                        gained += 1;
+                        after[i].steps[j].done = true;
+                        after[i].steps[j].count = Some(t);
+                    }
+                }
+                // A step one map does by itself only matters here when it finishes the challenge.
+                None => if s.have + 1 >= s.need { steps.push(x.name.clone()); gained += 1; after[i].steps[j].done = true; },
+            }
+        }
+        if steps.is_empty() { continue; }
+        let finishes = s.have + gained >= s.need;
+        after[i].have = (s.have + gained).min(s.need);
+        if finishes { after[i].done = true; }
+        out.push(LastOne { challenge: ch, finishes, steps });
+    }
+    if out.is_empty() { return (out, vec![]); }
+    // What you can drop after it: setup parts nothing else needs, and Thread types that no longer count.
+    let mut drop: Vec<String> = Vec::new();
+    let now = setup_parts(st);
+    for p in setup_parts(&after) {
+        if p.need.is_empty() && now.iter().any(|q| q.what == p.what && !q.need.is_empty()) { drop.push(p.what); }
+    }
+    let still: Vec<String> = thread_picks(&after).into_iter().map(|p| p.name).collect();
+    for p in thread_picks(st).into_iter().filter(|p| p.pick && p.name != ANY_THREAD) {
+        if !still.contains(&p.name) { drop.push(format!("{} Threads", p.name)); }
+    }
+    (out, drop)
+}
+
 #[cfg(test)]
 mod tests {
     /// His real read: CHALLENGES_PAGE=<challenges_page.json> cargo test -p filter-core real_page -- --ignored --nocapture
@@ -620,7 +695,7 @@ mod tests {
         if let Ok(out) = std::env::var("PREVIEW_OUT") {
             let done = st.iter().filter(|s| s.done).count() as u32;
             let v = serde_json::json!({ "league": data().league, "done": done, "of": st.len(), "site_total": null,
-                "next_reward": next_reward(done), "read_at": 1_797_000_000, "list": st, "plans": plan(&st, 4), "setup": setup_parts(&st), "threads": thread_picks(&st), "auto": true,
+                "next_reward": next_reward(done), "read_at": 1_797_000_000, "list": st, "plans": plan(&st, 4), "setup": setup_parts(&st), "threads": thread_picks(&st), "last": last_map(&st).0, "last_drop": last_map(&st).1, "auto": true,
                 "current": { "name": "Lair of the Hydra", "hits": [], "could": [], "checked": false }, "logged_in": true });
             std::fs::write(out, serde_json::to_string_pretty(&v).unwrap()).unwrap();
         }
@@ -703,6 +778,33 @@ mod tests {
         assert!(threads.need.is_empty(), "{:?}", threads.need);
         assert!(threads.done.contains(&TANGLED.to_string()));
         assert!(!parts.iter().find(|x| x.what == "A Fate on the map boss").unwrap().need.is_empty());
+    }
+
+    #[test]
+    fn last_map_before_it_finishes() {
+        // His 10 Dec state at 19:29: Woven Wonders 4/5 with Ultimatum and Betrayal at 9/10, Atlas Authorities done.
+        let mut p = Progress::default();
+        p.done.insert(AUTHORITIES.into());
+        let mut st = status(&p, &BTreeMap::new(), &Runs::new());
+        let w = st.iter_mut().find(|s| s.name == WOVEN).unwrap();
+        for x in w.steps.iter_mut() {
+            match x.name.as_str() {
+                "Ritual" | "Breach" | "Blight" | "Abyss" => { x.done = true; x.count = Some(10); }
+                "Ultimatum" | "Betrayal" => x.count = Some(9),
+                _ => x.count = Some(0),
+            }
+        }
+        w.have = 4;
+        let (last, drop) = last_map(&st);
+        let woven = last.iter().find(|l| l.challenge == WOVEN).expect("Woven Wonders is one map away");
+        assert!(woven.finishes, "{woven:?}");
+        let mut s = woven.steps.clone(); s.sort();
+        assert_eq!(s, vec!["Betrayal 9/10", "Ultimatum 9/10"]);
+        eprintln!("{last:?} drop {drop:?}");
+        assert!(drop.contains(&"Ultimatum Threads".to_string()) && drop.contains(&"Betrayal Threads".to_string()), "{drop:?}");
+        // Nothing near the end: nothing said.
+        let fresh = status(&Progress::default(), &BTreeMap::new(), &Runs::new());
+        assert!(last_map(&fresh).0.is_empty());
     }
 
     #[test]

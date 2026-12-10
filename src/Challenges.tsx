@@ -51,8 +51,28 @@ type View = {
   league: string; done: number; of: number; site_total: number | null; next_reward: [number, string] | null; read_at: number | null;
   list: Status[]; plans: Plan[]; current: CurrentMap | null; logged_in: boolean;
   moves?: Move[]; moves_at?: number | null; moves_map?: string | null; missed?: string[]; auto_note?: string | null; auto?: boolean;
-  setup?: SetupPart[]; threads?: ThreadPick[]; poe2?: boolean; starts?: string | null;
+  setup?: SetupPart[]; threads?: ThreadPick[]; poe2?: boolean; starts?: string | null; last?: LastOne[]; last_drop?: string[];
 };
+type LastOne = { challenge: string; finishes: boolean; steps: string[] };
+
+/** "Last map for …": what your next map finishes, going by the last read, so you know before running it (10 Dec, he asked). */
+function LastMap({ v, compact = false }: { v: View; compact?: boolean }) {
+  const last = v.last ?? [];
+  if (!last.length) return null;
+  const fin = last.filter((l) => l.finishes);
+  return (
+    <div className={`chl-last ${compact ? "compact" : ""}`}>
+      <div className="chl-last-head">🏁 {fin.length ? `Last map for ${fin.map((l) => l.challenge).join(" and ")}` : "Your next map finishes a step"}</div>
+      {last.map((l) => (
+        <div key={l.challenge} className="chl-last-row">
+          <b>{l.challenge}</b>: {l.steps.join(" and ")} {l.finishes ? "· this map finishes the challenge" : "· finishes this step"}
+        </div>
+      ))}
+      {v.last_drop && v.last_drop.length > 0 && <div className="chl-last-drop">After it you can drop: {v.last_drop.join(", ")}.</div>}
+      {!compact && <div className="muted small">Going by the read after your last map{v.read_at ? ` (${new Date(v.read_at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})` : ""}: a map run the usual way (see Best runs) finishes it.</div>}
+    </div>
+  );
+}
 type ThreadPick = { name: string; why: string[]; pick: boolean; todo?: string; do_it?: boolean };
 
 /** Which Thread types to put in, and why (closest to finishing first). */
@@ -314,6 +334,7 @@ export default function Challenges() {
         invoke<View>("challenges_view").then(setV);
       }} /><span>Update by itself after each map (reads the website quietly 30 seconds after you finish a map; never pops up a window)</span></label>
       </>}
+      <LastMap v={v} />
       <Moves v={v} />
       <Setup v={v} />
 
@@ -423,6 +444,7 @@ export function ChallengesWindow() {
       <div className="bo-body">
         {!v.list.length && <div className="pw-small">{v.league}: the challenge list isn't out yet{v.starts ? ` (starts ${v.starts})` : ""}. It fills in by itself.</div>}
         {v.next_reward && <div className="pw-small">Next reward at {v.next_reward[0]}: {v.next_reward[1]}</div>}
+        <LastMap v={v} compact />
         {v.moves_at && Date.now() / 1000 - v.moves_at < 3 * 3600 && <Moves v={v} compact />}
         <Setup v={v} compact />
         {v.current && (

@@ -157,6 +157,9 @@ pub struct View {
     pub poe2: bool,
     /// When the league starts, while its list isn't out yet.
     pub starts: Option<String>,
+    /// What your next map finishes (from the last read), and what you can drop after it.
+    pub last: Vec<ch::LastOne>,
+    pub last_drop: Vec<String>,
 }
 
 #[tauri::command]
@@ -166,6 +169,7 @@ pub fn challenges_view(app: AppHandle) -> View {
     let plans = ch::plan(&list, 4);
     let setup = ch::setup_parts(&list);
     let threads = ch::thread_picks(&list);
+    let (last, last_drop) = ch::last_map(&list);
     let current = play_app::current_map(&app).map(|r| {
         let checked = LAST_MAP.lock().unwrap().clone().filter(|(t, spec)| r.start - t < 900 && r.start + 60 >= *t && same_map(&spec.map, &r.name)).map(|(_, s)| s);
         let spec = checked.clone().unwrap_or_else(|| RunSpec { map: r.name.clone(), tier: r.level.saturating_sub(67).clamp(1, 16), ..Default::default() });
@@ -182,7 +186,7 @@ pub fn challenges_view(app: AppHandle) -> View {
         league: ch::data().league.clone(), done, of: list.len() as u32, site_total, next_reward: ch::next_reward(done), read_at,
         list, plans, current, logged_in: !s.poe_account.trim().is_empty() && !s.poesessid.trim().is_empty(),
         moves, moves_at, moves_map, missed, auto_note, auto: s.challenges_auto, setup, threads,
-        poe2: active_game(&st) == Game::Poe2, starts: ch::data().starts.clone(),
+        poe2: active_game(&st) == Game::Poe2, starts: ch::data().starts.clone(), last, last_drop,
     }
 }
 

@@ -130,3 +130,12 @@
 .chl-thread-do { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px; background: rgba(255,255,255,.07); color: var(--text-2); white-space: nowrap; }
 .chl-thread-do.yes { background: rgba(240,170,60,.18); color: #f0b45a; }
 .chl-thread-todo { flex: 1 0 100%; padding-left: 26px; font-size: 12.5px; color: var(--text-2); }
+
+/* Last map for … (10 Dec) */
+.chl-last { margin: 0 0 12px; padding: 9px 12px; border-radius: 8px; border: 1px solid rgba(240,180,90,.55); background: rgba(240,170,60,.1); display: flex; flex-direction: column; gap: 4px; }
+.chl-last-head { color: #f0b45a; font-weight: 700; font-size: 14px; }
+.chl-last-row { font-size: 13px; }
+.chl-last-drop { font-size: 12.5px; color: #e7d3ad; }
+.chl-last.compact { margin: 0 0 6px; padding: 6px 8px; }
+.chl-last.compact .chl-last-head { font-size: 13px; }
+.chl-last.compact .chl-last-row, .chl-last.compact .chl-last-drop { font-size: 12px; }

@@ -6,7 +6,21 @@
     "hits": [],
     "name": "Lair of the Hydra"
   },
-  "done": 21,
+  "done": 22,
+  "last": [
+    {
+      "challenge": "Woven Wonders",
+      "finishes": true,
+      "steps": [
+        "Ultimatum 9/10",
+        "Betrayal 9/10"
+      ]
+    }
+  ],
+  "last_drop": [
+    "Ultimatum Threads",
+    "Betrayal Threads"
+  ],
   "league": "Covens",
   "list": [
     {
@@ -2084,7 +2098,7 @@
       "said": "Complete any three of the following Mirage Encounters.",
       "steps": [
         {
-          "count": 24,
+          "count": 25,
           "done": false,
           "from": "site",
           "name": "Choose Wishes",
@@ -2098,7 +2112,7 @@
           "times": 10
         },
         {
-          "count": 6,
+          "count": 7,
           "done": false,
           "from": "site",
           "name": "Choose Wishes with Sigils of Ruzhan",
@@ -2546,7 +2560,7 @@
           "Any 10 of 20, so do whichever Fates turn up."
         ]
       },
-      "have": 13,
+      "have": 14,
       "manual": false,
       "mode": "any",
       "name": "Brilliant Branding",
@@ -2555,8 +2569,8 @@
       "steps": [
         {
           "count": null,
-          "done": false,
-          "from": null,
+          "done": true,
+          "from": "site",
           "name": "Crowkeeper",
           "times": null
         },
@@ -2970,7 +2984,7 @@
           "'Portal Not Consumed Chance' passive gives extra tries past 6 portals."
         ]
       },
-      "have": 5,
+      "have": 6,
       "manual": false,
       "mode": "any",
       "name": "Overpowering Omens",
@@ -3084,8 +3098,8 @@
         },
         {
           "count": null,
-          "done": false,
-          "from": null,
+          "done": true,
+          "from": "site",
           "name": "Sanctuary",
           "times": null
         },
@@ -3113,7 +3127,7 @@
           "Rush Mesa maps: the boss is near the start. Kill only the boss and leave."
         ]
       },
-      "have": 19036,
+      "have": 19375,
       "manual": false,
       "mode": "total",
       "name": "Atlas Adventure",
@@ -3325,7 +3339,7 @@
     },
     {
       "desc": "Tier 14+ rare maps, 100%+ Atlas Drops, 8 Threads of one type: ten maps each for any five types.",
-      "done": false,
+      "done": true,
       "guide": {
         "easiest": [],
         "rating": "Normal",
@@ -3337,7 +3351,7 @@
           "Pick the 5 cheapest Thread types. Shaped Regions and 'Unwavering Vision' give free ones."
         ]
       },
-      "have": 4,
+      "have": 6,
       "manual": false,
       "mode": "any",
       "name": "Woven Wonders",
@@ -3352,8 +3366,8 @@
           "times": 10
         },
         {
-          "count": 7,
-          "done": false,
+          "count": 10,
+          "done": true,
           "from": "site",
           "name": "Ultimatum",
           "times": 10
@@ -3387,8 +3401,8 @@
           "times": 10
         },
         {
-          "count": 7,
-          "done": false,
+          "count": 10,
+          "done": true,
           "from": "site",
           "name": "Betrayal",
           "times": 10
@@ -3460,7 +3474,7 @@
           "times": 5
         },
         {
-          "count": 1,
+          "count": 4,
           "done": false,
           "from": "site",
           "name": "Sanctuary",
@@ -3693,7 +3707,7 @@
           "times": 50
         },
         {
-          "count": 105,
+          "count": 113,
           "done": false,
           "from": "site",
           "name": "Rare tier 16 maps with 8 Threads of one mechanic",
@@ -3719,8 +3733,8 @@
   ],
   "logged_in": true,
   "next_reward": [
-    22,
-    "Trophy"
+    24,
+    "Blackwater Regent Gloves"
   ],
   "of": 40,
   "plans": [
@@ -3753,28 +3767,6 @@
           "what": "Citadel"
         },
         {
-          "challenge": "Woven Wonders",
-          "needs": [
-            "Rare map, tier 14 or higher",
-            "100% Atlas Drops or more",
-            "8 Ultimatum Threads (a full slot)",
-            "No need to do the Ultimatum encounters",
-            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
-          ],
-          "what": "Ultimatum"
-        },
-        {
-          "challenge": "Woven Wonders",
-          "needs": [
-            "Rare map, tier 14 or higher",
-            "100% Atlas Drops or more",
-            "8 Betrayal Threads (a full slot)",
-            "No need to do the Betrayal encounters",
-            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
-          ],
-          "what": "Betrayal"
-        },
-        {
           "challenge": "Grand Goal Grind",
           "needs": [
             "Rare tier 16 map",
@@ -3796,11 +3788,11 @@
       ],
       "kind": "Nightmare map",
       "map": "Citadel",
-      "score": 6,
+      "score": 5,
       "setup": [
         "Citadel · tier 16 rare",
         "At least 100% Atlas Drops",
-        "24 Threads: 8 Ultimatum + 8 Betrayal + 8 of any one type",
+        "24 Threads: 8 of any one type in each slot (the cheapest)",
         "A tier 3 Fate on the boss (2 of the same Fate)",
         "An Originator map if you have one (its mods count)"
       ]
@@ -3824,28 +3816,6 @@
             "Finish the map"
           ],
           "what": "+6"
-        },
-        {
-          "challenge": "Woven Wonders",
-          "needs": [
-            "Rare map, tier 14 or higher",
-            "100% Atlas Drops or more",
-            "8 Ultimatum Threads (a full slot)",
-            "No need to do the Ultimatum encounters",
-            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
-          ],
-          "what": "Ultimatum"
-        },
-        {
-          "challenge": "Woven Wonders",
-          "needs": [
-            "Rare map, tier 14 or higher",
-            "100% Atlas Drops or more",
-            "8 Betrayal Threads (a full slot)",
-            "No need to do the Betrayal encounters",
-            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
-          ],
-          "what": "Betrayal"
         },
         {
           "challenge": "Grand Goal Grind",
@@ -3869,11 +3839,11 @@
       ],
       "kind": "Shaper guardian map",
       "map": "Maze of the Minotaur",
-      "score": 5,
+      "score": 4,
       "setup": [
         "Maze of the Minotaur · tier 16 rare",
         "At least 100% Atlas Drops",
-        "24 Threads: 8 Ultimatum + 8 Betrayal + 8 of any one type",
+        "24 Threads: 8 of any one type in each slot (the cheapest)",
         "A tier 3 Fate on the boss (2 of the same Fate)",
         "An Originator map if you have one (its mods count)"
       ]
@@ -3897,28 +3867,6 @@
             "Finish the map"
           ],
           "what": "+6"
-        },
-        {
-          "challenge": "Woven Wonders",
-          "needs": [
-            "Rare map, tier 14 or higher",
-            "100% Atlas Drops or more",
-            "8 Ultimatum Threads (a full slot)",
-            "No need to do the Ultimatum encounters",
-            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
-          ],
-          "what": "Ultimatum"
-        },
-        {
-          "challenge": "Woven Wonders",
-          "needs": [
-            "Rare map, tier 14 or higher",
-            "100% Atlas Drops or more",
-            "8 Betrayal Threads (a full slot)",
-            "No need to do the Betrayal encounters",
-            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
-          ],
-          "what": "Betrayal"
         },
         {
           "challenge": "Grand Goal Grind",
@@ -3942,11 +3890,11 @@
       ],
       "kind": "Elder guardian map",
       "map": "The Constrictor",
-      "score": 5,
+      "score": 4,
       "setup": [
         "The Constrictor · tier 16 rare",
         "At least 100% Atlas Drops",
-        "24 Threads: 8 Ultimatum + 8 Betrayal + 8 of any one type",
+        "24 Threads: 8 of any one type in each slot (the cheapest)",
         "A tier 3 Fate on the boss (2 of the same Fate)",
         "An Originator map if you have one (its mods count)"
       ]
@@ -3972,28 +3920,6 @@
           "what": "+6"
         },
         {
-          "challenge": "Woven Wonders",
-          "needs": [
-            "Rare map, tier 14 or higher",
-            "100% Atlas Drops or more",
-            "8 Ultimatum Threads (a full slot)",
-            "No need to do the Ultimatum encounters",
-            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
-          ],
-          "what": "Ultimatum"
-        },
-        {
-          "challenge": "Woven Wonders",
-          "needs": [
-            "Rare map, tier 14 or higher",
-            "100% Atlas Drops or more",
-            "8 Betrayal Threads (a full slot)",
-            "No need to do the Betrayal encounters",
-            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
-          ],
-          "what": "Betrayal"
-        },
-        {
           "challenge": "Grand Goal Grind",
           "needs": [
             "Rare tier 16 map",
@@ -4015,11 +3941,11 @@
       ],
       "kind": "Conqueror citadel map",
       "map": "Drox's Citadel",
-      "score": 5,
+      "score": 4,
       "setup": [
         "Drox's Citadel · tier 16 rare",
         "At least 100% Atlas Drops",
-        "24 Threads: 8 Ultimatum + 8 Betrayal + 8 of any one type",
+        "24 Threads: 8 of any one type in each slot (the cheapest)",
         "A tier 3 Fate on the boss (2 of the same Fate)",
         "An Originator map if you have one (its mods count)"
       ]
@@ -4030,19 +3956,20 @@
     {
       "done": [
         "Atlas Authorities",
-        "Tangled Threads"
+        "Tangled Threads",
+        "Woven Wonders"
       ],
       "need": [
-        "Grand Goal Grind",
-        "Woven Wonders"
+        "Grand Goal Grind"
       ],
       "what": "Threads in the map device"
     },
     {
-      "done": [],
-      "need": [
-        "Grand Goal Grind",
+      "done": [
         "Woven Wonders"
+      ],
+      "need": [
+        "Grand Goal Grind"
       ],
       "what": "All 8 Threads the same type"
     },
@@ -4071,22 +3998,23 @@
     },
     {
       "done": [
-        "Brilliant Branding"
+        "Brilliant Branding",
+        "Woven Wonders"
       ],
       "need": [
         "Atlas Adventure",
         "Grand Goal Grind",
-        "Overpowering Omens",
-        "Woven Wonders"
+        "Overpowering Omens"
       ],
       "what": "100% Atlas Drops or more"
     },
     {
-      "done": [],
+      "done": [
+        "Woven Wonders"
+      ],
       "need": [
         "Grand Goal Grind",
-        "Overpowering Omens",
-        "Woven Wonders"
+        "Overpowering Omens"
       ],
       "what": "Rare maps"
     },
@@ -4119,29 +4047,11 @@
   "threads": [
     {
       "do_it": false,
-      "name": "Ultimatum",
-      "pick": true,
-      "todo": "Just put 8 Ultimatum Threads in and kill the boss: you don't have to do the Ultimatum encounters",
-      "why": [
-        "Woven Wonders: 7/10 maps"
-      ]
-    },
-    {
-      "do_it": false,
-      "name": "Betrayal",
-      "pick": true,
-      "todo": "Just put 8 Betrayal Threads in and kill the boss: you don't have to do the Betrayal encounters",
-      "why": [
-        "Woven Wonders: 7/10 maps"
-      ]
-    },
-    {
-      "do_it": false,
       "name": "Any one type",
       "pick": true,
       "todo": "8 Threads of any one type (the cheapest), and kill the boss: no mechanic to do",
       "why": [
-        "Grand Goal Grind: 105/150 (each full slot of 8 counts once, so use the last slot)"
+        "Grand Goal Grind: 113/150 (each full slot of 8 counts once, so use the other slots)"
       ]
     }
   ]
