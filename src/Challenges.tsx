@@ -18,7 +18,62 @@ type View = {
   league: string; done: number; of: number; site_total: number | null; next_reward: [number, string] | null; read_at: number | null;
   list: Status[]; plans: Plan[]; current: CurrentMap | null; logged_in: boolean;
   moves?: Move[]; moves_at?: number | null; moves_map?: string | null; missed?: string[]; auto_note?: string | null; auto?: boolean;
+  setup?: SetupPart[];
 };
+type SetupPart = { what: string; need: string[]; done: string[] };
+
+/** Your map setup part by part: what you still need and what you can drop now (it changes as challenges finish). */
+function Setup({ v, compact = false }: { v: View; compact?: boolean }) {
+  const parts = v.setup ?? [];
+  const justDone = new Set((v.moves ?? []).filter((m) => m.finished).map((m) => m.challenge));
+  const drop = parts.filter((p) => !p.need.length);
+  const keep = parts.filter((p) => p.need.length);
+  const prog = (c: string) => { const s = v.list.find((x) => x.name === c); return s ? ` ${num(Math.min(s.have, s.need))}/${num(s.need)}` : ""; };
+  // When the only challenge left wanting it is one of map lists, it only matters on those maps.
+  const onlyOn = (need: string[]) => {
+    if (need.length !== 1 || !["Overpowering Omens", "Nightmarish Nests", "Unequaled Uniques"].includes(need[0])) return "";
+    const s = v.list.find((x) => x.name === need[0]);
+    const left = s?.steps.filter((x) => !x.done).map((x) => x.name) ?? [];
+    return left.slice(0, 6).join(", ") + (left.length > 6 ? ` and ${left.length - 6} more` : "");
+  };
+  if (compact) {
+    if (!drop.length) return null;
+    return (
+      <div className="trk-sec">
+        <div className="pw-small">You can skip now</div>
+        {drop.map((p) => <div key={p.what} className="chl-drop-mini">{p.done.some((c) => justDone.has(c)) && <span className="chl-new">new</span>}{p.what}</div>)}
+      </div>
+    );
+  }
+  return (
+    <div className="card chl-setup-card">
+      <h2>Your map setup now</h2>
+      <p className="muted small">As challenges finish, parts of the setup stop mattering. Drop them to run maps faster, or swap them for something that helps another challenge.</p>
+      <div className="chl-setup-cols">
+        <div>
+          <div className="chl-setup-h keep">Still worth it</div>
+          {keep.map((p) => (
+            <div key={p.what} className="chl-part">
+              <b>{p.what}</b>
+              <span className="muted small">for {p.need.map((c) => c + prog(c)).join(", ")}</span>
+              {onlyOn(p.need) && <span className="small chl-only">Only on these maps: {onlyOn(p.need)}. Skip it on the rest.</span>}
+            </div>
+          ))}
+        </div>
+        <div>
+          <div className="chl-setup-h drop">You can drop</div>
+          {!drop.length && <div className="muted small">Nothing yet: every part still helps a challenge.</div>}
+          {drop.map((p) => (
+            <div key={p.what} className="chl-part dropped">
+              <b>{p.done.some((c) => justDone.has(c)) && <span className="chl-new">new</span>}{p.what}</b>
+              <span className="muted small">{p.done.length ? `done: ${p.done.join(", ")}` : "no challenge needs it"}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 type Move = { challenge: string; from: number; to: number; need: number; unit: string | null; finished: boolean };
 
 /** What moved at the last read: after a map, what it counted for (and what it should have but didn't). */
@@ -164,6 +219,7 @@ export default function Challenges() {
         invoke<View>("challenges_view").then(setV);
       }} /><span>Update by itself after each map (reads the website quietly 30 seconds after you finish a map; never pops up a window)</span></label>
       <Moves v={v} />
+      <Setup v={v} />
 
       <div className="card">
         <h2>Best runs: one map, many challenges</h2>
@@ -268,6 +324,7 @@ export function ChallengesWindow() {
       <div className="bo-body">
         {v.next_reward && <div className="pw-small">Next reward at {v.next_reward[0]}: {v.next_reward[1]}</div>}
         {v.moves_at && Date.now() / 1000 - v.moves_at < 3 * 3600 && <Moves v={v} compact />}
+        <Setup v={v} compact />
         {v.current && (
           <div className="trk-sec">
             <div className="pw-row between"><b className="trk-name">{v.current.name}</b><span className="pw-small">this map</span></div>

@@ -1,4 +1,5 @@
 {
+  "auto": true,
   "current": {
     "checked": false,
     "could": [],
@@ -3385,10 +3386,95 @@
     }
   ],
   "read_at": 1797000000,
+  "setup": [
+    {
+      "done": [],
+      "need": [
+        "Atlas Authorities",
+        "Grand Goal Grind",
+        "Tangled Threads",
+        "Woven Wonders"
+      ],
+      "what": "Threads in the map device"
+    },
+    {
+      "done": [],
+      "need": [
+        "Grand Goal Grind",
+        "Woven Wonders"
+      ],
+      "what": "All 8 Threads the same type"
+    },
+    {
+      "done": [
+        "Brilliant Branding",
+        "Foretold Foes",
+        "Grand Goal Grind",
+        "Sigil Slayer",
+        "Witch's Wishes"
+      ],
+      "need": [
+        "Overpowering Omens"
+      ],
+      "what": "A Fate on the map boss"
+    },
+    {
+      "done": [
+        "Brilliant Branding",
+        "Grand Goal Grind"
+      ],
+      "need": [
+        "Overpowering Omens"
+      ],
+      "what": "Tier 3 Fates (not lower)"
+    },
+    {
+      "done": [
+        "Brilliant Branding"
+      ],
+      "need": [
+        "Atlas Adventure",
+        "Grand Goal Grind",
+        "Overpowering Omens",
+        "Woven Wonders"
+      ],
+      "what": "100% Atlas Drops or more"
+    },
+    {
+      "done": [],
+      "need": [
+        "Grand Goal Grind",
+        "Overpowering Omens",
+        "Woven Wonders"
+      ],
+      "what": "Rare maps"
+    },
+    {
+      "done": [
+        "Brilliant Branding"
+      ],
+      "need": [
+        "Grand Goal Grind",
+        "Overpowering Omens"
+      ],
+      "what": "Tier 16 maps"
+    },
+    {
+      "done": [
+        "Otherworldly Obstructions"
+      ],
+      "need": [],
+      "what": "The Maven watching the map"
+    },
+    {
+      "done": [],
+      "need": [
+        "Zana's Zealotry"
+      ],
+      "what": "Originator maps (Zana)"
+    }
+  ],
   "site_total": null,
-  "auto": true,
-  "moves_at": 1796880245,
-  "moves_map": "Citadel",
   "moves": [
     {
       "challenge": "Tangled Threads",
@@ -3423,6 +3509,8 @@
       "finished": true
     }
   ],
+  "moves_at": 1796880245,
+  "moves_map": "Citadel",
   "missed": [
     "Overpowering Omens"
   ]

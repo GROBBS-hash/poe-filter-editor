@@ -345,6 +345,43 @@ pub fn map_hits(run: &RunSpec, st: &[Status]) -> Vec<Hit> {
     out
 }
 
+/// One part of your map setup, and which unfinished challenges still want it.
+#[derive(Clone, Debug, Serialize)]
+pub struct SetupPart {
+    pub what: String,
+    /// Unfinished challenges that still need it (empty: you can drop it).
+    pub need: Vec<String>,
+    /// Finished challenges that needed it.
+    pub done: Vec<String>,
+}
+
+/// Your map setup, part by part: keep it while a challenge still needs it, drop it when all of them are done.
+pub fn setup_parts(st: &[Status]) -> Vec<SetupPart> {
+    let thread_enc = THREAD_ENCOUNTER.iter().any(|(_, e)| step_left(st, AUTHORITIES, e).is_some());
+    let grand_threads = step_left(st, GRAND, "Rare tier 16 maps with 8 Threads of one mechanic").is_some();
+    let grand_fate = step_left(st, GRAND, "Map bosses in rare tier 16 maps with a tier 3 Fate").is_some();
+    let grand_guard = step_left(st, GRAND, "Rare Shaper, Elder, Conqueror or Memory Guardian Maps with 100%+ Atlas Drops").is_some();
+    let witch = step_left(st, WITCH, "Kill a Unique Monster empowered by at least 1 Fate").is_some();
+    let maven = step_left(st, OTHERWORLDLY, "Defeat Maven-Witnessed Map Bosses").is_some();
+    let open = |c: &str| left(st, c).is_some();
+    let part = |what: &str, users: &[(&str, bool)]| SetupPart {
+        what: what.into(),
+        need: users.iter().filter(|(_, l)| *l).map(|(c, _)| c.to_string()).collect::<BTreeSet<_>>().into_iter().collect(),
+        done: users.iter().filter(|(c, l)| !*l && !users.iter().any(|(c2, l2)| c2 == c && *l2)).map(|(c, _)| c.to_string()).collect::<BTreeSet<_>>().into_iter().collect(),
+    };
+    vec![
+        part("Threads in the map device", &[(TANGLED, open(TANGLED)), (WOVEN, open(WOVEN)), (AUTHORITIES, thread_enc), (GRAND, grand_threads)]),
+        part("All 8 Threads the same type", &[(WOVEN, open(WOVEN)), (GRAND, grand_threads)]),
+        part("A Fate on the map boss", &[(FORETOLD, open(FORETOLD)), (SIGIL, open(SIGIL)), (BRANDING, open(BRANDING)), (OMENS, open(OMENS)), (GRAND, grand_fate), (WITCH, witch)]),
+        part("Tier 3 Fates (not lower)", &[(BRANDING, open(BRANDING)), (OMENS, open(OMENS)), (GRAND, grand_fate)]),
+        part("100% Atlas Drops or more", &[(ADVENTURE, open(ADVENTURE)), (OMENS, open(OMENS)), (BRANDING, open(BRANDING)), (WOVEN, open(WOVEN)), (GRAND, grand_guard)]),
+        part("Rare maps", &[(OMENS, open(OMENS)), (WOVEN, open(WOVEN)), (GRAND, grand_threads || grand_fate || grand_guard)]),
+        part("Tier 16 maps", &[(OMENS, open(OMENS)), (BRANDING, open(BRANDING)), (GRAND, grand_threads || grand_fate || grand_guard)]),
+        part("The Maven watching the map", &[(OTHERWORLDLY, maven)]),
+        part("Originator maps (Zana)", &[(ZANA, open(ZANA))]),
+    ]
+}
+
 /// A suggested map run: how to set it up and what it counts for.
 #[derive(Clone, Debug, Serialize)]
 pub struct Plan {
@@ -427,7 +464,7 @@ mod tests {
         if let Ok(out) = std::env::var("PREVIEW_OUT") {
             let done = st.iter().filter(|s| s.done).count() as u32;
             let v = serde_json::json!({ "league": data().league, "done": done, "of": st.len(), "site_total": null,
-                "next_reward": next_reward(done), "read_at": 1_797_000_000, "list": st, "plans": plan(&st, 4),
+                "next_reward": next_reward(done), "read_at": 1_797_000_000, "list": st, "plans": plan(&st, 4), "setup": setup_parts(&st), "auto": true,
                 "current": { "name": "Lair of the Hydra", "hits": [], "could": [], "checked": false }, "logged_in": true });
             std::fs::write(out, serde_json::to_string_pretty(&v).unwrap()).unwrap();
         }
@@ -486,6 +523,18 @@ mod tests {
         let n = st.iter().find(|s| s.name == NESTS).unwrap();
         assert_eq!(n.steps.iter().find(|x| x.name == "Citadel").unwrap().count, Some(2));
         assert!(!n.steps.iter().find(|x| x.name == "Citadel").unwrap().done);
+    }
+
+    #[test]
+    fn setup_parts_drop_when_done() {
+        let mut p = Progress::default();
+        for c in [TANGLED, WOVEN, AUTHORITIES, GRAND] { p.done.insert(c.into()); }
+        let st = status(&p, &Default::default(), &Default::default());
+        let parts = setup_parts(&st);
+        let threads = parts.iter().find(|x| x.what == "Threads in the map device").unwrap();
+        assert!(threads.need.is_empty(), "{:?}", threads.need);
+        assert!(threads.done.contains(&TANGLED.to_string()));
+        assert!(!parts.iter().find(|x| x.what == "A Fate on the map boss").unwrap().need.is_empty());
     }
 
     #[test]
