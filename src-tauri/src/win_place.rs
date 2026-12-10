@@ -68,11 +68,79 @@ pub fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
 
 static MAIN_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// The main window's place and size, saved now (the window-state plugin only saves on a normal quit, so an update or
-/// a crash lost it: 10 Dec, he had to move it back to his other screen after every update).
+/// The main window's place: its normal (not maximised) rectangle, in Windows' own terms, and whether it's maximised.
+#[derive(Serialize, serde::Deserialize, Clone, Copy, Debug)]
+struct MainPlace { l: i32, t: i32, r: i32, b: i32, max: bool }
+
+fn main_path(app: &AppHandle) -> PathBuf { app.state::<AppState>().data_dir.join("main_window.json") }
+
+/// The main window's place, saved now. Windows' own placement (GetWindowPlacement) keeps the normal rectangle even
+/// while the window is maximised or minimised, so a window maximised on the other screen comes back there (10 Dec:
+/// the window-state plugin put it back on his main screen after updates, as it only saves on a normal quit and loses
+/// the screen of a maximised window).
 pub fn save_main(app: &AppHandle) {
-    use tauri_plugin_window_state::{AppHandleExt, StateFlags};
-    let _ = app.save_window_state(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED);
+    let Some(w) = app.get_webview_window("main") else { return };
+    let Some(p) = read_main(&w) else { return };
+    if p.r - p.l < 200 || p.b - p.t < 150 { return; }
+    if let Ok(t) = serde_json::to_string(&p) { let _ = std::fs::write(main_path(app), t); }
+}
+
+#[cfg(windows)]
+fn read_main(w: &tauri::WebviewWindow) -> Option<MainPlace> {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, WINDOWPLACEMENT};
+    let h = w.hwnd().ok()?;
+    let mut wp = WINDOWPLACEMENT { length: std::mem::size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+    unsafe { GetWindowPlacement(HWND(h.0 as _), &mut wp).ok()? };
+    let r = wp.rcNormalPosition;
+    Some(MainPlace { l: r.left, t: r.top, r: r.right, b: r.bottom, max: w.is_maximized().unwrap_or(false) })
+}
+#[cfg(not(windows))]
+fn read_main(_: &tauri::WebviewWindow) -> Option<MainPlace> { None }
+
+/// Puts the (still hidden) main window back where it was. The first time, takes the old plugin file's spot.
+/// Returns whether it should be maximised once shown.
+fn restore_main(app: &AppHandle, w: &tauri::WebviewWindow) -> bool {
+    let saved: Option<MainPlace> = std::fs::read_to_string(main_path(app)).ok().and_then(|t| serde_json::from_str(&t).ok())
+        .or_else(|| {
+            let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(app.state::<AppState>().data_dir.join(".window-state.json")).ok()?).ok()?;
+            let m = &v["main"];
+            let (x, y, wd, ht) = (m["x"].as_i64()? as i32, m["y"].as_i64()? as i32, m["width"].as_i64()? as i32, m["height"].as_i64()? as i32);
+            let max = m["maximized"].as_bool().unwrap_or(false);
+            // A maximised save keeps its screen in prev_x/prev_y.
+            let (x, y) = if max { (m["prev_x"].as_i64().unwrap_or(x as i64) as i32, m["prev_y"].as_i64().unwrap_or(y as i64) as i32) } else { (x, y) };
+            Some(MainPlace { l: x, t: y, r: x + wd, b: y + ht, max })
+        });
+    let Some(p) = saved else { return false };
+    // Only onto a screen that's still there (a monitor unplugged: let it open as usual).
+    let on_screen = w.available_monitors().unwrap_or_default().iter().any(|m| {
+        let (mx, my) = (m.position().x, m.position().y);
+        let (mw, mh) = (m.size().width as i32, m.size().height as i32);
+        p.l < mx + mw && p.r > mx && p.t < my + mh && p.b > my
+    });
+    if !on_screen { return false; }
+    place_main(w, &p);
+    p.max
+}
+
+#[cfg(windows)]
+fn place_main(w: &tauri::WebviewWindow, p: &MainPlace) {
+    use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::{SetWindowPlacement, SW_HIDE, WINDOWPLACEMENT, WINDOWPLACEMENT_FLAGS, WPF_RESTORETOMAXIMIZED};
+    let Ok(h) = w.hwnd() else { return };
+    let wp = WINDOWPLACEMENT {
+        length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
+        flags: if p.max { WPF_RESTORETOMAXIMIZED } else { WINDOWPLACEMENT_FLAGS(0) },
+        showCmd: SW_HIDE.0 as u32,
+        rcNormalPosition: RECT { left: p.l, top: p.t, right: p.r, bottom: p.b },
+        ..Default::default()
+    };
+    unsafe { let _ = SetWindowPlacement(HWND(h.0 as _), &wp); }
+}
+#[cfg(not(windows))]
+fn place_main(w: &tauri::WebviewWindow, p: &MainPlace) {
+    let _ = w.set_position(PhysicalPosition::new(p.l, p.t));
+    let _ = w.set_size(tauri::PhysicalSize::new((p.r - p.l) as u32, (p.b - p.t) as u32));
 }
 
 /// Saved a second after the main window stops moving or resizing.
@@ -139,6 +207,7 @@ pub fn show_over_game(app: &AppHandle, w: &tauri::WebviewWindow) {
 /// A small heartbeat file ("alive.txt": time and front/shown/hidden) is how a restart is told from a start.
 pub fn start_main(app: &AppHandle) {
     let Some(w) = app.get_webview_window("main") else { return };
+    let max = restore_main(app, &w);
     reopen(app);
     let file = alive_path(app);
     let last = std::fs::read_to_string(&file).unwrap_or_default();
@@ -148,7 +217,7 @@ pub fn start_main(app: &AppHandle) {
     // A rebuild can take minutes (it ran over 45s on 21 Nov and the editor popped up mid-game): anything within
     // half an hour of the last run counts as a restart. A start after a longer break opens as usual.
     match (unix_now().saturating_sub(at) < 30 * 60, state) {
-        (false, _) | (true, "front") => { let _ = w.show(); let _ = w.set_focus(); }
+        (false, _) | (true, "front") => { let _ = w.show(); if max { let _ = w.maximize(); } let _ = w.set_focus(); }
         (true, "hidden") => {}
         (true, _) => show_minimised_quietly(&w),
     }
@@ -222,7 +291,7 @@ pub fn mark_front(app: &AppHandle) {
 }
 
 /// Quitting: what's open now, for the next start.
-pub fn on_quit(app: &AppHandle) { keep_open(app); play_app::keep_live(app); }
+pub fn on_quit(app: &AppHandle) { save_main(app); keep_open(app); play_app::keep_live(app); }
 
 /// focused: what a focus event just said (asking the window right then can still give the old answer).
 fn beat_as(app: &AppHandle, focused: Option<bool>) {
