@@ -53,7 +53,7 @@ type View = {
   moves?: Move[]; moves_at?: number | null; moves_map?: string | null; missed?: string[]; auto_note?: string | null; auto?: boolean;
   setup?: SetupPart[]; threads?: ThreadPick[]; poe2?: boolean; starts?: string | null;
 };
-type ThreadPick = { name: string; why: string[]; pick: boolean };
+type ThreadPick = { name: string; why: string[]; pick: boolean; todo?: string; do_it?: boolean };
 
 /** Which Thread types to put in, and why (closest to finishing first). */
 function ThreadTypes({ v, compact = false }: { v: View; compact?: boolean }) {
@@ -61,7 +61,9 @@ function ThreadTypes({ v, compact = false }: { v: View; compact?: boolean }) {
   if (!all.length) return null;
   const picks = all.filter((p) => p.pick), rest = all.filter((p) => !p.pick);
   const tangled = v.list.find((x) => x.name === "Tangled Threads" && !x.done);
-  if (compact) return <div className="pw-small chl-threads-mini">Threads: <b>{picks.map((p) => p.name).join(" + ")}</b>{tangled ? ", fill every slot" : ""}</div>;
+  const fill = tangled || picks.length >= 3;
+  if (compact) return <div className="pw-small chl-threads-mini">Threads: <b>{picks.map((p) => p.name).join(" + ")}</b>{fill ? ", fill every slot" : ""}
+    {picks.some((p) => p.do_it) ? <> · do the {picks.filter((p) => p.do_it).map((p) => p.name).join(" + ")} encounters</> : <> · no mechanics to do</>}</div>;
   return (
     <div className="chl-threads">
       <div className="small"><b>Which Threads:</b> put these in your slots, 8 each. They count for the challenges below{tangled ? `, and every Thread you add also counts for Tangled Threads (${num(tangled.have)}/${num(tangled.need)}), so fill every slot` : ""}.</div>
@@ -69,7 +71,9 @@ function ThreadTypes({ v, compact = false }: { v: View; compact?: boolean }) {
         <div key={p.name} className="chl-thread pick">
           <span className="chl-thread-n">{i + 1}</span>
           <b>{p.name}</b>
+          <span className={`chl-thread-do ${p.do_it ? "yes" : ""}`}>{p.do_it ? "Do the mechanic" : "Just the Threads"}</span>
           <span className="chl-thread-why">{p.why.map((w) => <span key={w}>{w}</span>)}</span>
+          {p.todo && <span className="chl-thread-todo">{p.todo}</span>}
         </div>
       ))}
       {rest.length > 0 && <div className="muted small">Also still counts: {rest.map((p) => `${p.name} (${p.why.map((w) => w.split(": ")[1]).join(", ")})`).join("; ")}.</div>}
@@ -221,7 +225,9 @@ function RunHits({ hits, list }: { hits: Hit[]; list: Status[] }) {
           const stepped = hs.map((h) => s.steps.find((x) => x.name === h.what)).filter(Boolean) as StepStatus[];
           const counted = stepped.find((x) => x.times);
           if (s.mode === "total") { now = num(s.have); after = num(Math.min(s.need, s.have + plus)); }
-          else if (counted) { now = `${counted.count ?? 0}`; after = `${Math.min(counted.times!, (counted.count ?? 0) + 1)} of ${counted.times}`; }
+          // Grand Goal's Threads step counts each full slot of 8, so a 3-slot map is +3.
+          else if (counted) { const per = /8 Threads of one mechanic/.test(counted.name) ? 3 : 1;
+            now = `${counted.count ?? 0}`; after = `${Math.min(counted.times!, (counted.count ?? 0) + per)} of ${counted.times}`; }
           else { now = `${s.have}`; after = `${Math.min(s.need, s.have + stepped.length)} of ${s.need}`; }
           if (s.mode === "total") after += ` of ${num(s.need)}${unitText(s.unit)}`;
         }

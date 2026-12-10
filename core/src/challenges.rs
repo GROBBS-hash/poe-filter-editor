@@ -359,12 +359,12 @@ pub fn map_hits(run: &RunSpec, st: &[Status]) -> Vec<Hit> {
             if let Some(s) = step_left(st, AUTHORITIES, enc) { let a = format!("Use 8 {th} Threads so the map has {th} in it"); let b = format!("Finish every {th} encounter in the map"); add(AUTHORITIES, s, &[a.as_str(), b.as_str()]); }
         }
         if run.tier >= 14 && run.rare && drops {
-            if let Some(s) = step_left(st, WOVEN, th) { let a = format!("8 {th} Threads (a full slot)"); add(WOVEN, s, &["Rare map, tier 14 or higher", "100% Atlas Drops or more", a.as_str(), "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"]); }
+            if let Some(s) = step_left(st, WOVEN, th) { let a = format!("8 {th} Threads (a full slot)"); let b = format!("No need to do the {th} encounters"); add(WOVEN, s, &["Rare map, tier 14 or higher", "100% Atlas Drops or more", a.as_str(), b.as_str(), "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"]); }
         }
     }
     if t16 && run.rare {
         if run.thread.is_some() {
-            if let Some(s) = step_left(st, GRAND, "Rare tier 16 maps with 8 Threads of one mechanic") { add(GRAND, s, &["Rare tier 16 map", "8 Threads of one type in a slot", "Finish the map"]); }
+            if let Some(s) = step_left(st, GRAND, "Rare tier 16 maps with 8 Threads of one mechanic") { add(GRAND, s, &["Rare tier 16 map", "8 Threads of one type in each slot: each full slot counts once (3 slots = 3)", "Finish the map"]); }
         } else if guardian && drops {
             if let Some(s) = step_left(st, GRAND, "Rare Shaper, Elder, Conqueror or Memory Guardian Maps with 100%+ Atlas Drops") { add(GRAND, s, &["Rare tier 16 guardian map", "100% Atlas Drops or more", "Finish the map"]); }
         }
@@ -431,11 +431,19 @@ pub struct ThreadPick {
     pub name: String,
     /// "Woven Wonders: 8/10 maps", "Atlas Authorities: 22/30 Blights".
     pub why: Vec<String>,
+    /// What to do with it (10 Dec, he asked): just have the 8 Threads in, or also do the mechanic's encounters.
+    pub todo: String,
+    /// The mechanic itself has to be done (Atlas Authorities counts encounters; Woven Wonders and Grand Goal only the map).
+    pub do_it: bool,
     /// One of the types to use now (closest to finishing, best first).
     pub pick: bool,
 }
 
 /// Thread types worth running, closest to finishing first (the guide's easiest first when even).
+/// The Thread pick for a slot of any type (Grand Goal's "8 Threads of one mechanic" counts each full slot).
+pub const ANY_THREAD: &str = "Any one type";
+const GRAND_THREADS: &str = "Rare tier 16 maps with 8 Threads of one mechanic";
+
 pub fn thread_picks(st: &[Status]) -> Vec<ThreadPick> {
     let easy: Vec<String> = data().challenges.iter().find(|c| c.name == AUTHORITIES).and_then(|c| c.guide.as_ref()).map(|g| g.easiest.clone()).unwrap_or_default();
     // An "any N of" challenge only needs its N-have closest steps (one spare): the rest don't help it finish.
@@ -470,11 +478,33 @@ pub fn thread_picks(st: &[Status]) -> Vec<ThreadPick> {
             why.push(format!("Atlas Authorities: {c}/{of} {what}")); rest += (of.saturating_sub(c)) as f32 / of.max(1) as f32; n += 1;
         }
         if n == 0 { return None; }
-        Some((rest / n as f32 - 0.15 * (n as f32 - 1.0), !easy.iter().any(|e| e == enc), ThreadPick { name: t.to_string(), why, pick: false }))
+        let do_it = why.iter().any(|w| w.starts_with("Atlas Authorities"));
+        let todo = if do_it { format!("Put 8 {t} Threads in AND do every {t} encounter in the map") }
+            else { format!("Just put 8 {t} Threads in and kill the boss: you don't have to do the {t} encounters") };
+        Some((rest / n as f32 - 0.15 * (n as f32 - 1.0), !easy.iter().any(|e| e == enc), ThreadPick { name: t.to_string(), why, pick: false, todo, do_it }))
     }).collect();
     out.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal).then(a.1.cmp(&b.1)));
     let mut picks: Vec<ThreadPick> = out.into_iter().map(|(_, _, p)| p).collect();
     for p in picks.iter_mut().take(3) { p.pick = true; }
+    // Slots left over still count for Grand Goal when its Threads step is one worth doing (10 Dec: with Tangled
+    // finished the page said 2 types, but each full slot of 8 is +1 there, so 3 slots = 3 a map).
+    let used = picks.iter().filter(|p| p.pick).count();
+    if used < 3 {
+        let grand: Vec<String> = { let Some(s) = left(st, GRAND) else { return picks };
+            let mut open: Vec<&StepStatus> = s.steps.iter().filter(|x| !x.done).collect();
+            open.sort_by(|a, b| {
+                let r = |x: &StepStatus| x.times.map(|t| t.saturating_sub(x.count.unwrap_or(0)) as f32 / t.max(1) as f32).unwrap_or(1.0);
+                r(a).partial_cmp(&r(b)).unwrap_or(std::cmp::Ordering::Equal)
+            });
+            open.into_iter().take((s.need.saturating_sub(s.have) as usize + 1).max(1)).map(|x| x.name.clone()).collect() };
+        if let Some(x) = grand.iter().any(|n| n == GRAND_THREADS).then(|| left(st, GRAND).and_then(|s| s.steps.iter().find(|x| x.name == GRAND_THREADS).cloned())).flatten() {
+            let slots = 3 - used;
+            let what = if slots == 1 { "the last slot" } else { "the other slots" };
+            picks.insert(used, ThreadPick { name: ANY_THREAD.into(), pick: true, do_it: false,
+                todo: "8 Threads of any one type (the cheapest), and kill the boss: no mechanic to do".into(),
+                why: vec![format!("Grand Goal Grind: {}/{} (each full slot of 8 counts once, so use {what})", x.count.unwrap_or(0), x.times.unwrap_or(150))] });
+        }
+    }
     picks
 }
 
@@ -527,7 +557,7 @@ pub fn plan(st: &[Status], n: usize) -> Vec<Plan> {
         let base = RunSpec { map: map.clone(), tier: 16, rare: true, drops: 100, threads: 8, fate_tier: 3, maven, originator: zana, mods: if zana { 6 } else { 0 }, ..Default::default() };
         // The Thread types: the ones closest to finishing a challenge (the setup box's "Which Threads"), else the
         // best by count, then more types that still move something (each slot adds 8 Threads).
-        let chosen: Vec<String> = thread_picks(st).into_iter().filter(|p| p.pick).map(|p| p.name).collect();
+        let chosen: Vec<String> = thread_picks(st).into_iter().filter(|p| p.pick && p.name != ANY_THREAD).map(|p| p.name).collect();
         let thread = chosen.first().cloned().or_else(|| best_of(&threads, |t| map_hits(&RunSpec { thread: t.clone(), ..base.clone() }, st).len()));
         let mut more: Vec<String> = chosen.iter().skip(1).cloned().collect();
         if thread.is_some() && chosen.is_empty() {
@@ -540,7 +570,8 @@ pub fn plan(st: &[Status], n: usize) -> Vec<Plan> {
                 match pick { Some((_, t)) => more.push(t), None => break }
             }
         }
-        let n_threads = 8 * (1 + more.len() as u32).max(if left(st, TANGLED).is_some() { 3 } else { 1 });
+        let fill = left(st, TANGLED).is_some() || step_left(st, GRAND, GRAND_THREADS).is_some();
+        let n_threads = 8 * (1 + more.len() as u32).max(if fill { 3 } else { 1 });
         let fate = best_of(&fates, |f| map_hits(&RunSpec { thread: thread.clone(), more_threads: more.clone(), fate: f.clone(), ..base.clone() }, st).len());
         let run = RunSpec { thread: thread.clone(), more_threads: more.clone(), threads: n_threads, fate: fate.clone(), ..base };
         let hits = map_hits(&run, st);
@@ -549,6 +580,7 @@ pub fn plan(st: &[Status], n: usize) -> Vec<Plan> {
         let types: Vec<String> = thread.iter().chain(more.iter()).map(|t| format!("8 {t}")).collect();
         setup.push(match (types.len(), n_threads) {
             (0, _) => "8 Threads of one type".into(),
+            (k, n) if n == 8 * k as u32 + 8 => format!("{} Threads: {} + 8 of any one type", n, types.join(" + ")),
             (k, n) if n > 8 * k as u32 => format!("{} Threads: {} + any 8 in each other slot", n, types.join(" + ")),
             (_, n) => format!("{n} Threads: {}", types.join(" + ")),
         });
