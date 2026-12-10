@@ -431,7 +431,7 @@
           "times": 80
         },
         {
-          "count": 16,
+          "count": 17,
           "done": false,
           "from": "site",
           "name": "Complete Blights",
@@ -2058,7 +2058,7 @@
     {
       "desc": "Complete maps with 1000 Threads applied in total.",
       "done": false,
-      "have": 853,
+      "have": 869,
       "manual": false,
       "mode": "total",
       "name": "Tangled Threads",
@@ -2595,7 +2595,7 @@
     {
       "desc": "Reach 25,000% Atlas Drops over the maps you complete.",
       "done": false,
-      "have": 17620,
+      "have": 17738,
       "manual": false,
       "mode": "total",
       "name": "Atlas Adventure",
@@ -2744,7 +2744,7 @@
     {
       "desc": "300 explicit mods over the Originator maps you complete.",
       "done": false,
-      "have": 183,
+      "have": 189,
       "manual": false,
       "mode": "total",
       "name": "Zana's Zealotry",
@@ -2792,7 +2792,7 @@
           "times": 10
         },
         {
-          "count": 7,
+          "count": 8,
           "done": false,
           "from": "site",
           "name": "Breach",
@@ -2813,7 +2813,7 @@
           "times": 10
         },
         {
-          "count": 4,
+          "count": 5,
           "done": false,
           "from": "site",
           "name": "Blight",
@@ -2827,7 +2827,7 @@
           "times": 10
         },
         {
-          "count": 6,
+          "count": 7,
           "done": false,
           "from": "site",
           "name": "Abyss",
@@ -3033,14 +3033,14 @@
           "times": 50
         },
         {
-          "count": 8,
+          "count": 9,
           "done": false,
           "from": "site",
           "name": "Rare Shaper, Elder, Conqueror or Memory Guardian Maps with 100%+ Atlas Drops",
           "times": 50
         },
         {
-          "count": 81,
+          "count": 82,
           "done": false,
           "from": "site",
           "name": "Rare tier 16 maps with 8 Threads of one mechanic",
@@ -3076,66 +3076,69 @@
         {
           "challenge": "Tangled Threads",
           "needs": [
-            "Threads in the map device: each Thread counts",
-            "Complete the map"
+            "Fill all 8 Thread slots in the map device: every Thread is +1",
+            "Finish the map"
           ],
           "what": "+8"
         },
         {
           "challenge": "Atlas Adventure",
           "needs": [
-            "Complete the map: its Atlas Drops % adds up"
+            "Get the map to 100% Atlas Drops or more: its % is what gets added",
+            "Finish the map"
           ],
           "what": "+100%"
         },
         {
           "challenge": "Zana's Zealotry",
           "needs": [
-            "Originator map (Zana memory)",
-            "Complete it: each explicit mod counts"
+            "Run an Originator map (from Zana)",
+            "Every mod on it is +1, so more mods is better",
+            "Finish the map"
           ],
           "what": "+6"
         },
         {
           "challenge": "Nightmarish Nests",
           "needs": [
-            "Complete the Nightmare map (kill its boss)",
-            "5 runs of the same one"
+            "Finish this Nightmare map (kill the boss)",
+            "Do it 5 times in all"
           ],
           "what": "Citadel"
         },
         {
           "challenge": "Atlas Authorities",
           "needs": [
-            "Finish the Thread's league encounters in the map"
+            "Use 8 Incursion Threads so the map has Incursion in it",
+            "Finish every Incursion encounter in the map"
           ],
           "what": "Defeat Incursion Architects"
         },
         {
           "challenge": "Woven Wonders",
           "needs": [
-            "Rare map, tier 14+",
-            "100%+ Atlas Drops",
-            "8 Threads, all the same type",
-            "Complete the map (10 of each type)"
+            "Rare map, tier 14 or higher",
+            "100% Atlas Drops or more",
+            "All 8 Threads Incursion",
+            "Finish the map (you need 10 maps of each Thread type)"
           ],
           "what": "Incursion"
         },
         {
           "challenge": "Grand Goal Grind",
           "needs": [
-            "Rare map, tier 16",
-            "8 Threads, all the same type",
-            "Complete the map"
+            "Rare tier 16 map",
+            "All 8 Threads the same type",
+            "Finish the map"
           ],
           "what": "Rare tier 16 maps with 8 Threads of one mechanic"
         },
         {
           "challenge": "Overpowering Omens",
           "needs": [
-            "Rare map, tier 16",
-            "100%+ Atlas Drops",
-            "Tier 3 Fate on the final boss",
+            "Rare tier 16 map",
+            "100% Atlas Drops or more",
+            "Put a tier 3 Fate on the final boss",
             "Kill the final boss"
           ],
           "what": "Citadel"
@@ -3157,58 +3160,61 @@
         {
           "challenge": "Tangled Threads",
           "needs": [
-            "Threads in the map device: each Thread counts",
-            "Complete the map"
+            "Fill all 8 Thread slots in the map device: every Thread is +1",
+            "Finish the map"
           ],
           "what": "+8"
         },
         {
           "challenge": "Atlas Adventure",
           "needs": [
-            "Complete the map: its Atlas Drops % adds up"
+            "Get the map to 100% Atlas Drops or more: its % is what gets added",
+            "Finish the map"
           ],
           "what": "+100%"
         },
         {
           "challenge": "Zana's Zealotry",
           "needs": [
-            "Originator map (Zana memory)",
-            "Complete it: each explicit mod counts"
+            "Run an Originator map (from Zana)",
+            "Every mod on it is +1, so more mods is better",
+            "Finish the map"
           ],
           "what": "+6"
         },
         {
           "challenge": "Atlas Authorities",
           "needs": [
-            "Finish the Thread's league encounters in the map"
+            "Use 8 Incursion Threads so the map has Incursion in it",
+            "Finish every Incursion encounter in the map"
           ],
           "what": "Defeat Incursion Architects"
         },
         {
           "challenge": "Woven Wonders",
           "needs": [
-            "Rare map, tier 14+",
-            "100%+ Atlas Drops",
-            "8 Threads, all the same type",
-            "Complete the map (10 of each type)"
+            "Rare map, tier 14 or higher",
+            "100% Atlas Drops or more",
+            "All 8 Threads Incursion",
+            "Finish the map (you need 10 maps of each Thread type)"
           ],
           "what": "Incursion"
         },
         {
           "challenge": "Grand Goal Grind",
           "needs": [
-            "Rare map, tier 16",
-            "8 Threads, all the same type",
-            "Complete the map"
+            "Rare tier 16 map",
+            "All 8 Threads the same type",
+            "Finish the map"
           ],
           "what": "Rare tier 16 maps with 8 Threads of one mechanic"
         },
         {
           "challenge": "Overpowering Omens",
           "needs": [
-            "Rare map, tier 16",
-            "100%+ Atlas Drops",
-            "Tier 3 Fate on the final boss",
+            "Rare tier 16 map",
+            "100% Atlas Drops or more",
+            "Put a tier 3 Fate on the final boss",
             "Kill the final boss"
           ],
           "what": "Maze of the Minotaur"
@@ -3230,58 +3236,61 @@
         {
           "challenge": "Tangled Threads",
           "needs": [
-            "Threads in the map device: each Thread counts",
-            "Complete the map"
+            "Fill all 8 Thread slots in the map device: every Thread is +1",
+            "Finish the map"
           ],
           "what": "+8"
         },
         {
           "challenge": "Atlas Adventure",
           "needs": [
-            "Complete the map: its Atlas Drops % adds up"
+            "Get the map to 100% Atlas Drops or more: its % is what gets added",
+            "Finish the map"
           ],
           "what": "+100%"
         },
         {
           "challenge": "Zana's Zealotry",
           "needs": [
-            "Originator map (Zana memory)",
-            "Complete it: each explicit mod counts"
+            "Run an Originator map (from Zana)",
+            "Every mod on it is +1, so more mods is better",
+            "Finish the map"
           ],
           "what": "+6"
         },
         {
           "challenge": "Atlas Authorities",
           "needs": [
-            "Finish the Thread's league encounters in the map"
+            "Use 8 Incursion Threads so the map has Incursion in it",
+            "Finish every Incursion encounter in the map"
           ],
           "what": "Defeat Incursion Architects"
         },
         {
           "challenge": "Woven Wonders",
           "needs": [
-            "Rare map, tier 14+",
-            "100%+ Atlas Drops",
-            "8 Threads, all the same type",
-            "Complete the map (10 of each type)"
+            "Rare map, tier 14 or higher",
+            "100% Atlas Drops or more",
+            "All 8 Threads Incursion",
+            "Finish the map (you need 10 maps of each Thread type)"
           ],
           "what": "Incursion"
         },
         {
           "challenge": "Grand Goal Grind",
           "needs": [
-            "Rare map, tier 16",
-            "8 Threads, all the same type",
-            "Complete the map"
+            "Rare tier 16 map",
+            "All 8 Threads the same type",
+            "Finish the map"
           ],
           "what": "Rare tier 16 maps with 8 Threads of one mechanic"
         },
         {
           "challenge": "Overpowering Omens",
           "needs": [
-            "Rare map, tier 16",
-            "100%+ Atlas Drops",
-            "Tier 3 Fate on the final boss",
+            "Rare tier 16 map",
+            "100% Atlas Drops or more",
+            "Put a tier 3 Fate on the final boss",
             "Kill the final boss"
           ],
           "what": "The Constrictor"
@@ -3303,58 +3312,61 @@
         {
           "challenge": "Tangled Threads",
           "needs": [
-            "Threads in the map device: each Thread counts",
-            "Complete the map"
+            "Fill all 8 Thread slots in the map device: every Thread is +1",
+            "Finish the map"
           ],
           "what": "+8"
         },
         {
           "challenge": "Atlas Adventure",
           "needs": [
-            "Complete the map: its Atlas Drops % adds up"
+            "Get the map to 100% Atlas Drops or more: its % is what gets added",
+            "Finish the map"
           ],
           "what": "+100%"
         },
         {
           "challenge": "Zana's Zealotry",
           "needs": [
-            "Originator map (Zana memory)",
-            "Complete it: each explicit mod counts"
+            "Run an Originator map (from Zana)",
+            "Every mod on it is +1, so more mods is better",
+            "Finish the map"
           ],
           "what": "+6"
         },
         {
           "challenge": "Atlas Authorities",
           "needs": [
-            "Finish the Thread's league encounters in the map"
+            "Use 8 Incursion Threads so the map has Incursion in it",
+            "Finish every Incursion encounter in the map"
           ],
           "what": "Defeat Incursion Architects"
         },
         {
           "challenge": "Woven Wonders",
           "needs": [
-            "Rare map, tier 14+",
-            "100%+ Atlas Drops",
-            "8 Threads, all the same type",
-            "Complete the map (10 of each type)"
+            "Rare map, tier 14 or higher",
+            "100% Atlas Drops or more",
+            "All 8 Threads Incursion",
+            "Finish the map (you need 10 maps of each Thread type)"
           ],
           "what": "Incursion"
         },
         {
           "challenge": "Grand Goal Grind",
           "needs": [
-            "Rare map, tier 16",
-            "8 Threads, all the same type",
-            "Complete the map"
+            "Rare tier 16 map",
+            "All 8 Threads the same type",
+            "Finish the map"
           ],
           "what": "Rare tier 16 maps with 8 Threads of one mechanic"
         },
         {
           "challenge": "Overpowering Omens",
           "needs": [
-            "Rare map, tier 16",
-            "100%+ Atlas Drops",
-            "Tier 3 Fate on the final boss",
+            "Rare tier 16 map",
+            "100% Atlas Drops or more",
+            "Put a tier 3 Fate on the final boss",
             "Kill the final boss"
           ],
           "what": "Drox's Citadel"

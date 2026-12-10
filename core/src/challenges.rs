@@ -300,47 +300,47 @@ pub fn map_hits(run: &RunSpec, st: &[Status]) -> Vec<Hit> {
     let drops = run.drops >= 100;
     let guardian = SHAPER_GUARDIANS.iter().chain(GUARDIANS.iter()).any(|g| squash(g) == squash(&run.map));
     if run.fate_tier > 0 {
-        if left(st, FORETOLD).is_some() { add(FORETOLD, "+1".into(), &["A Fate on the map boss (any tier)", "Kill the boss"]); }
-        if run.tier >= 11 && left(st, SIGIL).is_some() { add(SIGIL, format!("+{}", run.fate_tier), &["Red map (tier 11+)", "Fate on the map boss: each tier counts (tier 3 = +3)", "Kill the boss"]); }
-        if let Some(s) = step_left(st, WITCH, "Kill a Unique Monster empowered by at least 1 Fate") { add(WITCH, s, &["Kill a unique monster that has a Fate"]); }
+        if left(st, FORETOLD).is_some() { add(FORETOLD, "+1".into(), &["Put any Fate on the map boss", "Kill the boss: +1"]); }
+        if run.tier >= 11 && left(st, SIGIL).is_some() { add(SIGIL, format!("+{}", run.fate_tier), &["Red map (tier 11 or higher)", "Put the highest Fate you can on the map boss: tier 3 = +3", "Kill the boss"]); }
+        if let Some(s) = step_left(st, WITCH, "Kill a Unique Monster empowered by at least 1 Fate") { add(WITCH, s, &["Kill any unique monster that has a Fate on it"]); }
     }
-    if run.threads > 0 && left(st, TANGLED).is_some() { add(TANGLED, format!("+{}", run.threads), &["Threads in the map device: each Thread counts", "Complete the map"]); }
-    if run.drops > 0 && left(st, ADVENTURE).is_some() { add(ADVENTURE, format!("+{}%", run.drops), &["Complete the map: its Atlas Drops % adds up"]); }
-    if run.originator && run.mods > 0 && left(st, ZANA).is_some() { add(ZANA, format!("+{}", run.mods), &["Originator map (Zana memory)", "Complete it: each explicit mod counts"]); }
-    if let Some(s) = step_left(st, INTREPID, &run.map) { add(INTREPID, s, &["Complete the map (kill its boss), any tier or rarity"]); }
-    if let Some(s) = step_left(st, UNIQUES, &run.map) { add(UNIQUES, s, &["Complete the unique map (kill its boss)"]); }
+    if run.threads > 0 && left(st, TANGLED).is_some() { add(TANGLED, format!("+{}", run.threads), &["Fill all 8 Thread slots in the map device: every Thread is +1", "Finish the map"]); }
+    if run.drops > 0 && left(st, ADVENTURE).is_some() { add(ADVENTURE, format!("+{}%", run.drops), &["Get the map to 100% Atlas Drops or more: its % is what gets added", "Finish the map"]); }
+    if run.originator && run.mods > 0 && left(st, ZANA).is_some() { add(ZANA, format!("+{}", run.mods), &["Run an Originator map (from Zana)", "Every mod on it is +1, so more mods is better", "Finish the map"]); }
+    if let Some(s) = step_left(st, INTREPID, &run.map) { add(INTREPID, s, &["You haven't done this map yet: finish it once (kill the boss), any tier"]); }
+    if let Some(s) = step_left(st, UNIQUES, &run.map) { add(UNIQUES, s, &["You haven't done this unique map yet: finish it once (kill the boss)"]); }
     if NIGHTMARE.iter().any(|n| squash(n) == squash(&run.map)) {
-        if let Some(s) = step_left(st, NESTS, &run.map) { add(NESTS, s, &["Complete the Nightmare map (kill its boss)", "5 runs of the same one"]); }
+        if let Some(s) = step_left(st, NESTS, &run.map) { add(NESTS, s, &["Finish this Nightmare map (kill the boss)", "Do it 5 times in all"]); }
     }
     if run.maven {
-        if let Some(s) = step_left(st, OTHERWORLDLY, "Defeat Maven-Witnessed Map Bosses") { add(OTHERWORLDLY, s, &["The Maven watching the map", "Kill the map boss"]); }
+        if let Some(s) = step_left(st, OTHERWORLDLY, "Defeat Maven-Witnessed Map Bosses") { add(OTHERWORLDLY, s, &["Have the Maven witness the map", "Kill the map boss"]); }
     }
     if let Some(th) = &run.thread {
         if let Some((_, enc)) = THREAD_ENCOUNTER.iter().find(|(t, _)| squash(t) == squash(th)) {
-            if let Some(s) = step_left(st, AUTHORITIES, enc) { add(AUTHORITIES, s, &["Finish the Thread's league encounters in the map"]); }
+            if let Some(s) = step_left(st, AUTHORITIES, enc) { let a = format!("Use 8 {th} Threads so the map has {th} in it"); let b = format!("Finish every {th} encounter in the map"); add(AUTHORITIES, s, &[a.as_str(), b.as_str()]); }
         }
         if run.tier >= 14 && run.rare && drops {
-            if let Some(s) = step_left(st, WOVEN, th) { add(WOVEN, s, &["Rare map, tier 14+", "100%+ Atlas Drops", "8 Threads, all the same type", "Complete the map (10 of each type)"]); }
+            if let Some(s) = step_left(st, WOVEN, th) { let a = format!("All 8 Threads {th}"); add(WOVEN, s, &["Rare map, tier 14 or higher", "100% Atlas Drops or more", a.as_str(), "Finish the map (you need 10 maps of each Thread type)"]); }
         }
     }
     if t16 && run.rare {
         if run.thread.is_some() {
-            if let Some(s) = step_left(st, GRAND, "Rare tier 16 maps with 8 Threads of one mechanic") { add(GRAND, s, &["Rare map, tier 16", "8 Threads, all the same type", "Complete the map"]); }
+            if let Some(s) = step_left(st, GRAND, "Rare tier 16 maps with 8 Threads of one mechanic") { add(GRAND, s, &["Rare tier 16 map", "All 8 Threads the same type", "Finish the map"]); }
         } else if guardian && drops {
-            if let Some(s) = step_left(st, GRAND, "Rare Shaper, Elder, Conqueror or Memory Guardian Maps with 100%+ Atlas Drops") { add(GRAND, s, &["Rare guardian map, tier 16", "100%+ Atlas Drops", "Complete the map"]); }
+            if let Some(s) = step_left(st, GRAND, "Rare Shaper, Elder, Conqueror or Memory Guardian Maps with 100%+ Atlas Drops") { add(GRAND, s, &["Rare tier 16 guardian map", "100% Atlas Drops or more", "Finish the map"]); }
         }
     }
     if t16 && drops && run.fate_tier >= 3 {
         if let Some(f) = &run.fate {
-            if let Some(s) = step_left(st, BRANDING, f) { add(BRANDING, s, &["Tier 16 map", "100%+ Atlas Drops", "This tier 3 Fate on the map boss", "Kill the boss"]); }
+            if let Some(s) = step_left(st, BRANDING, f) { let a = format!("Put a tier 3 {f} Fate on the map boss"); add(BRANDING, s, &["Tier 16 map", "100% Atlas Drops or more", a.as_str(), "Kill the boss"]); }
         }
         if run.rare {
-            if let Some(s) = step_left(st, OMENS, &run.map) { add(OMENS, s, &["Rare map, tier 16", "100%+ Atlas Drops", "Tier 3 Fate on the final boss", "Kill the final boss"]); }
+            if let Some(s) = step_left(st, OMENS, &run.map) { add(OMENS, s, &["Rare tier 16 map", "100% Atlas Drops or more", "Put a tier 3 Fate on the final boss", "Kill the final boss"]); }
         }
     }
     // Grand Goal's "tier 3 Fate boss" step: its own step, so it counts alongside the Threads one.
     if t16 && run.rare && run.fate_tier >= 3 {
-        if let Some(s) = step_left(st, GRAND, "Map bosses in rare tier 16 maps with a tier 3 Fate") { add(GRAND, s, &["Rare map, tier 16", "Tier 3 Fate on the map boss", "Kill the boss"]); }
+        if let Some(s) = step_left(st, GRAND, "Map bosses in rare tier 16 maps with a tier 3 Fate") { add(GRAND, s, &["Rare tier 16 map", "Put a tier 3 Fate on the map boss", "Kill the boss"]); }
     }
     out
 }

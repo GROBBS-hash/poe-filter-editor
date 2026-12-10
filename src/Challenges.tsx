@@ -80,11 +80,11 @@ function RunHits({ hits, list }: { hits: Hit[]; list: Status[] }) {
           <div key={c} className="chl-hit">
             <div className="chl-hit-head">
               <span className="chl-hit-name">{c}</span>
-              <span className="chl-hit-what">{adds.map((a) => a.startsWith("+") ? a : short(a)).join(", ")}</span>
+              <span className="chl-hit-what">{adds.map((a) => a.startsWith("+") ? a.replace(/%$/, "") + unitText(s?.unit ?? null) : short(a)).join(", ")}</span>
               {s && <span className="chl-hit-prog">{now} <span className="muted">→</span> <b>{after}</b></span>}
             </div>
             <div className="chl-needs">
-              <span className="muted small">Counts when:</span>
+              <span className="muted small">How:</span>
               {needs.map((n) => <span key={n} className="chl-need">{n}</span>)}
             </div>
             {s?.said && <details className="chl-said"><summary>The game's wording</summary>“{s.said}”</details>}
