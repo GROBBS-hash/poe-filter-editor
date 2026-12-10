@@ -10,7 +10,20 @@ import "./challenges.css";
 
 type Mode = "each" | "any" | "total";
 type StepStatus = { name: string; times: number | null; done: boolean; count: number | null; from: string | null };
-type Status = { name: string; desc: string; mode: Mode; need: number; unit: string | null; done: boolean; have: number; manual: boolean; steps: StepStatus[]; said?: string | null };
+type Status = { name: string; desc: string; mode: Mode; need: number; unit: string | null; done: boolean; have: number; manual: boolean; steps: StepStatus[]; said?: string | null; guide?: Guide | null };
+type Guide = { rating: string | null; skip36: boolean; tips: string[]; step_tips: Record<string, string>; easiest: string[] };
+
+/** Viron's guide tips for one challenge. */
+function GuideTips({ s, open = false }: { s?: Status; open?: boolean }) {
+  const g = s?.guide;
+  if (!g?.tips.length) return null;
+  return (
+    <details className="chl-guide" open={open}>
+      <summary>Viron's guide{g.rating ? ` · ${g.rating}` : ""}{g.skip36 ? " · skip it if you only want 36/40" : ""}</summary>
+      <ul>{g.tips.map((x) => <li key={x}>{x}</li>)}</ul>
+    </details>
+  );
+}
 export type Hit = { challenge: string; what: string; needs?: string[] };
 type Plan = { map: string; kind: string; setup: string[]; hits: Hit[]; score: number };
 type CurrentMap = { name: string; hits: Hit[]; could: Hit[]; checked: boolean };
@@ -165,7 +178,11 @@ function RunHits({ hits, list }: { hits: Hit[]; list: Status[] }) {
               <span className="muted small">How:</span>
               {needs.map((n) => <span key={n} className="chl-need">{n}</span>)}
             </div>
-            {s?.said && <details className="chl-said"><summary>The game's wording</summary>“{s.said}”</details>}
+            {hs.map((h) => s?.guide?.step_tips[h.what]).filter(Boolean).map((x) => <div key={x} className="chl-steptip">💡 {x}</div>)}
+            <div className="chl-hit-more">
+              <GuideTips s={s} />
+              {s?.said && <details className="chl-said"><summary>The game's wording</summary>“{s.said}”</details>}
+            </div>
           </div>
         );
       })}
@@ -260,7 +277,7 @@ function Row({ s, open, toggle, tick }: { s: Status; open: boolean; toggle: () =
   return (
     <div className={`chl-row ${s.done ? "done" : ""}`}>
       <div className="chl-row-head" onClick={toggle} role="button" aria-expanded={open}>
-        <span className="chl-name">{s.name}</span>
+        <span className="chl-name">{s.name}{s.guide?.skip36 && !s.done && <span className="chl-skip" title="Viron's guide: skip this one if you only want 36/40 (all the armour pieces)">40/40 only</span>}</span>
         <span className="muted small chl-hint">{s.done ? "done" : s.mode === "any" ? `any ${s.need} of ${s.steps.length}` : s.steps.length && !many ? leftSteps.slice(0, 3).map((x) => short(x.name)).join(", ") + (leftSteps.length > 3 ? "…" : "") : s.desc}</span>
         <span className="chl-bar"><i style={{ width: `${pct}%` }} /></span>
         <span className="chl-num">{progressText(s)}</span>
@@ -268,12 +285,14 @@ function Row({ s, open, toggle, tick }: { s: Status; open: boolean; toggle: () =
       {open && (
         <div className="chl-detail">
           <div className="muted small">{s.said ? `The game: “${s.said}”` : s.desc}</div>
+          <GuideTips s={s} open />
           {s.steps.length > 0 && (
             <div className={`chl-steps ${many ? "many" : ""}`}>
               {(many ? leftSteps : s.steps).map((x) => (
                 <label key={x.name} className={`chl-step ${x.done ? "done" : ""}`} title={x.from ? `From ${x.from === "you" ? "your tick" : x.from === "site" ? "pathofexile.com" : "your map tracker"}` : undefined}>
                   <input type="checkbox" checked={x.done} onChange={(e) => tick(s.name, x.name, e.target.checked)} />
-                  <span>{x.name}{x.times ? <span className="muted"> · {x.count ?? 0} / {x.times}</span> : null}</span>
+                  <span>{s.guide?.easiest.includes(x.name) && <span className="chl-easy" title="One of the guide's easiest picks">★ </span>}{x.name}{x.times ? <span className="muted"> · {x.count ?? 0} / {x.times}</span> : null}
+                    {s.guide?.step_tips[x.name] && !x.done && <span className="chl-steptip block">💡 {s.guide.step_tips[x.name]}</span>}</span>
                   {x.from === "you" && <button className="link small" onClick={(e) => { e.preventDefault(); tick(s.name, x.name, null); }}>undo</button>}
                 </label>
               ))}

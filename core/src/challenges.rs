@@ -45,6 +45,23 @@ pub struct Challenge {
     pub unit: Option<String>,
     #[serde(default)]
     pub steps: Vec<Step>,
+    /// Tips from Viron's challenge guide (the Google Doc he writes every league).
+    #[serde(default)]
+    pub guide: Option<Guide>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+#[serde(default)]
+pub struct Guide {
+    /// Shortest, Short, Normal, Long, Longest.
+    pub rating: Option<String>,
+    /// Skippable if you're going for 36/40 (the guide's "(40/40)" tag).
+    pub skip36: bool,
+    pub tips: Vec<String>,
+    /// Step name -> a tip for that step.
+    pub step_tips: BTreeMap<String, String>,
+    /// For "any N of" challenges: the guide's easiest picks.
+    pub easiest: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -206,6 +223,7 @@ pub struct Status {
     pub steps: Vec<StepStatus>,
     /// The game's own wording, when the website was read.
     pub said: Option<String>,
+    pub guide: Option<Guide>,
 }
 
 /// Map names as the tracker saw them, how many times each.
@@ -239,7 +257,7 @@ pub fn status(p: &Progress, manual: &BTreeMap<String, bool>, runs: &Runs) -> Vec
         };
         let manual_c = manual.get(&c.name).copied();
         let done = manual_c.unwrap_or_else(|| p.done.contains(&c.name) || have >= c.need);
-        Status { name: c.name.clone(), desc: c.desc.clone(), mode: c.mode, need: c.need, unit: c.unit.clone(), done, have: if done { have.max(c.need) } else { have }, manual: manual_c.is_some(), steps, said: p.descs.get(&c.name).cloned() }
+        Status { name: c.name.clone(), desc: c.desc.clone(), mode: c.mode, need: c.need, unit: c.unit.clone(), done, have: if done { have.max(c.need) } else { have }, manual: manual_c.is_some(), steps, said: p.descs.get(&c.name).cloned(), guide: c.guide.clone() }
     }).collect()
 }
 
@@ -253,8 +271,10 @@ pub struct RunSpec {
     pub rare: bool,
     /// Atlas Drops, %.
     pub drops: u32,
-    /// 8 Threads of this type.
+    /// 8 Threads of this type (the first Thread slot).
     pub thread: Option<String>,
+    /// 8 each of these too (the 2nd and 3rd slots: Viron's guide, a map holds 8 of each type in up to 3 slots).
+    pub more_threads: Vec<String>,
     pub threads: u32,
     /// The tier 3 Fate on the boss.
     pub fate: Option<String>,
@@ -301,11 +321,11 @@ pub fn map_hits(run: &RunSpec, st: &[Status]) -> Vec<Hit> {
     let guardian = SHAPER_GUARDIANS.iter().chain(GUARDIANS.iter()).any(|g| squash(g) == squash(&run.map));
     if run.fate_tier > 0 {
         if left(st, FORETOLD).is_some() { add(FORETOLD, "+1".into(), &["Put any Fate on the map boss", "Kill the boss: +1"]); }
-        if run.tier >= 11 && left(st, SIGIL).is_some() { add(SIGIL, format!("+{}", run.fate_tier), &["Red map (tier 11 or higher)", "Put the highest Fate you can on the map boss: tier 3 = +3", "Kill the boss"]); }
+        if run.tier >= 11 && left(st, SIGIL).is_some() { add(SIGIL, format!("+{}", run.fate_tier), &["Red map (tier 11 or higher)", "Fates on the map boss: tier 3 (2 of the same) = +3", "Kill the boss"]); }
         if let Some(s) = step_left(st, WITCH, "Kill a Unique Monster empowered by at least 1 Fate") { add(WITCH, s, &["Kill any unique monster that has a Fate on it"]); }
     }
-    if run.threads > 0 && left(st, TANGLED).is_some() { add(TANGLED, format!("+{}", run.threads), &["Fill all 8 Thread slots in the map device: every Thread is +1", "Finish the map"]); }
-    if run.drops > 0 && left(st, ADVENTURE).is_some() { add(ADVENTURE, format!("+{}%", run.drops), &["Get the map to 100% Atlas Drops or more: its % is what gets added", "Finish the map"]); }
+    if run.threads > 0 && left(st, TANGLED).is_some() { add(TANGLED, format!("+{}", run.threads), &["Fill every Thread slot in the map device, 8 per slot (3 slots = 24 Threads)", "Every Thread is +1", "Kill the boss: Threads only count when the map is finished"]); }
+    if run.drops > 0 && left(st, ADVENTURE).is_some() { add(ADVENTURE, format!("+{}%", run.drops), &["Get the map to 100% Atlas Drops or more: its % is what gets added", "Rare with 6 mods (Exalt to add) and the explicit-effect atlas passives push it higher", "Finish the map"]); }
     if run.originator && run.mods > 0 && left(st, ZANA).is_some() { add(ZANA, format!("+{}", run.mods), &["Run an Originator map (from Zana)", "Every mod on it is +1, so more mods is better", "Finish the map"]); }
     if let Some(s) = step_left(st, INTREPID, &run.map) { add(INTREPID, s, &["You haven't done this map yet: finish it once (kill the boss), any tier"]); }
     if let Some(s) = step_left(st, UNIQUES, &run.map) { add(UNIQUES, s, &["You haven't done this unique map yet: finish it once (kill the boss)"]); }
@@ -315,32 +335,32 @@ pub fn map_hits(run: &RunSpec, st: &[Status]) -> Vec<Hit> {
     if run.maven {
         if let Some(s) = step_left(st, OTHERWORLDLY, "Defeat Maven-Witnessed Map Bosses") { add(OTHERWORLDLY, s, &["Have the Maven witness the map", "Kill the map boss"]); }
     }
-    if let Some(th) = &run.thread {
+    for th in run.thread.iter().chain(run.more_threads.iter()) {
         if let Some((_, enc)) = THREAD_ENCOUNTER.iter().find(|(t, _)| squash(t) == squash(th)) {
             if let Some(s) = step_left(st, AUTHORITIES, enc) { let a = format!("Use 8 {th} Threads so the map has {th} in it"); let b = format!("Finish every {th} encounter in the map"); add(AUTHORITIES, s, &[a.as_str(), b.as_str()]); }
         }
         if run.tier >= 14 && run.rare && drops {
-            if let Some(s) = step_left(st, WOVEN, th) { let a = format!("All 8 Threads {th}"); add(WOVEN, s, &["Rare map, tier 14 or higher", "100% Atlas Drops or more", a.as_str(), "Finish the map (you need 10 maps of each Thread type)"]); }
+            if let Some(s) = step_left(st, WOVEN, th) { let a = format!("8 {th} Threads (a full slot)"); add(WOVEN, s, &["Rare map, tier 14 or higher", "100% Atlas Drops or more", a.as_str(), "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"]); }
         }
     }
     if t16 && run.rare {
         if run.thread.is_some() {
-            if let Some(s) = step_left(st, GRAND, "Rare tier 16 maps with 8 Threads of one mechanic") { add(GRAND, s, &["Rare tier 16 map", "All 8 Threads the same type", "Finish the map"]); }
+            if let Some(s) = step_left(st, GRAND, "Rare tier 16 maps with 8 Threads of one mechanic") { add(GRAND, s, &["Rare tier 16 map", "8 Threads of one type in a slot", "Finish the map"]); }
         } else if guardian && drops {
             if let Some(s) = step_left(st, GRAND, "Rare Shaper, Elder, Conqueror or Memory Guardian Maps with 100%+ Atlas Drops") { add(GRAND, s, &["Rare tier 16 guardian map", "100% Atlas Drops or more", "Finish the map"]); }
         }
     }
     if t16 && drops && run.fate_tier >= 3 {
         if let Some(f) = &run.fate {
-            if let Some(s) = step_left(st, BRANDING, f) { let a = format!("Put a tier 3 {f} Fate on the map boss"); add(BRANDING, s, &["Tier 16 map", "100% Atlas Drops or more", a.as_str(), "Kill the boss"]); }
+            if let Some(s) = step_left(st, BRANDING, f) { let a = format!("Tier 3 {f} Fate on the map boss (2 {f} Fates)"); add(BRANDING, s, &["Tier 16 map", "100% Atlas Drops or more", a.as_str(), "Kill the boss"]); }
         }
         if run.rare {
-            if let Some(s) = step_left(st, OMENS, &run.map) { add(OMENS, s, &["Rare tier 16 map", "100% Atlas Drops or more", "Put a tier 3 Fate on the final boss", "Kill the final boss"]); }
+            if let Some(s) = step_left(st, OMENS, &run.map) { add(OMENS, s, &["Rare tier 16 map", "100% Atlas Drops or more", "Tier 3 Fate on the final boss (2 of the same Fate)", "Kill the final boss"]); }
         }
     }
     // Grand Goal's "tier 3 Fate boss" step: its own step, so it counts alongside the Threads one.
     if t16 && run.rare && run.fate_tier >= 3 {
-        if let Some(s) = step_left(st, GRAND, "Map bosses in rare tier 16 maps with a tier 3 Fate") { add(GRAND, s, &["Rare tier 16 map", "Put a tier 3 Fate on the map boss", "Kill the boss"]); }
+        if let Some(s) = step_left(st, GRAND, "Map bosses in rare tier 16 maps with a tier 3 Fate") { add(GRAND, s, &["Rare tier 16 map", "Tier 3 Fate on the map boss (2 of the same Fate)", "Kill the boss"]); }
     }
     out
 }
@@ -395,7 +415,8 @@ pub struct Plan {
 }
 
 fn best_of(options: &[Option<String>], mut f: impl FnMut(&Option<String>) -> usize) -> Option<String> {
-    options.iter().rev().max_by_key(|o| (f(o), o.is_some())).cloned().flatten()
+    // Ties: "none in particular" first (any Fate does), then the earliest option.
+    options.iter().rev().max_by_key(|o| (f(o), o.is_none())).cloned().flatten()
 }
 
 /// The runs that move the most unfinished challenges at once, best first (up to `n`, each on a different map).
@@ -415,7 +436,11 @@ pub fn plan(st: &[Status], n: usize) -> Vec<Plan> {
         for x in s.steps.iter().filter(|x| !x.done).take(12) { maps.push((x.name.clone(), "A map you haven't run".into())); }
     }
     maps.push((String::new(), "Any tier 16 map".into()));
-    let threads: Vec<Option<String>> = std::iter::once(None).chain(THREAD_ENCOUNTER.iter().map(|(t, _)| Some(t.to_string()))).collect();
+    // Thread types, the guide's easiest Atlas Authorities mechanics first (ties go to the earliest).
+    let easy: Vec<String> = data().challenges.iter().find(|c| c.name == AUTHORITIES).and_then(|c| c.guide.as_ref()).map(|g| g.easiest.clone()).unwrap_or_default();
+    let mut types: Vec<&str> = THREAD_ENCOUNTER.iter().map(|(t, _)| *t).collect();
+    types.sort_by_key(|t| !THREAD_ENCOUNTER.iter().any(|(x, e)| x == t && easy.iter().any(|g| g == e)));
+    let threads: Vec<Option<String>> = std::iter::once(None).chain(types.iter().map(|t| Some(t.to_string()))).collect();
     let fates: Vec<Option<String>> = std::iter::once(None).chain(data().challenges.iter().find(|c| c.name == BRANDING)
         .map(|c| c.steps.iter().map(|s| Some(s.name.clone())).collect::<Vec<_>>()).unwrap_or_default()).collect();
     let maven = left(st, OTHERWORLDLY).is_some_and(|s| s.steps.iter().any(|x| !x.done && x.name.contains("Maven")));
@@ -423,13 +448,31 @@ pub fn plan(st: &[Status], n: usize) -> Vec<Plan> {
     let mut plans: Vec<Plan> = maps.into_iter().map(|(map, kind)| {
         let base = RunSpec { map: map.clone(), tier: 16, rare: true, drops: 100, threads: 8, fate_tier: 3, maven, originator: zana, mods: if zana { 6 } else { 0 }, ..Default::default() };
         let thread = best_of(&threads, |t| map_hits(&RunSpec { thread: t.clone(), ..base.clone() }, st).len());
-        let fate = best_of(&fates, |f| map_hits(&RunSpec { thread: thread.clone(), fate: f.clone(), ..base.clone() }, st).len());
-        let run = RunSpec { thread: thread.clone(), fate: fate.clone(), ..base };
+        // The 2nd and 3rd slots: more types that still move something (each adds 8 Threads).
+        let mut more: Vec<String> = Vec::new();
+        if thread.is_some() {
+            for _ in 0..2 {
+                let now = map_hits(&RunSpec { thread: thread.clone(), more_threads: more.clone(), ..base.clone() }, st).len();
+                let pick = types.iter().map(|t| t.to_string())
+                    .filter(|t| Some(t) != thread.as_ref() && !more.contains(t))
+                    .map(|t| { let mut m = more.clone(); m.push(t.clone()); (map_hits(&RunSpec { thread: thread.clone(), more_threads: m, ..base.clone() }, st).len(), t) })
+                    .filter(|(n, _)| *n > now).rev().max_by_key(|(n, _)| *n);
+                match pick { Some((_, t)) => more.push(t), None => break }
+            }
+        }
+        let n_threads = 8 * (1 + more.len() as u32).max(if left(st, TANGLED).is_some() { 3 } else { 1 });
+        let fate = best_of(&fates, |f| map_hits(&RunSpec { thread: thread.clone(), more_threads: more.clone(), fate: f.clone(), ..base.clone() }, st).len());
+        let run = RunSpec { thread: thread.clone(), more_threads: more.clone(), threads: n_threads, fate: fate.clone(), ..base };
         let hits = map_hits(&run, st);
         let score = hits.iter().map(|h| &h.challenge).collect::<BTreeSet<_>>().len();
         let mut setup = vec![format!("{} · tier 16 rare", if map.is_empty() { "Any map".to_string() } else { map.clone() }), "At least 100% Atlas Drops".to_string()];
-        setup.push(match &thread { Some(t) => format!("8 {t} Threads"), None => "8 Threads of one type".into() });
-        setup.push(match &fate { Some(f) => format!("Tier 3 {f} Fate on the boss"), None => "A tier 3 Fate on the boss".into() });
+        let types: Vec<String> = thread.iter().chain(more.iter()).map(|t| format!("8 {t}")).collect();
+        setup.push(match (types.len(), n_threads) {
+            (0, _) => "8 Threads of one type".into(),
+            (k, n) if n > 8 * k as u32 => format!("{} Threads: {} + any 8 in each other slot", n, types.join(" + ")),
+            (_, n) => format!("{n} Threads: {}", types.join(" + ")),
+        });
+        setup.push(match &fate { Some(f) => format!("Tier 3 {f} Fate on the boss (2 {f} Fates)"), None => "A tier 3 Fate on the boss (2 of the same Fate)".into() });
         if maven { setup.push("Maven witnessing".into()); }
         if zana { setup.push("An Originator map if you have one (its mods count)".into()); }
         Plan { map, kind, setup, hits, score }

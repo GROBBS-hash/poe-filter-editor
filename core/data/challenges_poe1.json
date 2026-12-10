@@ -1,86 +1,1733 @@
 {
-  "_readme": [
-    "3.30 Covens challenges, from poedb.tw/us/Covens_challenges (10 Dec 2026). Used by core/src/challenges.rs.",
-    "mode: each = every step; any = 'need' of the steps; total = a running count up to 'need' (no steps).",
-    "times on a step = how many it takes. Names must match the challenge page on pathofexile.com closely (matched loosely)."
+ "_readme": [
+  "3.30 Covens challenges, from poedb.tw/us/Covens_challenges (10 Dec 2026). Used by core/src/challenges.rs.",
+  "mode: each = every step; any = 'need' of the steps; total = a running count up to 'need' (no steps).",
+  "times on a step = how many it takes. Names must match the challenge page on pathofexile.com closely (matched loosely)."
+ ],
+ "league": "Covens",
+ "rewards": [
+  [
+   12,
+   "Blackwater Regent Boots"
   ],
-  "league": "Covens",
-  "rewards": [[12, "Blackwater Regent Boots"], [19, "Trophy"], [22, "Trophy"], [24, "Blackwater Regent Gloves"], [25, "Trophy"], [28, "Trophy"], [31, "Trophy"], [32, "Blackwater Regent Body Armour"], [34, "Blackwater Regent Helmet"], [36, "Blackwater Regent Back Attachment"], [37, "Trophy"], [40, "Trophy"]],
-  "challenges": [
-    {"name": "Beginner's Basics", "mode": "each", "need": 4, "desc": "Use each of these currency items (crafting bench counts).",
-     "steps": ["Orb of Transmutation", "Orb of Augmentation", "Orb of Alteration", "Orb of Alchemy"]},
-    {"name": "Witch's Wishes", "mode": "each", "need": 2, "desc": "Covens encounters.",
-     "steps": ["Kill a Unique Monster empowered by at least 1 Fate", "Place a Viscera in your Wickerman"]},
-    {"name": "Peddler's Produce I", "mode": "each", "need": 4, "desc": "Vendor recipes for each of these.",
-     "steps": ["Life Flask", "Mana Flask", "Ruby, Topaz or Sapphire Ring", "Agate, Turquoise or Citrine Amulet"]},
-    {"name": "Act Adversaries I", "mode": "each", "need": 5, "desc": "Defeat these act bosses.",
-     "steps": ["Act 1: Merveil, the Twisted", "Act 2: Vaal Oversoul", "Act 3: Dominus, Ascendant", "Act 4: Malachai, The Nightmare", "Act 5: Kitava, the Insatiable"]},
-    {"name": "Gifted Gods", "mode": "each", "need": 8, "desc": "Pantheon gods (or their map versions) while empowered by a Fate.",
-     "steps": ["Tukohama", "Abberath", "Ryslatha", "Ralakesh", "Gruthkul", "Yugul", "Shakari", "Garukhan"]},
-    {"name": "Equipped Effigy", "mode": "each", "need": 1, "desc": "A Viscera in every slot of your Wickerman.",
-     "steps": ["Viscera in every Wickerman slot"]},
-    {"name": "Act Adversaries II", "mode": "each", "need": 5, "desc": "Defeat these act bosses.",
-     "steps": ["Act 6: Tsoagoth, The Brine King", "Act 7: Arakaali, Spinner of Shadows", "Act 8: Lunaris and Solaris", "Act 9: The Depraved Trinity", "Act 10: Kitava, the Insatiable"]},
-    {"name": "Atlas Additions", "mode": "any", "need": 5, "desc": "Any five map encounters, 30 each.",
-     "steps": [["Complete Ore Deposits", 30], ["Open Strongboxes", 30], ["Defeat Mercenaries", 30], ["Defeat Rogue Exiles", 30], ["Activate Shrines", 30], ["Defeat Monsters with Essences", 30], ["Defeat Possessed Monsters", 30], ["Have Sacred Flora spread Wisps", 30]]},
-    {"name": "Atlas Authorities", "mode": "any", "need": 5, "desc": "Any five league mechanics.",
-     "steps": [["Complete Rituals", 50], ["Complete Ultimatum Waves", 50], ["Defeat Incursion Architects", 50], ["Complete Expeditions", 30], ["Complete Unstable Breaches or Hives", 30], ["Complete Legion Encounters", 30], ["Complete Immortal Syndicate Member Encounters", 80], ["Complete Blights", 30], ["Capture Red Beasts", 100], ["Complete Abysses", 30]]},
-    {"name": "Foretold Foes", "mode": "total", "need": 50, "unit": "Fate bosses", "desc": "Defeat 50 Fate-empowered unique bosses."},
-    {"name": "Intrepid Investigator", "mode": "total", "need": 100, "unit": "maps", "desc": "Complete all 100 non-unique maps on the Atlas."},
-    {"name": "Agonising Adversaries", "mode": "any", "need": 5, "desc": "Any five endgame encounters.",
-     "steps": [["Claim rewards from Rare Maps completed by your Atlas Runners", 30], ["Open Unique Strongboxes", 5], ["Defeat Infamous Mercenaries", 5], ["Defeat Possessed Rogue Exiles", 10], ["Activate Apparition or Evolving Shrines", 10], "Defeat a Hysteria, Horror, Delirium or Insanity Essence monster", ["Defeat Possessed Map Bosses", 10], ["Defeat Bosses from Sacred Flora in Maps", 3]]},
-    {"name": "Fundamental Foes", "mode": "any", "need": 5, "desc": "Any five, area level 81+ where possible.",
-     "steps": [["Complete Rituals in Maps with a Blood-filled Vessel", 10], ["Fully Completed Ultimatums", 10], ["Defeat Queen Atziri in the Temple of Atzoatl", 5], ["Complete Logbooks with 10+ Remnants", 5], ["Complete Hive Fortresses or defeat Breach Marshals", 5], ["Domains of Timeless Conflict with 25+ crystals shattered", 3], ["Complete Syndicate Safehouses", 5], ["Complete Blighted or Blight Ravaged Maps", 5], ["Defeat Bestiary Bosses", 3], ["Complete Abyssal Depths", 5]]},
-    {"name": "Sigil Slayer", "mode": "total", "need": 400, "unit": "Fate tiers", "desc": "Kill unique map bosses in red maps with 400 Fate tiers applied in total."},
-    {"name": "Creative Currencies", "mode": "any", "need": 12, "desc": "Use any 12 of these (crafting bench counts).",
-     "steps": ["Orb of Chance", "Orb of Scouring", "Orb of Fusing", "Jeweller's Orb", "Chromatic Orb", "Vaal Orb", "Orb of Annulment", "Regal Orb", "Chaos Orb", "Exalted Orb", "Blessed Orb", "Ancient Orb", "Divine Orb", "Fracturing Orb", "Sacred Orb", "Hinekora's Lock", "Mirror of Kalandra"]},
-    {"name": "Vital Voidstones", "mode": "each", "need": 1, "desc": "Socket four Voidstones into your Atlas.",
-     "steps": ["Four Voidstones socketed"]},
-    {"name": "Achieve Ascension", "mode": "each", "need": 5, "desc": "Ascendancy tasks.",
-     "steps": ["Labyrinth", "Cruel Labyrinth", "Merciless Labyrinth", "Eternal Labyrinth", "Gain a Bloodline Class"]},
-    {"name": "Promised Profits", "mode": "any", "need": 10, "desc": "Fate-empowered bosses giving any ten of these rewards.",
-     "steps": [["Unique Item", 30], ["Gem", 30], ["Increased Item Rarity", 30], ["Currency Items", 30], ["Viscera Item", 30], ["Threads", 30], ["Stacked Decks", 30], ["Gold", 30], ["Maps", 30], ["Fated Equipment", 60], "Dreadmaidens' Sacrament", "Hide of the Vendigo", "Corpse Rose", "Ordered Fate", "Doedre's Tongue"]},
-    {"name": "Dubious Divination", "mode": "each", "need": 2, "desc": "Divination card tasks.",
-     "steps": [["Open Stacked Decks", 100], ["Turn in Divination Card Sets", 50]]},
-    {"name": "Peddler's Produce II", "mode": "each", "need": 4, "desc": "Vendor recipes for each of these.",
-     "steps": ["Tier 16 Map", "Unique Item", "Item with Influence", "Exalted Orb"]},
-    {"name": "Mysterious Mirages", "mode": "any", "need": 3, "desc": "Any three Mirage encounters.",
-     "steps": [["Choose Wishes", 30], ["Choose Wishes with Sigils of Navira", 10], ["Choose Wishes with Sigils of Ruzhan", 10], ["Choose Wishes with Sigils of Kelari", 10], ["Defeat Map Bosses in Miraged Areas", 50], "Defeat Saresh, of the Weeping Black"]},
-    {"name": "Vulgar Viscera", "mode": "any", "need": 8, "desc": "Place any eight of these Viscera on your Wickerman.",
-     "steps": ["Minotaur Head", "Hydra Head", "Chimera Head", "Phoenix Head", "Constrictor Head", "Purifier Head", "Enslaver Head", "Eradicator Head", "Baran's Head", "Veritania's Head", "Drox's Head", "Al-Hezmin's Head", "Nightmarish Book of Depravity", "Nightmarish Head of Uhtred", "Nightmarish Core of the Unbreakable", "Nightmarish Wings of Lycia", "Nightmarish Wings of Catarina"]},
-    {"name": "Unequaled Uniques", "mode": "any", "need": 15, "desc": "Complete any 15 of these unique maps.",
-     "steps": ["Vaults of Atziri", "Maelström of Chaos", "The Coward's Trial", "Acton's Nightmare", "Poorjoy's Asylum", "Mao Kun", "Oba's Cursed Trove", "Olmec's Sanctum", "Death and Taxes", "Whakawairua Tuahu", "The Vinktar Square", "Caer Blaidd, Wolfpack's Den", "The Putrid Cloister", "Hallowed Ground", "The Twilight Temple", "Pillars of Arun", "Doryani's Machinarium", "Hall of the Grandmasters"]},
-    {"name": "Tangled Threads", "mode": "total", "need": 1000, "unit": "Threads", "desc": "Complete maps with 1000 Threads applied in total."},
-    {"name": "Complicit Corruption", "mode": "any", "need": 3, "desc": "Any three corruption tasks.",
-     "steps": [["Use Vaal Orbs", 20], ["Use Volatile Vaal Orbs", 3], ["Use Tainted Currency", 20], ["Double Corrupt Items", 5], ["Turn in Divination Card Sets that reward Corrupted Items", 15]]},
-    {"name": "Brilliant Branding", "mode": "any", "need": 10, "desc": "Map bosses with any ten of these tier 3 Fates, in a tier 16 map with 100%+ Atlas Drops.",
-     "steps": ["Crowkeeper", "Sanguine", "Incandescent", "Dryad", "Deathbringer", "Torchbearer", "Blood Moon", "Wildfire", "Murderous", "Gravewalker", "Houndmaster", "Black Frost", "Conjurer", "Golemancer", "Doomsayer", "Avalanche", "Butcher", "Alchemist", "Stormcaller", "Tempestuous"]},
-    {"name": "Cross Contamination", "mode": "any", "need": 6, "desc": "Any six mixed league encounters.",
-     "steps": ["Rare Sacred Fauna fertilised by Ritual ground", "Chaos-Blessed Rogue Exile", "Architect while affected by a Tempest", "Possessed Runic monster", "Breach Marshal while Delirious", "Legion General tagged by a Sentinel", "Syndicate member while affected by a Shrine", "Open a Blighted Strongbox", "Capture a Beast holding an Essence", "Defeat a Chaplain of the Well"]},
-    {"name": "Legacied Lineage", "mode": "any", "need": 7, "desc": "Defeat any seven of these.",
-     "steps": ["The Trialmaster", "The King in the Mists", "Oshabi", "Catarina", "Aul", "Olroth", "Lycia", "Farrul", "Simulacrum", "It That Was Tul and It That Was Esh", "Saresh", "Zorath"]},
-    {"name": "Adjacent Anomalies", "mode": "total", "need": 30, "unit": "Anomalies", "desc": "Complete 30 Atlas Anomalies."},
-    {"name": "Overpowering Omens", "mode": "any", "need": 12, "desc": "Final boss of any twelve of these, tier 16 rare, 100%+ Atlas Drops, tier 3 Fate.",
-     "steps": ["Maze of the Minotaur", "Lair of the Hydra", "Pit of the Chimera", "Forge of the Phoenix", "The Constrictor", "The Purifier", "The Enslaver", "The Eradicator", "Baran's Citadel", "Veritania's Citadel", "Drox's Citadel", "Al-Hezmin's Citadel", "Abomination", "Citadel", "Fortress", "Sanctuary", "Ziggurat"]},
-    {"name": "Atlas Adventure", "mode": "total", "need": 25000, "unit": "% Atlas Drops", "desc": "Reach 25,000% Atlas Drops over the maps you complete."},
-    {"name": "Otherworldly Obstructions", "mode": "any", "need": 2, "desc": "Any two Eldritch tasks.",
-     "steps": [["Activate Eater of Worlds Altars", 250], ["Activate Searing Exarch Altars", 250], ["Defeat Maven-Witnessed Map Bosses", 200]]},
-    {"name": "Amazingly Accomplished Atlas", "mode": "each", "need": 1, "desc": "Allocate all 150 Atlas passive points.",
-     "steps": ["All Atlas passive points"]},
-    {"name": "Astounding Augury", "mode": "any", "need": 5, "desc": "Any five pinnacle bosses with their Grim Fates invoked.",
-     "steps": ["Sirus, Awakener of Worlds", "The Elder", "The Maven", "The Searing Exarch", "The Eater of Worlds", "High Templar Venarius", "The Shaper", "Incarnation of Dread", "Incarnation of Fear", "Incarnation of Neglect"]},
-    {"name": "Zana's Zealotry", "mode": "total", "need": 300, "unit": "mods", "desc": "300 explicit mods over the Originator maps you complete."},
-    {"name": "Woven Wonders", "mode": "any", "need": 5, "desc": "Tier 14+ rare maps, 100%+ Atlas Drops, 8 Threads of one type: ten maps each for any five types.",
-     "steps": [["Ritual", 10], ["Ultimatum", 10], ["Incursion", 10], ["Expedition", 10], ["Breach", 10], ["Legion", 10], ["Betrayal", 10], ["Blight", 10], ["Bestiary", 10], ["Abyss", 10]]},
-    {"name": "Nightmarish Nests", "mode": "any", "need": 3, "desc": "Any three Nightmare maps, five times each.",
-     "steps": [["Abomination", 5], ["Citadel", 5], ["Fortress", 5], ["Sanctuary", 5], ["Ziggurat", 5]]},
-    {"name": "Deceptive Darktongue Deals", "mode": "any", "need": 3, "desc": "Defeat the Coven Queen any three of these ways.",
-     "steps": ["No more than 4 stacks of Corpserot", "Not affected by Blackfire or Blackfire Tornado", "Not hit by Crowstorm Vortex", "Not hit by Blackfire Detonation"]},
-    {"name": "Ultimate Undertaking", "mode": "any", "need": 3, "desc": "Any three pinnacle bosses at area level 85 with Grim Fates invoked.",
-     "steps": ["Sirus, Awakener of Worlds", "The Elder", "The Maven", "The Searing Exarch", "The Eater of Worlds", "High Templar Venarius", "The Shaper", "Incarnation of Dread", "Incarnation of Fear", "Incarnation of Neglect"]},
-    {"name": "Grand Goal Grind", "mode": "any", "need": 4, "desc": "Any four of these.",
-     "steps": ["Reach level 100", ["Use the Divine Font in the Endgame Labyrinth", 50], ["Rare Shaper, Elder, Conqueror or Memory Guardian Maps with 100%+ Atlas Drops", 50], ["Rare tier 16 maps with 8 Threads of one mechanic", 150], ["Defeat level 83+ rare monsters with 6+ mods", 100], ["Map bosses in rare tier 16 maps with a tier 3 Fate", 100]]}
+  [
+   19,
+   "Trophy"
   ],
-  "atlas_maps": ["Cage", "Underground River", "Ramparts", "Grotto", "Residence", "Overgrown Ruin", "Haunted Mansion", "Colonnade", "Crystal Ore", "Museum", "Strand", "Pen", "Spider Lair", "Colosseum", "Coral Ruins", "Desert", "Primordial Pool", "Park", "Underground Sea", "Jungle Valley", "Coves", "Arcade", "Volcano", "Waste Pool", "Port", "Infested Valley", "Basilica", "Wasteland", "Geode", "Terrace", "Arachnid Nest", "Dungeon", "Mineral Pools", "Lookout", "Mesa", "Peninsula", "Crimson Temple", "Summit", "Moon Temple", "Cursed Crypt", "Channel", "Dunes", "Dig", "Sulphur Vents", "Temple", "Palace", "Ancient City", "Thicket", "Tower", "Armoury", "Carcass", "Mud Geyser", "Grave Trough", "Academy", "Mausoleum", "Fields", "Pit", "Defiled Cathedral", "Reef", "Silo", "Lava Lake", "Siege", "Belfry", "Relic Chambers", "Shore", "Overgrown Shrine", "Maze", "Factory", "Promenade", "Racecourse", "Caldera", "Scriptorium", "Cemetery", "Cold River", "Villa", "Phantasmagoria", "City Square", "Necropolis", "Burial Chambers", "Barrows", "Plateau", "Castle Ruins", "Spider Forest", "Crater", "Conservatory", "Shrine", "Sunken City", "Excavation", "Tropical Island", "Core", "Arid Lake", "Graveyard", "Iceberg", "Bone Crypt", "Malformation", "Fungal Hollow", "Sepulchre", "Marshes", "Desert Spring", "Vaal Pyramid"],
-  "atlas_tiers": [5, 10, 7, 6, 4, 2, 16, 11, 6, 14, 3, 11, 4, 2, 15, 14, 14, 13, 4, 2, 8, 4, 5, 8, 16, 5, 7, 15, 2, 8, 12, 15, 9, 5, 4, 3, 3, 13, 13, 14, 9, 10, 4, 14, 12, 7, 9, 16, 7, 11, 10, 2, 15, 5, 3, 5, 1, 3, 14, 1, 2, 10, 6, 7, 6, 5, 11, 12, 10, 10, 9, 10, 8, 11, 9, 16, 7, 13, 6, 5, 13, 14, 10, 2, 13, 2, 14, 12, 12, 6, 15, 8, 3, 9, 1, 8, 12, 1, 11, 15]
+  [
+   22,
+   "Trophy"
+  ],
+  [
+   24,
+   "Blackwater Regent Gloves"
+  ],
+  [
+   25,
+   "Trophy"
+  ],
+  [
+   28,
+   "Trophy"
+  ],
+  [
+   31,
+   "Trophy"
+  ],
+  [
+   32,
+   "Blackwater Regent Body Armour"
+  ],
+  [
+   34,
+   "Blackwater Regent Helmet"
+  ],
+  [
+   36,
+   "Blackwater Regent Back Attachment"
+  ],
+  [
+   37,
+   "Trophy"
+  ],
+  [
+   40,
+   "Trophy"
+  ]
+ ],
+ "challenges": [
+  {
+   "name": "Beginner's Basics",
+   "mode": "each",
+   "need": 4,
+   "desc": "Use each of these currency items (crafting bench counts).",
+   "steps": [
+    "Orb of Transmutation",
+    "Orb of Augmentation",
+    "Orb of Alteration",
+    "Orb of Alchemy"
+   ],
+   "guide": {
+    "rating": "Shortest",
+    "skip36": false,
+    "tips": [
+     "Use one each of Transmutation, Augmentation, Alteration and Alchemy on any item.",
+     "Crafting bench options that use these orbs count too.",
+     "Selling some items to vendors gives these orbs early, so you won't run short."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Witch's Wishes",
+   "mode": "each",
+   "need": 2,
+   "desc": "Covens encounters.",
+   "steps": [
+    "Kill a Unique Monster empowered by at least 1 Fate",
+    "Place a Viscera in your Wickerman"
+   ],
+   "guide": {
+    "rating": "Shortest",
+    "skip36": false,
+    "tips": [
+     "Clear the Coven pack at a cauldron to get a Fate, then use it on that area's unique boss.",
+     "Crows fly toward the next cauldron after you pick a Fate. Follow them.",
+     "The 3rd Fate slot is locked in the acts but opens by itself in maps."
+    ],
+    "step_tips": {
+     "Kill a Unique Monster empowered by at least 1 Fate": "Starts in Act 1 The Coast. Invoke a Fate on the area's boss, then kill it.",
+     "Place a Viscera in your Wickerman": "Fated bosses can drop Viscera. The Wickerman is in town and in your hideout."
+    },
+    "easiest": []
+   }
+  },
+  {
+   "name": "Peddler's Produce I",
+   "mode": "each",
+   "need": 4,
+   "desc": "Vendor recipes for each of these.",
+   "steps": [
+    "Life Flask",
+    "Mana Flask",
+    "Ruby, Topaz or Sapphire Ring",
+    "Agate, Turquoise or Citrine Amulet"
+   ],
+   "guide": {
+    "rating": "Shortest",
+    "skip36": false,
+    "tips": [
+     "These are vendor recipes: sell the right items together. Buying from the shop does NOT count.",
+     "All four are cheap and can be done in the acts."
+    ],
+    "step_tips": {
+     "Life Flask": "Sell 3 life flasks of the same tier together.",
+     "Mana Flask": "Sell 3 mana flasks of the same tier together.",
+     "Ruby, Topaz or Sapphire Ring": "Sell 1 Iron Ring plus 1 skill gem of any colour.",
+     "Agate, Turquoise or Citrine Amulet": "Sell 2 different Amber/Lapis/Jade amulets plus 1 Orb of Transmutation."
+    },
+    "easiest": []
+   }
+  },
+  {
+   "name": "Act Adversaries I",
+   "mode": "each",
+   "need": 5,
+   "desc": "Defeat these act bosses.",
+   "steps": [
+    "Act 1: Merveil, the Twisted",
+    "Act 2: Vaal Oversoul",
+    "Act 3: Dominus, Ascendant",
+    "Act 4: Malachai, The Nightmare",
+    "Act 5: Kitava, the Insatiable"
+   ],
+   "guide": {
+    "rating": "Short",
+    "skip36": false,
+    "tips": [
+     "Comes naturally from the story: Merveil, Vaal Oversoul, Dominus, Malachai, Kitava (Act 5).",
+     "No Fates needed. Just kill each act boss."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Gifted Gods",
+   "mode": "each",
+   "need": 8,
+   "desc": "Pantheon gods (or their map versions) while empowered by a Fate.",
+   "steps": [
+    "Tukohama",
+    "Abberath",
+    "Ryslatha",
+    "Ralakesh",
+    "Gruthkul",
+    "Yugul",
+    "Shakari",
+    "Garukhan"
+   ],
+   "guide": {
+    "rating": "Short",
+    "skip36": false,
+    "tips": [
+     "Each Pantheon god needs at least 1 Fate invoked on it when you kill it.",
+     "The act version or the map version both count. The maps-only bug was fixed in 3.30.0c.",
+     "Easy to do in the acts: keep a Fate ready before each god's area."
+    ],
+    "step_tips": {
+     "Tukohama": "Act 6 Karui Fortress, or the Siege Map.",
+     "Abberath": "Act 6 Prisoner's Gate, or the Summit Map.",
+     "Ryslatha": "Act 6 The Wetlands, or the Infested Valley Map.",
+     "Ralakesh": "Act 7 The Ashen Fields, or the Fields Map.",
+     "Garukhan": "Act 9 The Quarry, or the Dig Map.",
+     "Yugul": "Act 8 The High Gardens, or the Terrace Map.",
+     "Shakari": "Act 9 The Oasis, or the Desert Spring Map."
+    },
+    "easiest": []
+   }
+  },
+  {
+   "name": "Equipped Effigy",
+   "mode": "each",
+   "need": 1,
+   "desc": "A Viscera in every slot of your Wickerman.",
+   "steps": [
+    "Viscera in every Wickerman slot"
+   ],
+   "guide": {
+    "rating": "Shortest",
+    "skip36": false,
+    "tips": [
+     "Fill all 4 Wickerman slots: head, torso, upper limb and lower limb.",
+     "Each Fated boss drops its own Viscera. Cheap ones are fine and can be bought.",
+     "You can swap Viscera any time, so place anything to tick it off."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Act Adversaries II",
+   "mode": "each",
+   "need": 5,
+   "desc": "Defeat these act bosses.",
+   "steps": [
+    "Act 6: Tsoagoth, The Brine King",
+    "Act 7: Arakaali, Spinner of Shadows",
+    "Act 8: Lunaris and Solaris",
+    "Act 9: The Depraved Trinity",
+    "Act 10: Kitava, the Insatiable"
+   ],
+   "guide": {
+    "rating": "Short",
+    "skip36": false,
+    "tips": [
+     "Comes from the story: Brine King, Arakaali, Lunaris and Solaris, Depraved Trinity, Kitava.",
+     "No Fates needed. Just kill each act boss."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Atlas Additions",
+   "mode": "any",
+   "need": 5,
+   "desc": "Any five map encounters, 30 each.",
+   "steps": [
+    [
+     "Complete Ore Deposits",
+     30
+    ],
+    [
+     "Open Strongboxes",
+     30
+    ],
+    [
+     "Defeat Mercenaries",
+     30
+    ],
+    [
+     "Defeat Rogue Exiles",
+     30
+    ],
+    [
+     "Activate Shrines",
+     30
+    ],
+    [
+     "Defeat Monsters with Essences",
+     30
+    ],
+    [
+     "Defeat Possessed Monsters",
+     30
+    ],
+    [
+     "Have Sacred Flora spread Wisps",
+     30
+    ]
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Pick any 5 of 8. Guide's fastest: Ore Deposits, Shrines, Essences, Rogue Exiles, Strongboxes.",
+     "Take the Atlas passives for the ones you picked so more of them appear in your maps.",
+     "Only 30 of each, so they fill up just from normal mapping."
+    ],
+    "step_tips": {
+     "Open Strongboxes": "A Chronicle of Atzoatl strongbox room or Delve Underground Stash nodes speed this up.",
+     "Defeat Mercenaries": "Win their wagers. 'Unlikely Partnership' passive and Mercenary Warrants add more.",
+     "Defeat Rogue Exiles": "Delve Smuggler's Stash nodes are full of Rogue Exiles.",
+     "Defeat Monsters with Essences": "'Supernatural Genesis' passive also helps the Possessed and Rogue Exile steps.",
+     "Defeat Possessed Monsters": "Follow a Torment spirit and kill what it touches. Only the touched monster counts."
+    },
+    "easiest": [
+     "Activate Shrines",
+     "Defeat Monsters with Essences",
+     "Defeat Rogue Exiles",
+     "Open Strongboxes"
+    ]
+   }
+  },
+  {
+   "name": "Atlas Authorities",
+   "mode": "any",
+   "need": 5,
+   "desc": "Any five league mechanics.",
+   "steps": [
+    [
+     "Complete Rituals",
+     50
+    ],
+    [
+     "Complete Ultimatum Waves",
+     50
+    ],
+    [
+     "Defeat Incursion Architects",
+     50
+    ],
+    [
+     "Complete Expeditions",
+     30
+    ],
+    [
+     "Complete Unstable Breaches or Hives",
+     30
+    ],
+    [
+     "Complete Legion Encounters",
+     30
+    ],
+    [
+     "Complete Immortal Syndicate Member Encounters",
+     80
+    ],
+    [
+     "Complete Blights",
+     30
+    ],
+    [
+     "Capture Red Beasts",
+     100
+    ],
+    [
+     "Complete Abysses",
+     30
+    ]
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Pick any 5 of 10. Guide's quickest: Abyss, Breach, Legion, Blight, Expedition.",
+     "Use that mechanic's Thread on the map, or map in its Shaped Region (from an Astrolabe).",
+     "Each mechanic has a keystone passive that adds more encounters per map."
+    ],
+    "step_tips": {
+     "Complete Rituals": "'Occult Devotion' passive gives 4 Rituals per map, so about 13 maps.",
+     "Complete Ultimatum Waves": "Every wave counts. A strong build can finish in about 5 trials.",
+     "Defeat Incursion Architects": "'Artefacts of the Vaal' passive gives 4 Incursions per map.",
+     "Complete Unstable Breaches or Hives": "'Massing Forces' passive can spawn several breaches in one map.",
+     "Complete Immortal Syndicate Member Encounters": "80 is a lot. 'Hidden Flank' passive and Betrayal Threads help.",
+     "Capture Red Beasts": "100 is a lot. Beast passives and Bestiary Threads spawn extra red beasts."
+    },
+    "easiest": [
+     "Complete Abysses",
+     "Complete Unstable Breaches or Hives",
+     "Complete Legion Encounters",
+     "Complete Blights",
+     "Complete Expeditions"
+    ]
+   }
+  },
+  {
+   "name": "Foretold Foes",
+   "mode": "total",
+   "need": 50,
+   "unit": "Fate bosses",
+   "desc": "Defeat 50 Fate-empowered unique bosses.",
+   "guide": {
+    "rating": "Short",
+    "skip36": false,
+    "tips": [
+     "Kill 50 unique bosses that have at least 1 Fate on them. Acts or maps both count.",
+     "Fills up by itself while you do the other Fate challenges."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Intrepid Investigator",
+   "mode": "total",
+   "need": 100,
+   "unit": "maps",
+   "desc": "Complete all 100 non-unique maps on the Atlas.",
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Finish every normal map's bonus: Tier 1-5 magic, Tier 6-10 rare, Tier 11+ rare AND corrupted.",
+     "These are the same bonuses that give your first 100 Atlas points.",
+     "Type /atlaspassives in chat to see which bonuses are still missing."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Agonising Adversaries",
+   "mode": "any",
+   "need": 5,
+   "desc": "Any five endgame encounters.",
+   "steps": [
+    [
+     "Claim rewards from Rare Maps completed by your Atlas Runners",
+     30
+    ],
+    [
+     "Open Unique Strongboxes",
+     5
+    ],
+    [
+     "Defeat Infamous Mercenaries",
+     5
+    ],
+    [
+     "Defeat Possessed Rogue Exiles",
+     10
+    ],
+    [
+     "Activate Apparition or Evolving Shrines",
+     10
+    ],
+    "Defeat a Hysteria, Horror, Delirium or Insanity Essence monster",
+    [
+     "Defeat Possessed Map Bosses",
+     10
+    ],
+    [
+     "Defeat Bosses from Sacred Flora in Maps",
+     3
+    ]
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Pick any 5 of 8. The guide skips Possessed Rogue Exiles and Possessed Map Bosses (hard fights).",
+     "Atlas Runners is the easiest: no build needed, just feed maps to Kingsmarch.",
+     "Most steps need a specific Atlas passive allocated first."
+    ],
+    "step_tips": {
+     "Claim rewards from Rare Maps completed by your Atlas Runners": "Give 30 rare maps of any tier to the Kingsmarch map device. Hire high-level runners for 100%.",
+     "Open Unique Strongboxes": "'Exotic Repositories' passive helps. Oba's Cursed Trove unique map has them.",
+     "Defeat Infamous Mercenaries": "More map mods means more Infamous. 'Renowned Fighter' passive helps.",
+     "Defeat Possessed Rogue Exiles": "'Exiled Will' passive makes every Rogue Exile possessed. They hit hard.",
+     "Activate Apparition or Evolving Shrines": "These only spawn with 'False Prophets' or 'Beckoning Horror' passives.",
+     "Defeat Possessed Map Bosses": "'Unrelenting Torment' passive. Bosses in open areas (City Square, Shore) get possessed more.",
+     "Defeat Bosses from Sacred Flora in Maps": "Tier 4 seed bosses. Use 'Heart of the Grove'. Party members in the map also get credit."
+    },
+    "easiest": [
+     "Claim rewards from Rare Maps completed by your Atlas Runners",
+     "Open Unique Strongboxes",
+     "Defeat Infamous Mercenaries",
+     "Activate Apparition or Evolving Shrines"
+    ]
+   }
+  },
+  {
+   "name": "Fundamental Foes",
+   "mode": "any",
+   "need": 5,
+   "desc": "Any five, area level 81+ where possible.",
+   "steps": [
+    [
+     "Complete Rituals in Maps with a Blood-filled Vessel",
+     10
+    ],
+    [
+     "Fully Completed Ultimatums",
+     10
+    ],
+    [
+     "Defeat Queen Atziri in the Temple of Atzoatl",
+     5
+    ],
+    [
+     "Complete Logbooks with 10+ Remnants",
+     5
+    ],
+    [
+     "Complete Hive Fortresses or defeat Breach Marshals",
+     5
+    ],
+    [
+     "Domains of Timeless Conflict with 25+ crystals shattered",
+     3
+    ],
+    [
+     "Complete Syndicate Safehouses",
+     5
+    ],
+    [
+     "Complete Blighted or Blight Ravaged Maps",
+     5
+    ],
+    [
+     "Defeat Bestiary Bosses",
+     3
+    ],
+    [
+     "Complete Abyssal Depths",
+     5
+    ]
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Pick any 5 of 10. Area must be level 81+, so use Tier 14+ maps or it won't count.",
+     "Guide's easiest: Blighted Maps, Safehouses, Logbooks, Bestiary Bosses.",
+     "In a party, members must be in the map from the start to get credit."
+    ],
+    "step_tips": {
+     "Complete Rituals in Maps with a Blood-filled Vessel": "The Vessel needs a Ritual Thread on the map. Dying during a Ritual loses the credit.",
+     "Fully Completed Ultimatums": "All 10 waves. Pick survival trials. 'Controlled Chaos' passive gives more of them.",
+     "Defeat Queen Atziri in the Temple of Atzoatl": "A bought Chronicle must be level 83 with the Apex of Atzoatl room open.",
+     "Domains of Timeless Conflict with 25+ crystals shattered": "Needs 4 Timeless Emblems for level 81. A 5-way service can do it.",
+     "Complete Syndicate Safehouses": "Execute high-rank members in high-tier maps for faster intel.",
+     "Defeat Bestiary Bosses": "Only the beastcraft recipe beast counts. Any of the 4 bosses works.",
+     "Complete Abyssal Depths": "Tier 11+ only. 'Awakened Depths' passive and Abyss Threads help."
+    },
+    "easiest": [
+     "Complete Blighted or Blight Ravaged Maps",
+     "Complete Syndicate Safehouses",
+     "Defeat Bestiary Bosses"
+    ]
+   }
+  },
+  {
+   "name": "Sigil Slayer",
+   "mode": "total",
+   "need": 400,
+   "unit": "Fate tiers",
+   "desc": "Kill unique map bosses in red maps with 400 Fate tiers applied in total.",
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Adds up Fate tiers on map bosses in Tier 11+ (red) maps. You need 400 total.",
+     "Three different Fates (2+2+2 = 6) beat one combined Fate plus one (3+2 = 5).",
+     "About 80 maps at 5 tiers each."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Creative Currencies",
+   "mode": "any",
+   "need": 12,
+   "desc": "Use any 12 of these (crafting bench counts).",
+   "steps": [
+    "Orb of Chance",
+    "Orb of Scouring",
+    "Orb of Fusing",
+    "Jeweller's Orb",
+    "Chromatic Orb",
+    "Vaal Orb",
+    "Orb of Annulment",
+    "Regal Orb",
+    "Chaos Orb",
+    "Exalted Orb",
+    "Blessed Orb",
+    "Ancient Orb",
+    "Divine Orb",
+    "Fracturing Orb",
+    "Sacred Orb",
+    "Hinekora's Lock",
+    "Mirror of Kalandra"
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Use any 12 of 17. Skip Hinekora's Lock and Mirror of Kalandra.",
+     "Crafting bench options count. All orbs can be bought at the Currency Exchange.",
+     "Syndicate Research safehouse benches give free uses of many orbs at once."
+    ],
+    "step_tips": {
+     "Hinekora's Lock": "Rare. Haku in Syndicate Research gives a free use.",
+     "Mirror of Kalandra": "Very expensive. Skip it.",
+     "Fracturing Orb": "Vagan in Syndicate Research gives a free use.",
+     "Ancient Orb": "Riker in Syndicate Research gives a free use.",
+     "Orb of Chance": "Vorici in Syndicate Research gives Chance and Scouring.",
+     "Divine Orb": "Cameria or Guff in Syndicate Research give free Divines."
+    },
+    "easiest": [
+     "Orb of Chance",
+     "Orb of Scouring",
+     "Orb of Fusing",
+     "Jeweller's Orb",
+     "Chromatic Orb",
+     "Vaal Orb",
+     "Orb of Annulment",
+     "Regal Orb",
+     "Chaos Orb",
+     "Exalted Orb",
+     "Blessed Orb",
+     "Divine Orb"
+    ]
+   }
+  },
+  {
+   "name": "Vital Voidstones",
+   "mode": "each",
+   "need": 1,
+   "desc": "Socket four Voidstones into your Atlas.",
+   "steps": [
+    "Four Voidstones socketed"
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Each Voidstone comes from beating pinnacle bosses. Socket all 4 in the Atlas corners.",
+     "Ask stronger players for help if your build can't do the pinnacles."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Achieve Ascension",
+   "mode": "each",
+   "need": 5,
+   "desc": "Ascendancy tasks.",
+   "steps": [
+    "Labyrinth",
+    "Cruel Labyrinth",
+    "Merciless Labyrinth",
+    "Eternal Labyrinth",
+    "Gain a Bloodline Class"
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Check poelab.com for today's layout. LabCompass helps a lot.",
+     "Eternal Lab needs an Offering to the Goddess from Tier 6+ map trials.",
+     "Bloodline counts in a party even if it isn't your map, so a carry works."
+    ],
+    "step_tips": {
+     "Labyrinth": "Trials: A1 Lower Prison, A2 Crypt 1 and Chamber of Sins 2, A3 Crematorium, Catacombs, Gardens.",
+     "Cruel Labyrinth": "Trials: A6 Prison, A7 Crypt, A7 Chamber of Sins 2.",
+     "Merciless Labyrinth": "Trials: A8 Bath House, A9 Tunnel, A10 Ossuary.",
+     "Eternal Labyrinth": "Needs Offering to the Goddess. 'Trial of Glory' passive finds more trials.",
+     "Gain a Bloodline Class": "Kill any one past-league boss (e.g. buy a fragment). Velka isn't available this league."
+    },
+    "easiest": []
+   }
+  },
+  {
+   "name": "Promised Profits",
+   "mode": "any",
+   "need": 10,
+   "desc": "Fate-empowered bosses giving any ten of these rewards.",
+   "steps": [
+    [
+     "Unique Item",
+     30
+    ],
+    [
+     "Gem",
+     30
+    ],
+    [
+     "Increased Item Rarity",
+     30
+    ],
+    [
+     "Currency Items",
+     30
+    ],
+    [
+     "Viscera Item",
+     30
+    ],
+    [
+     "Threads",
+     30
+    ],
+    [
+     "Stacked Decks",
+     30
+    ],
+    [
+     "Gold",
+     30
+    ],
+    [
+     "Maps",
+     30
+    ],
+    [
+     "Fated Equipment",
+     60
+    ],
+    "Dreadmaidens' Sacrament",
+    "Hide of the Vendigo",
+    "Corpse Rose",
+    "Ordered Fate",
+    "Doedre's Tongue"
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Any 10 of 15 reward types from Fated bosses. Skip the 5 named unique rewards.",
+     "The plain rewards (gems, currency, maps, gold...) fill up while doing Sigil Slayer.",
+     "Pick Fates showing the reward types you still need before invoking them."
+    ],
+    "step_tips": {},
+    "easiest": [
+     "Unique Item",
+     "Gem",
+     "Increased Item Rarity",
+     "Currency Items",
+     "Viscera Item",
+     "Threads",
+     "Stacked Decks",
+     "Gold",
+     "Maps",
+     "Fated Equipment"
+    ]
+   }
+  },
+  {
+   "name": "Dubious Divination",
+   "mode": "each",
+   "need": 2,
+   "desc": "Divination card tasks.",
+   "steps": [
+    [
+     "Open Stacked Decks",
+     100
+    ],
+    [
+     "Turn in Divination Card Sets",
+     50
+    ]
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Both steps needed. Any card sets count, so turn in the cheapest full stacks.",
+     "Hold Ctrl and right-click a Stacked Deck to open them one after another."
+    ],
+    "step_tips": {
+     "Open Stacked Decks": "Ctrl+right-click opens them nonstop. Putrid Cloister map drops lots of decks.",
+     "Turn in Divination Card Sets": "Tasuni in Highgate or Lilly in hideout. Ctrl+left-click a full stack to turn it in."
+    },
+    "easiest": []
+   }
+  },
+  {
+   "name": "Peddler's Produce II",
+   "mode": "each",
+   "need": 4,
+   "desc": "Vendor recipes for each of these.",
+   "steps": [
+    "Tier 16 Map",
+    "Unique Item",
+    "Item with Influence",
+    "Exalted Orb"
+   ],
+   "guide": {
+    "rating": "Shortest",
+    "skip36": false,
+    "tips": [
+     "Vendor recipes only. Buying from the shop doesn't count.",
+     "Selling the four Agnerod staves (East/North/South/West) ticks both T16 Map and Unique Item."
+    ],
+    "step_tips": {
+     "Tier 16 Map": "Sell 3 Tier 15 maps, or 5 rare T16 maps, or 3 of the same uncorrupted unique map.",
+     "Unique Item": "Sell 3 of the same uncorrupted unique, or Invictus Solaris + Vix Lunaris + Fusing.",
+     "Item with Influence": "Easiest: sell 1 influenced Iron Ring plus any skill or support gem.",
+     "Exalted Orb": "Sell a full rare set of one influence type, or 3 identified rares with the same name."
+    },
+    "easiest": []
+   }
+  },
+  {
+   "name": "Mysterious Mirages",
+   "mode": "any",
+   "need": 3,
+   "desc": "Any three Mirage encounters.",
+   "steps": [
+    [
+     "Choose Wishes",
+     30
+    ],
+    [
+     "Choose Wishes with Sigils of Navira",
+     10
+    ],
+    [
+     "Choose Wishes with Sigils of Ruzhan",
+     10
+    ],
+    [
+     "Choose Wishes with Sigils of Kelari",
+     10
+    ],
+    [
+     "Defeat Map Bosses in Miraged Areas",
+     50
+    ],
+    "Defeat Saresh, of the Weeping Black"
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Pick any 3 of 6. Easiest: 30 Wishes plus two of the Sigil wish steps.",
+     "Choosing a Wish counts. You don't need to finish the Mirage area.",
+     "Guide skips Saresh and the 50 Mirage bosses."
+    ],
+    "step_tips": {
+     "Choose Wishes": "Clear the monsters by the Djinn and pick any Wish. Picking is enough.",
+     "Defeat Map Bosses in Miraged Areas": "City Square is best (3 bosses). Wish for Titans or Terror adds bosses.",
+     "Defeat Saresh, of the Weeping Black": "Needs The Black Barya fragment, which is rare. Usually skip."
+    },
+    "easiest": [
+     "Choose Wishes",
+     "Choose Wishes with Sigils of Navira",
+     "Choose Wishes with Sigils of Ruzhan",
+     "Choose Wishes with Sigils of Kelari"
+    ]
+   }
+  },
+  {
+   "name": "Vulgar Viscera",
+   "mode": "any",
+   "need": 8,
+   "desc": "Place any eight of these Viscera on your Wickerman.",
+   "steps": [
+    "Minotaur Head",
+    "Hydra Head",
+    "Chimera Head",
+    "Phoenix Head",
+    "Constrictor Head",
+    "Purifier Head",
+    "Enslaver Head",
+    "Eradicator Head",
+    "Baran's Head",
+    "Veritania's Head",
+    "Drox's Head",
+    "Al-Hezmin's Head",
+    "Nightmarish Book of Depravity",
+    "Nightmarish Head of Uhtred",
+    "Nightmarish Core of the Unbreakable",
+    "Nightmarish Wings of Lycia",
+    "Nightmarish Wings of Catarina"
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Any 8 of 17. Viscera can be traded, so just buy the 8 cheapest and place them.",
+     "They drop from guardian, Conqueror and Nightmare-map bosses with Fates on them.",
+     "Only 4 slots, but you can swap freely. Placing each one counts."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Unequaled Uniques",
+   "mode": "any",
+   "need": 15,
+   "desc": "Complete any 15 of these unique maps.",
+   "steps": [
+    "Vaults of Atziri",
+    "Maelström of Chaos",
+    "The Coward's Trial",
+    "Acton's Nightmare",
+    "Poorjoy's Asylum",
+    "Mao Kun",
+    "Oba's Cursed Trove",
+    "Olmec's Sanctum",
+    "Death and Taxes",
+    "Whakawairua Tuahu",
+    "The Vinktar Square",
+    "Caer Blaidd, Wolfpack's Den",
+    "The Putrid Cloister",
+    "Hallowed Ground",
+    "The Twilight Temple",
+    "Pillars of Arun",
+    "Doryani's Machinarium",
+    "Hall of the Grandmasters"
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Any 15 of 18. Most unique maps are cheap to buy.",
+     "Skip Doryani's Machinarium (rarest) and Hall of Grandmasters (hardest), plus one pricey one.",
+     "Watch global chat 820 and 4040 for people sharing completions."
+    ],
+    "step_tips": {
+     "Doryani's Machinarium": "Only from the delve boss or Rin's Syndicate reward. Skip it.",
+     "Hall of the Grandmasters": "Player-like bosses, very hard for most builds. Skip it.",
+     "Whakawairua Tuahu": "Put a Balefire sceptre on weapon swap and use its Scorching Ray on the boss."
+    },
+    "easiest": [
+     "Acton's Nightmare",
+     "Caer Blaidd, Wolfpack's Den",
+     "Death and Taxes",
+     "Hallowed Ground",
+     "Maelström of Chaos",
+     "Mao Kun",
+     "Oba's Cursed Trove",
+     "Olmec's Sanctum",
+     "Pillars of Arun",
+     "Poorjoy's Asylum",
+     "The Putrid Cloister",
+     "The Twilight Temple",
+     "The Vinktar Square",
+     "Whakawairua Tuahu"
+    ]
+   }
+  },
+  {
+   "name": "Tangled Threads",
+   "mode": "total",
+   "need": 1000,
+   "unit": "Threads",
+   "desc": "Complete maps with 1000 Threads applied in total.",
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Counts when you finish the map (kill the boss), not when you open it.",
+     "Max 8 Threads of each type per map. 'Unwavering Vision' allows 10, but only one type.",
+     "Unlock the 3rd slot (Shaped Region map + Neglected Flame). 24 per map is about 42 maps.",
+     "Mesa Map has the boss near the start, so it's quick to finish."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Complicit Corruption",
+   "mode": "any",
+   "need": 3,
+   "desc": "Any three corruption tasks.",
+   "steps": [
+    [
+     "Use Vaal Orbs",
+     20
+    ],
+    [
+     "Use Volatile Vaal Orbs",
+     3
+    ],
+    [
+     "Use Tainted Currency",
+     20
+    ],
+    [
+     "Double Corrupt Items",
+     5
+    ],
+    [
+     "Turn in Divination Card Sets that reward Corrupted Items",
+     15
+    ]
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Pick any 3 of 5. Guide skips Volatile Vaal Orbs (expensive) and Double Corrupt.",
+     "Everything needed can be bought at the Currency Exchange."
+    ],
+    "step_tips": {
+     "Use Volatile Vaal Orbs": "From Sanctum and expensive. 50% chance to destroy the item. Skip.",
+     "Use Tainted Currency": "Drops from Beyond monsters. 'Fiendish Opulence' passive or Syndicate benches help.",
+     "Double Corrupt Items": "Temple items: Lapidary Lens (gems), Altar (gear/jewels), Dais (maps).",
+     "Turn in Divination Card Sets that reward Corrupted Items": "Bound by Flame does NOT count. Try The Throne, The Easy Stroll, Encroaching Darkness."
+    },
+    "easiest": [
+     "Use Vaal Orbs",
+     "Use Tainted Currency",
+     "Turn in Divination Card Sets that reward Corrupted Items"
+    ]
+   }
+  },
+  {
+   "name": "Brilliant Branding",
+   "mode": "any",
+   "need": 10,
+   "desc": "Map bosses with any ten of these tier 3 Fates, in a tier 16 map with 100%+ Atlas Drops.",
+   "steps": [
+    "Crowkeeper",
+    "Sanguine",
+    "Incandescent",
+    "Dryad",
+    "Deathbringer",
+    "Torchbearer",
+    "Blood Moon",
+    "Wildfire",
+    "Murderous",
+    "Gravewalker",
+    "Houndmaster",
+    "Black Frost",
+    "Conjurer",
+    "Golemancer",
+    "Doomsayer",
+    "Avalanche",
+    "Butcher",
+    "Alchemist",
+    "Stormcaller",
+    "Tempestuous"
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Kill a Tier 16 map boss with 100%+ Atlas Drops, with that Tier 3 Fate on it.",
+     "Tier 3 means invoking 2 of the same Fate on the boss.",
+     "Alch the map to rare, Exalt to add mods, Scour if a mod is deadly for you.",
+     "Any 10 of 20, so do whichever Fates turn up."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Cross Contamination",
+   "mode": "any",
+   "need": 6,
+   "desc": "Any six mixed league encounters.",
+   "steps": [
+    "Rare Sacred Fauna fertilised by Ritual ground",
+    "Chaos-Blessed Rogue Exile",
+    "Architect while affected by a Tempest",
+    "Possessed Runic monster",
+    "Breach Marshal while Delirious",
+    "Legion General tagged by a Sentinel",
+    "Syndicate member while affected by a Shrine",
+    "Open a Blighted Strongbox",
+    "Capture a Beast holding an Essence",
+    "Defeat a Chaplain of the Well"
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Pick any 6 of 10. You need two mechanics in the same map, so use Threads for both.",
+     "Guide skips Chaos-Blessed Exile, Possessed Runic, Beast with Essence, Blighted Strongbox (luck).",
+     "Most can be done in a Tier 1 map if your build is weak."
+    ],
+    "step_tips": {
+     "Rare Sacred Fauna fertilised by Ritual ground": "Alch a flora inside a Ritual circle, then finish the Ritual. No need to finish the flora.",
+     "Chaos-Blessed Rogue Exile": "Not confirmed: lead a Rogue Exile to an Ultimatum, start it, then kill the exile.",
+     "Architect while affected by a Tempest": "Stand in a Tempest circle, then kill the architect. The 'architects only' room doesn't count.",
+     "Possessed Runic monster": "Use a Haunted Gravestone near the Expedition, or lead a Torment spirit to runic monsters.",
+     "Breach Marshal while Delirious": "Delirium Orb on the map keeps you Delirious. Then hunt Breaches for the Marshal.",
+     "Legion General tagged by a Sentinel": "Break the General free, then deploy your Sentinel on it before the kill.",
+     "Syndicate member while affected by a Shrine": "Grab a shrine buff, then kill the members. Blunderbore or The Gull also work.",
+     "Defeat a Chaplain of the Well": "Wild ones DON'T count. Use its Mercenary Warrant in The Proving Grounds (can buy one)."
+    },
+    "easiest": [
+     "Rare Sacred Fauna fertilised by Ritual ground",
+     "Architect while affected by a Tempest",
+     "Breach Marshal while Delirious",
+     "Legion General tagged by a Sentinel",
+     "Syndicate member while affected by a Shrine",
+     "Defeat a Chaplain of the Well"
+    ]
+   }
+  },
+  {
+   "name": "Legacied Lineage",
+   "mode": "any",
+   "need": 7,
+   "desc": "Defeat any seven of these.",
+   "steps": [
+    "The Trialmaster",
+    "The King in the Mists",
+    "Oshabi",
+    "Catarina",
+    "Aul",
+    "Olroth",
+    "Lycia",
+    "Farrul",
+    "Simulacrum",
+    "It That Was Tul and It That Was Esh",
+    "Saresh",
+    "Zorath"
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Pick any 7 of 12. Guide skips Lycia, Simulacrum, Aul, Zorath and Saresh.",
+     "Most fragments can be bought. Stronger players can help with the kill.",
+     "Right-click a fragment while viewing the Atlas to see where it opens."
+    ],
+    "step_tips": {
+     "The Trialmaster": "Wave 10 Ultimatum in T14+. Take 'Brave the Tower', NOT 'Gruelling Gauntlet'. One try only.",
+     "The King in the Mists": "Open 'An Audience With The King' (from Ritual or trade).",
+     "Oshabi": "Open a Sacred Blossom (from Tier 4 Sacred Fauna or trade).",
+     "Catarina": "Open a Syndicate Medallion (from Tier 11+ safehouse leaders).",
+     "Aul": "Delve depth 130+ and very random. Join someone else's Aul instead.",
+     "Olroth": "Buy a logbook with 'Area contains an Expedition Boss'.",
+     "Farrul": "Beastcraft with a Farric Tiger Alpha.",
+     "It That Was Tul and It That Was Esh": "Open a Hivebrain Gland to force the Hive Colony."
+    },
+    "easiest": [
+     "The Trialmaster",
+     "The King in the Mists",
+     "Oshabi",
+     "Catarina",
+     "Olroth",
+     "Farrul",
+     "It That Was Tul and It That Was Esh"
+    ]
+   }
+  },
+  {
+   "name": "Adjacent Anomalies",
+   "mode": "total",
+   "need": 30,
+   "unit": "Anomalies",
+   "desc": "Complete 30 Atlas Anomalies.",
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Anomalies appear after you finish maps in a quadrant that has a Voidstone.",
+     "Glitch: Logbooks seem to count, and so do failed clicks on Ventor's Strongbox.",
+     "The Memory Vault does NOT count, even though it is an anomaly.",
+     "'Coercive Interrogation' passive can give Syndicate Hideout anomalies from Betrayal."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Overpowering Omens",
+   "mode": "any",
+   "need": 12,
+   "desc": "Final boss of any twelve of these, tier 16 rare, 100%+ Atlas Drops, tier 3 Fate.",
+   "steps": [
+    "Maze of the Minotaur",
+    "Lair of the Hydra",
+    "Pit of the Chimera",
+    "Forge of the Phoenix",
+    "The Constrictor",
+    "The Purifier",
+    "The Enslaver",
+    "The Eradicator",
+    "Baran's Citadel",
+    "Veritania's Citadel",
+    "Drox's Citadel",
+    "Al-Hezmin's Citadel",
+    "Abomination",
+    "Citadel",
+    "Fortress",
+    "Sanctuary",
+    "Ziggurat"
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Rare Tier 16 map with 100%+ Atlas Drops, and a Tier 3 Fate on the final boss.",
+     "Any 12 of 17: 4 Shaper guardians, 4 Elder guardians, 4 Conquerors, 5 Nightmare maps.",
+     "Blessed Orb on a guardian map rerolls which boss is in it.",
+     "'Portal Not Consumed Chance' passive gives extra tries past 6 portals."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Atlas Adventure",
+   "mode": "total",
+   "need": 25000,
+   "unit": "% Atlas Drops",
+   "desc": "Reach 25,000% Atlas Drops over the maps you complete.",
+   "guide": {
+    "rating": "Long",
+    "skip36": true,
+    "tips": [
+     "Each finished map adds its Atlas Drops %. 25,000% is about 250 maps at ~100% each.",
+     "Use 6-mod rare maps, explicit-effect passives, 'Shaping the Valleys', Vaal or double corrupt.",
+     "Rush Mesa maps: the boss is near the start. Kill only the boss and leave."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Otherworldly Obstructions",
+   "mode": "any",
+   "need": 2,
+   "desc": "Any two Eldritch tasks.",
+   "steps": [
+    [
+     "Activate Eater of Worlds Altars",
+     250
+    ],
+    [
+     "Activate Searing Exarch Altars",
+     250
+    ],
+    [
+     "Defeat Maven-Witnessed Map Bosses",
+     200
+    ]
+   ],
+   "guide": {
+    "rating": "Long",
+    "skip36": true,
+    "tips": [
+     "Pick 2 of 3. Maven-witnessed bosses don't depend on luck. Then pick either altar type.",
+     "On guardian and Conqueror maps, Maven witnesses both bosses, so they count double."
+    ],
+    "step_tips": {
+     "Defeat Maven-Witnessed Map Bosses": "Normal map bosses count. Reset Maven with The Atlas invitation after 10.",
+     "Activate Eater of Worlds Altars": "Use 'The Shadow of Hunger' passive. Watch for ranged monsters and reflected ailments.",
+     "Activate Searing Exarch Altars": "Use 'The Light of Dawn' passive. Watch for burning ground and meteors when you use flasks."
+    },
+    "easiest": [
+     "Defeat Maven-Witnessed Map Bosses",
+     "Activate Searing Exarch Altars"
+    ]
+   }
+  },
+  {
+   "name": "Amazingly Accomplished Atlas",
+   "mode": "each",
+   "need": 1,
+   "desc": "Allocate all 150 Atlas passive points.",
+   "steps": [
+    "All Atlas passive points"
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Type /atlaspassives in chat to see which points are missing.",
+     "Invitation points only come from YOUR invitations. Joining someone else's doesn't count.",
+     "100 from map bonuses, 10 from unique maps, 5 from Nightmare maps, the rest from Maven and pinnacles."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Astounding Augury",
+   "mode": "any",
+   "need": 5,
+   "desc": "Any five pinnacle bosses with their Grim Fates invoked.",
+   "steps": [
+    "Sirus, Awakener of Worlds",
+    "The Elder",
+    "The Maven",
+    "The Searing Exarch",
+    "The Eater of Worlds",
+    "High Templar Venarius",
+    "The Shaper",
+    "Incarnation of Dread",
+    "Incarnation of Fear",
+    "Incarnation of Neglect"
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Grim Fates rarely drop from Fated bosses in T16+ maps. Run maps for the boss only.",
+     "A Grim Fate matches the pinnacle boss of that Atlas quadrant.",
+     "Shareable: join other players' Grim Fate kills (services).",
+     "Conqueror maps can give up to 3 Grim Fates (bug). Do this with Ultimate Undertaking."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Zana's Zealotry",
+   "mode": "total",
+   "need": 300,
+   "unit": "mods",
+   "desc": "300 explicit mods over the Originator maps you complete.",
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Counts the explicit mods on Originator (memory) maps you finish. Use 6-mod rares, about 50 maps.",
+     "The free mod from 'Shaping the Valleys' does NOT count.",
+     "Rose petal patches in T3+ maps drop one memory map per tier. T16 ones come after the Originator quest.",
+     "Rush Mesa maps: make rare, corrupt, kill the boss only."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Woven Wonders",
+   "mode": "any",
+   "need": 5,
+   "desc": "Tier 14+ rare maps, 100%+ Atlas Drops, 8 Threads of one type: ten maps each for any five types.",
+   "steps": [
+    [
+     "Ritual",
+     10
+    ],
+    [
+     "Ultimatum",
+     10
+    ],
+    [
+     "Incursion",
+     10
+    ],
+    [
+     "Expedition",
+     10
+    ],
+    [
+     "Breach",
+     10
+    ],
+    [
+     "Legion",
+     10
+    ],
+    [
+     "Betrayal",
+     10
+    ],
+    [
+     "Blight",
+     10
+    ],
+    [
+     "Bestiary",
+     10
+    ],
+    [
+     "Abyss",
+     10
+    ]
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Rare T14+ map, 100%+ Atlas Drops, 8 Threads of one type. Only the boss kill is needed.",
+     "One map can count for 3 Thread types at once (8 of each in 3 slots).",
+     "Pick the 5 cheapest Thread types. Shaped Regions and 'Unwavering Vision' give free ones."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Nightmarish Nests",
+   "mode": "any",
+   "need": 3,
+   "desc": "Any three Nightmare maps, five times each.",
+   "steps": [
+    [
+     "Abomination",
+     5
+    ],
+    [
+     "Citadel",
+     5
+    ],
+    [
+     "Fortress",
+     5
+    ],
+    [
+     "Sanctuary",
+     5
+    ],
+    [
+     "Ziggurat",
+     5
+    ]
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "Nightmare maps drop from T15+ maps once Voidstones are socketed. Clear the map next to them first.",
+     "They can't be scoured. Only Chaos, Vaal, Delirium Orb, Chisel, Allflame or Originator's Exalt work.",
+     "Bosses are tougher uber versions, but a party works."
+    ],
+    "step_tips": {},
+    "easiest": []
+   }
+  },
+  {
+   "name": "Deceptive Darktongue Deals",
+   "mode": "any",
+   "need": 3,
+   "desc": "Defeat the Coven Queen any three of these ways.",
+   "steps": [
+    "No more than 4 stacks of Corpserot",
+    "Not affected by Blackfire or Blackfire Tornado",
+    "Not hit by Crowstorm Vortex",
+    "Not hit by Blackfire Detonation"
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": false,
+    "tips": [
+     "The Coven Queen opens with a Cursed Poppet (from Grim-Fated pinnacle or uber bosses).",
+     "Need 3 of 4. The 3 easy ones can all be done in a single kill.",
+     "The Blackfire Tornado one is near impossible. Skip it. A party is fine."
+    ],
+    "step_tips": {
+     "No more than 4 stacks of Corpserot": "Phase 2: 4 stacks fails it. Circle the arena away from the projectiles.",
+     "Not affected by Blackfire or Blackfire Tornado": "Phase 3 tornado is almost unavoidable. Only high block makes it easy.",
+     "Not hit by Crowstorm Vortex": "Don't stand in front of the boss in phases 2 and 3.",
+     "Not hit by Blackfire Detonation": "Phase 3: keep moving when red markers appear under you."
+    },
+    "easiest": [
+     "No more than 4 stacks of Corpserot",
+     "Not hit by Crowstorm Vortex",
+     "Not hit by Blackfire Detonation"
+    ]
+   }
+  },
+  {
+   "name": "Ultimate Undertaking",
+   "mode": "any",
+   "need": 3,
+   "desc": "Any three pinnacle bosses at area level 85 with Grim Fates invoked.",
+   "steps": [
+    "Sirus, Awakener of Worlds",
+    "The Elder",
+    "The Maven",
+    "The Searing Exarch",
+    "The Eater of Worlds",
+    "High Templar Venarius",
+    "The Shaper",
+    "Incarnation of Dread",
+    "Incarnation of Fear",
+    "Incarnation of Neglect"
+   ],
+   "guide": {
+    "rating": "Normal",
+    "skip36": true,
+    "tips": [
+     "Uber pinnacle (area level 85) with its Grim Fate invoked. Any 3 of 10.",
+     "Ubers need 4 fragments from Nightmare maps (or the Exchange), and the map next to them cleared.",
+     "Do it together with Astounding Augury. Services can carry."
+    ],
+    "step_tips": {
+     "Sirus, Awakener of Worlds": "4 Awakening Fragments, from the Abomination map.",
+     "The Elder": "4 Decaying Fragments, from the Fortress map.",
+     "The Maven": "4 Reality Fragments, from the Abomination map.",
+     "The Searing Exarch": "4 Blazing Fragments, from the Ziggurat map.",
+     "The Eater of Worlds": "4 Devouring Fragments, from the Ziggurat map.",
+     "High Templar Venarius": "4 Synthesising Fragments, from Fortress or Citadel maps.",
+     "The Shaper": "4 Cosmic Fragments, from the Citadel map.",
+     "Incarnation of Dread": "4 Reverent Fragments, from the Sanctuary map (Fear and Neglect too)."
+    },
+    "easiest": []
+   }
+  },
+  {
+   "name": "Grand Goal Grind",
+   "mode": "any",
+   "need": 4,
+   "desc": "Any four of these.",
+   "steps": [
+    "Reach level 100",
+    [
+     "Use the Divine Font in the Endgame Labyrinth",
+     50
+    ],
+    [
+     "Rare Shaper, Elder, Conqueror or Memory Guardian Maps with 100%+ Atlas Drops",
+     50
+    ],
+    [
+     "Rare tier 16 maps with 8 Threads of one mechanic",
+     150
+    ],
+    [
+     "Defeat level 83+ rare monsters with 6+ mods",
+     100
+    ],
+    [
+     "Map bosses in rare tier 16 maps with a tier 3 Fate",
+     100
+    ]
+   ],
+   "guide": {
+    "rating": "Long",
+    "skip36": true,
+    "tips": [
+     "Pick 4 of 6. The Threads, 6-mod rares and Tier 3 Fate boss steps fill up while doing others.",
+     "Guide skips Level 100 (deaths cost XP) and the 50 Divine Font uses.",
+     "A map with several sets of 8 Threads counts several times."
+    ],
+    "step_tips": {
+     "Reach level 100": "Omen of Amelioration saves 75% of XP loss once per map. Pinnacle fights cost no XP.",
+     "Use the Divine Font in the Endgame Labyrinth": "Eternal Lab. Gift to the Goddess adds 8 uses, so about 6 runs.",
+     "Rare Shaper, Elder, Conqueror or Memory Guardian Maps with 100%+ Atlas Drops": "Rare guardian maps at 100%+ Atlas Drops. Blessed Orb rerolls the boss.",
+     "Rare tier 16 maps with 8 Threads of one mechanic": "Rare T16 with 8+ Threads. 8 in each of 3 slots counts 3 times.",
+     "Map bosses in rare tier 16 maps with a tier 3 Fate": "2 of the same Fate on the boss of a rare T16 map. No Atlas Drops needed."
+    },
+    "easiest": [
+     "Rare tier 16 maps with 8 Threads of one mechanic",
+     "Map bosses in rare tier 16 maps with a tier 3 Fate",
+     "Rare Shaper, Elder, Conqueror or Memory Guardian Maps with 100%+ Atlas Drops"
+    ]
+   }
+  }
+ ],
+ "atlas_maps": [
+  "Cage",
+  "Underground River",
+  "Ramparts",
+  "Grotto",
+  "Residence",
+  "Overgrown Ruin",
+  "Haunted Mansion",
+  "Colonnade",
+  "Crystal Ore",
+  "Museum",
+  "Strand",
+  "Pen",
+  "Spider Lair",
+  "Colosseum",
+  "Coral Ruins",
+  "Desert",
+  "Primordial Pool",
+  "Park",
+  "Underground Sea",
+  "Jungle Valley",
+  "Coves",
+  "Arcade",
+  "Volcano",
+  "Waste Pool",
+  "Port",
+  "Infested Valley",
+  "Basilica",
+  "Wasteland",
+  "Geode",
+  "Terrace",
+  "Arachnid Nest",
+  "Dungeon",
+  "Mineral Pools",
+  "Lookout",
+  "Mesa",
+  "Peninsula",
+  "Crimson Temple",
+  "Summit",
+  "Moon Temple",
+  "Cursed Crypt",
+  "Channel",
+  "Dunes",
+  "Dig",
+  "Sulphur Vents",
+  "Temple",
+  "Palace",
+  "Ancient City",
+  "Thicket",
+  "Tower",
+  "Armoury",
+  "Carcass",
+  "Mud Geyser",
+  "Grave Trough",
+  "Academy",
+  "Mausoleum",
+  "Fields",
+  "Pit",
+  "Defiled Cathedral",
+  "Reef",
+  "Silo",
+  "Lava Lake",
+  "Siege",
+  "Belfry",
+  "Relic Chambers",
+  "Shore",
+  "Overgrown Shrine",
+  "Maze",
+  "Factory",
+  "Promenade",
+  "Racecourse",
+  "Caldera",
+  "Scriptorium",
+  "Cemetery",
+  "Cold River",
+  "Villa",
+  "Phantasmagoria",
+  "City Square",
+  "Necropolis",
+  "Burial Chambers",
+  "Barrows",
+  "Plateau",
+  "Castle Ruins",
+  "Spider Forest",
+  "Crater",
+  "Conservatory",
+  "Shrine",
+  "Sunken City",
+  "Excavation",
+  "Tropical Island",
+  "Core",
+  "Arid Lake",
+  "Graveyard",
+  "Iceberg",
+  "Bone Crypt",
+  "Malformation",
+  "Fungal Hollow",
+  "Sepulchre",
+  "Marshes",
+  "Desert Spring",
+  "Vaal Pyramid"
+ ],
+ "atlas_tiers": [
+  5,
+  10,
+  7,
+  6,
+  4,
+  2,
+  16,
+  11,
+  6,
+  14,
+  3,
+  11,
+  4,
+  2,
+  15,
+  14,
+  14,
+  13,
+  4,
+  2,
+  8,
+  4,
+  5,
+  8,
+  16,
+  5,
+  7,
+  15,
+  2,
+  8,
+  12,
+  15,
+  9,
+  5,
+  4,
+  3,
+  3,
+  13,
+  13,
+  14,
+  9,
+  10,
+  4,
+  14,
+  12,
+  7,
+  9,
+  16,
+  7,
+  11,
+  10,
+  2,
+  15,
+  5,
+  3,
+  5,
+  1,
+  3,
+  14,
+  1,
+  2,
+  10,
+  6,
+  7,
+  6,
+  5,
+  11,
+  12,
+  10,
+  10,
+  9,
+  10,
+  8,
+  11,
+  9,
+  16,
+  7,
+  13,
+  6,
+  5,
+  13,
+  14,
+  10,
+  2,
+  13,
+  2,
+  14,
+  12,
+  12,
+  6,
+  15,
+  8,
+  3,
+  9,
+  1,
+  8,
+  12,
+  1,
+  11,
+  15
+ ],
+ "guide_source": "Viron's Covens of Umbra challenge guide (Google Doc, updated 9 Dec 2026)"
 }

@@ -78,3 +78,14 @@
 .chl-drop-mini { font-size: 12.5px; color: #ffcf8a; text-decoration: line-through; text-decoration-color: rgba(255,207,138,.5); }
 .chl-drop-mini .chl-new { text-decoration: none; }
 .chl-only { color: #ffcf8a; }
+
+/* Viron's guide tips (10 Dec: he links his Google Doc guide every league). */
+.chl-guide { font-size: 12.5px; }
+.chl-guide summary { cursor: pointer; width: fit-content; color: #9ecbff; }
+.chl-guide ul { margin: 4px 0 2px; padding-left: 18px; line-height: 1.45; }
+.chl-hit-more { display: flex; flex-direction: column; gap: 2px; padding: 0 10px 7px 10px; }
+.chl-hit-more .chl-said { padding: 0; }
+.chl-steptip { font-size: 12px; color: #ffe2a8; padding: 0 10px 4px 10px; }
+.chl-steptip.block { display: block; padding: 0; }
+.chl-easy { color: var(--gold); }
+.chl-skip { margin-left: 8px; font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 4px; background: var(--input); color: var(--text-2); vertical-align: 1px; }
