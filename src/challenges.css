@@ -105,3 +105,12 @@
 .chl-moves.compact .chl-move-top { gap: 5px; }
 .chl-moves.compact .chl-move-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .chl-moves.compact .chl-gain { font-size: 10.5px; padding: 0 5px; }
+
+/* Which Thread types to run (10 Dec: "which threads we still need to run"). */
+.chl-threads { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; padding: 8px 10px; border-radius: 8px; background: rgba(167,139,250,.07); border: 1px solid rgba(167,139,250,.22); }
+.chl-thread { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.chl-thread b { color: #c9b8ff; min-width: 80px; }
+.chl-thread-why { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--text-2); }
+.chl-thread { align-items: center; }
+.chl-thread-n { flex: 0 0 18px; height: 18px; border-radius: 50%; background: rgba(167,139,250,.25); color: #e3d9ff; font-size: 11px; font-weight: 700; display: grid; place-items: center; align-self: center; }
+.chl-threads-mini b { color: #c9b8ff; }

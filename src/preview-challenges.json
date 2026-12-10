@@ -561,14 +561,14 @@
           "times": 30
         },
         {
-          "count": 53,
+          "count": 58,
           "done": false,
           "from": "site",
           "name": "Complete Immortal Syndicate Member Encounters",
           "times": 80
         },
         {
-          "count": 22,
+          "count": 23,
           "done": false,
           "from": "site",
           "name": "Complete Blights",
@@ -2084,7 +2084,7 @@
       "said": "Complete any three of the following Mirage Encounters.",
       "steps": [
         {
-          "count": 23,
+          "count": 24,
           "done": false,
           "from": "site",
           "name": "Choose Wishes",
@@ -2105,7 +2105,7 @@
           "times": 10
         },
         {
-          "count": 4,
+          "count": 5,
           "done": false,
           "from": "site",
           "name": "Choose Wishes with Sigils of Kelari",
@@ -2455,7 +2455,7 @@
           "Mesa Map has the boss near the start, so it's quick to finish."
         ]
       },
-      "have": 917,
+      "have": 949,
       "manual": false,
       "mode": "total",
       "name": "Tangled Threads",
@@ -3113,7 +3113,7 @@
           "Rush Mesa maps: the boss is near the start. Kill only the boss and leave."
         ]
       },
-      "have": 18341,
+      "have": 18561,
       "manual": false,
       "mode": "total",
       "name": "Atlas Adventure",
@@ -3337,7 +3337,7 @@
           "Pick the 5 cheapest Thread types. Shaped Regions and 'Unwavering Vision' give free ones."
         ]
       },
-      "have": 3,
+      "have": 4,
       "manual": false,
       "mode": "any",
       "name": "Woven Wonders",
@@ -3352,7 +3352,7 @@
           "times": 10
         },
         {
-          "count": 1,
+          "count": 3,
           "done": false,
           "from": "site",
           "name": "Ultimatum",
@@ -3387,15 +3387,15 @@
           "times": 10
         },
         {
-          "count": 1,
+          "count": 3,
           "done": false,
           "from": "site",
           "name": "Betrayal",
           "times": 10
         },
         {
-          "count": 8,
-          "done": false,
+          "count": 10,
+          "done": true,
           "from": "site",
           "name": "Blight",
           "times": 10
@@ -3431,7 +3431,7 @@
           "Bosses are tougher uber versions, but a party works."
         ]
       },
-      "have": 0,
+      "have": 1,
       "manual": false,
       "mode": "any",
       "name": "Nightmarish Nests",
@@ -3453,8 +3453,8 @@
           "times": 5
         },
         {
-          "count": 4,
-          "done": false,
+          "count": 5,
+          "done": true,
           "from": "site",
           "name": "Fortress",
           "times": 5
@@ -3693,7 +3693,7 @@
           "times": 50
         },
         {
-          "count": 95,
+          "count": 98,
           "done": false,
           "from": "site",
           "name": "Rare tier 16 maps with 8 Threads of one mechanic",
@@ -3764,56 +3764,38 @@
         {
           "challenge": "Atlas Authorities",
           "needs": [
-            "Use 8 Expedition Threads so the map has Expedition in it",
-            "Finish every Expedition encounter in the map"
-          ],
-          "what": "Complete Expeditions"
-        },
-        {
-          "challenge": "Woven Wonders",
-          "needs": [
-            "Rare map, tier 14 or higher",
-            "100% Atlas Drops or more",
-            "8 Expedition Threads (a full slot)",
-            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
-          ],
-          "what": "Expedition"
-        },
-        {
-          "challenge": "Atlas Authorities",
-          "needs": [
-            "Use 8 Legion Threads so the map has Legion in it",
-            "Finish every Legion encounter in the map"
-          ],
-          "what": "Complete Legion Encounters"
-        },
-        {
-          "challenge": "Woven Wonders",
-          "needs": [
-            "Rare map, tier 14 or higher",
-            "100% Atlas Drops or more",
-            "8 Legion Threads (a full slot)",
-            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
-          ],
-          "what": "Legion"
-        },
-        {
-          "challenge": "Atlas Authorities",
-          "needs": [
             "Use 8 Blight Threads so the map has Blight in it",
             "Finish every Blight encounter in the map"
           ],
           "what": "Complete Blights"
         },
         {
+          "challenge": "Atlas Authorities",
+          "needs": [
+            "Use 8 Betrayal Threads so the map has Betrayal in it",
+            "Finish every Betrayal encounter in the map"
+          ],
+          "what": "Complete Immortal Syndicate Member Encounters"
+        },
+        {
           "challenge": "Woven Wonders",
           "needs": [
             "Rare map, tier 14 or higher",
             "100% Atlas Drops or more",
-            "8 Blight Threads (a full slot)",
+            "8 Betrayal Threads (a full slot)",
             "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
           ],
-          "what": "Blight"
+          "what": "Betrayal"
+        },
+        {
+          "challenge": "Woven Wonders",
+          "needs": [
+            "Rare map, tier 14 or higher",
+            "100% Atlas Drops or more",
+            "8 Ultimatum Threads (a full slot)",
+            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
+          ],
+          "what": "Ultimatum"
         },
         {
           "challenge": "Grand Goal Grind",
@@ -3841,7 +3823,7 @@
       "setup": [
         "Citadel · tier 16 rare",
         "At least 100% Atlas Drops",
-        "24 Threads: 8 Expedition + 8 Legion + 8 Blight",
+        "24 Threads: 8 Blight + 8 Betrayal + 8 Ultimatum",
         "A tier 3 Fate on the boss (2 of the same Fate)",
         "An Originator map if you have one (its mods count)"
       ]
@@ -3878,56 +3860,38 @@
         {
           "challenge": "Atlas Authorities",
           "needs": [
-            "Use 8 Expedition Threads so the map has Expedition in it",
-            "Finish every Expedition encounter in the map"
-          ],
-          "what": "Complete Expeditions"
-        },
-        {
-          "challenge": "Woven Wonders",
-          "needs": [
-            "Rare map, tier 14 or higher",
-            "100% Atlas Drops or more",
-            "8 Expedition Threads (a full slot)",
-            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
-          ],
-          "what": "Expedition"
-        },
-        {
-          "challenge": "Atlas Authorities",
-          "needs": [
-            "Use 8 Legion Threads so the map has Legion in it",
-            "Finish every Legion encounter in the map"
-          ],
-          "what": "Complete Legion Encounters"
-        },
-        {
-          "challenge": "Woven Wonders",
-          "needs": [
-            "Rare map, tier 14 or higher",
-            "100% Atlas Drops or more",
-            "8 Legion Threads (a full slot)",
-            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
-          ],
-          "what": "Legion"
-        },
-        {
-          "challenge": "Atlas Authorities",
-          "needs": [
             "Use 8 Blight Threads so the map has Blight in it",
             "Finish every Blight encounter in the map"
           ],
           "what": "Complete Blights"
         },
         {
+          "challenge": "Atlas Authorities",
+          "needs": [
+            "Use 8 Betrayal Threads so the map has Betrayal in it",
+            "Finish every Betrayal encounter in the map"
+          ],
+          "what": "Complete Immortal Syndicate Member Encounters"
+        },
+        {
           "challenge": "Woven Wonders",
           "needs": [
             "Rare map, tier 14 or higher",
             "100% Atlas Drops or more",
-            "8 Blight Threads (a full slot)",
+            "8 Betrayal Threads (a full slot)",
             "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
           ],
-          "what": "Blight"
+          "what": "Betrayal"
+        },
+        {
+          "challenge": "Woven Wonders",
+          "needs": [
+            "Rare map, tier 14 or higher",
+            "100% Atlas Drops or more",
+            "8 Ultimatum Threads (a full slot)",
+            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
+          ],
+          "what": "Ultimatum"
         },
         {
           "challenge": "Grand Goal Grind",
@@ -3955,7 +3919,7 @@
       "setup": [
         "Maze of the Minotaur · tier 16 rare",
         "At least 100% Atlas Drops",
-        "24 Threads: 8 Expedition + 8 Legion + 8 Blight",
+        "24 Threads: 8 Blight + 8 Betrayal + 8 Ultimatum",
         "A tier 3 Fate on the boss (2 of the same Fate)",
         "An Originator map if you have one (its mods count)"
       ]
@@ -3992,56 +3956,38 @@
         {
           "challenge": "Atlas Authorities",
           "needs": [
-            "Use 8 Expedition Threads so the map has Expedition in it",
-            "Finish every Expedition encounter in the map"
-          ],
-          "what": "Complete Expeditions"
-        },
-        {
-          "challenge": "Woven Wonders",
-          "needs": [
-            "Rare map, tier 14 or higher",
-            "100% Atlas Drops or more",
-            "8 Expedition Threads (a full slot)",
-            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
-          ],
-          "what": "Expedition"
-        },
-        {
-          "challenge": "Atlas Authorities",
-          "needs": [
-            "Use 8 Legion Threads so the map has Legion in it",
-            "Finish every Legion encounter in the map"
-          ],
-          "what": "Complete Legion Encounters"
-        },
-        {
-          "challenge": "Woven Wonders",
-          "needs": [
-            "Rare map, tier 14 or higher",
-            "100% Atlas Drops or more",
-            "8 Legion Threads (a full slot)",
-            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
-          ],
-          "what": "Legion"
-        },
-        {
-          "challenge": "Atlas Authorities",
-          "needs": [
             "Use 8 Blight Threads so the map has Blight in it",
             "Finish every Blight encounter in the map"
           ],
           "what": "Complete Blights"
         },
         {
+          "challenge": "Atlas Authorities",
+          "needs": [
+            "Use 8 Betrayal Threads so the map has Betrayal in it",
+            "Finish every Betrayal encounter in the map"
+          ],
+          "what": "Complete Immortal Syndicate Member Encounters"
+        },
+        {
           "challenge": "Woven Wonders",
           "needs": [
             "Rare map, tier 14 or higher",
             "100% Atlas Drops or more",
-            "8 Blight Threads (a full slot)",
+            "8 Betrayal Threads (a full slot)",
             "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
           ],
-          "what": "Blight"
+          "what": "Betrayal"
+        },
+        {
+          "challenge": "Woven Wonders",
+          "needs": [
+            "Rare map, tier 14 or higher",
+            "100% Atlas Drops or more",
+            "8 Ultimatum Threads (a full slot)",
+            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
+          ],
+          "what": "Ultimatum"
         },
         {
           "challenge": "Grand Goal Grind",
@@ -4069,7 +4015,7 @@
       "setup": [
         "The Constrictor · tier 16 rare",
         "At least 100% Atlas Drops",
-        "24 Threads: 8 Expedition + 8 Legion + 8 Blight",
+        "24 Threads: 8 Blight + 8 Betrayal + 8 Ultimatum",
         "A tier 3 Fate on the boss (2 of the same Fate)",
         "An Originator map if you have one (its mods count)"
       ]
@@ -4106,56 +4052,38 @@
         {
           "challenge": "Atlas Authorities",
           "needs": [
-            "Use 8 Expedition Threads so the map has Expedition in it",
-            "Finish every Expedition encounter in the map"
-          ],
-          "what": "Complete Expeditions"
-        },
-        {
-          "challenge": "Woven Wonders",
-          "needs": [
-            "Rare map, tier 14 or higher",
-            "100% Atlas Drops or more",
-            "8 Expedition Threads (a full slot)",
-            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
-          ],
-          "what": "Expedition"
-        },
-        {
-          "challenge": "Atlas Authorities",
-          "needs": [
-            "Use 8 Legion Threads so the map has Legion in it",
-            "Finish every Legion encounter in the map"
-          ],
-          "what": "Complete Legion Encounters"
-        },
-        {
-          "challenge": "Woven Wonders",
-          "needs": [
-            "Rare map, tier 14 or higher",
-            "100% Atlas Drops or more",
-            "8 Legion Threads (a full slot)",
-            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
-          ],
-          "what": "Legion"
-        },
-        {
-          "challenge": "Atlas Authorities",
-          "needs": [
             "Use 8 Blight Threads so the map has Blight in it",
             "Finish every Blight encounter in the map"
           ],
           "what": "Complete Blights"
         },
         {
+          "challenge": "Atlas Authorities",
+          "needs": [
+            "Use 8 Betrayal Threads so the map has Betrayal in it",
+            "Finish every Betrayal encounter in the map"
+          ],
+          "what": "Complete Immortal Syndicate Member Encounters"
+        },
+        {
           "challenge": "Woven Wonders",
           "needs": [
             "Rare map, tier 14 or higher",
             "100% Atlas Drops or more",
-            "8 Blight Threads (a full slot)",
+            "8 Betrayal Threads (a full slot)",
             "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
           ],
-          "what": "Blight"
+          "what": "Betrayal"
+        },
+        {
+          "challenge": "Woven Wonders",
+          "needs": [
+            "Rare map, tier 14 or higher",
+            "100% Atlas Drops or more",
+            "8 Ultimatum Threads (a full slot)",
+            "Kill the boss: one map counts for up to 3 Thread types, 10 maps each"
+          ],
+          "what": "Ultimatum"
         },
         {
           "challenge": "Grand Goal Grind",
@@ -4183,7 +4111,7 @@
       "setup": [
         "Drox's Citadel · tier 16 rare",
         "At least 100% Atlas Drops",
-        "24 Threads: 8 Expedition + 8 Legion + 8 Blight",
+        "24 Threads: 8 Blight + 8 Betrayal + 8 Ultimatum",
         "A tier 3 Fate on the boss (2 of the same Fate)",
         "An Originator map if you have one (its mods count)"
       ]
@@ -4279,6 +4207,30 @@
     }
   ],
   "site_total": null,
+  "threads": [
+    {
+      "name": "Blight",
+      "pick": true,
+      "why": [
+        "Atlas Authorities: 23/30 Blights"
+      ]
+    },
+    {
+      "name": "Betrayal",
+      "pick": true,
+      "why": [
+        "Woven Wonders: 3/10 maps",
+        "Atlas Authorities: 58/80 Syndicate encounters"
+      ]
+    },
+    {
+      "name": "Ultimatum",
+      "pick": true,
+      "why": [
+        "Woven Wonders: 3/10 maps"
+      ]
+    }
+  ],
   "moves": [
     {
       "challenge": "Tangled Threads",

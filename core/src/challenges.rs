@@ -402,6 +402,59 @@ pub fn setup_parts(st: &[Status]) -> Vec<SetupPart> {
     ]
 }
 
+/// A Thread type that still moves a challenge, and how far along each one is.
+#[derive(Clone, Debug, Serialize)]
+pub struct ThreadPick {
+    pub name: String,
+    /// "Woven Wonders: 8/10 maps", "Atlas Authorities: 22/30 Blights".
+    pub why: Vec<String>,
+    /// One of the types to use now (closest to finishing, best first).
+    pub pick: bool,
+}
+
+/// Thread types worth running, closest to finishing first (the guide's easiest first when even).
+pub fn thread_picks(st: &[Status]) -> Vec<ThreadPick> {
+    let easy: Vec<String> = data().challenges.iter().find(|c| c.name == AUTHORITIES).and_then(|c| c.guide.as_ref()).map(|g| g.easiest.clone()).unwrap_or_default();
+    // An "any N of" challenge only needs its N-have closest steps (one spare): the rest don't help it finish.
+    let contenders = |ch: &str| -> Vec<String> {
+        let Some(s) = left(st, ch) else { return vec![] };
+        let mut open: Vec<&StepStatus> = s.steps.iter().filter(|x| !x.done).collect();
+        open.sort_by(|a, b| {
+            let r = |x: &StepStatus| x.times.map(|t| t.saturating_sub(x.count.unwrap_or(0)) as f32 / t.max(1) as f32).unwrap_or(1.0);
+            r(a).partial_cmp(&r(b)).unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let k = if s.mode == Mode::Any { (s.need.saturating_sub(s.have) as usize + 1).max(1) } else { open.len() };
+        open.into_iter().take(k).map(|x| x.name.clone()).collect()
+    };
+    let (woven, auth) = (contenders(WOVEN), contenders(AUTHORITIES));
+    let step = |ch: &str, name: &str| {
+        let pool = if ch == WOVEN { &woven } else { &auth };
+        if !pool.iter().any(|x| x == name) { return None; }
+        left(st, ch).and_then(|s| s.steps.iter().find(|x| x.name == name && !x.done).cloned())
+    };
+    let mut out: Vec<(f32, bool, ThreadPick)> = THREAD_ENCOUNTER.iter().filter_map(|(t, enc)| {
+        let mut why = Vec::new();
+        let mut rest = 0.0f32; // what's left, as a share of each step (smaller = closer)
+        let mut n = 0;
+        if let Some(x) = step(WOVEN, t) {
+            let (c, of) = (x.count.unwrap_or(0), x.times.unwrap_or(10));
+            why.push(format!("Woven Wonders: {c}/{of} maps")); rest += (of.saturating_sub(c)) as f32 / of.max(1) as f32; n += 1;
+        }
+        if let Some(x) = step(AUTHORITIES, enc) {
+            let (c, of) = (x.count.unwrap_or(0), x.times.unwrap_or(1));
+            let what = match *enc { "Complete Immortal Syndicate Member Encounters" => "Syndicate encounters".to_string(), "Complete Unstable Breaches or Hives" => "Breaches".to_string(),
+                e => e.split_whitespace().skip(1).collect::<Vec<_>>().join(" ") };
+            why.push(format!("Atlas Authorities: {c}/{of} {what}")); rest += (of.saturating_sub(c)) as f32 / of.max(1) as f32; n += 1;
+        }
+        if n == 0 { return None; }
+        Some((rest / n as f32 - 0.15 * (n as f32 - 1.0), !easy.iter().any(|e| e == enc), ThreadPick { name: t.to_string(), why, pick: false }))
+    }).collect();
+    out.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal).then(a.1.cmp(&b.1)));
+    let mut picks: Vec<ThreadPick> = out.into_iter().map(|(_, _, p)| p).collect();
+    for p in picks.iter_mut().take(3) { p.pick = true; }
+    picks
+}
+
 /// A suggested map run: how to set it up and what it counts for.
 #[derive(Clone, Debug, Serialize)]
 pub struct Plan {
@@ -438,8 +491,10 @@ pub fn plan(st: &[Status], n: usize) -> Vec<Plan> {
     maps.push((String::new(), "Any tier 16 map".into()));
     // Thread types, the guide's easiest Atlas Authorities mechanics first (ties go to the earliest).
     let easy: Vec<String> = data().challenges.iter().find(|c| c.name == AUTHORITIES).and_then(|c| c.guide.as_ref()).map(|g| g.easiest.clone()).unwrap_or_default();
+    // Closest to finishing first, then the guide's easiest, then the rest.
+    let order: Vec<String> = thread_picks(st).into_iter().map(|p| p.name).collect();
     let mut types: Vec<&str> = THREAD_ENCOUNTER.iter().map(|(t, _)| *t).collect();
-    types.sort_by_key(|t| !THREAD_ENCOUNTER.iter().any(|(x, e)| x == t && easy.iter().any(|g| g == e)));
+    types.sort_by_key(|t| (order.iter().position(|o| o == t).unwrap_or(99), !THREAD_ENCOUNTER.iter().any(|(x, e)| x == t && easy.iter().any(|g| g == e))));
     let threads: Vec<Option<String>> = std::iter::once(None).chain(types.iter().map(|t| Some(t.to_string()))).collect();
     let fates: Vec<Option<String>> = std::iter::once(None).chain(data().challenges.iter().find(|c| c.name == BRANDING)
         .map(|c| c.steps.iter().map(|s| Some(s.name.clone())).collect::<Vec<_>>()).unwrap_or_default()).collect();
@@ -447,10 +502,12 @@ pub fn plan(st: &[Status], n: usize) -> Vec<Plan> {
     let zana = left(st, ZANA).is_some();
     let mut plans: Vec<Plan> = maps.into_iter().map(|(map, kind)| {
         let base = RunSpec { map: map.clone(), tier: 16, rare: true, drops: 100, threads: 8, fate_tier: 3, maven, originator: zana, mods: if zana { 6 } else { 0 }, ..Default::default() };
-        let thread = best_of(&threads, |t| map_hits(&RunSpec { thread: t.clone(), ..base.clone() }, st).len());
-        // The 2nd and 3rd slots: more types that still move something (each adds 8 Threads).
-        let mut more: Vec<String> = Vec::new();
-        if thread.is_some() {
+        // The Thread types: the ones closest to finishing a challenge (the setup box's "Which Threads"), else the
+        // best by count, then more types that still move something (each slot adds 8 Threads).
+        let chosen: Vec<String> = thread_picks(st).into_iter().filter(|p| p.pick).map(|p| p.name).collect();
+        let thread = chosen.first().cloned().or_else(|| best_of(&threads, |t| map_hits(&RunSpec { thread: t.clone(), ..base.clone() }, st).len()));
+        let mut more: Vec<String> = chosen.iter().skip(1).cloned().collect();
+        if thread.is_some() && chosen.is_empty() {
             for _ in 0..2 {
                 let now = map_hits(&RunSpec { thread: thread.clone(), more_threads: more.clone(), ..base.clone() }, st).len();
                 let pick = types.iter().map(|t| t.to_string())
@@ -507,7 +564,7 @@ mod tests {
         if let Ok(out) = std::env::var("PREVIEW_OUT") {
             let done = st.iter().filter(|s| s.done).count() as u32;
             let v = serde_json::json!({ "league": data().league, "done": done, "of": st.len(), "site_total": null,
-                "next_reward": next_reward(done), "read_at": 1_797_000_000, "list": st, "plans": plan(&st, 4), "setup": setup_parts(&st), "auto": true,
+                "next_reward": next_reward(done), "read_at": 1_797_000_000, "list": st, "plans": plan(&st, 4), "setup": setup_parts(&st), "threads": thread_picks(&st), "auto": true,
                 "current": { "name": "Lair of the Hydra", "hits": [], "could": [], "checked": false }, "logged_in": true });
             std::fs::write(out, serde_json::to_string_pretty(&v).unwrap()).unwrap();
         }

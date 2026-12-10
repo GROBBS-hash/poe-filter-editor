@@ -31,8 +31,31 @@ type View = {
   league: string; done: number; of: number; site_total: number | null; next_reward: [number, string] | null; read_at: number | null;
   list: Status[]; plans: Plan[]; current: CurrentMap | null; logged_in: boolean;
   moves?: Move[]; moves_at?: number | null; moves_map?: string | null; missed?: string[]; auto_note?: string | null; auto?: boolean;
-  setup?: SetupPart[];
+  setup?: SetupPart[]; threads?: ThreadPick[];
 };
+type ThreadPick = { name: string; why: string[]; pick: boolean };
+
+/** Which Thread types to put in, and why (closest to finishing first). */
+function ThreadTypes({ v, compact = false }: { v: View; compact?: boolean }) {
+  const all = v.threads ?? [];
+  if (!all.length) return null;
+  const picks = all.filter((p) => p.pick), rest = all.filter((p) => !p.pick);
+  const tangled = v.list.find((x) => x.name === "Tangled Threads" && !x.done);
+  if (compact) return <div className="pw-small chl-threads-mini">Threads: <b>{picks.map((p) => p.name).join(" + ")}</b>{tangled ? ", fill every slot" : ""}</div>;
+  return (
+    <div className="chl-threads">
+      <div className="small"><b>Which Threads:</b> put these in your slots, 8 each. They count for the challenges below{tangled ? `, and every Thread you add also counts for Tangled Threads (${num(tangled.have)}/${num(tangled.need)}), so fill every slot` : ""}.</div>
+      {picks.map((p, i) => (
+        <div key={p.name} className="chl-thread pick">
+          <span className="chl-thread-n">{i + 1}</span>
+          <b>{p.name}</b>
+          <span className="chl-thread-why">{p.why.map((w) => <span key={w}>{w}</span>)}</span>
+        </div>
+      ))}
+      {rest.length > 0 && <div className="muted small">Also still counts: {rest.map((p) => `${p.name} (${p.why.map((w) => w.split(": ")[1]).join(", ")})`).join("; ")}.</div>}
+    </div>
+  );
+}
 type SetupPart = { what: string; need: string[]; done: string[] };
 
 /** Your map setup part by part: what you still need and what you can drop now (it changes as challenges finish). */
@@ -50,9 +73,11 @@ function Setup({ v, compact = false }: { v: View; compact?: boolean }) {
     return left.slice(0, 6).join(", ") + (left.length > 6 ? ` and ${left.length - 6} more` : "");
   };
   if (compact) {
-    if (!drop.length) return null;
+    const types = keep.some((p) => p.what === "All 8 Threads the same type") ? <ThreadTypes v={v} compact /> : null;
+    if (!drop.length) return types ? <div className="trk-sec">{types}</div> : null;
     return (
       <div className="trk-sec">
+        {types}
         <div className="pw-small">You can skip now</div>
         {drop.map((p) => <div key={p.what} className="chl-drop-mini">{p.done.some((c) => justDone.has(c)) && <span className="chl-new">new</span>}{p.what}</div>)}
       </div>
@@ -62,6 +87,7 @@ function Setup({ v, compact = false }: { v: View; compact?: boolean }) {
     <div className="card chl-setup-card">
       <h2>Your map setup now</h2>
       <p className="muted small">As challenges finish, parts of the setup stop mattering. Drop them to run maps faster, or swap them for something that helps another challenge.</p>
+      {keep.some((p) => p.what === "All 8 Threads the same type") && <ThreadTypes v={v} />}
       <div className="chl-setup-cols">
         <div>
           <div className="chl-setup-h keep">Still worth it</div>

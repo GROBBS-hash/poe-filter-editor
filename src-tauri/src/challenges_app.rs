@@ -109,6 +109,8 @@ pub struct View {
     pub auto: bool,
     /// Your map setup part by part: keep or drop.
     pub setup: Vec<ch::SetupPart>,
+    /// Thread types that still count, closest to finishing first.
+    pub threads: Vec<ch::ThreadPick>,
 }
 
 #[tauri::command]
@@ -117,6 +119,7 @@ pub fn challenges_view(app: AppHandle) -> View {
     let done = list.iter().filter(|s| s.done).count() as u32;
     let plans = ch::plan(&list, 4);
     let setup = ch::setup_parts(&list);
+    let threads = ch::thread_picks(&list);
     let current = play_app::current_map(&app).map(|r| {
         let checked = LAST_MAP.lock().unwrap().clone().filter(|(t, spec)| r.start - t < 900 && r.start + 60 >= *t && same_map(&spec.map, &r.name)).map(|(_, s)| s);
         let spec = checked.clone().unwrap_or_else(|| RunSpec { map: r.name.clone(), tier: r.level.saturating_sub(67).clamp(1, 16), ..Default::default() });
@@ -132,7 +135,7 @@ pub fn challenges_view(app: AppHandle) -> View {
     View {
         league: ch::data().league.clone(), done, of: list.len() as u32, site_total, next_reward: ch::next_reward(done), read_at,
         list, plans, current, logged_in: !s.poe_account.trim().is_empty() && !s.poesessid.trim().is_empty(),
-        moves, moves_at, moves_map, missed, auto_note, auto: s.challenges_auto, setup,
+        moves, moves_at, moves_map, missed, auto_note, auto: s.challenges_auto, setup, threads,
     }
 }
 
