@@ -1,4 +1,5 @@
 {
+ "version": 1,
  "_readme": [
   "3.30 Covens challenges, from poedb.tw/us/Covens_challenges (10 Dec 2026). Used by core/src/challenges.rs.",
   "mode: each = every step; any = 'need' of the steps; total = a running count up to 'need' (no steps).",

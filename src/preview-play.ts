@@ -140,7 +140,8 @@ export function playMock(cmd: string, args?: unknown): unknown {
     case "searches_get": return searchView;
     case "notes_get": return notesText;
     case "splits_view": return splitsView;
-    case "challenges_view": case "challenges_tick": case "challenges_clear_ticks": return challengesView;
+    case "challenges_view": case "challenges_tick": case "challenges_clear_ticks":
+      return location.search.includes("game=poe2") ? { league: "Conquerors of Wraeclast", starts: "11 Dec 2026, 11 am Pacific (19:00 UTC)", done: 0, of: 0, site_total: null, next_reward: null, read_at: null, list: [], plans: [], current: null, logged_in: true, poe2: true, setup: [], threads: [] } : challengesView;
     case "merc_view": return location.search.includes("strip") ? mercStrip : mercView;
     case "sheets_list": return [];
     case "lab_layout": return { lab: "normal", date: new Date().toISOString().slice(0, 10), page: "https://www.poelab.com/",

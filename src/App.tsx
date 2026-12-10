@@ -450,7 +450,7 @@ export default function App() {
       {tab === "pricecheck" && <PriceCheck keys={keys} />}
       {tab === "play" && <PlayTools />}
       {tab === "runs" && <PlayTools view="maps" />}
-      {tab === "challenges" && game !== "Poe2" && <Challenges />}
+      {tab === "challenges" && <Challenges key={game} />}
       {tab === "craft" && game !== "Poe2" && <Craft />}
       {tab === "tiers" && active && <Tiers profile={active} onChange={refresh} focus={focus?.kind === "neversink" || (focus?.kind === "price" && focus.section) ? focus : null} />}
       {tab === "presets" && active && <Find key="presets" view="presets" onChange={refresh} />}
@@ -495,7 +495,7 @@ function LoadingShell() {
  *  the atlas tree (PoE 1's atlas), map mods (PoE 1's map mods) and crafting (PoE 1's mod data). The rest works in both,
  *  each game with its own saved data. */
 // Unique finder ("gear"): PoE 1's uniques, levels and trade site.
-const POE1_ONLY: string[] = ["atlas", "maps", "craft", "gear", "challenges"];
+const POE1_ONLY: string[] = ["atlas", "maps", "craft", "gear"];
 
 /** The loot filter pages that need a filter of the game the app is in. */
 const FILTER_TABS: string[] = ["profiles", "presets", "themes", "tiers", "prices", "edits", "batch", "find"];

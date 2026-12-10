@@ -114,3 +114,4 @@
 .chl-thread { align-items: center; }
 .chl-thread-n { flex: 0 0 18px; height: 18px; border-radius: 50%; background: rgba(167,139,250,.25); color: #e3d9ff; font-size: 11px; font-weight: 700; display: grid; place-items: center; align-self: center; }
 .chl-threads-mini b { color: #c9b8ff; }
+.chl-soon p { margin: 4px 0; }

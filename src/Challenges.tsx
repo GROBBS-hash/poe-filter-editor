@@ -31,7 +31,7 @@ type View = {
   league: string; done: number; of: number; site_total: number | null; next_reward: [number, string] | null; read_at: number | null;
   list: Status[]; plans: Plan[]; current: CurrentMap | null; logged_in: boolean;
   moves?: Move[]; moves_at?: number | null; moves_map?: string | null; missed?: string[]; auto_note?: string | null; auto?: boolean;
-  setup?: SetupPart[]; threads?: ThreadPick[];
+  setup?: SetupPart[]; threads?: ThreadPick[]; poe2?: boolean; starts?: string | null;
 };
 type ThreadPick = { name: string; why: string[]; pick: boolean };
 
@@ -61,6 +61,7 @@ type SetupPart = { what: string; need: string[]; done: string[] };
 /** Your map setup part by part: what you still need and what you can drop now (it changes as challenges finish). */
 function Setup({ v, compact = false }: { v: View; compact?: boolean }) {
   const parts = v.setup ?? [];
+  if (!parts.length) return null;
   const justDone = new Set((v.moves ?? []).filter((m) => m.finished).map((m) => m.challenge));
   const drop = parts.filter((p) => !p.need.length);
   const keep = parts.filter((p) => p.need.length);
@@ -248,16 +249,29 @@ export default function Challenges() {
     invoke<View>("challenges_tick", { name, step, done }).then(setV).catch(() => {});
   const left = v.list.filter((s) => !s.done).sort((a, b) => b.have / b.need - a.have / a.need);
   const done = v.list.filter((s) => s.done);
+  // A new league whose list isn't out yet (PoE 2 1.0 before launch): say when, and that it fills in by itself.
+  if (!v.list.length) return (
+    <div className="chl">
+      <div className="card chl-soon">
+        <h2>{v.league} challenges</h2>
+        <p>The challenge list isn't out yet{v.starts ? <>: the league starts <b>{v.starts}</b></> : ""}.</p>
+        <p className="muted small">Lodestone checks for the list every hour and fills this page in by itself once it's out, with the same
+          checklist, steps and in-game tracker as PoE 1. Nothing to update or install.</p>
+      </div>
+    </div>
+  );
   return (
     <div className="chl">
       <div className="chl-stats">
         <div className="chl-stat"><span>Done</span><b>{v.done} / {v.of}</b></div>
         <div className="chl-stat"><span>Next reward</span><b className="sm">{v.next_reward ? `${v.next_reward[0]}: ${v.next_reward[1]}` : "All rewards earned"}</b></div>
-        <div className="chl-stat">
+        {!v.poe2 && <div className="chl-stat">
           <span>From pathofexile.com</span>
           <b className="sm">{v.read_at ? ago(v.read_at) : "Not read yet"}{v.site_total != null && v.site_total !== v.done ? ` · site says ${v.site_total}` : ""}</b>
-        </div>
+        </div>}
       </div>
+      {v.poe2 ? <p className="muted small">PoE 2's challenges aren't on the website as far as we know, so tick them yourself below as you finish
+        them (press H in game to see where you are). The steps, tips and tracker work the same.</p> : <>
       <div className="row">
         <button className="primary" onClick={read} disabled={reading}>{reading ? "Reading your challenges…" : "Read my progress from pathofexile.com"}</button>
         {!v.logged_in && <button onClick={() => invoke("poe_login")}>Log in with pathofexile.com</button>}
@@ -272,10 +286,11 @@ export default function Challenges() {
         await invoke("save_settings", { settings: { ...s, challenges_auto: on } });
         invoke<View>("challenges_view").then(setV);
       }} /><span>Update by itself after each map (reads the website quietly 30 seconds after you finish a map; never pops up a window)</span></label>
+      </>}
       <Moves v={v} />
       <Setup v={v} />
 
-      <div className="card">
+      {v.plans.length > 0 && <div className="card">
         <h2>Best runs: one map, many challenges</h2>
         <p className="muted small">Each run is set up to count for as many unfinished challenges as it can. Done ones drop out as you go.</p>
         {v.plans.map((p, i) => (
@@ -292,7 +307,7 @@ export default function Challenges() {
           </div>
         ))}
         <p className="muted small">To check a run counted: after it, the numbers on the left of each arrow should have moved to the ones on the right. With "Update by itself" on, the read happens for you after every map and shows what moved above.</p>
-      </div>
+      </div>}
 
       <div className="card">
         <h2>What's left <span className="muted small">({left.length}, closest to done first)</span></h2>
@@ -378,6 +393,7 @@ export function ChallengesWindow() {
     <div className="bo pw chl-win">
       <WinBar title={`Challenges ${v.done}/${v.of}`} hint={`Esc${key ? ` / ${key}` : ""} hides`} onClose={hide} compact />
       <div className="bo-body">
+        {!v.list.length && <div className="pw-small">{v.league}: the challenge list isn't out yet{v.starts ? ` (starts ${v.starts})` : ""}. It fills in by itself.</div>}
         {v.next_reward && <div className="pw-small">Next reward at {v.next_reward[0]}: {v.next_reward[1]}</div>}
         {v.moves_at && Date.now() / 1000 - v.moves_at < 3 * 3600 && <Moves v={v} compact />}
         <Setup v={v} compact />

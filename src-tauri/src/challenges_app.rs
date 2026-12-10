@@ -48,7 +48,49 @@ static LAST_MAP: Mutex<Option<(i64, RunSpec)>> = Mutex::new(None);
 fn path(app: &AppHandle) -> PathBuf { crate::game_dir(&app.state::<AppState>()).join("challenges.json") }
 
 /// Changing game: the other game's file loads on next use.
-pub fn forget() { *SAVED.lock().unwrap() = None; }
+pub fn forget() { *SAVED.lock().unwrap() = None; *LOADED.lock().unwrap() = None; }
+
+// ---------- which challenge list ----------
+
+/// The game whose list is loaded, and when GitHub was last asked for a newer list (per game).
+static LOADED: Mutex<Option<Game>> = Mutex::new(None);
+static FETCHED: Mutex<Vec<(Game, std::time::Instant)>> = Mutex::new(Vec::new());
+const LIST_URL: &str = "https://raw.githubusercontent.com/GROBBS-hash/poe-filter-editor/main/core/data";
+
+fn list_file(game: Game) -> &'static str { if game == Game::Poe2 { "challenges_poe2.json" } else { "challenges_poe1.json" } }
+fn cached_list(app: &AppHandle) -> PathBuf { crate::game_dir(&app.state::<AppState>()).join("challenges_list.json") }
+
+/// Loads the active game's challenge list (the built-in one, or a newer one fetched before) when the game changed,
+/// and asks GitHub for a newer list once an hour, so a new league's challenges arrive without an app update.
+fn ensure_list(app: &AppHandle) {
+    let game = active_game(&app.state::<AppState>());
+    let changed = { let mut l = LOADED.lock().unwrap(); let c = *l != Some(game); *l = Some(game); c };
+    if changed {
+        let mut d = ch::parse(ch::builtin(game == Game::Poe2)).unwrap_or_default();
+        if let Some(c) = std::fs::read_to_string(cached_list(app)).ok().and_then(|t| ch::parse(&t).ok()) {
+            if c.version > d.version { d = c; }
+        }
+        ch::set_data(d);
+    }
+    let due = {
+        let mut f = FETCHED.lock().unwrap();
+        let due = f.iter().find(|(g, _)| *g == game).is_none_or(|(_, t)| t.elapsed() > Duration::from_secs(3600));
+        if due { f.retain(|(g, _)| *g != game); f.push((game, std::time::Instant::now())); }
+        due
+    };
+    if !due { return; }
+    let app = app.clone();
+    thread::spawn(move || {
+        let url = format!("{LIST_URL}/{}", list_file(game));
+        let Ok(resp) = ureq::get(&url).set("User-Agent", "poe-filter-editor").timeout(Duration::from_secs(20)).call() else { return };
+        let Ok(text) = resp.into_string() else { return };
+        let Ok(d) = ch::parse(&text) else { return };
+        if d.version <= ch::data().version || active_game(&app.state::<AppState>()) != game { return; }
+        let _ = std::fs::write(cached_list(&app), &text);
+        ch::set_data(d);
+        let _ = app.emit("challenges-update", ());
+    });
+}
 
 fn with<T>(app: &AppHandle, f: impl FnOnce(&mut Saved) -> T) -> T {
     let mut g = SAVED.lock().unwrap();
@@ -71,6 +113,7 @@ fn runs(app: &AppHandle) -> ch::Runs {
 }
 
 fn statuses(app: &AppHandle) -> Vec<Status> {
+    ensure_list(app);
     let runs = runs(app);
     with(app, |s| ch::status(&s.progress, &s.manual, &runs))
 }
@@ -111,6 +154,9 @@ pub struct View {
     pub setup: Vec<ch::SetupPart>,
     /// Thread types that still count, closest to finishing first.
     pub threads: Vec<ch::ThreadPick>,
+    pub poe2: bool,
+    /// When the league starts, while its list isn't out yet.
+    pub starts: Option<String>,
 }
 
 #[tauri::command]
@@ -136,6 +182,7 @@ pub fn challenges_view(app: AppHandle) -> View {
         league: ch::data().league.clone(), done, of: list.len() as u32, site_total, next_reward: ch::next_reward(done), read_at,
         list, plans, current, logged_in: !s.poe_account.trim().is_empty() && !s.poesessid.trim().is_empty(),
         moves, moves_at, moves_map, missed, auto_note, auto: s.challenges_auto, setup, threads,
+        poe2: active_game(&st) == Game::Poe2, starts: ch::data().starts.clone(),
     }
 }
 
@@ -203,7 +250,8 @@ const READ_LABEL: &str = "poechallenges";
 
 /// The script run in the challenge page: finds each challenge's block by its title and sends back what it shows.
 fn page_script() -> String {
-    let names: Vec<&str> = ch::data().challenges.iter().map(|c| c.name.as_str()).collect();
+    let d = ch::data();
+    let names: Vec<&str> = d.challenges.iter().map(|c| c.name.as_str()).collect();
     let names = serde_json::to_string(&names).unwrap_or_default();
     r#"(function(){try{
 if(document.readyState!=='complete')return;
@@ -270,6 +318,9 @@ pub fn map_finished(app: &AppHandle, map: String) {
 /// `after`: Some((map, challenges it should move)) for the quiet read after a map.
 fn start_read(app: AppHandle, after: Option<(String, Vec<String>)>) -> Result<(), String> {
     let quiet = after.is_some();
+    if active_game(&app.state::<AppState>()) == Game::Poe2 {
+        return Err("The website doesn't show PoE 2 challenges as far as we know: tick them yourself below (press H in game to see them)".into());
+    }
     let account = app.state::<AppState>().store.lock().unwrap().settings.poe_account.trim().to_string();
     if account.is_empty() { return Err("Log in with pathofexile.com first (Stash worth page, or the button here)".into()); }
     let url: tauri::Url = format!("https://www.pathofexile.com/account/view-profile/{}/challenges", account.replace('#', "-"))

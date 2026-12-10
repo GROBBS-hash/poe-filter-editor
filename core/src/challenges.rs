@@ -8,9 +8,9 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::OnceLock;
 
 const DATA: &str = include_str!("../data/challenges_poe1.json");
+const DATA_POE2: &str = include_str!("../data/challenges_poe2.json");
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize, Debug)]
 #[serde(rename_all = "lowercase")]
@@ -64,25 +64,44 @@ pub struct Guide {
     pub easiest: Vec<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Default)]
+#[serde(default)]
 pub struct Data {
+    /// Higher wins: the app swaps in a newer list from GitHub (main branch) without a release.
+    pub version: u32,
     pub league: String,
+    /// When the league starts, for a list that isn't out yet ("11 Dec 2026, 19:00 UTC").
+    pub starts: Option<String>,
     pub rewards: Vec<(u32, String)>,
     pub challenges: Vec<Challenge>,
     pub atlas_maps: Vec<String>,
     pub atlas_tiers: Vec<u32>,
 }
 
-pub fn data() -> &'static Data {
-    static D: OnceLock<Data> = OnceLock::new();
-    D.get_or_init(|| {
-        let mut d: Data = serde_json::from_str(DATA).expect("challenges_poe1.json");
-        // "Complete every map": its steps are the 100 maps, so the ones left can be listed.
-        if let Some(c) = d.challenges.iter_mut().find(|c| c.name == INTREPID) {
-            c.steps = d.atlas_maps.iter().map(|m| Step { name: m.clone(), times: None }).collect();
-        }
-        d
-    })
+/// The built-in list for a game (the app may swap in a newer one, see `set_data`).
+pub fn builtin(poe2: bool) -> &'static str { if poe2 { DATA_POE2 } else { DATA } }
+
+/// Reads a challenge list (the built-in file or a newer one from GitHub).
+pub fn parse(json: &str) -> Result<Data, String> {
+    let mut d: Data = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    // "Complete every map": its steps are the 100 maps, so the ones left can be listed.
+    if let Some(c) = d.challenges.iter_mut().find(|c| c.name == INTREPID) {
+        if !d.atlas_maps.is_empty() { c.steps = d.atlas_maps.iter().map(|m| Step { name: m.clone(), times: None }).collect(); }
+    }
+    Ok(d)
+}
+
+static CURRENT: std::sync::RwLock<Option<std::sync::Arc<Data>>> = std::sync::RwLock::new(None);
+
+/// Use this list from now on (the active game's; the app sets it when the game changes).
+pub fn set_data(d: Data) { *CURRENT.write().unwrap() = Some(std::sync::Arc::new(d)); }
+
+/// The challenge list in use (PoE 1's built-in one until the app sets another).
+pub fn data() -> std::sync::Arc<Data> {
+    if let Some(d) = CURRENT.read().unwrap().clone() { return d; }
+    let d = std::sync::Arc::new(parse(DATA).expect("challenges_poe1.json"));
+    *CURRENT.write().unwrap() = Some(d.clone());
+    d
 }
 
 pub const INTREPID: &str = "Intrepid Investigator";
@@ -384,11 +403,15 @@ pub fn setup_parts(st: &[Status]) -> Vec<SetupPart> {
     let witch = step_left(st, WITCH, "Kill a Unique Monster empowered by at least 1 Fate").is_some();
     let maven = step_left(st, OTHERWORLDLY, "Defeat Maven-Witnessed Map Bosses").is_some();
     let open = |c: &str| left(st, c).is_some();
-    let part = |what: &str, users: &[(&str, bool)]| SetupPart {
+    // Only challenges this league has (PoE 2 and other leagues share none of these).
+    let part = |what: &str, users: &[(&str, bool)]| {
+        let users: Vec<(&str, bool)> = users.iter().filter(|(c, _)| st.iter().any(|s| s.name == *c)).cloned().collect();
+        let users = &users[..];
+        SetupPart {
         what: what.into(),
         need: users.iter().filter(|(_, l)| *l).map(|(c, _)| c.to_string()).collect::<BTreeSet<_>>().into_iter().collect(),
         done: users.iter().filter(|(c, l)| !*l && !users.iter().any(|(c2, l2)| c2 == c && *l2)).map(|(c, _)| c.to_string()).collect::<BTreeSet<_>>().into_iter().collect(),
-    };
+    } };
     vec![
         part("Threads in the map device", &[(TANGLED, open(TANGLED)), (WOVEN, open(WOVEN)), (AUTHORITIES, thread_enc), (GRAND, grand_threads)]),
         part("All 8 Threads the same type", &[(WOVEN, open(WOVEN)), (GRAND, grand_threads)]),
@@ -399,7 +422,7 @@ pub fn setup_parts(st: &[Status]) -> Vec<SetupPart> {
         part("Tier 16 maps", &[(OMENS, open(OMENS)), (BRANDING, open(BRANDING)), (GRAND, grand_threads || grand_fate || grand_guard)]),
         part("The Maven watching the map", &[(OTHERWORLDLY, maven)]),
         part("Originator maps (Zana)", &[(ZANA, open(ZANA))]),
-    ]
+    ].into_iter().filter(|p| !p.need.is_empty() || !p.done.is_empty()).collect()
 }
 
 /// A Thread type that still moves a challenge, and how far along each one is.
@@ -534,6 +557,7 @@ pub fn plan(st: &[Status], n: usize) -> Vec<Plan> {
         if zana { setup.push("An Originator map if you have one (its mods count)".into()); }
         Plan { map, kind, setup, hits, score }
     }).collect();
+    plans.retain(|p| p.score > 0);
     plans.sort_by(|a, b| b.score.cmp(&a.score).then(b.hits.len().cmp(&a.hits.len())));
     // The best of each kind of map first (a Nightmare map, a guardian map, a map you haven't run…), so there's a
     // choice when you don't have the top one; then the rest.
@@ -585,13 +609,14 @@ mod tests {
 
     #[test]
     fn site_steps_match_loosely() {
-        let c = data().challenges.iter().find(|c| c.name == "Achieve Ascension").unwrap();
+        let d = data();
+        let c = d.challenges.iter().find(|c| c.name == "Achieve Ascension").unwrap();
         assert_eq!(match_step(c, "Use the Ascendancy Device in the Cruel Labyrinth").unwrap().name, "Cruel Labyrinth");
         assert_eq!(match_step(c, "Use the Ascendancy Device in the Labyrinth").unwrap().name, "Labyrinth");
-        let o = data().challenges.iter().find(|c| c.name == OMENS).unwrap();
+        let o = d.challenges.iter().find(|c| c.name == OMENS).unwrap();
         assert_eq!(match_step(o, "Map contains Baran's Citadel").unwrap().name, "Baran's Citadel");
         assert_eq!(match_step(o, "Map occupied by the Constrictor").unwrap().name, "The Constrictor");
-        let a = data().challenges.iter().find(|c| c.name == "Act Adversaries I").unwrap();
+        let a = d.challenges.iter().find(|c| c.name == "Act Adversaries I").unwrap();
         assert_eq!(match_step(a, "Act 5: Kitava, the Insatiable").unwrap().name, "Act 5: Kitava, the Insatiable");
     }
 
@@ -623,6 +648,17 @@ mod tests {
         let n = st.iter().find(|s| s.name == NESTS).unwrap();
         assert_eq!(n.steps.iter().find(|x| x.name == "Citadel").unwrap().count, Some(2));
         assert!(!n.steps.iter().find(|x| x.name == "Citadel").unwrap().done);
+    }
+
+    #[test]
+    fn poe2_list_reads() {
+        let d = parse(builtin(true)).unwrap();
+        assert!(!d.league.is_empty());
+        // With no list yet, nothing to plan or drop.
+        let st: Vec<Status> = Vec::new();
+        assert!(plan(&st, 4).is_empty());
+        assert!(setup_parts(&st).is_empty());
+        assert!(thread_picks(&st).is_empty());
     }
 
     #[test]
