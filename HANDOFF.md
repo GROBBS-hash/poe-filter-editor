@@ -724,7 +724,7 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
   "Paste your own" on, the trade search also takes the pasted search's minimums and "riginator" (`mapregex::wants_from_regex`:
   each `"<words>.*<number>%"` part matched to a stat line's words, minimum = least number 1-999 its number part matches;
   `with_pasted` = the higher of his own and the pasted). Its mods were already ticked on paste. Shown under the trade button.
-  Originator + kind (10 Dec, not released yet; he wanted a Shaper guardian map that's also an Originator map): `MapWants.originator`
+  Originator + kind (10 Dec, 0.2.173; he wanted a Shaper guardian map that's also an Originator map): `MapWants.originator`
   (separate from `kind`; old kind "originator" still read via `is_originator`). Checked on trade (Covens, 10 Dec): Shaper guardian maps
   (base "Shaper Guardian Map", which guardian isn't on the listing) and Nightmare maps are never Originator (0); Elder guardian (~2000)
   and conqueror (~700) can be. Maps page warns on the impossible pairs; Challenges plans no longer say "An Originator map" for them.
@@ -1267,7 +1267,7 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 
 ## Still to check in game (keep this list current)
 - [x] (0.2.160, 10 Dec: "it looks to work") **Challenges page reads your progress:** (count was 15, should be 18: fixed in 0.2.161, check it says 18/40 after the next read) Endgame > Challenges > "Read my progress from pathofexile.com". If a window with a human check pops up, tick it. After a few seconds it should say "Read N challenges" and the Done count should match the game (press H in game, or the website). If it's wrong or finds nothing, tell Claude (it saved what it saw).
-- [ ] (not released yet) **Originator + a kind of map together:** Endgame > Maps: tick "Originator maps only" AND pick Elder guardian (or Conqueror) in Kind of map, then "Find maps like this on trade": only Originator Elder guardian maps. Shaper guardian or Nightmare + Originator shows a warning (none exist).
+- [ ] (0.2.173) **Originator + a kind of map together:** Endgame > Maps: tick "Originator maps only" AND pick Elder guardian (or Conqueror) in Kind of map, then "Find maps like this on trade": only Originator Elder guardian maps. Shaper guardian or Nightmare + Originator shows a warning (none exist).
 - [ ] (0.2.172) **"Last map for …" warning:** when a challenge (or a Thread type's 10 maps) is one map from done, an orange "🏁 Last map for …" box shows at the top of the Challenges page and the tracker BEFORE you run it, with what you can drop after it. Next one to watch for: Grand Goal's Threads step near 150, Atlas Adventure near 25,000.
 - [ ] (0.2.171) **Editor stays where you put it after an update:** put the editor on the other screen, wait a second, then take the NEXT update after this one (this update itself still opens in the old spot, as the old version installs it): it opens back on the other screen.
 - [ ] (0.2.170) **Which Threads, clearer:** Challenges > Which Threads: each type says "Just the Threads" (put 8 in, kill the boss, no need to do the mechanic) or "Do the mechanic" (Atlas Authorities), and with Tangled Threads done a 3rd "Any one type" slot shows for Grand Goal (24 Threads in Best runs, Grand Goal +3 a map).
