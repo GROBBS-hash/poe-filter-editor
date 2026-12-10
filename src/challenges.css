@@ -55,3 +55,14 @@
 .chl-said summary { cursor: pointer; width: fit-content; }
 .chl-said[open] { font-style: italic; }
 .chl-more { align-self: flex-start; }
+
+/* What moved at the last read (10 Dec: "auto-track our progress so it's clearer if we can drop things as we go"). */
+.chl-auto { margin-top: -4px; }
+.chl-moves { display: flex; flex-direction: column; gap: 4px; }
+.chl-moves-head { display: flex; gap: 8px; align-items: baseline; }
+.chl-move { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 2px 0; }
+.chl-moves.compact .chl-move { font-size: 12.5px; padding: 0; }
+.chl-move-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chl-move-num b { color: var(--green); font-weight: 600; }
+.chl-move.fin { color: var(--gold); font-weight: 600; }
+.chl-missed { color: #ffcf8a; font-size: 12.5px; margin-top: 2px; }

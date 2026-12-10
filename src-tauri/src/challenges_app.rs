@@ -18,6 +18,27 @@ struct Saved {
     progress: Progress,
     /// "Challenge" or "Challenge|Step" -> your own tick (true) or untick (false).
     manual: BTreeMap<String, bool>,
+    /// What moved at the last read that changed something (newest read first in time order).
+    moves: Vec<Move>,
+    /// When those moves were read, and the map you'd just finished, when it was a read after a map.
+    moves_at: Option<i64>,
+    moves_map: Option<String>,
+    /// Challenges that map should have moved but didn't (from your Ctrl+D of it).
+    missed: Vec<String>,
+    /// Why the last read after a map didn't work (None when it did).
+    auto_note: Option<String>,
+}
+
+/// One challenge that moved between two reads.
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Move {
+    pub challenge: String,
+    pub from: u32,
+    pub to: u32,
+    pub need: u32,
+    pub unit: Option<String>,
+    /// Finished at this read.
+    pub finished: bool,
 }
 
 static SAVED: Mutex<Option<Saved>> = Mutex::new(None);
@@ -79,6 +100,13 @@ pub struct View {
     pub current: Option<CurrentMap>,
     /// Your website login is set (the read needs it).
     pub logged_in: bool,
+    pub moves: Vec<Move>,
+    pub moves_at: Option<i64>,
+    pub moves_map: Option<String>,
+    pub missed: Vec<String>,
+    pub auto_note: Option<String>,
+    /// Reads by itself after each map.
+    pub auto: bool,
 }
 
 #[tauri::command]
@@ -96,10 +124,12 @@ pub fn challenges_view(app: AppHandle) -> View {
     });
     let st = app.state::<AppState>();
     let s = st.store.lock().unwrap().settings.clone();
-    let (site_total, read_at) = with(&app, |x| (x.progress.total, x.progress.read_at));
+    let (site_total, read_at, moves, moves_at, moves_map, missed, auto_note) = with(&app, |x|
+        (x.progress.total, x.progress.read_at, x.moves.clone(), x.moves_at, x.moves_map.clone(), x.missed.clone(), x.auto_note.clone()));
     View {
         league: ch::data().league.clone(), done, of: list.len() as u32, site_total, next_reward: ch::next_reward(done), read_at,
         list, plans, current, logged_in: !s.poe_account.trim().is_empty() && !s.poesessid.trim().is_empty(),
+        moves, moves_at, moves_map, missed, auto_note, auto: s.challenges_auto,
     }
 }
 
@@ -207,6 +237,33 @@ pub async fn challenges_read(app: AppHandle) -> Result<(), String> {
         let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus();
         return Ok(());
     }
+    start_read(app, None)
+}
+
+/// A map just finished (map tracker): read the website again in 30 s, quietly, so the page and tracker show what
+/// that map moved. Only once you've read it by hand at least once, and never shows a window (it's the middle of
+/// a game): if the website wants a human check, it says so on the page and waits for you to press Read.
+pub fn map_finished(app: &AppHandle, map: String) {
+    if active_game(&app.state::<AppState>()) != Game::Poe1 { return; }
+    let s = app.state::<AppState>().store.lock().unwrap().settings.clone();
+    if !s.challenges_auto || s.poe_account.trim().is_empty() { return; }
+    if with(app, |x| x.progress.read_at.is_none()) { return; }
+    // What it should move: from your Ctrl+D of it (Threads/Fate can't be seen, so only what the map itself gives).
+    let list = statuses(app);
+    let spec = LAST_MAP.lock().unwrap().clone().filter(|(t, sp)| unix() - t < 3 * 3600 && same_map(&sp.map, &map)).map(|(_, sp)| sp);
+    let expect: Vec<String> = spec.map(|sp| ch::map_hits(&sp, &list).into_iter().map(|h| h.challenge)
+        .filter(|c| ![ch::INTREPID, ch::UNIQUES, ch::NESTS].contains(&c.as_str())).collect()).unwrap_or_default();
+    let app = app.clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_secs(30));
+        if app.get_webview_window(READ_LABEL).is_some() { return; }
+        let _ = start_read(app, Some((map, expect)));
+    });
+}
+
+/// `after`: Some((map, challenges it should move)) for the quiet read after a map.
+fn start_read(app: AppHandle, after: Option<(String, Vec<String>)>) -> Result<(), String> {
+    let quiet = after.is_some();
     let account = app.state::<AppState>().store.lock().unwrap().settings.poe_account.trim().to_string();
     if account.is_empty() { return Err("Log in with pathofexile.com first (Stash worth page, or the button here)".into()); }
     let url: tauri::Url = format!("https://www.pathofexile.com/account/view-profile/{}/challenges", account.replace('#', "-"))
@@ -221,14 +278,21 @@ pub async fn challenges_read(app: AppHandle) -> Result<(), String> {
         .map_err(err)?;
     let script = page_script();
     thread::spawn(move || {
+        let fail = |app: &AppHandle, w: &tauri::WebviewWindow, msg: &str| {
+            let _ = w.close();
+            with(app, |s| s.auto_note = Some(format!("Couldn't update after your map: {msg}. Press Read my progress.")));
+            save(app);
+            tell(app, false, msg);
+        };
         let started = std::time::Instant::now();
         let mut shown = false;
         let mut empty_reads = 0;
         loop {
             thread::sleep(Duration::from_millis(1500));
             if app.get_webview_window(READ_LABEL).is_none() { tell(&app, false, "Closed before your challenges were read"); return; }
+            if quiet && started.elapsed() > Duration::from_secs(90) { fail(&app, &w, "the website wanted a check or didn't load"); return; }
             if started.elapsed() > Duration::from_secs(5 * 60) { let _ = w.close(); tell(&app, false, "Timed out: the page didn't load"); return; }
-            if !shown && started.elapsed() > Duration::from_secs(10) {
+            if !quiet && !shown && started.elapsed() > Duration::from_secs(10) {
                 shown = true;
                 let _ = w.show();
                 let _ = w.set_focus();
@@ -237,6 +301,7 @@ pub async fn challenges_read(app: AppHandle) -> Result<(), String> {
             let at = w.url().map(|u| u.to_string()).unwrap_or_default();
             if let Some(i) = at.find("#lodestone-error=") {
                 let e = urlencoding_decode(&at[i + 17..]);
+                if quiet { fail(&app, &w, "couldn't read the page"); return; }
                 let _ = w.close();
                 tell(&app, false, &format!("Couldn't read the page: {e}"));
                 return;
@@ -249,6 +314,7 @@ pub async fn challenges_read(app: AppHandle) -> Result<(), String> {
                 if res.n == 0 {
                     empty_reads += 1;
                     if empty_reads >= 3 {
+                        if quiet { fail(&app, &w, "found no challenges on the page"); return; }
                         let _ = w.show();
                         let why = if res.body.to_lowercase().contains("log in") || res.title.to_lowercase().contains("login") {
                             "You're not logged in there: log in in that window, then press Read again"
@@ -261,7 +327,24 @@ pub async fn challenges_read(app: AppHandle) -> Result<(), String> {
                 }
                 let progress = ch::from_site(&res.page, unix());
                 let found = res.n;
+                let before = statuses(&app);
                 with(&app, |s| s.progress = progress);
+                let now = statuses(&app);
+                let moves: Vec<Move> = now.iter().filter_map(|n| {
+                    let b = before.iter().find(|b| b.name == n.name)?;
+                    (n.have != b.have || n.done != b.done).then(|| Move { challenge: n.name.clone(), from: b.have.min(b.need), to: n.have.min(n.need),
+                        need: n.need, unit: n.unit.clone(), finished: n.done && !b.done })
+                }).collect();
+                with(&app, |s| {
+                    s.auto_note = None;
+                    // Keep the last moves until something new moves, so the page still shows them.
+                    if !moves.is_empty() || after.is_some() {
+                        s.missed = after.as_ref().map(|(_, e)| e.iter().filter(|c| !moves.iter().any(|m| &m.challenge == *c)).cloned().collect()).unwrap_or_default();
+                        s.moves = moves.clone();
+                        s.moves_at = Some(unix());
+                        s.moves_map = after.as_ref().map(|(m, _)| m.clone());
+                    }
+                });
                 save(&app);
                 let _ = w.close();
                 tell(&app, true, &format!("Read {found} challenges from pathofexile.com"));

@@ -390,6 +390,7 @@ pub fn on_line(app: &AppHandle, line: &str) {
                 save = true;
             }
             MapChange::Finished(_) => {
+                if let Some(name) = with_store(app, |s| s.maps.history.last().map(|l| l.name.clone())) { challenges_app::map_finished(app, name); }
                 // Paused for most of the map: the bar's normal look was learnt wrong, so learn it again next map.
                 let relearn = with_store(app, |s| {
                     let bad = s.maps.history.last().is_some_and(|l| journey::pause_look_suspect(l.in_map, l.paused));

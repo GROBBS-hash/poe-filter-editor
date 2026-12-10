@@ -79,8 +79,8 @@ const OMENS: &str = "Overpowering Omens";
 const WOVEN: &str = "Woven Wonders";
 const GRAND: &str = "Grand Goal Grind";
 const OTHERWORLDLY: &str = "Otherworldly Obstructions";
-const NESTS: &str = "Nightmarish Nests";
-const UNIQUES: &str = "Unequaled Uniques";
+pub const NESTS: &str = "Nightmarish Nests";
+pub const UNIQUES: &str = "Unequaled Uniques";
 const AUTHORITIES: &str = "Atlas Authorities";
 const WITCH: &str = "Witch's Wishes";
 

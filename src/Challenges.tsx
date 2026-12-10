@@ -17,7 +17,30 @@ type CurrentMap = { name: string; hits: Hit[]; could: Hit[]; checked: boolean };
 type View = {
   league: string; done: number; of: number; site_total: number | null; next_reward: [number, string] | null; read_at: number | null;
   list: Status[]; plans: Plan[]; current: CurrentMap | null; logged_in: boolean;
+  moves?: Move[]; moves_at?: number | null; moves_map?: string | null; missed?: string[]; auto_note?: string | null; auto?: boolean;
 };
+type Move = { challenge: string; from: number; to: number; need: number; unit: string | null; finished: boolean };
+
+/** What moved at the last read: after a map, what it counted for (and what it should have but didn't). */
+function Moves({ v, compact = false }: { v: View; compact?: boolean }) {
+  const moves = v.moves ?? [], missed = v.missed ?? [];
+  if (!v.moves_at && !v.auto_note) return null;
+  const head = v.moves_map ? `After ${v.moves_map}` : "Last read";
+  return (
+    <div className={compact ? "trk-sec chl-moves compact" : "card chl-moves"}>
+      {v.moves_at && <div className="chl-moves-head"><b>{head}</b> <span className="muted small">{ago(v.moves_at)}</span></div>}
+      {v.moves_at && !moves.length && <div className="muted small">Nothing moved on the website yet. It can lag a few minutes: the next map's read will catch it.</div>}
+      {moves.map((m) => (
+        <div key={m.challenge} className={`chl-move ${m.finished ? "fin" : ""}`}>
+          <span>{m.finished ? "🏆 " : ""}{m.challenge}</span>
+          <span className="chl-move-num">{m.finished ? "Done!" : <>{num(m.from)} <span className="muted">→</span> <b>{num(m.to)}</b>{compact ? <span className="muted"> / {num(m.need)}</span> : <span className="muted"> of {num(m.need)}{unitText(m.unit)}</span>}</>}</span>
+        </div>
+      ))}
+      {missed.length > 0 && <div className="chl-missed">Didn't count: {missed.join(", ")}.{compact ? "" : " Check its How list under Best runs (Fate tier, Atlas Drops, rare, tier 16)."}</div>}
+      {v.auto_note && <div className="chl-missed">{v.auto_note}</div>}
+    </div>
+  );
+}
 
 function useChallenges() {
   const [v, setV] = useState<View | null>(null);
@@ -134,6 +157,14 @@ export default function Challenges() {
       <p className="muted small">Opens your challenge page in a hidden window and reads it. If the website wants a human check, the window shows up: tick it and
         the read carries on. Your map tracker fills in maps you've run, and you can tick anything yourself below.</p>
 
+      <label className="check small chl-auto"><input type="checkbox" checked={v.auto ?? true} onChange={async (e) => {
+        const on = e.target.checked;
+        const s = await invoke<Record<string, unknown>>("get_settings");
+        await invoke("save_settings", { settings: { ...s, challenges_auto: on } });
+        invoke<View>("challenges_view").then(setV);
+      }} /><span>Update by itself after each map (reads the website quietly 30 seconds after you finish a map; never pops up a window)</span></label>
+      <Moves v={v} />
+
       <div className="card">
         <h2>Best runs: one map, many challenges</h2>
         <p className="muted small">Each run is set up to count for as many unfinished challenges as it can. Done ones drop out as you go.</p>
@@ -150,8 +181,7 @@ export default function Challenges() {
             <span className="chl-score">{p.score} at once</span>
           </div>
         ))}
-        <p className="muted small">To check a run counted: after it, press Read my progress again;
-          the numbers on the left of each arrow should have moved to the ones on the right.</p>
+        <p className="muted small">To check a run counted: after it, the numbers on the left of each arrow should have moved to the ones on the right. With "Update by itself" on, the read happens for you after every map and shows what moved above.</p>
       </div>
 
       <div className="card">
@@ -237,6 +267,7 @@ export function ChallengesWindow() {
       <WinBar title={`Challenges ${v.done}/${v.of}`} hint={`Esc${key ? ` / ${key}` : ""} hides`} onClose={hide} compact />
       <div className="bo-body">
         {v.next_reward && <div className="pw-small">Next reward at {v.next_reward[0]}: {v.next_reward[1]}</div>}
+        {v.moves_at && Date.now() / 1000 - v.moves_at < 3 * 3600 && <Moves v={v} compact />}
         {v.current && (
           <div className="trk-sec">
             <div className="pw-row between"><b className="trk-name">{v.current.name}</b><span className="pw-small">this map</span></div>
