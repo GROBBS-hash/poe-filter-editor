@@ -50,6 +50,7 @@ pub fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     }
     if !matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_)) { return; }
     let label = window.label().to_string();
+    if label == "main" { save_main_soon(window.app_handle()); return; }
     if !PLACED.contains(&label.as_str()) { return; }
     if PLACING.load(Ordering::Relaxed) || !window.is_visible().unwrap_or(false) || window.is_minimized().unwrap_or(false) { return; }
     let (Ok(p), Ok(s)) = (window.outer_position(), window.outer_size()) else { return };
@@ -62,6 +63,25 @@ pub fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         if GEN.load(Ordering::Relaxed) != gen { return; }
         let text = with_places(&app, |m| serde_json::to_string_pretty(m).ok());
         if let Some(text) = text { let _ = std::fs::write(path(&app), text); }
+    });
+}
+
+static MAIN_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// The main window's place and size, saved now (the window-state plugin only saves on a normal quit, so an update or
+/// a crash lost it: 10 Dec, he had to move it back to his other screen after every update).
+pub fn save_main(app: &AppHandle) {
+    use tauri_plugin_window_state::{AppHandleExt, StateFlags};
+    let _ = app.save_window_state(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED);
+}
+
+/// Saved a second after the main window stops moving or resizing.
+fn save_main_soon(app: &AppHandle) {
+    let gen = MAIN_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+    let app = app.clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(1000));
+        if MAIN_GEN.load(Ordering::Relaxed) == gen { save_main(&app); }
     });
 }
 
@@ -195,6 +215,7 @@ pub fn beat(app: &AppHandle) { beat_as(app, None) }
 
 /// A restart he asked for (tray "Restart editor", an update): the editor comes back in front afterwards.
 pub fn mark_front(app: &AppHandle) {
+    save_main(app);
     let _ = std::fs::write(alive_path(app), format!("{} front", unix_now()));
     keep_open(app);
     play_app::keep_live(app);
