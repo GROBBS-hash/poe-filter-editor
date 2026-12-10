@@ -29,12 +29,13 @@ import Craft from "./Craft";
 import Home from "./Home";
 import Search from "./Search";
 import PriceCheck from "./PriceCheck";
+import Challenges from "./Challenges";
 import { HOTKEYS, keyOf, pressed } from "./hotkeys";
 
 /** Where the main window's look is kept (Settings writes it too). */
 export const APP_LOOK_KEY = "app.look";
 
-type Tab = "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "wishlist" | "maps" | "atlas" | "wealth" | "bulk" | "pricecheck" | "craft" | "play" | "runs" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings";
+type Tab = "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "wishlist" | "maps" | "atlas" | "wealth" | "bulk" | "pricecheck" | "craft" | "play" | "runs" | "challenges" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings";
 
 /** Small line icons for the side menu. */
 /** Each page's colour: a tinted tile behind its menu icon (and page title) so the menu is easy to scan. */
@@ -42,13 +43,14 @@ const COLOURS: Record<Tab, string> = {
   find: "#6aa8ff", tiers: "#ff8a65", presets: "#b48cff", themes: "#ff7eb6", prices: "#5fd38a",
   edits: "#4fd1c5", batch: "#ffa95a",
   build: "#7ad0ff", wishlist: "#7ad0ff", gear: "#f0b45a",
-  maps: "#8bd67a", atlas: "#a78bfa", wealth: "#f5c542", bulk: "#f5c542", pricecheck: "#f5c542", craft: "#ff9f6b", play: "#6fd0a6", runs: "#8bd67a",
+  maps: "#8bd67a", atlas: "#a78bfa", wealth: "#f5c542", bulk: "#f5c542", pricecheck: "#f5c542", craft: "#ff9f6b", play: "#6fd0a6", runs: "#8bd67a", challenges: "#e9b46a",
   profiles: "#9fb0c8", settings: "#9fb0c8", help: "#6aa8ff", home: "#e2b96f",
 };
 
 const ICONS: Record<Tab, string> = {
   home: "M4 11l8-7 8 7M6 9.5V20h4.5v-5.5h3V20H18V9.5",
   runs: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
+  challenges: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3",
   find: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm10 17-5.2-5.2",
   tiers: "M4 6h16M4 12h16M4 18h16M7 4v4M12 10v4M17 16v4",
   presets: "M5 4v16M12 4v16M19 4v16M3 8h4M10 15h4M17 10h4",
@@ -104,6 +106,7 @@ const MENU: { group: string; sub?: string; colour?: string; items: MenuItem[] }[
     { id: "atlas", name: "Atlas tree", hint: "Atlas tree plans from maxroll or pathofexile.com, over the game with F7" },
     { id: "maps", name: "Map mods", hint: "Map mods your build can't run, a stash search for good maps, and maps to buy" },
     { id: "runs", name: "My maps", hint: "Your map runs and what each dropped, death notes, and this session (from the map tracker, F9)" },
+    { id: "challenges", name: "Challenges", hint: "League challenges: what you have left, and map runs that tick off several at once" },
     { id: "play", name: "Game windows", hint: "Set up the windows over the game: levelling route (F8), map tracker (F9), searches (F10), cheat sheets (F11), notes" },
   ] },
   { group: "Money", sub: "What items sell for, what your stash is worth, what you earn", colour: G_MONEY, items: [
@@ -447,6 +450,7 @@ export default function App() {
       {tab === "pricecheck" && <PriceCheck keys={keys} />}
       {tab === "play" && <PlayTools />}
       {tab === "runs" && <PlayTools view="maps" />}
+      {tab === "challenges" && game !== "Poe2" && <Challenges />}
       {tab === "craft" && game !== "Poe2" && <Craft />}
       {tab === "tiers" && active && <Tiers profile={active} onChange={refresh} focus={focus?.kind === "neversink" || (focus?.kind === "price" && focus.section) ? focus : null} />}
       {tab === "presets" && active && <Find key="presets" view="presets" onChange={refresh} />}
@@ -491,7 +495,7 @@ function LoadingShell() {
  *  the atlas tree (PoE 1's atlas), map mods (PoE 1's map mods) and crafting (PoE 1's mod data). The rest works in both,
  *  each game with its own saved data. */
 // Unique finder ("gear"): PoE 1's uniques, levels and trade site.
-const POE1_ONLY: string[] = ["atlas", "maps", "craft", "gear"];
+const POE1_ONLY: string[] = ["atlas", "maps", "craft", "gear", "challenges"];
 
 /** The loot filter pages that need a filter of the game the app is in. */
 const FILTER_TABS: string[] = ["profiles", "presets", "themes", "tiers", "prices", "edits", "batch", "find"];

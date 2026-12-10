@@ -892,6 +892,8 @@ export default function PlayTools({ view = "tools" }: { view?: "tools" | "maps" 
             Heist, lab layouts, Delve, anything.</Tile>
           <Tile title="Split timer" k={k("key_splits", "Alt+T") || undefined} label="splits">Races your campaign against your best run, act by act, like LiveSplit:
             green ahead, red behind, gold for your fastest ever act. Starts by itself when a new character reaches level 2.</Tile>
+          <Tile title="Challenge tracker" k={k("key_challenges", "") || undefined} label="challenges">Your league challenges over the game: the best next map run to set up,
+            and what the map you are in counts for. Stays up in maps, like the map tracker. The full list is on the Challenges page.</Tile>
           <Tile title="Notes" k={k("key_notes", "") || undefined} label="notes">A notepad over the game, saved as you type.</Tile>
           <Tile title="Open on the wiki" k={k("key_wiki", "Alt+W")}>Hover an item and press the key: its wiki page opens in your browser (uniques by name, the rest by base).</Tile>
           <Tile title="Which one should I pick?" k={k("key_read", "Alt+R")}>Hover an Eldritch altar, an Expedition remnant or a reward screen and press the key:

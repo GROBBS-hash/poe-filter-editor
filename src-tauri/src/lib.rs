@@ -8,6 +8,7 @@ mod atlas_app;
 mod farm_app;
 mod play_app;
 mod splits_app;
+mod challenges_app;
 mod merc_app;
 mod worn_app;
 mod tonight_app;
@@ -154,7 +155,7 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
     // Last, so a clash skips the atlas key and keeps the older ones.
     if !s.key_atlas.trim().is_empty() && !poe2 { wanted.push((s.key_atlas.as_str(), HotAction::Atlas)); }
     // The play windows' keys (22 Nov): new, so like the atlas key a clash or a key another program owns skips just that one.
-    for (key, label) in [(&s.key_level, "level"), (&s.key_tracker, "tracker"), (&s.key_searches, "searches"), (&s.key_sheet, "sheet"), (&s.key_notes, "notes"), (&s.key_splits, "splits")] {
+    for (key, label) in [(&s.key_level, "level"), (&s.key_tracker, "tracker"), (&s.key_searches, "searches"), (&s.key_sheet, "sheet"), (&s.key_notes, "notes"), (&s.key_splits, "splits"), (&s.key_challenges, "challenges")] {
         if !key.trim().is_empty() { wanted.push((key.as_str(), HotAction::Play(label))); }
     }
     if !s.key_wiki.trim().is_empty() { wanted.push((s.key_wiki.as_str(), HotAction::Wiki)); }
@@ -722,6 +723,8 @@ struct PriceCheck {
     listed: Option<f64>,
     /// A unique whose version can't be told: poe.ninja's price for the dearest one (`ninja` is the cheapest).
     ninja_high: Option<f64>,
+    /// Ctrl+D on a map: the challenges it counts for (run with 8 Threads and a tier 3 Fate).
+    challenges: Vec<filter_core::challenges::Hit>,
 }
 
 
@@ -786,9 +789,9 @@ fn price_check(app: AppHandle) {
                     let category = filter_core::trade::category(&item.item_class).map(|c| if item.base_type.ends_with("Cluster Jewel") { "jewel.cluster" } else { c }).map(String::from);
                     let s = filter_core::trade::TradeSetup { item: item.clone(), filters: vec![], base_only: true, ilvl_min: None, ilvl_max: None,
                         links_min: None, gem_level: None, unknown: vec![], unknown_kinds: vec![], category, raw: String::new(), misc: vec![], base: String::new(), base_item: None, affix_max: None, corrupted: None, buyout: None };
-                    PriceCheck { ninja: ninja_price(&app, &item), setup: Some(s), league, from_ground: true, error: None, bulk: None, map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, listed: None, ninja_high: None }
+                    PriceCheck { ninja: ninja_price(&app, &item), setup: Some(s), league, from_ground: true, error: None, bulk: None, map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, listed: None, ninja_high: None, challenges: vec![] }
                 }
-                Err(e) => PriceCheck { setup: None, ninja: None, league, from_ground: true, error: Some(e), bulk: None, map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, listed: None, ninja_high: None },
+                Err(e) => PriceCheck { setup: None, ninja: None, league, from_ground: true, error: Some(e), bulk: None, map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, listed: None, ninja_high: None, challenges: vec![] },
             }
         };
         show_price(&app, payload, &text, true);
@@ -800,16 +803,16 @@ fn text_payload(app: &AppHandle, text: &str) -> PriceCheck {
     let (poe2, league) = trade_league(app);
     let state = app.state::<AppState>();
     let none = |league: String, error: String| PriceCheck { setup: None, ninja: None, league, from_ground: false, error: Some(error), bulk: None,
-        map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, listed: None, ninja_high: None };
+        map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, listed: None, ninja_high: None, challenges: vec![] };
     match trade_api::stats(&state.data_dir, poe2) {
         Ok(index) => match filter_core::trade::setup(text, &index) {
-            Some(s) => PriceCheck { ninja: ninja_price(app, &s.item), setup: Some(s), league, from_ground: false, error: None, bulk: None, map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, listed: None, ninja_high: None },
+            Some(s) => PriceCheck { ninja: ninja_price(app, &s.item), setup: Some(s), league, from_ground: false, error: None, bulk: None, map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, listed: None, ninja_high: None, challenges: vec![] },
             // The game copied no item (the pointer was on an empty slot, a ground label or a window): say what to do.
             None => none(league, "No item was copied: hold the mouse over the item itself (in your stash or inventory) and press the key again".into()),
         },
         Err(e) => match filter_core::trade::setup(text, &Default::default()) {
             Some(s) => PriceCheck { ninja: ninja_price(app, &s.item), setup: Some(s), league, from_ground: false,
-                error: Some(format!("Stat list unavailable, searching by name only ({e})")), bulk: None, map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, listed: None, ninja_high: None },
+                error: Some(format!("Stat list unavailable, searching by name only ({e})")), bulk: None, map: None, divine: None, compare: vec![], instant_all: false, trend: None, sold: None, listed: None, ninja_high: None, challenges: vec![] },
             None => none(league, e),
         },
     }
@@ -1058,6 +1061,7 @@ fn show_price(app: &AppHandle, payload: PriceCheck, text: &str, compare: bool) {
                 // Name and base both: a unique map's area is its name, any other map's area is in its base.
                 let names = format!("{} {}", it.name.as_deref().unwrap_or(""), it.base_type);
                 play_app::note_map_check(&names, m.mods.iter().map(|x| x.text.clone()).collect());
+                if !invitation { payload.challenges = challenges_app::for_map(&app, &it, m, &text); }
             }
         }
     }
@@ -2836,6 +2840,7 @@ fn leave_game(app: &AppHandle) {
     play_app::leave_game(app);
     deaths_app::forget();
     splits_app::forget();
+    challenges_app::forget();
     wealth_app::forget_index();
 }
 
@@ -3877,7 +3882,7 @@ pub fn run() {
         .plugin(tauri_plugin_window_state::Builder::default()
             .with_state_flags(tauri_plugin_window_state::StateFlags::SIZE | tauri_plugin_window_state::StateFlags::POSITION
                 | tauri_plugin_window_state::StateFlags::MAXIMIZED)
-            .with_denylist(&["overlay", "build", "trade", "trades", "earnings", "atlas", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "merc", "stashbox", "choice", "altar", "pricesearch"]).build())
+            .with_denylist(&["overlay", "build", "trade", "trades", "earnings", "atlas", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "poechallenges", "merc", "stashbox", "choice", "altar", "pricesearch"]).build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, sc, ev| {
@@ -4112,7 +4117,7 @@ pub fn run() {
             play_app::searches_save, play_app::search_type, play_app::stash_highlight, play_app::sheets_list, play_app::sheets_add, play_app::lab_layout, play_app::show_lab,
             play_app::sheets_remove, play_app::notes_get, play_app::notes_save, play_app::play_toggle, play_app::play_windows_state, play_app::play_hide,
             play_app::trade_price_check, play_app::show_stash_spot, play_app::hide_stash_spot, play_app::alerts_get, play_app::alerts_save, play_app::play_prefs, play_app::play_prefs_get, play_app::altar_auto_get, play_app::altar_auto_set, play_app::price_names,
-            play_app::chat_prefs, play_app::chat_get, splits_app::splits_view, splits_app::splits_hide, merc_app::merc_view, merc_app::merc_remove, merc_app::merc_details, merc_app::merc_recruit_details, merc_app::merc_hide, phone_app::phone_get, phone_app::phone_save, phone_app::phone_test, phone_app::phone_check_shop, phone_app::phone_new_key, play_app::pause_setup, play_app::pause_prefs, play_app::tracker_over_panels, play_app::tracker_use_atlas, play_app::tracker_set_tracking, play_app::maps_set_atlas, play_app::loot_prefs_save, wealth_app::poe_login,
+            play_app::chat_prefs, play_app::chat_get, splits_app::splits_view, splits_app::splits_hide, challenges_app::challenges_view, challenges_app::challenges_tick, challenges_app::challenges_clear_ticks, challenges_app::challenges_read, merc_app::merc_view, merc_app::merc_remove, merc_app::merc_details, merc_app::merc_recruit_details, merc_app::merc_hide, phone_app::phone_get, phone_app::phone_save, phone_app::phone_test, phone_app::phone_check_shop, phone_app::phone_new_key, play_app::pause_setup, play_app::pause_prefs, play_app::tracker_over_panels, play_app::tracker_use_atlas, play_app::tracker_set_tracking, play_app::maps_set_atlas, play_app::loot_prefs_save, wealth_app::poe_login,
             open_rule,
             gear_picks,
             open_url,

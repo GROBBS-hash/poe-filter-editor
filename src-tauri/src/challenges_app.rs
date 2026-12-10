@@ -1,0 +1,289 @@
+//! League challenges (10 Dec 2026): the Challenges page, the in-game challenge tracker window ("challenges") and the
+//! Ctrl+D map check's "counts for" lines. Logic in `filter_core::challenges`; kept in challenges.json (PoE 1 only).
+//!
+//! Your progress is read from your challenge page on pathofexile.com. A script can't fetch it (Cloudflare answers
+//! 403 "Just a moment..." to anything but a browser, checked 10 Dec), so it opens in a small window of the editor's
+//! own browser, which shares the "Log in with pathofexile.com" login. The window starts hidden and only shows when
+//! the page doesn't come through by itself (a human check to tick, or not logged in). A script in the page collects
+//! each challenge block and hands it back through the address's #fragment (the page has no access to the editor).
+
+use super::*;
+use filter_core::challenges::{self as ch, Progress, RunSpec, SitePage, Status};
+use serde::Deserialize;
+use std::collections::BTreeMap;
+
+#[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
+struct Saved {
+    progress: Progress,
+    /// "Challenge" or "Challenge|Step" -> your own tick (true) or untick (false).
+    manual: BTreeMap<String, bool>,
+}
+
+static SAVED: Mutex<Option<Saved>> = Mutex::new(None);
+/// The last map you Ctrl+D'd, as a run (time, run): the tracker uses it for the map you open next.
+static LAST_MAP: Mutex<Option<(i64, RunSpec)>> = Mutex::new(None);
+
+fn path(app: &AppHandle) -> PathBuf { crate::game_dir(&app.state::<AppState>()).join("challenges.json") }
+
+/// Changing game: the other game's file loads on next use.
+pub fn forget() { *SAVED.lock().unwrap() = None; }
+
+fn with<T>(app: &AppHandle, f: impl FnOnce(&mut Saved) -> T) -> T {
+    let mut g = SAVED.lock().unwrap();
+    let s = g.get_or_insert_with(|| filter_core::keep::load(&path(app)).unwrap_or_default());
+    f(s)
+}
+
+fn save(app: &AppHandle) {
+    if let Some(t) = with(app, |s| serde_json::to_string(s).ok()) { let _ = filter_core::keep::save_text(&path(app), &t); }
+    let _ = app.emit("challenges-update", ());
+}
+
+fn unix() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) }
+
+/// Maps the tracker saw you run, how many times each.
+fn runs(app: &AppHandle) -> ch::Runs {
+    let mut out = ch::Runs::new();
+    for r in play_app::maps_with_current(app) { *out.entry(r.name).or_insert(0) += 1; }
+    out
+}
+
+fn statuses(app: &AppHandle) -> Vec<Status> {
+    let runs = runs(app);
+    with(app, |s| ch::status(&s.progress, &s.manual, &runs))
+}
+
+#[derive(Serialize)]
+pub struct CurrentMap {
+    pub name: String,
+    /// What it counts for as you're running it (from your Ctrl+D of it, else just its name).
+    pub hits: Vec<ch::Hit>,
+    /// More it would count for with 8 Threads and a tier 3 Fate on the boss.
+    pub could: Vec<ch::Hit>,
+    /// You Ctrl+D'd it before opening, so its tier, rarity and Atlas Drops are known.
+    pub checked: bool,
+}
+
+#[derive(Serialize)]
+pub struct View {
+    pub league: String,
+    pub done: u32,
+    pub of: u32,
+    /// What the website said in all, when it said.
+    pub site_total: Option<u32>,
+    pub next_reward: Option<(u32, String)>,
+    pub read_at: Option<i64>,
+    pub list: Vec<Status>,
+    pub plans: Vec<ch::Plan>,
+    pub current: Option<CurrentMap>,
+    /// Your website login is set (the read needs it).
+    pub logged_in: bool,
+}
+
+#[tauri::command]
+pub fn challenges_view(app: AppHandle) -> View {
+    let list = statuses(&app);
+    let done = list.iter().filter(|s| s.done).count() as u32;
+    let plans = ch::plan(&list, 4);
+    let current = play_app::current_map(&app).map(|r| {
+        let checked = LAST_MAP.lock().unwrap().clone().filter(|(t, spec)| r.start - t < 900 && r.start + 60 >= *t && same_map(&spec.map, &r.name)).map(|(_, s)| s);
+        let spec = checked.clone().unwrap_or_else(|| RunSpec { map: r.name.clone(), tier: r.level.saturating_sub(67).clamp(1, 16), ..Default::default() });
+        let hits = ch::map_hits(&spec, &list);
+        let full = RunSpec { threads: spec.threads.max(8), thread: spec.thread.clone().or(Some("any".into())), fate_tier: 3, fate: spec.fate.clone(), ..spec.clone() };
+        let could = ch::map_hits(&full, &list).into_iter().filter(|h| !hits.iter().any(|x| x.challenge == h.challenge)).collect();
+        CurrentMap { name: r.name, hits, could, checked: checked.is_some() }
+    });
+    let st = app.state::<AppState>();
+    let s = st.store.lock().unwrap().settings.clone();
+    let (site_total, read_at) = with(&app, |x| (x.progress.total, x.progress.read_at));
+    View {
+        league: ch::data().league.clone(), done, of: list.len() as u32, site_total, next_reward: ch::next_reward(done), read_at,
+        list, plans, current, logged_in: !s.poe_account.trim().is_empty() && !s.poesessid.trim().is_empty(),
+    }
+}
+
+fn same_map(a: &str, b: &str) -> bool {
+    let sq = |s: &str| s.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+    !a.is_empty() && (sq(a) == sq(b) || sq(b).contains(&sq(a)) || sq(a).contains(&sq(b)))
+}
+
+/// Tick or untick a challenge (step None) or one of its steps; `done` None puts it back to what the site says.
+#[tauri::command]
+pub fn challenges_tick(app: AppHandle, name: String, step: Option<String>, done: Option<bool>) -> View {
+    let key = match &step { Some(s) => format!("{name}|{s}"), None => name };
+    with(&app, |s| match done { Some(d) => { s.manual.insert(key, d); } None => { s.manual.remove(&key); } });
+    save(&app);
+    challenges_view(app)
+}
+
+/// Forget all your own ticks (the website's read stays).
+#[tauri::command]
+pub fn challenges_clear_ticks(app: AppHandle) -> View {
+    with(&app, |s| s.manual.clear());
+    save(&app);
+    challenges_view(app)
+}
+
+// ---------- the Ctrl+D map check ----------
+
+/// What a map you Ctrl+D'd counts for, run with 8 Threads and a tier 3 Fate (the setup the challenges want), and
+/// remembered so the tracker knows the map you open next.
+pub fn for_map(app: &AppHandle, it: &filter_core::item::Item, info: &filter_core::maps::MapInfo, raw: &str) -> Vec<ch::Hit> {
+    if active_game(&app.state::<AppState>()) != Game::Poe1 { return Vec::new(); }
+    let occupant = raw.lines().find_map(filter_core::item::map_occupant);
+    let base = it.base_type.trim_end_matches(" Map").trim_start_matches("Blighted ").trim_start_matches("Blight-ravaged ").to_string();
+    let map = match (it.rarity.as_str(), &occupant) {
+        (_, Some(o)) if ["Baran", "Veritania", "Drox", "Al-Hezmin"].contains(&o.as_str()) => format!("{o}'s Citadel"),
+        (_, Some(o)) => o.clone(),
+        ("Unique", _) => it.name.clone().unwrap_or(base),
+        _ => base,
+    };
+    let drops = info.stats.iter().find(|s| s.starts_with("Atlas Drops"))
+        .and_then(|s| s.chars().filter(|c| c.is_ascii_digit()).collect::<String>().parse().ok()).unwrap_or(0);
+    let spec = RunSpec {
+        map, tier: info.tier.or(it.map_tier).unwrap_or(0), rare: it.rarity == "Rare", drops, originator: it.zana_memory,
+        mods: info.mods.len() as u32, ..Default::default()
+    };
+    *LAST_MAP.lock().unwrap() = Some((unix(), spec.clone()));
+    let list = statuses(app);
+    let full = RunSpec { thread: Some("any".into()), threads: 8, fate_tier: 3, ..spec };
+    ch::map_hits(&full, &list)
+}
+
+// ---------- reading the website ----------
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct PageResult {
+    #[serde(flatten)]
+    page: SitePage,
+    n: usize,
+    title: String,
+    body: String,
+}
+
+const READ_LABEL: &str = "poechallenges";
+
+/// The script run in the challenge page: finds each challenge's block by its title and sends back what it shows.
+fn page_script() -> String {
+    let names: Vec<&str> = ch::data().challenges.iter().map(|c| c.name.as_str()).collect();
+    let names = serde_json::to_string(&names).unwrap_or_default();
+    r#"(function(){try{
+if(document.readyState!=='complete')return;
+if(/lodestone/.test(location.hash))return;
+var names=__NAMES__;
+var sq=function(s){return (s||'').toLowerCase().replace(/[^a-z0-9]/g,'')};
+var want={};names.forEach(function(n){want[sq(n)]=1});
+var HEADS='h1,h2,h3,h4,h5,h6,.title,[class*=title],[class*=name],strong,b';
+var isHead=function(x){var t=(x.textContent||'').trim();return t.length<80&&want[sq(t)]};
+var blocks=[],seen={};
+var heads=document.querySelectorAll(HEADS);
+for(var i=0;i<heads.length;i++){var h=heads[i];var t=(h.textContent||'').trim();if(!isHead(h)||seen[sq(t)])continue;seen[sq(t)]=1;
+ var c=h;for(var k=0;k<7&&c.parentElement;k++){var p=c.parentElement;var n=0;var hs=p.querySelectorAll(HEADS);for(var j=0;j<hs.length;j++){if(isHead(hs[j]))n++}if(n>1)break;c=p}
+ var cls=String(c.className||'');
+ var done=/incomplete|unfinished|not-?complete|locked/i.test(cls)?false:(/complete|finished|done|achieved/i.test(cls)?true:null);
+ var txt=c.innerText||c.textContent||'';var m=txt.match(/(\d[\d,]*)\s*\/\s*(\d[\d,]*)/);
+ var s=[];var subs=c.querySelectorAll('li,tr,[class*=detail] span,[class*=step],[class*=objective],[class*=require]');
+ for(var q=0;q<subs.length;q++){var e=subs[q];if(e.querySelector('li,tr'))continue;var tt=(e.innerText||e.textContent||'').trim();if(!tt||tt.length>200)continue;
+  var ec=String(e.className||'');var dd=/incomplete|unfinished|not-?complete/i.test(ec)?false:(/finished|complete|done|achieved|checked/i.test(ec)?true:null);
+  var pm=tt.match(/(\d[\d,]*)\s*\/\s*(\d[\d,]*)/);s.push([tt,dd,pm?pm[0]:''])}
+ blocks.push({t:t,d:done,p:m?m[0]:null,s:s,h:c.outerHTML.slice(0,700)})}
+var body=(document.body&&document.body.innerText)||'';var tm=body.match(/(\d+)\s*\/\s*40\b/);
+var out={blocks:blocks,total:tm?tm[0]:null,title:document.title,n:blocks.length,body:blocks.length?'':body.slice(0,1500)};
+location.hash='lodestone='+encodeURIComponent(JSON.stringify(out));
+}catch(e){location.hash='lodestone-error='+encodeURIComponent(String(e))}})();"#.replace("__NAMES__", &names)
+}
+
+fn tell(app: &AppHandle, ok: bool, msg: &str) {
+    let _ = app.emit("challenges-read", serde_json::json!({ "ok": ok, "message": msg }));
+}
+
+/// "Read from pathofexile.com": opens your challenge page in a hidden window of the editor's browser, reads it and
+/// closes it. It shows itself after 10 s if the page needs you (a human check, or logging in).
+#[tauri::command]
+pub async fn challenges_read(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window(READ_LABEL) {
+        let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus();
+        return Ok(());
+    }
+    let account = app.state::<AppState>().store.lock().unwrap().settings.poe_account.trim().to_string();
+    if account.is_empty() { return Err("Log in with pathofexile.com first (Stash worth page, or the button here)".into()); }
+    let url: tauri::Url = format!("https://www.pathofexile.com/account/view-profile/{}/challenges", account.replace('#', "-"))
+        .parse().map_err(err)?;
+    let w = tauri::WebviewWindowBuilder::new(&app, READ_LABEL, tauri::WebviewUrl::External(url))
+        .title("Your challenges on pathofexile.com · PoE Lodestone")
+        .inner_size(900.0, 760.0)
+        .center()
+        .visible(false)
+        .focused(false)
+        .build()
+        .map_err(err)?;
+    let script = page_script();
+    thread::spawn(move || {
+        let started = std::time::Instant::now();
+        let mut shown = false;
+        let mut empty_reads = 0;
+        loop {
+            thread::sleep(Duration::from_millis(1500));
+            if app.get_webview_window(READ_LABEL).is_none() { tell(&app, false, "Closed before your challenges were read"); return; }
+            if started.elapsed() > Duration::from_secs(5 * 60) { let _ = w.close(); tell(&app, false, "Timed out: the page didn't load"); return; }
+            if !shown && started.elapsed() > Duration::from_secs(10) {
+                shown = true;
+                let _ = w.show();
+                let _ = w.set_focus();
+                tell(&app, false, "The website wants you: tick its check or log in in the window that opened, the read carries on by itself");
+            }
+            let at = w.url().map(|u| u.to_string()).unwrap_or_default();
+            if let Some(i) = at.find("#lodestone-error=") {
+                let e = urlencoding_decode(&at[i + 17..]);
+                let _ = w.close();
+                tell(&app, false, &format!("Couldn't read the page: {e}"));
+                return;
+            }
+            if let Some(i) = at.find("#lodestone=") {
+                let json = urlencoding_decode(&at[i + 11..]);
+                let res: PageResult = serde_json::from_str(&json).unwrap_or_default();
+                // Kept for checking the reader against the real page.
+                let _ = std::fs::write(crate::game_dir(&app.state::<AppState>()).join("challenges_page.json"), &json);
+                if res.n == 0 {
+                    empty_reads += 1;
+                    if empty_reads >= 3 {
+                        let _ = w.show();
+                        let why = if res.body.to_lowercase().contains("log in") || res.title.to_lowercase().contains("login") {
+                            "You're not logged in there: log in in that window, then press Read again"
+                        } else { "Found no challenges on that page (is your profile's challenge tab hidden?). The window stays open so you can look" };
+                        tell(&app, false, why);
+                        return;
+                    }
+                    let _ = w.eval("location.hash=''");
+                    continue;
+                }
+                let progress = ch::from_site(&res.page, unix());
+                let found = res.n;
+                with(&app, |s| s.progress = progress);
+                save(&app);
+                let _ = w.close();
+                tell(&app, true, &format!("Read {found} challenges from pathofexile.com"));
+                return;
+            }
+            // Not on the challenge page (the human check, a login page): wait for it.
+            if at.contains("/challenges") { let _ = w.eval(&script); }
+        }
+    });
+    Ok(())
+}
+
+fn urlencoding_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) { out.push(v); i += 3; continue; }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).to_string()
+}

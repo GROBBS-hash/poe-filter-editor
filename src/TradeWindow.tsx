@@ -17,6 +17,7 @@ import { useDeathMods } from "./Deaths";
 import WornCompare, { Resists, type Comparison } from "./WornCompare";
 import { Item, RARITY_COLOUR, itemTitle } from "./types";
 import { CRAFT_ITEM_KEY } from "./Craft";
+import { MapChallenges, type Hit } from "./Challenges";
 
 type StatFilter = { id: string; label: string; value: number; min: number | null; enabled: boolean; kind: string; tier: number | null; junk?: boolean; roll?: number | null; range?: string | null; affix?: string | null;
   /** An upper limit too: a cluster jewel's passive count is searched exactly. */
@@ -55,7 +56,7 @@ type Setup = { buyout?: boolean | null; item: Item; filters: StatFilter[]; unkno
   /** Corrupted only (true), not corrupted only (false), or either (null): set for uniques. */
   corrupted?: boolean | null };
 type MapInfo = { mods: { text: string; warn: string | null }[]; unidentified: boolean; tier: number | null; stats: string[]; no_sale?: boolean };
-type Check = { setup: Setup | null; ninja: [number, string] | null; league: string; from_ground: boolean; error: string | null; bulk?: string | null; map?: MapInfo | null; divine?: number | null; compare?: Comparison[]; instant_all?: boolean;
+type Check = { setup: Setup | null; ninja: [number, string] | null; league: string; from_ground: boolean; error: string | null; bulk?: string | null; map?: MapInfo | null; challenges?: Hit[]; divine?: number | null; compare?: Comparison[]; instant_all?: boolean;
   /** poe.ninja's last 7 days: % change each day from a week ago (oldest first), and the total. */
   trend?: { points: number[]; change: number } | null; sold?: number | null; listed?: number | null; ninja_high?: number | null };
 type Offer = { pay: number; pay_currency: string; get: number; get_currency: string; each: number; stock: number; account: string; whisper: string };
@@ -784,6 +785,7 @@ export default function TradeWindow() {
           </div>
         </div>
         <MapCheck map={check.map} rarity={x.rarity} corrupted={x.corrupted} />
+        <MapChallenges hits={check.challenges ?? []} />
       </div>
     );
   }
@@ -900,6 +902,7 @@ export default function TradeWindow() {
       {it.rarity === "Unique" && !it.name && it.base_type && <BaseUniques base={it.base_type} divine={divine} />}
 
       {check.map && <MapCheck map={check.map} rarity={it.rarity} corrupted={/\nCorrupted/.test(setup?.raw ?? "")} />}
+      {check.map && <MapChallenges hits={check.challenges ?? []} />}
       {setup?.raw && !check.from_ground
         ? <><WornCompare raw={setup.raw} itemClass={it.item_class} build={check.compare ?? []}>{(list, title, head) => <CompareBlock list={list} title={title} head={head} />}</WornCompare>
           <PobCheck raw={setup.raw} itemClass={it.item_class} /></>

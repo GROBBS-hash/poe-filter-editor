@@ -1,0 +1,221 @@
+// League challenges (10 Dec 2026, GROBBS: "easier to see what we've got left, which maps and mods to combine to get as
+// many challenges done as efficiently as possible"). Look A (this page) + B (the in-game window) + C (Ctrl+D on a map)
+// from the mock-ups, plus the window works as an optional tracker like the map tracker. Logic: core challenges.rs.
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { useEffect, useState } from "react";
+import { WinBar, useFitHeight } from "./WinFrame";
+import "./play.css";
+import "./challenges.css";
+
+type Mode = "each" | "any" | "total";
+type StepStatus = { name: string; times: number | null; done: boolean; count: number | null; from: string | null };
+type Status = { name: string; desc: string; mode: Mode; need: number; unit: string | null; done: boolean; have: number; manual: boolean; steps: StepStatus[] };
+export type Hit = { challenge: string; what: string };
+type Plan = { map: string; kind: string; setup: string[]; hits: Hit[]; score: number };
+type CurrentMap = { name: string; hits: Hit[]; could: Hit[]; checked: boolean };
+type View = {
+  league: string; done: number; of: number; site_total: number | null; next_reward: [number, string] | null; read_at: number | null;
+  list: Status[]; plans: Plan[]; current: CurrentMap | null; logged_in: boolean;
+};
+
+function useChallenges() {
+  const [v, setV] = useState<View | null>(null);
+  useEffect(() => {
+    const load = () => invoke<View>("challenges_view").then(setV).catch(() => {});
+    load();
+    const un = listen("challenges-update", load);
+    const un2 = listen("play-shown", load);
+    const un3 = listen("play-update", load);
+    const poll = window.setInterval(load, 20000);
+    return () => { un.then((f) => f()); un2.then((f) => f()); un3.then((f) => f()); window.clearInterval(poll); };
+  }, []);
+  return [v, setV] as const;
+}
+
+const ago = (t: number) => {
+  const m = Math.round((Date.now() / 1000 - t) / 60);
+  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 60 * 24 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+};
+const num = (n: number) => n.toLocaleString();
+/** "12 / 50 Fate bosses", "3 / 5". */
+const progressText = (s: Status) => `${num(Math.min(s.have, s.need))} / ${num(s.need)}${s.unit ? ` ${s.unit}` : ""}`;
+const short = (name: string) => name.replace(/^(The |Act \d+: )/, "");
+
+/** Challenges by name, the hits each gets (one chip per challenge). */
+function HitChips({ hits, max = 99 }: { hits: Hit[]; max?: number }) {
+  const by = new Map<string, string[]>();
+  for (const h of hits) by.set(h.challenge, [...(by.get(h.challenge) ?? []), h.what]);
+  const list = [...by.entries()];
+  return (
+    <span className="chl-chips">
+      {list.slice(0, max).map(([c, w]) => <span key={c} className="chl-chip" title={w.join(", ")}>{c}{w.some((x) => x.startsWith("+")) ? ` ${w.join(" ")}` : ""}</span>)}
+      {list.length > max && <span className="chl-chip more">+{list.length - max}</span>}
+    </span>
+  );
+}
+
+/** The Challenges page. */
+export default function Challenges() {
+  const [v, setV] = useChallenges();
+  const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
+  const [reading, setReading] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [showDone, setShowDone] = useState(false);
+  useEffect(() => {
+    const un = listen<{ ok: boolean; message: string }>("challenges-read", (e) => {
+      setMsg(e.payload);
+      if (e.payload.ok || !/wants you/.test(e.payload.message)) setReading(false);
+    });
+    return () => { un.then((f) => f()); };
+  }, []);
+  if (!v) return <div className="card"><p className="muted">Loading your challenges…</p></div>;
+  const read = () => { setReading(true); setMsg(null); invoke("challenges_read").catch((e) => { setReading(false); setMsg({ ok: false, message: String(e) }); }); };
+  const tick = (name: string, step: string | null, done: boolean | null) =>
+    invoke<View>("challenges_tick", { name, step, done }).then(setV).catch(() => {});
+  const left = v.list.filter((s) => !s.done).sort((a, b) => b.have / b.need - a.have / a.need);
+  const done = v.list.filter((s) => s.done);
+  return (
+    <div className="chl">
+      <div className="chl-stats">
+        <div className="chl-stat"><span>Done</span><b>{v.done} / {v.of}</b></div>
+        <div className="chl-stat"><span>Next reward</span><b className="sm">{v.next_reward ? `${v.next_reward[0]}: ${v.next_reward[1]}` : "All rewards earned"}</b></div>
+        <div className="chl-stat">
+          <span>From pathofexile.com</span>
+          <b className="sm">{v.read_at ? ago(v.read_at) : "Not read yet"}{v.site_total != null && v.site_total !== v.done ? ` · site says ${v.site_total}` : ""}</b>
+        </div>
+      </div>
+      <div className="row">
+        <button className="primary" onClick={read} disabled={reading}>{reading ? "Reading your challenges…" : "Read my progress from pathofexile.com"}</button>
+        {!v.logged_in && <button onClick={() => invoke("poe_login")}>Log in with pathofexile.com</button>}
+        {msg && <span className={`small ${msg.ok ? "good" : "muted"}`}>{msg.message}</span>}
+      </div>
+      <p className="muted small">Opens your challenge page in a hidden window and reads it. If the website wants a human check, the window shows up: tick it and
+        the read carries on. Your map tracker fills in maps you've run, and you can tick anything yourself below.</p>
+
+      <div className="card">
+        <h2>Best runs: one map, many challenges</h2>
+        <p className="muted small">Each run is set up to count for as many unfinished challenges as it can. Done ones drop out as you go.</p>
+        {v.plans.map((p, i) => (
+          <div key={i} className="chl-plan">
+            <span className="chl-rank">{i + 1}</span>
+            <div className="chl-plan-body">
+              <div><b>{p.map || "Any tier 16 map"}</b> <span className="muted small">{p.kind}</span></div>
+              <div className="small chl-setup">{p.setup.slice(1).join(" · ")}</div>
+              <HitChips hits={p.hits} />
+            </div>
+            <span className="chl-score">{p.score} at once</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="card">
+        <h2>What's left <span className="muted small">({left.length}, closest to done first)</span></h2>
+        {left.map((s) => <Row key={s.name} s={s} open={open === s.name} toggle={() => setOpen(open === s.name ? null : s.name)} tick={tick} />)}
+        {done.length > 0 && <button className="link" onClick={() => setShowDone(!showDone)}>{showDone ? "Hide done" : `Show done (${done.length})`}</button>}
+        {showDone && done.map((s) => <Row key={s.name} s={s} open={open === s.name} toggle={() => setOpen(open === s.name ? null : s.name)} tick={tick} />)}
+        {v.list.some((s) => s.manual || s.steps.some((x) => x.from === "you")) &&
+          <p className="muted small">Your own ticks win over the website's.{" "}
+            <button className="link" onClick={() => invoke<View>("challenges_clear_ticks").then(setV)}>Clear my ticks</button></p>}
+      </div>
+    </div>
+  );
+}
+
+function Row({ s, open, toggle, tick }: { s: Status; open: boolean; toggle: () => void; tick: (n: string, st: string | null, d: boolean | null) => void }) {
+  const pct = Math.min(100, Math.round((s.have / s.need) * 100));
+  const many = s.steps.length > 24;
+  const leftSteps = s.steps.filter((x) => !x.done);
+  return (
+    <div className={`chl-row ${s.done ? "done" : ""}`}>
+      <div className="chl-row-head" onClick={toggle} role="button" aria-expanded={open}>
+        <span className="chl-name">{s.name}</span>
+        <span className="muted small chl-hint">{s.done ? "done" : s.mode === "any" ? `any ${s.need} of ${s.steps.length}` : s.steps.length && !many ? leftSteps.slice(0, 3).map((x) => short(x.name)).join(", ") + (leftSteps.length > 3 ? "…" : "") : s.desc}</span>
+        <span className="chl-bar"><i style={{ width: `${pct}%` }} /></span>
+        <span className="chl-num">{progressText(s)}</span>
+      </div>
+      {open && (
+        <div className="chl-detail">
+          <div className="muted small">{s.desc}</div>
+          {s.steps.length > 0 && (
+            <div className={`chl-steps ${many ? "many" : ""}`}>
+              {(many ? leftSteps : s.steps).map((x) => (
+                <label key={x.name} className={`chl-step ${x.done ? "done" : ""}`} title={x.from ? `From ${x.from === "you" ? "your tick" : x.from === "site" ? "pathofexile.com" : "your map tracker"}` : undefined}>
+                  <input type="checkbox" checked={x.done} onChange={(e) => tick(s.name, x.name, e.target.checked)} />
+                  <span>{x.name}{x.times ? <span className="muted"> · {x.count ?? 0} / {x.times}</span> : null}</span>
+                  {x.from === "you" && <button className="link small" onClick={(e) => { e.preventDefault(); tick(s.name, x.name, null); }}>undo</button>}
+                </label>
+              ))}
+            </div>
+          )}
+          {many && <div className="muted small">{leftSteps.length} left. Maps you've run with the map tracker are ticked for you.</div>}
+          <div className="row">
+            {s.manual
+              ? <button className="small" onClick={() => tick(s.name, null, null)}>Back to what the site says</button>
+              : <button className="small" onClick={() => tick(s.name, null, !s.done)}>{s.done ? "Mark not done" : "Mark whole challenge done"}</button>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Ctrl+D on a map: what it counts for. */
+export function MapChallenges({ hits }: { hits: Hit[] }) {
+  if (!hits?.length) return null;
+  const n = new Set(hits.map((h) => h.challenge)).size;
+  return (
+    <div className="chl-map">
+      <div><b className="good">Counts for {n} challenge{n > 1 ? "s" : ""}</b> <span className="muted small">with 8 Threads of one type and a tier 3 Fate on the boss</span></div>
+      <HitChips hits={hits} />
+    </div>
+  );
+}
+
+/** The challenge tracker over the game. */
+export function ChallengesWindow() {
+  const [v] = useChallenges();
+  const [key, setKey] = useState("");
+  useFitHeight(300, 140);
+  useEffect(() => { invoke<Record<string, string>>("get_settings").then((s) => setKey(s?.key_challenges ?? "")).catch(() => {}); }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") invoke("play_hide", { label: "challenges" }); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const hide = () => invoke("play_hide", { label: "challenges" });
+  if (!v) return <div className="bo pw" />;
+  const plan = v.plans[0];
+  const close = v.list.filter((s) => !s.done).sort((a, b) => b.have / b.need - a.have / a.need).slice(0, 3);
+  return (
+    <div className="bo pw chl-win">
+      <WinBar title={`Challenges ${v.done}/${v.of}`} hint={`Esc${key ? ` / ${key}` : ""} hides`} onClose={hide} compact />
+      <div className="bo-body">
+        {v.next_reward && <div className="pw-small">Next reward at {v.next_reward[0]}: {v.next_reward[1]}</div>}
+        {v.current && (
+          <div className="trk-sec">
+            <div className="pw-row between"><b className="trk-name">{v.current.name}</b><span className="pw-small">this map</span></div>
+            {v.current.hits.length ? <HitChips hits={v.current.hits} /> : <div className="pw-small">Counts for nothing new as it is.</div>}
+            {v.current.could.length > 0 && <div className="pw-small chl-could">With 8 Threads + a tier 3 Fate also: {[...new Set(v.current.could.map((h) => h.challenge))].join(", ")}</div>}
+            {!v.current.checked && <div className="pw-small">Ctrl+D a map before you open it to count its tier and Atlas Drops.</div>}
+          </div>
+        )}
+        {plan && (
+          <div className="trk-sec">
+            <div className="pw-row between"><b>Next run</b><span className="pw-tag good">{plan.score} challenges</span></div>
+            <ul className="chl-check">{plan.setup.map((x) => <li key={x}>{x}</li>)}</ul>
+          </div>
+        )}
+        {close.length > 0 && (
+          <div className="trk-sec">
+            <div className="pw-small">Closest to done</div>
+            {close.map((s) => (
+              <div key={s.name} className="chl-mini"><span>{s.name}</span><span className="pw-small">{progressText(s)}</span></div>
+            ))}
+          </div>
+        )}
+        {!v.read_at && <div className="pw-small trk-sec">Read your progress on the Challenges page to fill this in.</div>}
+      </div>
+    </div>
+  );
+}

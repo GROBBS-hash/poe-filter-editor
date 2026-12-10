@@ -456,7 +456,7 @@ pub fn note_map_check(name: &str, mods: Vec<String>) {
 
 fn emit_all(app: &AppHandle) {
     let v = play_view(app.clone());
-    for label in ["level", "tracker", "main"] {
+    for label in ["level", "tracker", "challenges", "main"] {
         if let Some(w) = app.get_webview_window(label) { let _ = w.emit("play-update", &v); }
     }
 }
@@ -1772,7 +1772,7 @@ pub fn toggle(app: &AppHandle, label: &str) {
 
 #[tauri::command]
 pub fn play_toggle(app: AppHandle, label: String) {
-    if ["level", "tracker", "searches", "sheet", "notes", "splits"].contains(&label.as_str()) { toggle(&app, &label); }
+    if ["level", "tracker", "searches", "sheet", "notes", "splits", "challenges"].contains(&label.as_str()) { toggle(&app, &label); }
 }
 
 /// Which game windows are up, for the Show / Hide buttons on the Game windows page (the whole-app design check
@@ -1780,7 +1780,7 @@ pub fn play_toggle(app: AppHandle, label: String) {
 #[tauri::command]
 pub fn play_windows_state(app: AppHandle) -> HashMap<String, String> {
     let away = HIDDEN_FOR_MAP.lock().map(|h| h.clone()).unwrap_or_default();
-    ["level", "tracker", "searches", "sheet", "notes", "splits"].iter().map(|l| {
+    ["level", "tracker", "searches", "sheet", "notes", "splits", "challenges"].iter().map(|l| {
         let open = app.get_webview_window(l).is_some_and(|w| w.is_visible().unwrap_or(false));
         let state = if open { "open" } else if away.iter().any(|x| x == l) { "map" } else { "closed" };
         (l.to_string(), state.to_string())
@@ -2072,7 +2072,7 @@ pub const CHAT_COMMANDS: &[(&str, &str)] = &[
     ("!reload", "load your filter again"),
     ("!done", "finish the map timer's current map"),
     ("!start / !stop / !lap / !reset", "the stopwatch"),
-    ("!level / !tracker / !sheet / !notes / !splits", "show or hide that window"),
+    ("!level / !tracker / !sheet / !notes / !splits / !challenges", "show or hide that window"),
 ];
 
 fn run_chat_command(app: &AppHandle, cmd: &str) {
@@ -2104,7 +2104,7 @@ fn run_chat_command(app: &AppHandle, cmd: &str) {
             let a = if word == "stop" { "pause" } else { word };
             let _ = watch_action(app.clone(), a.into());
         }
-        "level" | "tracker" | "sheet" | "notes" | "searches" | "splits" => toggle(app, word),
+        "level" | "tracker" | "sheet" | "notes" | "searches" | "splits" | "challenges" => toggle(app, word),
         _ => {}
     }
 }
@@ -2137,4 +2137,9 @@ pub(crate) fn reader_avoid(app: &AppHandle) -> Vec<String> {
         }
     }
     if names.is_empty() { s.map_avoid.unwrap_or_default() } else { names }
+}
+
+/// The map you're in now, if any (the challenge tracker shows what it counts for).
+pub fn current_map(app: &AppHandle) -> Option<MapRun> {
+    with_store(app, |s| s.maps.current.clone())
 }

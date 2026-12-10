@@ -1,4 +1,5 @@
 import psSample from "./preview-price-search.json";
+import challengesView from "./preview-challenges.json";
 // Sample data for the play windows in the browser preview: preview-app.html?play=level (or tracker, searches,
 // sheet, notes, choice). Shapes mirror play_app.rs / journey.rs.
 const now = Math.floor(Date.now() / 1000);
@@ -139,6 +140,7 @@ export function playMock(cmd: string, args?: unknown): unknown {
     case "searches_get": return searchView;
     case "notes_get": return notesText;
     case "splits_view": return splitsView;
+    case "challenges_view": case "challenges_tick": case "challenges_clear_ticks": return challengesView;
     case "merc_view": return location.search.includes("strip") ? mercStrip : mercView;
     case "sheets_list": return [];
     case "lab_layout": return { lab: "normal", date: new Date().toISOString().slice(0, 10), page: "https://www.poelab.com/",

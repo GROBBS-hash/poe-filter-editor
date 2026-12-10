@@ -1,0 +1,40 @@
+/* League challenges (10 Dec 2026): the Challenges page, the Ctrl+D map lines and the in-game window. */
+.chl { display: flex; flex-direction: column; gap: 12px; }
+.chl-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.chl-stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; }
+.chl-stat span { font-size: 12px; color: var(--muted); }
+.chl-stat b { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.chl-stat b.sm { font-size: 14px; font-weight: 600; margin-top: 4px; }
+.chl .good, .chl-map .good { color: var(--green); }
+
+.chl-plan { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+.chl-rank { flex: 0 0 22px; height: 22px; border-radius: 50%; background: var(--gold-bg); color: var(--gold); font-weight: 650; font-size: 12.5px; display: grid; place-items: center; }
+.chl-plan-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.chl-setup { color: var(--text-2); }
+.chl-score { font-weight: 650; color: var(--gold); white-space: nowrap; }
+.chl-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chl-chip { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; background: rgba(167,139,250,.14); color: #c9b8ff; border: 1px solid rgba(167,139,250,.3); white-space: nowrap; }
+.chl-chip.more { background: var(--input); color: var(--text-2); border-color: var(--line); }
+
+.chl-row { border-top: 1px solid var(--line); }
+.chl-row.done .chl-name { color: var(--muted); }
+.chl-row-head { display: flex; align-items: center; gap: 10px; padding: 7px 2px; cursor: pointer; font-size: 13.5px; }
+.chl-row-head:hover { background: var(--raised); }
+.chl-name { flex: 0 0 auto; font-weight: 600; }
+.chl-hint { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chl-bar { flex: 0 0 90px; height: 6px; border-radius: 3px; background: var(--input); overflow: hidden; }
+.chl-bar i { display: block; height: 100%; background: var(--green); }
+.chl-num { flex: 0 0 150px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--text-2); }
+.chl-detail { padding: 2px 4px 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.chl-steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 14px; }
+.chl-steps.many { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.chl-step { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.chl-step.done > span { color: var(--muted); text-decoration: line-through; }
+
+.chl-map { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: rgba(95,211,138,.07); border: 1px solid rgba(95,211,138,.25); display: flex; flex-direction: column; gap: 5px; }
+.chl-map .good { color: var(--green); }
+
+.chl-win .chl-chips { margin-top: 5px; }
+.chl-could { margin-top: 5px; color: #ffcf8a; }
+.chl-check { margin: 5px 0 0; padding-left: 16px; font-size: 12.5px; line-height: 1.5; }
+.chl-mini { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; margin-top: 3px; }

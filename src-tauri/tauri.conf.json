@@ -223,6 +223,22 @@
         "shadow": false
       },
       {
+        "label": "challenges",
+        "title": "Challenges",
+        "width": 300,
+        "height": 420,
+        "x": 20,
+        "y": 260,
+        "resizable": false,
+        "focus": false,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false,
+        "shadow": false
+      },
+      {
         "label": "merc",
         "title": "Mercenary check",
         "width": 380,
