@@ -24,6 +24,26 @@ function GuideTips({ s, open = false }: { s?: Status; open?: boolean }) {
     </details>
   );
 }
+/** "Tier 3 Fate" in a challenge (Overpowering Omens, Brilliant Branding, Grand Goal): what it means, with a picture (10 Dec, he asked). */
+const T3 = /tier 3 fate/i;
+function FateHelp({ open = false }: { open?: boolean }) {
+  return (
+    <details className="chl-fate" open={open}>
+      <summary>What's a tier 3 Fate?</summary>
+      <p>Not an Omen: it's a <b>Fate</b>, the Covens league mechanic. Clear the Coven packs at the cauldrons in a map to collect Fates,
+        then put them on the boss (up to 3 in maps). <b>Put 2 of the same Fate on the boss</b> and they merge into one tier 3 Fate.</p>
+      <div className="chl-fate-eg">
+        <span className="chl-fate-card">Crowkeeper</span><span className="muted">+</span><span className="chl-fate-card">Crowkeeper</span>
+        <span className="muted">=</span><span className="chl-fate-card t3">Crowkeeper tier 3</span><span className="chl-fate-yes">counts</span>
+      </div>
+      <div className="chl-fate-eg">
+        <span className="chl-fate-card">Crowkeeper</span><span className="muted">+</span><span className="chl-fate-card">Dryad</span>
+        <span className="muted">+</span><span className="chl-fate-card">Butcher</span><span className="chl-fate-no">doesn't count</span>
+      </div>
+      <p className="muted small">So in the map, keep a doubled pair for the boss. Brilliant Branding needs the named Fate doubled (2 Crowkeeper for Crowkeeper).</p>
+    </details>
+  );
+}
 export type Hit = { challenge: string; what: string; needs?: string[] };
 type Plan = { map: string; kind: string; setup: string[]; hits: Hit[]; score: number };
 type CurrentMap = { name: string; hits: Hit[]; could: Hit[]; checked: boolean };
@@ -217,6 +237,7 @@ function RunHits({ hits, list }: { hits: Hit[]; list: Status[] }) {
               {needs.map((n) => <span key={n} className="chl-need">{n}</span>)}
             </div>
             {hs.map((h) => s?.guide?.step_tips[h.what]).filter(Boolean).map((x) => <div key={x} className="chl-steptip">💡 {x}</div>)}
+            {needs.some((n) => T3.test(n)) && <FateHelp />}
             <div className="chl-hit-more">
               <GuideTips s={s} />
               {s?.said && <details className="chl-said"><summary>The game's wording</summary>“{s.said}”</details>}
@@ -338,6 +359,7 @@ function Row({ s, open, toggle, tick }: { s: Status; open: boolean; toggle: () =
         <div className="chl-detail">
           <div className="muted small">{s.said ? `The game: “${s.said}”` : s.desc}</div>
           <GuideTips s={s} open />
+          {!s.done && (T3.test(s.desc) || s.steps.some((x) => !x.done && T3.test(x.name))) && <FateHelp />}
           {s.steps.length > 0 && (
             <div className={`chl-steps ${many ? "many" : ""}`}>
               {(many ? leftSteps : s.steps).map((x) => (

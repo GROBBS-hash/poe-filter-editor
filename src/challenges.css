@@ -115,3 +115,13 @@
 .chl-thread-n { flex: 0 0 18px; height: 18px; border-radius: 50%; background: rgba(167,139,250,.25); color: #e3d9ff; font-size: 11px; font-weight: 700; display: grid; place-items: center; align-self: center; }
 .chl-threads-mini b { color: #c9b8ff; }
 .chl-soon p { margin: 4px 0; }
+
+/* "What's a tier 3 Fate?" */
+.chl-fate { margin: 4px 10px 6px; font-size: 12.5px; }
+.chl-fate summary { cursor: pointer; width: fit-content; color: #c9a2ff; }
+.chl-fate p { margin: 6px 0; }
+.chl-fate-eg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
+.chl-fate-card { padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(180, 140, 255, 0.45); background: rgba(120, 80, 200, 0.18); }
+.chl-fate-card.t3 { border-color: #c9a2ff; background: rgba(150, 100, 240, 0.35); font-weight: 600; }
+.chl-fate-yes { color: #6fd08c; font-weight: 600; }
+.chl-fate-no { color: #e07070; font-weight: 600; }
