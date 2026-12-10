@@ -3041,7 +3041,7 @@ dependencies = [
 
 [[package]]
 name = "poe-filter-editor"
-version = "0.2.161"
+version = "0.2.162"
 dependencies = [
  "base64 0.23.1",
  "dirs 6.0.0",
