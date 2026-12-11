@@ -1,9 +1,8 @@
-import React, { useState } from "react";
-import { Responsive, WidthProvider, type Layout, type Layouts } from "react-grid-layout";
+import React, { useEffect, useRef, useState } from "react";
+import { Responsive, type Layout, type Layouts } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 
-const Grid = WidthProvider(Responsive);
 
 export type Panel = { id: string; title: string; body: React.ReactNode; /** the body fills the panel (the tree) instead of scrolling */ fill?: boolean };
 
@@ -31,6 +30,16 @@ const load = (): Layouts => { try { return { ...DEFAULTS, ...JSON.parse(localSto
 export default function GuidePanels({ panels }: { panels: Panel[] }) {
   const [layouts, setLayouts] = useState<Layouts>(load);
   const [bp, setBp] = useState("lg");
+  // The grid follows its box's width (the page can change width without the window resizing: side bar, scroll bar).
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(Math.floor(el.getBoundingClientRect().width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [gen, setGen] = useState(0); // a new grid on "Reset layout": the grid keeps its own copy otherwise
   const change = (_cur: Layout[], all: Layouts) => {
     // Keep the spots of panels not shown this stage.
@@ -50,7 +59,8 @@ export default function GuidePanels({ panels }: { panels: Panel[] }) {
         Drag a panel by its title to move it, and drag its edge or corner to make it bigger or smaller. Your layout is remembered.
         <button className="small" onClick={reset}>Reset layout</button>
       </div>
-      <Grid key={gen} className="gpn-grid" layouts={layouts} breakpoints={{ lg: 1800, md: 1000, sm: 0 }} cols={{ lg: 12, md: 12, sm: 1 }}
+      <div ref={box}>
+      {width > 0 && <Responsive key={gen} width={width} className="gpn-grid" layouts={layouts} breakpoints={{ lg: 1800, md: 1000, sm: 0 }} cols={{ lg: 12, md: 12, sm: 1 }}
         rowHeight={30} margin={[10, 10]} containerPadding={[0, 0]} draggableHandle=".gpn-head" draggableCancel="button,input,a"
         resizeHandles={["se", "e", "s"]} onLayoutChange={change} onBreakpointChange={setBp} compactType="vertical">
         {panels.map((p) => (
@@ -59,7 +69,8 @@ export default function GuidePanels({ panels }: { panels: Panel[] }) {
             <div className="gpn-body">{p.body}</div>
           </div>
         ))}
-      </Grid>
+      </Responsive>}
+      </div>
     </div>
   );
 }

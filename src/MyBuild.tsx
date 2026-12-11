@@ -108,9 +108,13 @@ export default function MyBuild() {
         </div>
       )}
       {guides.list.length > 0 && (
-        <p className="muted small">Lodestone checks the guide on Mobalytics for changes every 3 minutes while it's open
-          {watch.checked ? ` · last checked ${ago(watch.checked)}` : ""}{watch.error ? ` · the last check didn't work (${watch.error.replace(/^Error: /, "")})` : ""}.</p>
+        <div className="row gd-watch">
+          <button className="primary small" disabled={!!busy} title="Checks Mobalytics for changes now (it also checks by itself every 3 minutes)" onClick={checkNow}>{busy === "guide" ? "Checking…" : "Check for changes"}</button>
+          <span className="muted small">Lodestone checks the guide on Mobalytics by itself every 3 minutes while it's open
+            {watch.checked ? ` · last checked ${ago(watch.checked)}` : ""}{watch.error ? ` · the last check didn't work (${watch.error.replace(/^Error: /, "")})` : ""}.</span>
+        </div>
       )}
+      {guideMsg && <div className="note">{guideMsg}</div>}
       {guides.list.length > 0 && <GuideView store={guides} setStore={putGuides} level={level} />}
       <div className="row">
         <input className="text grow" placeholder="Add a guide: https://mobalytics.gg/poe-2/builds/…" value={guideLink}
@@ -119,12 +123,10 @@ export default function MyBuild() {
         <button className="link" title="Browse guides on Mobalytics inside Lodestone, then press Add this guide there" onClick={() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "mobalytics" }))}>Find a guide</button>
         {(guides.active ?? guides.list[0]?.url) && (
           <>
-            <button disabled={!!busy} title="Checks Mobalytics for changes now (it also checks by itself every 3 minutes)" onClick={checkNow}>{busy === "guide" ? "Checking…" : "Check for changes"}</button>
             <button className="link" onClick={() => removeGuide(guides.active ?? guides.list[0].url)}>Remove</button>
           </>
         )}
       </div>
-      {guideMsg && <div className="note">{guideMsg}</div>}
     </div>
   );
 

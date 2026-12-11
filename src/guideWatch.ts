@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { friendly } from "./errors";
 import { loadGuides, saveGuides } from "./GuideView";
 import { type Guide, type GuideStage, findDocument, parseMobalytics } from "./mobaGuide";
 
@@ -60,7 +61,7 @@ export async function checkGuide(): Promise<string[]> {
     } else put({ checked: Date.now(), error: "" });
     return what;
   } catch (e) {
-    put({ checked: Date.now(), error: String(e) });
+    put({ checked: Date.now(), error: friendly(e) });
     throw e;
   } finally { busy = false; }
 }

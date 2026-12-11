@@ -267,7 +267,9 @@ mockIPC((cmd, args) => {
         { id: "ranger", title: "Ranger", keep: ["Bows", "Quivers"], armour: ["ev", "ar_ev", "ev_es"] }, { id: "huntress", title: "Huntress", keep: ["Spears", "Bucklers"], armour: ["ev", "ar_ev", "ev_es"] },
         { id: "mercenary", title: "Mercenary", keep: ["Crossbows"], armour: ["ar_ev", "ev", "ar"] }, { id: "monk", title: "Monk", keep: ["Quarterstaves"], armour: ["ev", "ev_es"] },
         { id: "witch", title: "Witch", keep: ["Wands", "Sceptres", "Staves", "Foci"], armour: ["es", "ar_es", "ev_es"] }, { id: "sorceress", title: "Sorceress", keep: ["Staves", "Wands", "Foci"], armour: ["es", "ev_es"] },
-        { id: "druid", title: "Druid", keep: ["Talismans", "Staves"], armour: ["ar_es", "es", "ar"] }] }
+        { id: "druid", title: "Druid", keep: ["Talismans", "Staves"], armour: ["ar_es", "es", "ar"] },
+        { id: "duelist", title: "Duelist", keep: ["One Hand Swords", "Two Hand Swords", "Targes"], armour: ["ar_ev", "ar", "ev"] },
+        { id: "shadow", title: "Shadow", keep: ["Daggers", "Traps"], armour: ["ev", "ev_es", "es"] }] }
     : { game: "Poe1", maps_from: 68, current: null, vendor_ranges: [[1, 16], [16, 24], [24, 42], [42, 68]],
       armour_types: [["ar", "Armour"], ["ar_ev", "AR/EV"], ["ev", "Evasion"], ["ev_es", "EV/ES"], ["es", "Energy Shield"], ["ar_es", "AR/ES"]],
       weapons: ["Warstaves", "Two Hand Maces", "Two Hand Axes", "One Hand Maces", "One Hand Axes", "Two Hand Swords", "One Hand Swords", "Thrusting One Hand Swords", "Bows", "Quivers", "Claws", "Daggers", "Rune Daggers", "Wands", "Sceptres", "Staves", "Shields"],

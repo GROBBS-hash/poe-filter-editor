@@ -178,11 +178,11 @@ fn picked(game: Game, keep: &[String], class: &str) -> bool {
 
 /// Build buttons: (id, title). "custom" keeps whatever you tick. PoE 1 has build styles; PoE 2 its 8 classes (11 Dec,
 /// like FilterBlade's PoE 2 page).
-pub const LEVEL_BUILDS: [(&str, &str); 16] = [
+pub const LEVEL_BUILDS: [(&str, &str); 18] = [
     ("custom", "Custom"), ("claw", "Claw & Dagger"), ("bow", "Bow Ranger"), ("sword", "Sword & Shield"),
     ("twohand", "2H Axe/Mace"), ("templar", "Fire Templar"), ("spells", "Spells & Minions"),
     ("warrior", "Warrior"), ("ranger", "Ranger"), ("huntress", "Huntress"), ("mercenary", "Mercenary"),
-    ("monk", "Monk"), ("witch", "Witch"), ("sorceress", "Sorceress"), ("druid", "Druid"),
+    ("monk", "Monk"), ("witch", "Witch"), ("sorceress", "Sorceress"), ("druid", "Druid"), ("duelist", "Duelist"), ("shadow", "Shadow"),
     ("spear", "Spear (PoE 2)"),
 ];
 
@@ -219,13 +219,16 @@ pub fn build_defaults(id: &str, game: Game) -> (Vec<&'static str>, Vec<&'static 
         ("witch", Game::Poe2) => (vec!["Wands", "Sceptres", "Staves", "Foci"], vec!["es", "ar_es", "ev_es"]),
         ("sorceress", Game::Poe2) => (vec!["Staves", "Wands", "Foci"], vec!["es", "ev_es"]),
         ("druid", Game::Poe2) => (vec!["Talismans", "Staves"], vec!["ar_es", "es", "ar"]),
+        // 1.0 (12 Dec 2026) brought Duelist (swords) and Shadow (daggers, traps) to PoE 2.
+        ("duelist", Game::Poe2) => (vec!["One Hand Swords", "Two Hand Swords", "Targes"], vec!["ar_ev", "ar", "ev"]),
+        ("shadow", Game::Poe2) => (vec!["Daggers", "Traps"], vec!["ev", "ev_es", "es"]),
         _ => (vec![], vec![]),
     }
 }
 
 pub fn level_builds(game: Game) -> Vec<(&'static str, &'static str)> {
     // PoE 2: its classes; the older style buttons ("bow", "spear"…) only keep their titles for filters that still have them.
-    const POE2: [&str; 8] = ["warrior", "ranger", "huntress", "mercenary", "monk", "witch", "sorceress", "druid"];
+    const POE2: [&str; 10] = ["warrior", "ranger", "huntress", "mercenary", "monk", "witch", "sorceress", "druid", "duelist", "shadow"];
     LEVEL_BUILDS.iter().copied().filter(|(id, _)| *id == "custom" || (!build_defaults(id, game).0.is_empty()
         && (game == Game::Poe1 || POE2.contains(id)))).collect()
 }
@@ -489,7 +492,7 @@ mod tests {
         assert!(!show && label.contains("Spells & Minions"));
         assert!(conditions.iter().any(|c| c.contains("\"Two Hand Maces\"")) && !conditions.iter().any(|c| c.contains("\"Wands\"")));
         assert!(level_builds(Game::Poe1).iter().all(|p| p.0 != "spear" && p.0 != "witch"));
-        assert_eq!(level_builds(Game::Poe2).len(), 9, "custom + 8 classes");
+        assert_eq!(level_builds(Game::Poe2).len(), 11, "custom + 10 classes");
         // PoE 2: levelling stops at 65, the endgame layer starts there.
         let (w, a) = build_defaults("ranger", Game::Poe2);
         let o2 = LevelOptions { build: "ranger".into(), keep: w.iter().map(|s| s.to_string()).collect(),
