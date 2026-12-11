@@ -216,10 +216,13 @@ pub fn start_main(app: &AppHandle) {
     let state = parts.next().unwrap_or("shown");
     // A rebuild can take minutes (it ran over 45s on 21 Nov and the editor popped up mid-game): anything within
     // half an hour of the last run counts as a restart. A start after a longer break opens as usual.
+    // Maximised before (12 Dec: after a restart behind the game or from the tray it came back at its smaller normal
+    // size, so a different size and place): minimised it restores maximised, and from the tray it's maximised the
+    // first time it's brought up.
     match (unix_now().saturating_sub(at) < 30 * 60, state) {
         (false, _) | (true, "front") => { let _ = w.show(); if max { let _ = w.maximize(); } let _ = w.set_focus(); }
-        (true, "hidden") => {}
-        (true, _) => show_minimised_quietly(&w),
+        (true, "hidden") => MAX_ON_SHOW.store(max, Ordering::Relaxed),
+        (true, _) => { MAX_ON_SHOW.store(max, Ordering::Relaxed); show_minimised_quietly(&w, max) }
     }
     let app = app.clone();
     thread::spawn(move || loop {
@@ -228,6 +231,20 @@ pub fn start_main(app: &AppHandle) {
         play_app::keep_live(&app);
         thread::sleep(Duration::from_secs(5));
     });
+}
+
+/// The editor was maximised before a restart that left it in the tray or minimised: maximise it when it's brought up.
+static MAX_ON_SHOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Brings the editor up (tray "Open", a second start, "Open the editor" from a window over the game), maximised if it
+/// was before the restart.
+pub fn bring_up(app: &AppHandle) -> Option<tauri::WebviewWindow> {
+    let w = app.get_webview_window("main")?;
+    let _ = w.unminimize();
+    let _ = w.show();
+    if MAX_ON_SHOW.swap(false, Ordering::Relaxed) && !w.is_maximized().unwrap_or(false) { let _ = w.maximize(); }
+    let _ = w.set_focus();
+    Some(w)
 }
 
 /// Windows over the game that open again after a relaunch, where they were.
@@ -303,14 +320,23 @@ fn beat_as(app: &AppHandle, focused: Option<bool>) {
 }
 
 #[cfg(windows)]
-fn show_minimised_quietly(w: &tauri::WebviewWindow) {
+fn show_minimised_quietly(w: &tauri::WebviewWindow, max: bool) {
     use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWMINNOACTIVE};
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, SetWindowPlacement, ShowWindow, SW_SHOWMINNOACTIVE, WINDOWPLACEMENT, WPF_RESTORETOMAXIMIZED};
     match w.hwnd() {
-        Ok(h) => unsafe { let _ = ShowWindow(HWND(h.0 as _), SW_SHOWMINNOACTIVE); },
+        Ok(h) => unsafe {
+            let h = HWND(h.0 as _);
+            // Minimised, not taking the keyboard; restoring it from the taskbar brings it back maximised if it was.
+            let mut wp = WINDOWPLACEMENT { length: std::mem::size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+            if max && GetWindowPlacement(h, &mut wp).is_ok() {
+                wp.showCmd = SW_SHOWMINNOACTIVE.0 as u32;
+                wp.flags |= WPF_RESTORETOMAXIMIZED;
+                let _ = SetWindowPlacement(h, &wp);
+            } else { let _ = ShowWindow(h, SW_SHOWMINNOACTIVE); }
+        },
         Err(_) => { let _ = w.minimize(); let _ = w.show(); }
     }
 }
 
 #[cfg(not(windows))]
-fn show_minimised_quietly(w: &tauri::WebviewWindow) { let _ = w.minimize(); let _ = w.show(); }
+fn show_minimised_quietly(w: &tauri::WebviewWindow, _max: bool) { let _ = w.minimize(); let _ = w.show(); }

@@ -1787,7 +1787,7 @@ fn map_suggest(state: State<AppState>) -> Result<Vec<filter_core::maps::Suggesti
 /// "Open the editor" from a window over the game: brings the main window up on that page.
 #[tauri::command]
 fn open_editor(app: AppHandle, tab: Option<String>) {
-    if let Some(w) = app.get_webview_window("main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); }
+    win_place::bring_up(&app);
     if let Some(t) = tab { let _ = app.emit_to("main", "open-tab", t); }
 }
 
@@ -2566,12 +2566,7 @@ fn pob_set_stage(app: AppHandle, state: State<AppState>, stage: usize) -> Result
 #[tauri::command]
 fn open_rule(app: AppHandle, source: serde_json::Value) {
     if let Some(o) = app.get_webview_window("overlay") { let _ = o.hide(); }
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
-        let _ = w.emit("goto-rule", source);
-    }
+    if let Some(w) = win_place::bring_up(&app) { let _ = w.emit("goto-rule", source); }
 }
 
 /// F6: show/hide the build window over the game.
@@ -4175,7 +4170,7 @@ pub fn run() {
     // else starts. Its lock is let go before "Restart editor" and updates restart the editor.
     #[cfg(windows)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-        if let Some(w) = app.get_webview_window("main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); }
+        win_place::bring_up(app);
     }));
     builder
         .manage(load_state())
@@ -4321,13 +4316,7 @@ pub fn run() {
                 .tooltip("PoE Lodestone")
                 .menu(&menu)
                 .on_menu_event(|app, e| match e.id.as_ref() {
-                    "open" => {
-                        if let Some(w) = app.get_webview_window("main") {
-                            let _ = w.unminimize();
-                            let _ = w.show();
-                            let _ = w.set_focus();
-                        }
-                    }
+                    "open" => { win_place::bring_up(app); }
                     "quit" => { win_place::on_quit(app); app.exit(0) }
                     // He asked for it: it comes back in front.
                     "restart" => { win_place::mark_front(app); app.restart(); }
