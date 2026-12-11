@@ -2,8 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import BuildView from "./BuildView";
-import GuideView, { type GuideStore, emptyStore, loadGuides, saveGuides } from "./GuideView";
-import { findDocument, parseMobalytics } from "./mobaGuide";
+import GuideView, { type GuideStore, addGuideFromPage, emptyStore, loadGuides, saveGuides } from "./GuideView";
 import { Tip } from "./Help";
 
 type Saved = { id: string; name: string; link: string; class: string; level: number; active: boolean };
@@ -50,11 +49,10 @@ export default function MyBuild() {
   const addGuide = async (url: string) => {
     setBusy("guide"); setGuideMsg("");
     try {
-      const state = await invoke<unknown>("guide_read", { url: url.trim() });
-      const found = findDocument(state);
-      if (!found) throw new Error("That page has no build guide in it. Use the link of a build guide on mobalytics.gg.");
-      const g = parseMobalytics(found, url.trim().split(/[?#]/)[0]);
-      putGuides({ ...guides, list: [g, ...guides.list.filter((x) => x.url !== g.url)], active: g.url });
+      // Loads it in Web tools > Mobalytics (Mobalytics turns away plain downloads) and reads it from there.
+      await invoke("webtool_go", { id: "mobalytics", url: url.trim() });
+      const g = await addGuideFromPage();
+      setGuides(await loadGuides());
       setGuideMsg(`Added ${g.title}: ${g.stages.length} stage${g.stages.length === 1 ? "" : "s"}, ${g.rewards.length} quest rewards.`);
       setGuideLink("");
     } catch (e) { setGuideMsg(String(e)); } finally { setBusy(""); }
@@ -80,6 +78,7 @@ export default function MyBuild() {
         <input className="text grow" placeholder="Add a guide: https://mobalytics.gg/poe-2/builds/…" value={guideLink}
           onChange={(e) => setGuideLink(e.target.value)} onKeyDown={(e) => e.key === "Enter" && guideLink.trim() && !busy && addGuide(guideLink)} />
         <button className="primary" disabled={!!busy || !guideLink.trim()} onClick={() => addGuide(guideLink)}>{busy === "guide" ? "Reading…" : "Add guide"}</button>
+        <button className="link" title="Browse guides on Mobalytics inside Lodestone, then press Add this guide there" onClick={() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "mobalytics" }))}>Find a guide</button>
         {(guides.active ?? guides.list[0]?.url) && (
           <>
             <button disabled={!!busy} onClick={() => addGuide(guides.active ?? guides.list[0].url)}>{busy === "guide" ? "Updating…" : "Update"}</button>

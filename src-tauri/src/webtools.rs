@@ -16,6 +16,7 @@ use std::sync::atomic::AtomicU64;
 /// The sites (id, home page). Only these can be opened.
 const SITES: &[(&str, &str, &str)] = &[
     ("solvedexile", "https://app.solvedexile.com/", "Solved Exile"),
+    ("mobalytics", "https://mobalytics.gg/poe-2/builds", "Mobalytics"),
 ];
 
 fn site(id: &str) -> Result<&'static (&'static str, &'static str, &'static str), String> {
@@ -163,4 +164,71 @@ pub fn webtool_url(app: AppHandle, id: String) -> Result<String, String> {
     let (_, home, _) = site(&id)?;
     Ok(app.get_webview_window(&label(&id)).and_then(|w| w.url().ok()).map(|u| u.to_string())
         .filter(|u| u.starts_with("https://")).unwrap_or_else(|| home.to_string()))
+}
+
+/// Sends a site's window to a page of that site (My build's "Add guide" with a Mobalytics link). Other sites' pages
+/// are refused.
+#[tauri::command]
+pub async fn webtool_go(app: AppHandle, id: String, url: String) -> Result<(), String> {
+    let (_, home, name) = site(&id)?;
+    let to: tauri::Url = url.trim().parse().map_err(|_| format!("That isn't a link to {name}"))?;
+    let host = home.parse::<tauri::Url>().map_err(err)?.host_str().map(String::from);
+    if to.scheme() != "https" || to.host_str().map(String::from) != host { return Err(format!("That isn't a link to {name}")); }
+    window(&app, &id)?.navigate(to).map_err(err)
+}
+
+/// Runs a script in a site's page and gives back what it returns (as JSON).
+fn eval_json(w: &tauri::WebviewWindow, js: &str) -> Result<serde_json::Value, String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    w.eval_with_callback(js, move |s| { let _ = tx.send(s); }).map_err(err)?;
+    let s = rx.recv_timeout(Duration::from_secs(10)).map_err(|_| "The page didn't answer".to_string())?;
+    serde_json::from_str(&s).map_err(err)
+}
+
+/// Finds the guide in a Mobalytics page: the page keeps it in `window.__PRELOADED_STATE__` (the cached answer for the
+/// guide in the address bar; after clicking to another guide inside the site, the cache is the first page's, so it
+/// says "stale" and we reload).
+const READ_GUIDE: &str = r#"(() => { try {
+  const slug = location.pathname.split('/').filter(Boolean).pop() || '';
+  const st = window.__PRELOADED_STATE__;
+  if (!st || document.readyState !== 'complete') return { wait: true };
+  for (const k of ['poe2State', 'poeState']) {
+    const qs = st[k] && st[k].apollo && st[k].apollo.graphqlV2 && st[k].apollo.graphqlV2.queries;
+    if (!qs) continue;
+    for (const q of Object.values(qs)) {
+      if (String(q.queryHash || '').includes('"' + slug + '"') && q.state && q.state.data)
+        return { url: location.origin + location.pathname, state: { [k]: { apollo: { graphqlV2: { queries: { 0: q } } } } } };
+    }
+  }
+  return { stale: true };
+} catch (e) { return { error: String(e) }; } })()"#;
+
+/// My build's "Add guide": reads the build guide open in the Mobalytics web tool. Waits for the page to finish
+/// loading (up to 20 seconds); if it shows Mobalytics' "checking you're human" page, that never loads a guide, so
+/// it says to open the Mobalytics page and tick the box.
+#[tauri::command]
+pub async fn webtool_read_guide(app: AppHandle) -> Result<serde_json::Value, String> {
+    let w = app.get_webview_window(&label("mobalytics")).ok_or("Open Web tools > Mobalytics first, then open a build guide there")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut reloaded = false;
+        let mut last = serde_json::Value::Null;
+        for _ in 0..40 {
+            let v = eval_json(&w, READ_GUIDE)?;
+            if v.get("state").is_some() { return Ok(v); }
+            if let Some(e) = v.get("error").and_then(|e| e.as_str()) { return Err(format!("Couldn't read the page: {e}")); }
+            if v.get("stale").is_some() {
+                // Not a guide page (or the cache is another page's): reload once, then give up.
+                if reloaded { break; }
+                let _ = w.eval("location.reload()");
+                reloaded = true;
+            }
+            last = v;
+            thread::sleep(Duration::from_millis(500));
+        }
+        Err(if last.get("wait").is_some() || last.is_null() {
+            "The guide page didn't finish loading. Open Web tools > Mobalytics: if it asks you to confirm you're human, tick the box, then press \"Add this guide\" there.".to_string()
+        } else {
+            "That page isn't a build guide. In Web tools > Mobalytics, open a build guide (its address has /builds/ in it) and press \"Add this guide\".".to_string()
+        })
+    }).await.map_err(err)?
 }

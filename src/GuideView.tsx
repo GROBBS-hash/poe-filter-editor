@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { friendly } from "./errors";
 import { RoomBar } from "./RoomBar";
-import { type Guide, type Line, lineText, stageFor } from "./mobaGuide";
+import { type Guide, type Line, findDocument, lineText, parseMobalytics, stageFor } from "./mobaGuide";
 import "./guide.css";
 
 /** Saved guides: the guides themselves, the one showing, the stage picked for each, and the rewards you ticked. */
@@ -12,6 +12,17 @@ export const emptyStore: GuideStore = { list: [], active: null, stage: {}, done:
 
 export const loadGuides = () => invoke<GuideStore>("guides_get").then((s) => ({ ...emptyStore, ...s })).catch(() => emptyStore);
 export const saveGuides = (s: GuideStore) => invoke("guides_save", { v: s });
+
+/** Reads the guide open in Web tools > Mobalytics and saves it (newest first, and the one showing). */
+export async function addGuideFromPage(): Promise<Guide> {
+  const r = await invoke<{ url: string; state: unknown }>("webtool_read_guide");
+  const found = findDocument(r.state);
+  if (!found) throw new Error("That page has no build guide in it. Open a build guide on Mobalytics (its address has /builds/ in it).");
+  const g = parseMobalytics(found, r.url);
+  const s = await loadGuides();
+  await saveGuides({ ...s, list: [g, ...s.list.filter((x) => x.url !== g.url)], active: g.url });
+  return g;
+}
 
 /** A line of the writer's notes: gems, items and passives they named stand out. */
 export function GuideLine({ l }: { l: Line }) {

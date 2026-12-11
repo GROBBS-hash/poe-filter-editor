@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { friendly } from "./errors";
+import { addGuideFromPage } from "./GuideView";
 import type { WebTool } from "./webTools";
 import "./web-tools.css";
 
@@ -14,6 +15,13 @@ const next = () => ++seq;
 export default function WebToolPage({ tool, covered }: { tool: WebTool; covered: boolean }) {
   const area = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
+  const [added, setAdded] = useState("");
+  const [adding, setAdding] = useState(false);
+  const addGuide = async () => {
+    setAdding(true); setError(""); setAdded("");
+    try { const g = await addGuideFromPage(); setAdded(`Added “${g.title}” to My build: ${g.stages.length} stage${g.stages.length === 1 ? "" : "s"}, ${g.rewards.length} quest rewards.`); }
+    catch (e) { setError(friendly(e)); } finally { setAdding(false); }
+  };
 
   useEffect(() => {
     if (covered) { invoke("webtool_hide", { seq: next() }).catch(() => {}); return; }
@@ -57,9 +65,11 @@ export default function WebToolPage({ tool, covered }: { tool: WebTool; covered:
         <span className="webtool-fan muted small">
           A fan site by {tool.by}, not made by Lodestone. Its sign-in is kept between restarts.
         </span>
+        {tool.id === "mobalytics" && <button className="primary small" disabled={adding} onClick={addGuide} title="Bring the build guide open here into My build">{adding ? "Reading…" : "Add this guide to My build"}</button>}
         <button className="link small" onClick={outside} title="Open this page in your normal web browser">Open in browser ↗</button>
       </div>
       {error && <div className="error small">{error}</div>}
+      {added && <div className="note small">{added} <button className="link small" onClick={() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "build" }))}>Open My build</button></div>}
       <div ref={area} className="webtool-area">
         <span className="muted small">Loading {tool.name}…</span>
       </div>
