@@ -28,7 +28,13 @@ static STATE: Mutex<Option<Saved>> = Mutex::new(None);
 fn path(app: &AppHandle) -> PathBuf { crate::game_dir(&app.state::<AppState>()).join("splits.json") }
 
 /// Changing game: saved now, the other game's splits load on next use.
-pub fn forget() { *STATE.lock().unwrap() = None; }
+/// Bumped when the app changes game: the log reader starts over, quietly, with the new game's saved times.
+static GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub fn forget() {
+    *STATE.lock().unwrap() = None;
+    GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
 
 fn with<T>(app: &AppHandle, f: impl FnOnce(&mut Saved) -> T) -> T {
     let mut g = STATE.lock().unwrap();
@@ -52,8 +58,13 @@ pub fn start(app: AppHandle) {
         let mut dirty = false;
         let mut last_save = Instant::now();
         let mut caught_up = false;
+        let mut gen = GEN.load(std::sync::atomic::Ordering::Relaxed);
         loop {
             thread::sleep(Duration::from_millis(if caught_up { 1000 } else { 10 }));
+            // Switched game (11 Dec: PoE 1 <-> PoE 2 brought the timer up by itself): the new game's saved times start
+            // reading the log from their own spot, so catch up again without popping the timer for old runs.
+            let now_gen = GEN.load(std::sync::atomic::Ordering::Relaxed);
+            if now_gen != gen { gen = now_gen; log = None; caught_up = false; dirty = false; last_look = Instant::now() - Duration::from_secs(60); continue; }
             if log.is_none() {
                 if last_look.elapsed() < Duration::from_secs(30) { continue; }
                 last_look = Instant::now();
