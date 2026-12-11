@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
 import { friendly } from "./errors";
-import { addGuideFromPage } from "./GuideView";
+import { addGuideFromPage, loadGuides } from "./GuideView";
 import type { WebTool } from "./webTools";
 import "./web-tools.css";
 
@@ -29,8 +29,25 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
   };
   const hidden = covered || exts;
 
+  // Mobalytics opens on the guide of the build he follows (My build > Build guides), for the game he's in (11 Dec 2026).
+  const [guide, setGuide] = useState<{ url: string; title: string } | null | undefined>(tool.id === "mobalytics" ? undefined : null);
+  useEffect(() => {
+    if (tool.id !== "mobalytics") return;
+    const load = () => loadGuides().then((s) => {
+      const mine = s.list.filter((g) => g.game === game);
+      const g = mine.find((g) => g.url === s.active) ?? mine[0];
+      setGuide(g ? { url: g.url, title: g.title } : null);
+    });
+    load();
+    const un = listen("guides-changed", load);
+    return () => { un.then((f) => f()); };
+  }, [tool.id, game]);
+  const start = guide?.url ?? null;
+  const ready = tool.id !== "mobalytics" || guide !== undefined;
+
   useEffect(() => {
     if (hidden) { invoke("webtool_hide", { seq: next() }).catch(() => {}); return; }
+    if (!ready) return; // Mobalytics waits to know his guide, so it opens there
     let last = "";
     // Measured often: the page slides in, bars come and go above it, the window resizes.
     const measure = () => {
@@ -43,7 +60,7 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
       const key = [a.x, a.y, a.w, a.h].map(Math.round).join(",");
       if (key === last) return;
       last = key;
-      invoke("webtool_show", { id: tool.id, area: a, seq: next() }).catch((e) => setError(friendly(e)));
+      invoke("webtool_show", { id: tool.id, area: a, seq: next(), start }).catch((e) => setError(friendly(e)));
     };
     measure();
     const t = window.setInterval(measure, 150);
@@ -53,7 +70,7 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
       window.removeEventListener("resize", measure);
       invoke("webtool_hide", { seq: next() }).catch(() => {});
     };
-  }, [tool.id, hidden, game]);
+  }, [tool.id, hidden, game, start, ready]);
 
   const nav = (what: string) => invoke("webtool_nav", { id: tool.id, what }).catch((e) => setError(friendly(e)));
   const outside = async () => {
@@ -69,6 +86,8 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
         <button title="Reload the page" disabled={exts} onClick={() => nav("reload")}>⟳</button>
         <button title={`Back to ${tool.name}'s start page`} disabled={exts} onClick={() => nav("home")}>Home</button>
         <span className="webtool-fan muted small">{tool.by}</span>
+        {guide && <button className="small" disabled={exts} onClick={() => invoke("webtool_go", { id: tool.id, url: guide.url }).catch((e) => setError(friendly(e)))}
+          title={`Open ${guide.title}, the guide in My build`}>Your guide</button>}
         {tool.id === "mobalytics" && <button className="primary small" disabled={adding} onClick={addGuide} title="Bring the build guide open here into My build">{adding ? "Reading…" : "Add this guide to My build"}</button>}
         {tool.extensions && (
           <button className={exts ? "on" : ""} onClick={() => setExts(!exts)} title="Add trade extensions, switch them off or remove them">
@@ -78,6 +97,9 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
         <button className="link small" onClick={outside} title="Open this page in your normal web browser">Open in browser ↗</button>
       </div>
       {error && <div className="error small">{error}</div>}
+      {tool.id === "mobalytics" && guide === null && !added && (
+        <div className="note small">Open the guide of the build you follow and press <b>Add this guide to My build</b>. From then on Mobalytics opens on it, and its stages show in My build and on F8.</div>
+      )}
       {added && <div className="note small">{added} <button className="link small" onClick={() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "build" }))}>Open My build</button></div>}
       {exts ? <Extensions /> : (
         <div ref={area} className="webtool-area">

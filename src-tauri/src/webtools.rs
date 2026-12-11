@@ -37,7 +37,7 @@ struct Site {
 
 const SITES: &[Site] = &[
     Site { id: "solvedexile", name: "Solved Exile", poe1: "https://app.solvedexile.com/", poe2: "https://app.solvedexile.com/", own_browser: false },
-    Site { id: "mobalytics", name: "Mobalytics", poe1: "https://mobalytics.gg/poe-2/builds", poe2: "https://mobalytics.gg/poe-2/builds", own_browser: false },
+    Site { id: "mobalytics", name: "Mobalytics", poe1: "https://mobalytics.gg/poe/builds", poe2: "https://mobalytics.gg/poe-2/builds", own_browser: false },
     Site { id: "trade", name: "Trade site", poe1: "https://www.pathofexile.com/trade", poe2: "https://www.pathofexile.com/trade2", own_browser: true },
 ];
 
@@ -222,15 +222,21 @@ fn remember_passwords(w: &tauri::WebviewWindow) {
 /// call number, newest wins. Must stay `async`: building a window in a plain command deadlocks on Windows (see
 /// `poe_login`).
 #[tauri::command]
-pub async fn webtool_show(app: AppHandle, id: String, area: Area, seq: u64) -> Result<(), String> {
+pub async fn webtool_show(app: AppHandle, id: String, area: Area, seq: u64, start: Option<String>) -> Result<(), String> {
     if seq < SEQ.load(Ordering::Relaxed) { return Ok(()); }
     SEQ.store(seq, Ordering::Relaxed);
     let s = site(&id)?;
     let game = active_game(&app.state::<AppState>());
+    let fresh = app.get_webview_window(&label(&id)).is_none();
     let w = window(&app, &id, game)?;
-    // Switched game at the top: the trade site goes to the other game's trade page.
+    // `start`: where to open instead of the start page (Mobalytics: the guide of the build he follows), if it's this site.
+    let start = start.and_then(|u| u.parse::<tauri::Url>().ok()).filter(|u| same_site(s, u));
+    // Switched game at the top: the site goes to the other game's page (trade, or Mobalytics' PoE 1/PoE 2 builds).
     let was = GAME_OF.lock().unwrap().get_or_insert_with(HashMap::new).insert(id.clone(), game);
-    if was.is_some_and(|g| g != game) && s.poe1 != s.poe2 { let _ = w.navigate(home(s, game).parse().map_err(err)?); }
+    if was.is_some_and(|g| g != game) && s.poe1 != s.poe2 {
+        let to = match start { Some(u) => u, None => home(s, game).parse().map_err(err)? };
+        let _ = w.navigate(to);
+    } else if fresh { if let Some(u) = start { let _ = w.navigate(u); } }
     if seq < SEQ.load(Ordering::Relaxed) { return Ok(()); }
     *DOCK.lock().unwrap() = Some((id, area));
     place(&app);
@@ -278,9 +284,14 @@ pub async fn webtool_go(app: AppHandle, id: String, url: String) -> Result<(), S
     let s = site(&id)?;
     let name = s.name;
     let to: tauri::Url = url.trim().parse().map_err(|_| format!("That isn't a link to {name}"))?;
-    let host = s.poe1.parse::<tauri::Url>().map_err(err)?.host_str().map(String::from);
-    if to.scheme() != "https" || to.host_str().map(String::from) != host { return Err(format!("That isn't a link to {name}")); }
+    if !same_site(s, &to) { return Err(format!("That isn't a link to {name}")); }
     window(&app, &id, active_game(&app.state::<AppState>()))?.navigate(to).map_err(err)
+}
+
+/// A https link on the site's own host.
+fn same_site(s: &Site, to: &tauri::Url) -> bool {
+    let host = s.poe1.parse::<tauri::Url>().ok().and_then(|u| u.host_str().map(String::from));
+    to.scheme() == "https" && host.is_some() && to.host_str().map(String::from) == host
 }
 
 /// Runs a script in a site's page and gives back what it returns (as JSON).
