@@ -48,7 +48,7 @@ export type Hit = { challenge: string; what: string; needs?: string[] };
 type Plan = { map: string; kind: string; setup: string[]; hits: Hit[]; score: number };
 type CurrentMap = { name: string; hits: Hit[]; could: Hit[]; checked: boolean };
 type View = {
-  league: string; done: number; of: number; site_total: number | null; next_reward: [number, string] | null; read_at: number | null;
+  league: string; done: number; of: number; site_total: number | null; next_reward: [number, string] | null; rewards?: [number, string][]; read_at: number | null;
   list: Status[]; plans: Plan[]; current: CurrentMap | null; logged_in: boolean;
   moves?: Move[]; moves_at?: number | null; moves_map?: string | null; missed?: string[]; auto_note?: string | null; auto?: boolean;
   setup?: SetupPart[]; threads?: ThreadPick[]; poe2?: boolean; starts?: string | null; last?: LastOne[]; last_drop?: string[];
@@ -302,6 +302,10 @@ export default function Challenges() {
       <div className="card chl-soon">
         <h2>{v.league} challenges</h2>
         <p>The challenge list isn't out yet{v.starts ? <>: the league starts <b>{v.starts}</b></> : ""}.</p>
+        {(v.rewards ?? []).length > 0 && <>
+          <h3>Rewards</h3>
+          <ul className="chl-soon-rewards">{(v.rewards ?? []).map(([n, what]) => <li key={n + what}><b>{n}</b> {n === 1 ? "challenge" : "challenges"}: {what}</li>)}</ul>
+        </>}
         <p className="muted small">Lodestone checks for the list every hour and fills this page in by itself once it's out, with the same
           checklist, steps and in-game tracker as PoE 1. Nothing to update or install.</p>
       </div>

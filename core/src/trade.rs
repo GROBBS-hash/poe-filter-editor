@@ -481,7 +481,7 @@ pub fn mods(text: &str) -> Vec<ModLine> {
 pub fn category(class: &str) -> Option<&'static str> {
     Some(match class {
         "Helmets" => "armour.helmet", "Body Armours" => "armour.chest", "Gloves" => "armour.gloves", "Boots" => "armour.boots",
-        "Shields" => "armour.shield", "Quivers" => "armour.quiver",
+        "Shields" | "Tower Shields" | "Crest Shields" | "Targes" => "armour.shield", "Quivers" => "armour.quiver",
         "Rings" => "accessory.ring", "Amulets" => "accessory.amulet", "Belts" => "accessory.belt",
         "Wands" => "weapon.wand", "Sceptres" => "weapon.sceptre", "Staves" => "weapon.staff", "Warstaves" => "weapon.warstaff",
         "Daggers" => "weapon.dagger", "Rune Daggers" => "weapon.runedagger", "Claws" => "weapon.claw", "Bows" => "weapon.bow",

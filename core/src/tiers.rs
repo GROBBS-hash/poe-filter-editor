@@ -733,6 +733,10 @@ pub struct MapTierRow {
 /// (influenced, blighted, Valdo…), which NeverSink checks first.
 #[derive(Debug, Clone, Serialize)]
 pub struct MapTiers {
+    /// Where NeverSink keeps them: `["maps"]` in PoE 1, `["waystones"]` in PoE 2.
+    pub base: Vec<String>,
+    /// PoE 2's waystones (the page says "waystone" and shows "Waystone (Tier N)").
+    pub poe2: bool,
     pub tiers: Vec<MapTierRow>,
     pub special: Vec<Section>,
     /// Border highlights NeverSink adds on top (upgrades, implicits…): each can be switched off.
@@ -758,6 +762,12 @@ pub struct MapExtra {
 /// NeverSink's map rule names in plain words ("maps_a_t16" → "Tier 16 maps").
 fn map_rule_name(t: &str) -> Option<String> {
     if let Some((_, n)) = map_tier_of(t) { return Some(format!("Tier {n} maps")); }
+    // PoE 2's waystones (NeverSink's PoE 2 filter, 11 Dec 2026).
+    if let Some((_, n)) = waystone_tier_of(t) { return Some(format!("Tier {n} waystones")); }
+    if let Some(n) = t.strip_prefix("deco_wsup_t") { return Some(format!("Upgrade border: tier {n}+ waystones while you run lower")); }
+    if let Some(n) = t.strip_prefix("decomap").filter(|r| r.len() == 1) {
+        return Some(match n { "1" => "Border: tier 15–16 waystones", "2" => "Border: tier 12–14 waystones", "3" => "Border: tier 6–11 waystones", _ => "Border: tier 1–5 waystones" }.into());
+    }
     if let Some(n) = t.strip_prefix("deco_mapup_t") { return Some(format!("Upgrade border: tier {n}+ maps while you run lower")); }
     if let Some(n) = t.strip_prefix("deco_zone").and_then(|r| r.strip_suffix("general")) {
         return Some(match n { "1" => "Border: tier 14–16 maps", "2" => "Border: tier 11–13 maps", "3" => "Border: tier 6–10 maps", _ => "Border: tier 1–5 maps" }.into());
@@ -771,6 +781,9 @@ fn map_rule_name(t: &str) -> Option<String> {
         "valdomaps" => "Valdo's maps", "nightmaremaps" => "Nightmare maps", "shaperguardianmaps" => "Shaper guardian maps",
         "exoticmod1" => "Maps with the best special mods", "exoticmod2" => "Maps with good special mods", "mod8" => "Maps with 8 mods",
         "uber" => "Blight-ravaged maps",
+        "corrupted8high" => "Corrupted waystones with 7+ mods, tier 14+", "corrupted8" => "Corrupted waystones with 7+ mods",
+        "enchanted1" => "Enchanted waystones, tier 14+", "enchanted2" => "Enchanted waystones, tier 11–13",
+        "enchanted34" => "Enchanted waystones, tier 1–10", "waystone_rares_other" => "Other rare waystones",
         "corruptedmaphider" => "Corrupted white/blue maps", "mirroredmaphider" => "Mirrored white/blue maps",
         _ => return None,
     }.into())
@@ -781,6 +794,14 @@ fn map_tier_of(tier: &str) -> Option<(String, u32)> {
     let rest = tier.strip_prefix("maps_")?;
     let (band, t) = rest.split_once("_t")?;
     Some((band.to_string(), t.parse().ok()?))
+}
+
+/// PoE 2: "waystone_t15" → ("a", 15). NeverSink has no band in the name; its tier group borders ("decomap1"–"4")
+/// split them 15–16, 12–14, 6–11 and 1–5, so the bands follow those.
+fn waystone_tier_of(tier: &str) -> Option<(String, u32)> {
+    let n: u32 = tier.strip_prefix("waystone_t")?.parse().ok()?;
+    let band = match n { 15.. => "a", 12..=14 => "b", 6..=11 => "c", _ => "d" };
+    Some((band.to_string(), n))
 }
 
 fn map_kind(p: &str) -> String {
@@ -799,6 +820,11 @@ fn map_kind(p: &str) -> String {
 
 pub fn map_tiers(segs: &[Segment]) -> MapTiers {
     let maps = ["maps".to_string()];
+    // PoE 2's filter keeps waystones under "waystones" instead.
+    let has_maps = segs.iter().any(|s| matches!(s, Segment::Block(b) if b.type_path == maps && b.tier.as_deref().is_some_and(|t| map_tier_of(t).is_some())));
+    if !has_maps && segs.iter().any(|s| matches!(s, Segment::Block(b) if b.type_path.first().is_some_and(|p| p == "waystones"))) {
+        return waystone_tiers(segs);
+    }
     let mut tiers: Vec<MapTierRow> = section_at(segs, &maps).map(|s| s.tiers).unwrap_or_default().into_iter()
         .filter_map(|row| map_tier_of(&row.tier).map(|(band, map_tier)| MapTierRow { map_tier, band, row }))
         .collect();
@@ -834,28 +860,60 @@ pub fn map_tiers(segs: &[Segment]) -> MapTiers {
         ("implicit", "Implicit borders", "A gold border on maps with implicit mods (e.g. from the atlas).", |t| t == "decor_implicit"),
         ("corrupted", "Corrupted mod borders", "A gold border on maps with corrupted mods.", |t| t == "deco_corruptedmod"),
     ];
-    let mut extras = vec![];
-    for (key, title, what, test) in groups {
-        let mut names = vec![];
-        let mut on = false;
-        let mut border: Option<[u8; 4]> = None;
-        for s in segs {
-            let Segment::Block(b) = s else { continue };
-            let Some(t) = b.tier.as_deref() else { continue };
-            if b.type_path != maps || !test(t) || names.iter().any(|n| n == t) { continue; }
-            names.push(t.to_string());
-            if border.is_none() {
-                border = b.lines.iter().find_map(|l| l.trim().strip_prefix("SetBorderColor").map(|v| {
-                    let n: Vec<u8> = v.split_whitespace().filter_map(|x| x.parse().ok()).collect();
-                    [n.first().copied().unwrap_or(0), n.get(1).copied().unwrap_or(0), n.get(2).copied().unwrap_or(0), n.get(3).copied().unwrap_or(255)]
-                }));
-            }
-            on |= b.lines.iter().any(|l| { let l = l.trim_start(); l.starts_with("Set") || l.starts_with("Play") || l.starts_with("MinimapIcon") });
+    let extras = groups.into_iter().filter_map(|(key, title, what, test)| {
+        let (usual, sample_tier) = match key { "upgrade" => ([220, 50, 0, 255], 14), "bands" => ([0, 0, 0, 255], 14), _ => ([255, 180, 0, 255], 10) };
+        border_extra(segs, &maps, key, title, what, test, usual, sample_tier)
+    }).collect();
+    MapTiers { base: maps.to_vec(), poe2: false, tiers, special, extras }
+}
+
+/// The extra borders NeverSink adds on top of the tier looks: blocks in `base` whose tier passes `test`.
+#[allow(clippy::too_many_arguments)]
+fn border_extra(segs: &[Segment], base: &[String], key: &str, title: &str, what: &str, test: fn(&str) -> bool, usual: [u8; 4], sample_tier: u32) -> Option<MapExtra> {
+    let mut names = vec![];
+    let mut on = false;
+    let mut border: Option<[u8; 4]> = None;
+    for s in segs {
+        let Segment::Block(b) = s else { continue };
+        let Some(t) = b.tier.as_deref() else { continue };
+        if b.type_path != base || !test(t) || names.iter().any(|n| n == t) { continue; }
+        names.push(t.to_string());
+        if border.is_none() {
+            border = b.lines.iter().find_map(|l| l.trim().strip_prefix("SetBorderColor").map(|v| {
+                let n: Vec<u8> = v.split_whitespace().filter_map(|x| x.parse().ok()).collect();
+                [n.first().copied().unwrap_or(0), n.get(1).copied().unwrap_or(0), n.get(2).copied().unwrap_or(0), n.get(3).copied().unwrap_or(255)]
+            }));
         }
-        if !names.is_empty() { let (usual, sample_tier) = match key { "upgrade" => ([220, 50, 0, 255], 14), "bands" => ([0, 0, 0, 255], 14), _ => ([255, 180, 0, 255], 10) };
-            extras.push(MapExtra { key: key.into(), title: title.into(), what: what.into(), tiers: names, on, border: border.unwrap_or(usual), sample_tier }); }
+        on |= b.lines.iter().any(|l| { let l = l.trim_start(); l.starts_with("Set") || l.starts_with("Play") || l.starts_with("MinimapIcon") });
     }
-    MapTiers { tiers, special, extras }
+    (!names.is_empty()).then(|| MapExtra { key: key.into(), title: title.into(), what: what.into(), tiers: names, on, border: border.unwrap_or(usual), sample_tier })
+}
+
+/// PoE 2's waystones, read like PoE 1's maps: NeverSink's "waystone_tN" rules, its enchanted and 8-mod corrupted
+/// waystones (shown before the tier rules) and its borders (upgrades, tier groups, corruption enchantments).
+fn waystone_tiers(segs: &[Segment]) -> MapTiers {
+    let base = vec!["waystones".to_string()];
+    let all = section_at(segs, &base).map(|s| s.tiers).unwrap_or_default();
+    let mut tiers: Vec<MapTierRow> = all.iter().cloned()
+        .filter_map(|row| waystone_tier_of(&row.tier).map(|(band, map_tier)| MapTierRow { map_tier, band, row }))
+        .collect();
+    tiers.sort_by_key(|t| t.map_tier);
+    // The special ones NeverSink checks first, so they show even when their tier is hidden.
+    let special_rows: Vec<TierRow> = all.into_iter().filter(|r| r.tier.starts_with("enchanted") || r.tier.starts_with("corrupted8")).collect();
+    let special = if special_rows.is_empty() { vec![] } else {
+        vec![Section { type_path: base.clone(), title: "Enchanted and many-mod corrupted waystones".into(), group: "Maps".into(), tiers: special_rows,
+            shared_bases: false, prices: Default::default(), hide_below: None, edit_hides: Default::default() }]
+    };
+    let extras = [
+        border_extra(segs, &base, "upgrade", "Upgrade borders", "A red border on waystones above the tier you're running now, so upgrades stand out.",
+            |t| t.starts_with("deco_wsup_"), [220, 50, 0, 255], 14),
+        // "decomap1"–"4" (their "decomap1overleveled" copies ship commented out: left alone).
+        border_extra(segs, &base, "bands", "Tier group borders", "A dark border on tier 12+ waystones and a light one on lower tiers.",
+            |t| t.strip_prefix("decomap").is_some_and(|r| r.len() == 1), [0, 0, 0, 255], 14),
+        border_extra(segs, &base, "corrupted", "Corruption enchantment borders", "A red border on waystones with an enchantment from corrupting them.",
+            |t| t == "deco_corruptedmod", [250, 0, 0, 255], 10),
+    ].into_iter().flatten().collect();
+    MapTiers { base, poe2: true, tiers, special, extras }
 }
 
 #[cfg(test)]
@@ -889,6 +947,67 @@ mod tests {
         assert!(apply(&mut segs, &rules, "\n").is_empty());
         let after = super::map_tiers(&segs);
         assert!(after.tiers.iter().all(|t| (t.row.visibility == "Hide") == (t.map_tier < 4)));
+    }
+
+    /// PoE 2: NeverSink's waystone rules (cut down from its PoE 2 semi-strict filter, 11 Dec 2026).
+    fn waystone_fixture() -> String {
+        let mut f = String::new();
+        f += "Show # $type->waystones $tier->decomap1 !maps_deco1\n\tWaystoneTier >= 15\n\tClass == \"Waystones\"\n\tSetFontSize 42\n\tSetBorderColor 0 0 0 255\n\tContinue\n\n";
+        f += "Show # $type->waystones $tier->decomap4 !maps_deco4\n\tWaystoneTier >= 1\n\tWaystoneTier <= 5\n\tClass == \"Waystones\"\n\tSetFontSize 40\n\tSetBorderColor 200 200 200 255\n\tContinue\n\n";
+        f += "Show # $type->waystones $tier->deco_wsup_t16 !maps_decotierupgrade\n\tWaystoneTier >= 16\n\tClass == \"Waystones\"\n\tAreaLevel < 80\n\tSetBorderColor 220 50 0 255\n\tContinue\n\n";
+        f += "#Show # $type->waystones $tier->decomap1overleveled !maps_decooverlevel\n#\tWaystoneTier >= 1\n#\tClass == \"Waystones\"\n#\tSetFontSize 38\n\n";
+        f += "Show # $type->waystones $tier->deco_corruptedmod !exotics_corrupthigh\n\tAnyEnchantment True\n\tClass == \"Waystones\"\n\tSetBorderColor 250 0 0 255\n\tContinue\n\n";
+        f += "Show # $type->waystones $tier->enchanted1 !maps_specialb\n\tAnyEnchantment True\n\tWaystoneTier >= 14\n\tClass == \"Waystones\"\n\tSetTextColor 145 30 220 255\n\n";
+        f += "Show # %H4 $type->waystones $tier->corrupted8 !maps_specialc\n\tCorrupted True\n\tClass == \"Waystones\"\n\tSetTextColor 145 30 220 255\n\n";
+        for t in (1..=16).rev() {
+            f += &format!("Show # $type->waystones $tier->waystone_t{t} !maps_regular\n\tWaystoneTier {}{t}\n\tClass == \"Waystones\"\n\tSetTextColor 255 255 255 255\n\n", if t == 16 { ">= " } else { "" });
+        }
+        f += "Show # %D4 $type->waystones $tier->waystone_rares_other !maps_regularlow\n\tRarity Rare\n\tClass == \"Waystones\"\n\tSetTextColor 255 255 255 255\n\n";
+        f += "Hide # $type->waystones $tier->exhide !utility_minimize\n\tWaystoneTier <= 15\n\tClass == \"Waystones\"\n\tSetFontSize 18\n\n";
+        f
+    }
+
+    #[test]
+    fn waystone_tier_rules() {
+        let mut segs = parse_filter(&waystone_fixture());
+        let m = map_tiers(&segs);
+        assert!(m.poe2);
+        assert_eq!(m.base, ["waystones"]);
+        assert_eq!(m.tiers.iter().map(|t| t.map_tier).collect::<Vec<_>>(), (1..=16).collect::<Vec<_>>());
+        assert_eq!((m.tiers[15].band.as_str(), m.tiers[11].band.as_str(), m.tiers[5].band.as_str(), m.tiers[0].band.as_str()), ("a", "b", "c", "d"));
+        assert_eq!(m.tiers[15].row.name, "Tier 16 waystones");
+        assert_eq!(m.special.len(), 1);
+        assert_eq!(m.special[0].tiers.iter().map(|t| t.tier.as_str()).collect::<Vec<_>>(), ["enchanted1", "corrupted8"]);
+        assert_eq!(m.extras.iter().map(|e| e.key.as_str()).collect::<Vec<_>>(), ["upgrade", "bands", "corrupted"]);
+        // The commented-out "overleveled" copy isn't one of the tier group borders.
+        assert_eq!(m.extras[1].tiers, ["decomap1", "decomap4"]);
+        assert!(m.extras.iter().all(|e| e.on));
+        // Hiding tiers 1-3 works as tier edits under "waystones", and a tier 2 waystone is hidden in game.
+        let rules: Vec<Rule> = m.tiers.iter().filter(|t| t.map_tier < 4).map(|t| Rule::Tier {
+            type_path: m.base.clone(), tier: t.row.tier.clone(), show: Some(false), actions: None, min_stack: None, min_item_tier: None, conds: None, off: false, look: None }).collect();
+        assert!(apply(&mut segs, &rules, "\n").is_empty());
+        let after = map_tiers(&segs);
+        assert!(after.tiers.iter().all(|t| (t.row.visibility == "Hide") == (t.map_tier < 4)));
+        let item = |tier: u32| crate::item::parse_item(&format!("Item Class: Waystones\nRarity: Normal\nWaystone (Tier {tier})\n--------\nWaystone Tier: {tier}\n--------\nItem Level: 70\n")).unwrap();
+        let text = render_filter(&segs);
+        let segs = parse_filter(&text);
+        assert_eq!(crate::evaluate::status(&segs, &item(2), Some(70), false).verdict.visibility, "Hide");
+        assert_eq!(crate::evaluate::status(&segs, &item(9), Some(70), false).verdict.visibility, "Show");
+        // PoE 1's map page is untouched.
+        assert!(!map_tiers(&parse_filter(&fixture())).poe2);
+    }
+
+    /// The real thing: `POE2_FILTER=<NeverSink's PoE 2 .filter> cargo test real_poe2_waystones -- --ignored`.
+    #[test]
+    #[ignore]
+    fn real_poe2_waystones() {
+        let f = std::fs::read_to_string(std::env::var("POE2_FILTER").unwrap()).unwrap();
+        let m = map_tiers(&parse_filter(&f));
+        assert!(m.poe2);
+        assert_eq!(m.tiers.iter().map(|t| t.map_tier).collect::<Vec<_>>(), (1..=16).collect::<Vec<_>>());
+        assert_eq!(m.extras.len(), 3);
+        eprintln!("special: {:?}", m.special.iter().map(|s| s.tiers.iter().map(|t| t.name.clone()).collect::<Vec<_>>()).collect::<Vec<_>>());
+        eprintln!("extras: {:?}", m.extras.iter().map(|e| (e.key.clone(), e.tiers.len(), e.on)).collect::<Vec<_>>());
     }
 
     #[test]

@@ -94,6 +94,8 @@ pub struct Settings {
     pub chat_keys: Vec<ChatKey>,
     /// Map regex / trade tool choices.
     pub map_tool: crate::mapregex::MapTool,
+    /// PoE 2 stash searches (11 Dec 2026): waystones, tablets and relics.
+    pub poe2_searches: crate::poe2search::Poe2Searches,
     /// Wealth tracker: your PoE account ("Name#1234") and POESESSID (kept on this PC, only sent to pathofexile.com).
     pub poe_account: String,
     pub poesessid: String,
@@ -165,7 +167,7 @@ impl Default for Settings {
             cycle_enabled: false, fallback_area_level: 83, claude_api_key: String::new(),
             key_build: "F6".into(), pob_link: String::new(), pob_stage: None, pob_follow: true,
             key_price: "Ctrl+D".into(), map_avoid: None,
-            trade_helper: true, thanks_message: "thanks, good luck!".into(), chat_keys: vec![], map_tool: Default::default(),
+            trade_helper: true, thanks_message: "thanks, good luck!".into(), chat_keys: vec![], map_tool: Default::default(), poe2_searches: Default::default(),
             poe_account: String::new(), poesessid: String::new(), leagues: BTreeMap::new(), wealth_tabs: vec![], wealth_min: 10.0, earn_minutes: 3,
             price_compare: true, price_rolls: true, price_instant_all: false, price_buyout_only: true, price_challenges: false, challenges_auto: true, build_with_tree: false, key_tree: "P".into(), key_atlas: "F7".into(),
             key_level: "F8".into(), key_tracker: "F9".into(), key_searches: "F10".into(), key_sheet: "F11".into(), key_notes: String::new(), key_splits: "Alt+T".into(), key_challenges: String::new(), key_wiki: "Alt+W".into(), key_read: "Alt+R".into(), key_find: "Alt+F".into(), key_editor: "`".into(), game_auto: true, hide_guard_chaos: 20.0, hide_guard_unit: "chaos".into(), hide_guard_poe2: 0.1, hide_guard_poe2_unit: "divine".into() }
@@ -337,6 +339,7 @@ pub fn render_profile(store: &Store, id: &str, filter_dir: &Path, prices: Option
     let mut warnings = apply_with_extra(&mut segs, &rules, &extra, nl);
     let mut text = render_filter(&segs);
     if p.game == Game::Poe2 {
+        text = split_poe2_shields(&text);
         let (t, gone) = drop_gone_poe2_bases(&text);
         if !gone.is_empty() {
             let some = gone.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
@@ -369,7 +372,7 @@ fn poe2_split_shields(text: &str) -> String {
 }
 
 #[cfg(test)]
-mod shields_tests {
+mod class_rename_tests {
     #[test]
     fn poe2_old_shields_split() {
         let t = "Show\r\n\tClass == \"Boots\" \"Shields\"\r\n\tBaseType \"Shields\"\r\n";
@@ -440,6 +443,58 @@ pub fn drop_gone_poe2_bases(text: &str) -> (String, Vec<String>) {
     drop_gone_with(text, known.as_ref())
 }
 
+static POE2_CLASSES: std::sync::RwLock<Option<std::collections::HashSet<String>>> = std::sync::RwLock::new(None);
+
+/// Every item class the newest NeverSink PoE 2 filter(s) use (set by the app alongside set_poe2_known).
+pub fn set_poe2_classes(names: std::collections::HashSet<String>) { *POE2_CLASSES.write().unwrap() = Some(names); }
+
+/// PoE 2 1.0 ("Conquerors of Wraeclast") goes live 11 Dec 2026, 11:00 PST = 19:00 UTC. From then the game is 1.0 for
+/// everyone (it won't connect without the patch).
+pub const POE2_1_0_LAUNCH: u64 = 1_797_015_600;
+
+/// The item classes 1.0 split Shields into (patch notes: "Shields have been split into three different item classes:
+/// Tower Shields, Crest Shields, and Targes"). Bucklers stay their own class.
+pub const POE2_SHIELD_CLASSES: [&str; 3] = ["Tower Shields", "Crest Shields", "Targes"];
+
+fn now_secs() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
+
+/// Does the game have the 1.0 shield classes yet? Yes once NeverSink's newest filter names one (he follows the game),
+/// or once 1.0 has launched. Before that the Early Access game doesn't know them, and naming one breaks the filter.
+pub fn poe2_shields_split() -> bool {
+    shields_split_with(POE2_CLASSES.read().unwrap().as_ref(), now_secs())
+}
+
+fn shields_split_with(known: Option<&std::collections::HashSet<String>>, now: u64) -> bool {
+    known.is_some_and(|k| POE2_SHIELD_CLASSES.iter().any(|c| k.contains(*c))) || now >= POE2_1_0_LAUNCH
+}
+
+/// PoE 2 1.0: "Shields" in a Class line becomes Tower Shields, Crest Shields and Targes, so NeverSink's older file and
+/// FilterBlade exports (`Class == "... Shields ..."`) still load and still catch every shield. The whole file, the
+/// editor's own section included (levelling rules name Shields too). Before 1.0 nothing changes.
+pub fn split_poe2_shields(text: &str) -> String {
+    if !poe2_shields_split() { return text.to_string(); }
+    split_shields_in(text)
+}
+
+/// The split itself, whatever the date (tests and dev checks).
+pub fn split_shields_in(text: &str) -> String {
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let lines: Vec<String> = text.split(nl).map(|l| {
+        let t = l.trim_start();
+        let is_class = t.starts_with("Class") && t["Class".len()..].starts_with([' ', '\t', '=', '"']);
+        if !is_class || !l.contains("\"Shields\"") { return l.to_string(); }
+        let q = l.find('"').unwrap();
+        let mut vals: Vec<&str> = Vec::new();
+        for v in l[q..].split('"').enumerate().filter(|(k, _)| k % 2 == 1).map(|(_, v)| v) {
+            let add: &[&str] = if v == "Shields" { &POE2_SHIELD_CLASSES } else { &[v][..] };
+            for a in add { if !vals.contains(a) { vals.push(a); } }
+        }
+        let tail = l[q..].rfind('"').map(|e| &l[q + e + 1..]).unwrap_or("");
+        format!("{}{}{}", &l[..q], vals.iter().map(|v| format!("\"{v}\"")).collect::<Vec<_>>().join(" "), tail)
+    }).collect();
+    lines.join(nl)
+}
+
 fn drop_gone_with(text: &str, known: Option<&std::collections::HashSet<String>>) -> (String, Vec<String>) {
     let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let mut lines: Vec<String> = text.split(nl).map(str::to_string).collect();
@@ -471,6 +526,33 @@ fn drop_gone_with(text: &str, known: Option<&std::collections::HashSet<String>>)
         i = end;
     }
     (lines.join(nl), dropped)
+}
+
+#[cfg(test)]
+mod shields_tests {
+    use super::*;
+    #[test]
+    fn shields_split_into_the_1_0_classes() {
+        let f = "Show # a\r\n\tClass == \"Bucklers\" \"Shields\" \"Wands\"\r\n\tSetFontSize 40\r\nShow\r\n\tClass \"Shields\" # note\r\n#\tClass == \"Shields\"\r\n\tBaseType == \"Shields\"\r\n";
+        let out = split_shields_in(f);
+        assert!(out.contains("\tClass == \"Bucklers\" \"Tower Shields\" \"Crest Shields\" \"Targes\" \"Wands\"\r\n"), "{out}");
+        assert!(out.contains("\tClass \"Tower Shields\" \"Crest Shields\" \"Targes\" # note\r\n"), "{out}");
+        assert!(out.contains("#\tClass == \"Shields\""), "lines switched off don't stop the filter loading: left alone");
+        assert!(out.contains("\tBaseType == \"Shields\""), "only Class lines");
+        // Already split: nothing doubles up.
+        assert_eq!(split_shields_in("\tClass == \"Shields\" \"Targes\""), "\tClass == \"Tower Shields\" \"Crest Shields\" \"Targes\"");
+        assert_eq!(split_shields_in("\tClass == \"Wands\"\n"), "\tClass == \"Wands\"\n");
+    }
+    #[test]
+    fn split_waits_for_1_0() {
+        let before = POE2_1_0_LAUNCH - 60;
+        assert!(!shields_split_with(None, before));
+        assert!(shields_split_with(None, POE2_1_0_LAUNCH));
+        let old: std::collections::HashSet<String> = ["Shields", "Bucklers"].map(String::from).into();
+        assert!(!shields_split_with(Some(&old), before));
+        let new: std::collections::HashSet<String> = ["Targes", "Bucklers"].map(String::from).into();
+        assert!(shields_split_with(Some(&new), before), "NeverSink's 1.0 file came out before the launch");
+    }
 }
 
 #[cfg(test)]

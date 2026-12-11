@@ -1,6 +1,6 @@
 //! Campaign split timer window ("splits", Alt+T, 27 Nov): each act's time against your best run, like LiveSplit.
 //!
-//! Follows the PoE 1 Client.txt on its own, from where it last stopped (splits.json `read_to`), so the first start reads
+//! Follows the Client.txt of the game the app is in (PoE 2 from 11 Dec, 6 acts) on its own, from where it last stopped (splits.json `read_to`), so the first start reads
 //! the whole log (your past campaigns, well under a second for 150 MB) and time played with the editor shut is caught up.
 //! The logic is `filter_core::splits` (tested).
 
@@ -21,6 +21,9 @@ struct Saved {
     log: String,
     read_to: u64,
     splits: Splits,
+    /// Which game's splits these are (from the folder they were loaded from, not the file).
+    #[serde(skip)]
+    poe2: bool,
 }
 
 static STATE: Mutex<Option<Saved>> = Mutex::new(None);
@@ -38,12 +41,20 @@ pub fn forget() {
 
 fn with<T>(app: &AppHandle, f: impl FnOnce(&mut Saved) -> T) -> T {
     let mut g = STATE.lock().unwrap();
-    let s = g.get_or_insert_with(|| filter_core::keep::load(&path(app)).unwrap_or_default());
+    let s = g.get_or_insert_with(|| {
+        let poe2 = crate::IN_POE2.load(std::sync::atomic::Ordering::Relaxed);
+        let mut s: Saved = filter_core::keep::load(&path(app)).unwrap_or_default();
+        s.poe2 = poe2;
+        s.splits.poe2 = poe2;
+        s
+    });
     f(s)
 }
 
 fn save(app: &AppHandle) {
-    if let Some(t) = with(app, |s| serde_json::to_string(s).ok()) { let _ = filter_core::keep::save_text(&path(app), &t); }
+    // Never one game's splits into the other game's folder (the game can change between loading and saving).
+    let now = crate::IN_POE2.load(std::sync::atomic::Ordering::Relaxed);
+    if let Some(t) = with(app, |s| if s.poe2 == now { serde_json::to_string(s).ok() } else { None }) { let _ = filter_core::keep::save_text(&path(app), &t); }
 }
 
 /// The log's clock now (it writes local time as if it were UTC).
@@ -68,7 +79,8 @@ pub fn start(app: AppHandle) {
             if log.is_none() {
                 if last_look.elapsed() < Duration::from_secs(30) { continue; }
                 last_look = Instant::now();
-                log = filter_core::area::find_log(false, &[]);
+                // The game the app is in: PoE 2 has its own log (a game switch bumps GEN, which starts over here).
+                log = filter_core::area::find_log(crate::IN_POE2.load(std::sync::atomic::Ordering::Relaxed), &[]);
                 let Some(p) = &log else { continue };
                 let p = p.to_string_lossy().to_string();
                 with(&app, |s| if s.log != p { *s = Saved { log: p, ..Default::default() }; });
@@ -166,10 +178,10 @@ pub fn splits_view(app: AppHandle) -> Option<View> {
         let best = sp.best_run(Some(i));
         let cmp = sp.compare(Some(i));
         let segs = sp.best_segments(Some(i));
-        let rows = (0..splits::ACTS).map(|a| {
+        let rows = (0..sp.acts()).map(|a| {
             let seg = r.segment(a);
             Row {
-                label: splits::act_label(a), mine: r.splits.get(a).copied(), best: cmp.get(a).copied().flatten(),
+                label: splits::act_label(a, sp.poe2), mine: r.splits.get(a).copied(), best: cmp.get(a).copied().flatten(),
                 seg, best_seg: segs[a], gold: matches!((seg, segs[a]), (Some(x), Some(b)) if x < b), level: r.levels.get(a).copied(),
             }
         }).collect();
@@ -183,7 +195,7 @@ pub fn splits_view(app: AppHandle) -> Option<View> {
         Some(View {
             name: r.name.clone(), class: r.class.clone(), level: r.level, played: elapsed,
             live: elapsed > r.played, done: r.done(), rows,
-            best_name: best.map(|b| sp.runs[b].name.clone()), best_total: best.map(|b| sp.runs[b].splits[splits::ACTS - 1]),
+            best_name: best.map(|b| sp.runs[b].name.clone()), best_total: best.map(|b| sp.runs[b].splits[sp.acts() - 1]),
             sum_best: segs.iter().copied().sum::<Option<i64>>(), past,
         })
     })

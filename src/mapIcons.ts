@@ -9,6 +9,8 @@ export const ELDER_GUARDIANS = ["The Enslaver", "The Eradicator", "The Constrict
 
 /** Pictures for one of NeverSink's special map rules (Map tiers page, "Special maps"). */
 export function tierMapIcons(typePath: string[], tier: string): string[] {
+  // PoE 2's waystones: no pictures for them in the price data.
+  if (typePath[0] === "waystones") return [];
   const kind = typePath[1] ?? "";
   if (kind === "influenced") {
     if (tier === "infconquerors") return CONQUERORS.map((c) => `${c} Map (Tier 16)`);

@@ -137,6 +137,8 @@ pub struct View {
     /// What the website said in all, when it said.
     pub site_total: Option<u32>,
     pub next_reward: Option<(u32, String)>,
+    /// Every reward by count (shown before a new league's list is out).
+    pub rewards: Vec<(u32, String)>,
     pub read_at: Option<i64>,
     pub list: Vec<Status>,
     pub plans: Vec<ch::Plan>,
@@ -183,7 +185,7 @@ pub fn challenges_view(app: AppHandle) -> View {
     let (site_total, read_at, moves, moves_at, moves_map, missed, auto_note) = with(&app, |x|
         (x.progress.total, x.progress.read_at, x.moves.clone(), x.moves_at, x.moves_map.clone(), x.missed.clone(), x.auto_note.clone()));
     View {
-        league: ch::data().league.clone(), done, of: list.len() as u32, site_total, next_reward: ch::next_reward(done), read_at,
+        league: ch::data().league.clone(), done, of: list.len() as u32, site_total, next_reward: ch::next_reward(done), rewards: ch::data().rewards.clone(), read_at,
         list, plans, current, logged_in: !s.poe_account.trim().is_empty() && !s.poesessid.trim().is_empty(),
         moves, moves_at, moves_map, missed, auto_note, auto: s.challenges_auto, setup, threads,
         poe2: active_game(&st) == Game::Poe2, starts: ch::data().starts.clone(), last, last_drop,

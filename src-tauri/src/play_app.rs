@@ -1527,6 +1527,11 @@ pub struct SearchView {
 #[tauri::command]
 pub fn searches_get(app: AppHandle) -> SearchView {
     let mut made = vec![];
+    // PoE 2 (11 Dec): the searches set up on the Stash searches page. PoE 1's map regex and gem list don't apply.
+    if is_poe2(&app) {
+        made.extend(crate::poe2_made_searches(&app));
+        return SearchView { saved: with_store(&app, |s| s.searches.clone()), made };
+    }
     let (gems, _) = build_gems(&app);
     if !gems.is_empty() {
         let (s, left) = journey::gem_search(&gems, &journey::route().gems);
