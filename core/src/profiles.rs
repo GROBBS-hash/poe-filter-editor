@@ -337,9 +337,31 @@ pub fn render_profile(store: &Store, id: &str, filter_dir: &Path, prices: Option
             let some = gone.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
             warnings.push(format!("Left out {} item names PoE 2 no longer has (e.g. {some}): your base filter file is older than the game.", gone.len()));
         }
-        text = t;
+        text = poe2_split_shields(&t);
     }
     Ok((text, warnings))
+}
+
+/// PoE 2 1.0 (11 Dec 2026) split "Shields" into Tower Shields, Crest Shields and Targes; a rule saved before then that
+/// still names "Shields" would stop the game loading the filter.
+fn poe2_split_shields(text: &str) -> String {
+    if !text.contains("\"Shields\"") { return text.to_string(); }
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    text.split(nl).map(|l| {
+        let t = l.trim_start().trim_start_matches('#').trim_start();
+        if t.starts_with("Class") && l.contains("\"Shields\"") { l.replace("\"Shields\"", "\"Tower Shields\" \"Crest Shields\" \"Targes\"") } else { l.to_string() }
+    }).collect::<Vec<_>>().join(nl)
+}
+
+#[cfg(test)]
+mod shields_tests {
+    #[test]
+    fn poe2_old_shields_split() {
+        let t = "Show\r\n\tClass == \"Boots\" \"Shields\"\r\n\tBaseType \"Shields\"\r\n";
+        let out = super::poe2_split_shields(t);
+        assert!(out.contains("Class == \"Boots\" \"Tower Shields\" \"Crest Shields\" \"Targes\"\r\n"));
+        assert!(out.contains("BaseType \"Shields\""), "only Class lines change");
+    }
 }
 
 fn prune_backups(dir: &Path, id: &str, keep: usize) -> io::Result<()> {

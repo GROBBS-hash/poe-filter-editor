@@ -158,9 +158,22 @@ pub fn weapon_classes(game: Game) -> &'static [&'static str] {
         Game::Poe1 => &["Warstaves", "Two Hand Maces", "Two Hand Axes", "One Hand Maces", "One Hand Axes", "Two Hand Swords",
             "One Hand Swords", "Thrusting One Hand Swords", "Bows", "Quivers", "Claws", "Daggers", "Rune Daggers", "Wands",
             "Sceptres", "Staves", "Shields"],
-        Game::Poe2 => &["Two Hand Maces", "One Hand Maces", "Quarterstaves", "Spears", "Bows", "Crossbows", "Quivers",
-            "Wands", "Sceptres", "Staves", "Talismans", "Foci", "Shields", "Bucklers"],
+        // 1.0 (11 Dec 2026): swords, daggers and traps arrived, and "Shields" split into Crest/Tower Shields and Targes
+        // (NeverSink's 1.0.0 filter); the game rejects a filter that names a type it doesn't have.
+        Game::Poe2 => &["Two Hand Maces", "One Hand Maces", "Two Hand Swords", "One Hand Swords", "Daggers", "Quarterstaves",
+            "Spears", "Bows", "Crossbows", "Quivers", "Traps", "Wands", "Sceptres", "Staves", "Talismans", "Foci",
+            "Tower Shields", "Crest Shields", "Targes", "Bucklers"],
     }
+}
+
+/// The shield types with armour on them, per game (PoE 2 1.0 split "Shields" in three).
+fn shield_classes(game: Game) -> &'static [&'static str] {
+    match game { Game::Poe1 => &["Shields"], Game::Poe2 => &["Tower Shields", "Crest Shields", "Targes"] }
+}
+
+/// A saved pick still says "Shields" (before 1.0): in PoE 2 that now means all three shield types.
+fn picked(game: Game, keep: &[String], class: &str) -> bool {
+    keep.iter().any(|k| k == class || (game == Game::Poe2 && k == "Shields" && shield_classes(game).contains(&class)))
 }
 
 /// Build buttons: (id, title). "custom" keeps whatever you tick. PoE 1 has build styles; PoE 2 its 8 classes (11 Dec,
@@ -191,14 +204,14 @@ pub fn build_defaults(id: &str, game: Game) -> (Vec<&'static str>, Vec<&'static 
         ("bow", Game::Poe1) => (vec!["Bows", "Quivers"], vec!["ev", "ev_es", "ar_ev"]),
         ("bow", Game::Poe2) => (vec!["Bows", "Quivers", "Crossbows"], vec!["ev", "ev_es", "ar_ev"]),
         ("sword", Game::Poe1) => (vec!["One Hand Swords", "Thrusting One Hand Swords", "One Hand Axes", "One Hand Maces", "Shields"], vec!["ar", "ar_ev"]),
-        ("sword", Game::Poe2) => (vec!["One Hand Maces", "Shields"], vec!["ar", "ar_ev"]),
+        ("sword", Game::Poe2) => (vec!["One Hand Swords", "One Hand Maces", "Tower Shields", "Crest Shields"], vec!["ar", "ar_ev"]),
         ("twohand", Game::Poe1) => (vec!["Two Hand Axes", "Two Hand Maces", "Two Hand Swords", "Warstaves"], vec!["ar", "ar_ev"]),
         ("twohand", Game::Poe2) => (vec!["Two Hand Maces", "Quarterstaves"], vec!["ar", "ar_ev"]),
         ("templar", Game::Poe1) => (vec!["Sceptres", "Staves", "Shields"], vec!["ar_es", "es"]),
         ("templar", Game::Poe2) => (vec!["Sceptres", "Staves", "Foci"], vec!["ar_es", "es"]),
         ("spells", Game::Poe1) => (vec!["Wands", "Sceptres", "Rune Daggers", "Staves", "Shields"], vec!["es", "ev_es", "ar_es"]),
         ("spells", Game::Poe2) => (vec!["Wands", "Sceptres", "Staves", "Foci"], vec!["es", "ev_es", "ar_es"]),
-        ("warrior", Game::Poe2) => (vec!["Two Hand Maces", "One Hand Maces", "Shields"], vec!["ar", "ar_ev", "ar_es"]),
+        ("warrior", Game::Poe2) => (vec!["Two Hand Maces", "One Hand Maces", "Tower Shields"], vec!["ar", "ar_ev", "ar_es"]),
         ("ranger", Game::Poe2) => (vec!["Bows", "Quivers"], vec!["ev", "ar_ev", "ev_es"]),
         ("huntress", Game::Poe2) => (vec!["Spears", "Bucklers"], vec!["ev", "ar_ev", "ev_es"]),
         ("mercenary", Game::Poe2) => (vec!["Crossbows"], vec!["ar_ev", "ev", "ar"]),
@@ -308,7 +321,7 @@ fn levelling_rules(game: Game, o: &LevelOptions, style: &CustomStyle) -> Vec<Rul
     let title = LEVEL_BUILDS.iter().find(|b| b.0 == o.build).map(|b| b.1).unwrap_or("Custom");
     let poe1 = game == Game::Poe1;
     let all = weapon_classes(game);
-    let keep: Vec<String> = all.iter().filter(|c| o.keep.iter().any(|k| k == *c)).map(|c| c.to_string()).collect();
+    let keep: Vec<String> = all.iter().filter(|c| picked(game, &o.keep, c)).map(|c| c.to_string()).collect();
     let other: Vec<String> = all.iter().filter(|c| !keep.contains(&c.to_string())).map(|c| c.to_string()).collect();
     let lbl = |what: &str| format!("{LEVEL_PREFIX} ({title}): {what}");
     let mut out = vec![];
@@ -347,7 +360,7 @@ fn levelling_rules(game: Game, o: &LevelOptions, style: &CustomStyle) -> Vec<Rul
     }
     if !o.armour_types.is_empty() {
         let mut classes: Vec<String> = ARMOUR.iter().map(|c| c.to_string()).collect();
-        classes.push("Shields".into());
+        classes.extend(shield_classes(game).iter().map(|c| c.to_string()));
         for (t, _) in ARMOUR_TYPES.iter().filter(|(t, _)| !o.armour_types.iter().any(|k| k == t)) {
             let mut c = vec![format!("Class == {}", quote(&classes))];
             for (part, key) in [("ar", "BaseArmour"), ("ev", "BaseEvasion"), ("es", "BaseEnergyShield")] {
@@ -370,7 +383,7 @@ fn levelling_rules(game: Game, o: &LevelOptions, style: &CustomStyle) -> Vec<Rul
     // Your armour types: their own look, on top of the hides.
     if let (Some(a), false) = (&o.armour_look, o.armour_types.is_empty()) {
         out.push(Rule::Override { label: lbl("your armour stands out"), show: true,
-            conditions: armour_conds(&o.armour_types, vec![below_maps.clone(), "Rarity <= Rare".into()]), actions: style_actions(a), off: false, look: None });
+            conditions: armour_conds(game, &o.armour_types, vec![below_maps.clone(), "Rarity <= Rare".into()]), actions: style_actions(a), off: false, look: None });
     }
     let n = o.rares_from;
     if n > 1 && n < m && !keep.is_empty() {
@@ -418,9 +431,9 @@ fn levelling_rules(game: Game, o: &LevelOptions, style: &CustomStyle) -> Vec<Rul
 /// Armour classes limited to some defence types: one condition list per type is too many, so this uses the
 /// BaseArmour/Evasion/ES conditions of the first type when one is picked, else just the classes. More than one type:
 /// see `armour_rules_each`.
-fn armour_conds(types: &[String], mut base: Vec<String>) -> Vec<String> {
+fn armour_conds(game: Game, types: &[String], mut base: Vec<String>) -> Vec<String> {
     let mut classes: Vec<String> = ARMOUR.iter().map(|c| c.to_string()).collect();
-    classes.push("Shields".into());
+    classes.extend(shield_classes(game).iter().map(|c| c.to_string()));
     base.push(format!("Class == {}", quote(&classes)));
     if types.len() == 1 {
         for (part, key) in [("ar", "BaseArmour"), ("ev", "BaseEvasion"), ("es", "BaseEnergyShield")] {
@@ -439,7 +452,7 @@ pub fn endgame_rules(game: Game, o: &LevelOptions, style: &CustomStyle) -> Vec<R
     let title = LEVEL_BUILDS.iter().find(|b| b.0 == o.build).map(|b| b.1).unwrap_or("Custom");
     let lbl = |what: &str| format!("{ENDGAME_PREFIX} ({title}): {what}");
     let all = weapon_classes(game);
-    let keep: Vec<String> = all.iter().filter(|c| o.keep.iter().any(|k| k == *c)).map(|c| c.to_string()).collect();
+    let keep: Vec<String> = all.iter().filter(|c| picked(game, &o.keep, c)).map(|c| c.to_string()).collect();
     let other: Vec<String> = all.iter().filter(|c| !keep.contains(&c.to_string())).map(|c| c.to_string()).collect();
     let mut out = vec![];
     if o.endgame_hide_other && !keep.is_empty() && !other.is_empty() {
@@ -449,7 +462,7 @@ pub fn endgame_rules(game: Game, o: &LevelOptions, style: &CustomStyle) -> Vec<R
     if !o.armour_types.is_empty() {
         for t in &o.armour_types {
             out.push(Rule::Override { label: lbl("your armour stands out"), show: true,
-                conditions: armour_conds(std::slice::from_ref(t), vec![format!("AreaLevel >= {m}"), "Rarity Rare".into()]),
+                conditions: armour_conds(game, std::slice::from_ref(t), vec![format!("AreaLevel >= {m}"), "Rarity Rare".into()]),
                 actions: style_actions(o.armour_look.as_ref().unwrap_or(look)), off: false, look: None });
         }
     }
@@ -492,6 +505,11 @@ mod tests {
         let off = LevelOptions { levelling: false, ..o2.clone() };
         assert!(level_rules_opts(Game::Poe2, &off, &style).iter().all(|r| crate::guard::label(r).starts_with(ENDGAME_PREFIX)));
         for c in weapon_classes(Game::Poe2) { assert!(!c.is_empty()); }
+        // 1.0: no PoE 2 rule may name the old "Shields" type, even from a pick saved before 1.0.
+        let mut old = o2.clone(); old.keep.push("Shields".into());
+        for r in level_rules_opts(Game::Poe2, &old, &style) {
+            if let Rule::Override { conditions, .. } = r { assert!(!conditions.iter().any(|c| c.contains("\"Shields\"")), "{conditions:?}"); }
+        }
         let real: BTreeSet<&String> = base_classes().values().collect();
         for c in weapon_classes(Game::Poe1) { assert!(real.contains(&c.to_string()), "{c}"); }
         for b in MINION_BASES { assert!(base_classes().contains_key(b), "{b}"); }

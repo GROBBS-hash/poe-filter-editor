@@ -262,8 +262,8 @@ mockIPC((cmd, args) => {
     const p2 = location.search.includes("game=poe2");
     return p2 ? { game: "Poe2", maps_from: 65, current: null, vendor_ranges: [[1, 16], [16, 24], [24, 42], [42, 68]],
       armour_types: [["ar", "Armour"], ["ar_ev", "AR/EV"], ["ev", "Evasion"], ["ev_es", "EV/ES"], ["es", "Energy Shield"], ["ar_es", "AR/ES"]],
-      weapons: ["Two Hand Maces", "One Hand Maces", "Quarterstaves", "Spears", "Bows", "Crossbows", "Quivers", "Wands", "Sceptres", "Staves", "Talismans", "Foci", "Shields", "Bucklers"],
-      builds: [{ id: "custom", title: "Custom", keep: [], armour: [] }, { id: "warrior", title: "Warrior", keep: ["Two Hand Maces", "One Hand Maces", "Shields"], armour: ["ar", "ar_ev", "ar_es"] },
+      weapons: ["Two Hand Maces", "One Hand Maces", "Two Hand Swords", "One Hand Swords", "Daggers", "Quarterstaves", "Spears", "Bows", "Crossbows", "Quivers", "Traps", "Wands", "Sceptres", "Staves", "Talismans", "Foci", "Tower Shields", "Crest Shields", "Targes", "Bucklers"],
+      builds: [{ id: "custom", title: "Custom", keep: [], armour: [] }, { id: "warrior", title: "Warrior", keep: ["Two Hand Maces", "One Hand Maces", "Tower Shields"], armour: ["ar", "ar_ev", "ar_es"] },
         { id: "ranger", title: "Ranger", keep: ["Bows", "Quivers"], armour: ["ev", "ar_ev", "ev_es"] }, { id: "huntress", title: "Huntress", keep: ["Spears", "Bucklers"], armour: ["ev", "ar_ev", "ev_es"] },
         { id: "mercenary", title: "Mercenary", keep: ["Crossbows"], armour: ["ar_ev", "ev", "ar"] }, { id: "monk", title: "Monk", keep: ["Quarterstaves"], armour: ["ev", "ev_es"] },
         { id: "witch", title: "Witch", keep: ["Wands", "Sceptres", "Staves", "Foci"], armour: ["es", "ar_es", "ev_es"] }, { id: "sorceress", title: "Sorceress", keep: ["Staves", "Wands", "Foci"], armour: ["es", "ev_es"] },

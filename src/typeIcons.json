@@ -102,6 +102,18 @@
    "base": "Wooden Club",
    "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Weapons/OneHandWeapons/OneHandMaces/Basetypes/1HMace01.png"
   },
+  "Two Hand Swords": {
+   "base": "Corroded Longsword",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Weapons/TwoHandWeapons/TwoHandSwords/Basetypes/2HSword01.png"
+  },
+  "One Hand Swords": {
+   "base": "Shortsword",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Weapons/OneHandWeapons/OneHandSwords/Basetypes/1HSword01.png"
+  },
+  "Daggers": {
+   "base": "Glass Shank",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Weapons/OneHandWeapons/Daggers/Basetypes/Dagger01.png"
+  },
   "Quarterstaves": {
    "base": "Wrapped Quarterstaff",
    "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Weapons/TwoHandWeapons/WarStaves/Warstaff01.png"
@@ -122,6 +134,10 @@
    "base": "Broadhead Quiver",
    "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Quivers/Basetypes/QuiverBroadhead.png"
   },
+  "Traps": {
+   "base": "Clay Trap",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Weapons/OneHandWeapons/Traps/Trap01.png"
+  },
   "Wands": {
    "base": "Withered Wand",
    "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Weapons/OneHandWeapons/Wands/Basetypes/Wand01.png"
@@ -137,6 +153,18 @@
   "Foci": {
    "base": "Twig Focus",
    "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Offhand/Foci/Basetypes/Focus01.png"
+  },
+  "Tower Shields": {
+   "base": "Splintered Tower Shield",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Offhand/Shields/Tower01.png"
+  },
+  "Crest Shields": {
+   "base": "Blazon Crest Shield",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Offhand/Shields/Crest01.png"
+  },
+  "Targes": {
+   "base": "Hardwood Targe",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Offhand/Shields/Shield01.png"
   },
   "Shields": {
    "base": "Splintered Tower Shield",
