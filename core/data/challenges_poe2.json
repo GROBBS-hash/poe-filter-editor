@@ -1,8 +1,33 @@
 {
  "version": 1,
+ "_readme": [
+  "Conquerors of Wraeclast (PoE 2 1.0). Rewards from the 1.0.0 patch notes (poe2db.tw/us/Version_1.0.0, 11 Dec 2026): Lordsworn Armour Set pieces at 2, 4, 6 and 8 challenges, a Totem piece for every challenge.",
+  "The challenge list comes out with the patch: fill it with tools/build_challenges_poe2.mjs from poe2db.tw/us/Conquerors_of_Wraeclast_challenges (it bumps version)."
+ ],
  "league": "Conquerors of Wraeclast",
  "starts": "11 Dec 2026, 11 am Pacific (19:00 UTC)",
- "rewards": [],
+ "rewards": [
+  [
+   1,
+   "Conquerors of Wraeclast Totem piece (a piece with every challenge)"
+  ],
+  [
+   2,
+   "Lordsworn armour piece (1 of 4)"
+  ],
+  [
+   4,
+   "Lordsworn armour piece (2 of 4)"
+  ],
+  [
+   6,
+   "Lordsworn armour piece (3 of 4)"
+  ],
+  [
+   8,
+   "Lordsworn armour piece (4 of 4: full set)"
+  ]
+ ],
  "challenges": [],
  "atlas_maps": [],
  "atlas_tiers": []

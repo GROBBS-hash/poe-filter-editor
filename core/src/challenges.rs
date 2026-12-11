@@ -759,10 +759,31 @@ mod tests {
         assert!(!n.steps.iter().find(|x| x.name == "Citadel").unwrap().done);
     }
 
+    /// Every challenge in a list can be finished: a total has no steps, others at least `need` of them.
+    fn check_list(d: &Data) {
+        for c in &d.challenges {
+            if c.mode == Mode::Total { assert!(c.steps.is_empty() && c.need > 0, "{}", c.name); }
+            else { assert!(!c.steps.is_empty() && c.steps.len() as u32 >= c.need, "{}", c.name); }
+        }
+        assert!(d.rewards.windows(2).all(|w| w[0].0 <= w[1].0), "rewards in order");
+    }
+
+    /// A list made by `tools/build_challenges_poe2.mjs --out <file>` reads:
+    /// `CHALLENGES_FILE=<file> cargo test -p filter-core challenge_file -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn challenge_file() {
+        let d = parse(&std::fs::read_to_string(std::env::var("CHALLENGES_FILE").unwrap()).unwrap()).unwrap();
+        check_list(&d);
+        let st = status(&Progress::default(), &BTreeMap::new(), &Runs::new());
+        eprintln!("{} challenges, {} rewards; with this list in use the page would show {} (PoE 1's built-in here)", d.challenges.len(), d.rewards.len(), st.len());
+    }
+
     #[test]
     fn poe2_list_reads() {
         let d = parse(builtin(true)).unwrap();
         assert!(!d.league.is_empty());
+        check_list(&d);
         // With no list yet, nothing to plan or drop.
         let st: Vec<Status> = Vec::new();
         assert!(plan(&st, 4).is_empty());
