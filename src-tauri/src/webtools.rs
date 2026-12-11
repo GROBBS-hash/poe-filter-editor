@@ -125,6 +125,8 @@ fn window(app: &AppHandle, id: &str, game: Game) -> Result<tauri::WebviewWindow,
     let main = app.get_webview_window("main").ok_or("The main window isn't open")?;
     let start: tauri::Url = if s.own_browser { "about:blank".parse().map_err(err)? } else { home(s, game).parse().map_err(err)? };
     let app2 = app.clone();
+    let app3 = app.clone();
+    let id3 = id.to_string();
     let mut b = tauri::WebviewWindowBuilder::new(app, label(id), tauri::WebviewUrl::External(start))
         .title(format!("{} · PoE Lodestone", s.name))
         .decorations(false)
@@ -134,6 +136,7 @@ fn window(app: &AppHandle, id: &str, game: Game) -> Result<tauri::WebviewWindow,
         .visible(false)
         .focused(false)
         .parent(&main).map_err(err)?
+        .on_page_load(move |w, p| if p.event() == tauri::webview::PageLoadEvent::Finished { after_load(&app3, &id3, &w, p.url()); })
         // Sign-in and payment pop-ups: a normal window of the same browser storage, so the site can talk to it.
         .on_new_window(move |url, features| {
             let n = POPUPS.fetch_add(1, Ordering::Relaxed);
@@ -152,6 +155,7 @@ fn window(app: &AppHandle, id: &str, game: Game) -> Result<tauri::WebviewWindow,
         b = b.data_directory(own_browser_dir(app)?).browser_extensions_enabled(true);
     }
     let w = b.build().map_err(err)?;
+    remember_passwords(&w);
     if s.own_browser {
         copy_login(app, &w);
         sync_extensions(app, &w, false);
@@ -177,6 +181,41 @@ fn copy_login(app: &AppHandle, w: &tauri::WebviewWindow) {
     if let Ok(m) = &mark { if std::fs::read_to_string(m).ok().as_deref() == Some(print.as_str()) { return; } }
     let c = tauri::webview::Cookie::build(("POESESSID", sess)).domain(".pathofexile.com").path("/").secure(true).http_only(true).build();
     if w.set_cookie(c).is_ok() { if let Ok(m) = mark { let _ = std::fs::write(m, print); } }
+}
+
+/// The last page each site's window loaded.
+static LAST_PATH: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+
+/// After signing in, pathofexile.com sends you to its own front page or account page, not back to the trade site
+/// (11 Dec: "it doesn't go to trade2 for PoE 2"): straight back to the game's trade page.
+fn after_load(app: &AppHandle, id: &str, w: &tauri::WebviewWindow, url: &tauri::Url) {
+    let Ok(s) = site(id) else { return };
+    let path = url.path().to_string();
+    let prev = LAST_PATH.lock().unwrap().get_or_insert_with(HashMap::new).insert(id.to_string(), path.clone());
+    if s.id != "trade" || url.host_str().is_none_or(|h| !h.ends_with("pathofexile.com")) { return; }
+    let from_login = prev.is_some_and(|p| p.starts_with("/login") || p.starts_with("/oauth"));
+    if from_login && !path.starts_with("/login") && !path.starts_with("/oauth") && !path.starts_with("/trade") {
+        if let Ok(to) = home(s, active_game(&app.state::<AppState>())).parse() { let _ = w.navigate(to); }
+    }
+}
+
+/// Lets a site's sign-in box save and fill in your password like a browser (off by default in Edge's WebView2), as
+/// the pathofexile.com login window does. The trade site keeps its own storage, so its password is saved there: type
+/// it once on the trade page (11 Dec: he asked why it didn't fill in).
+fn remember_passwords(w: &tauri::WebviewWindow) {
+    #[cfg(windows)]
+    let _ = w.with_webview(|wv| unsafe {
+        use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings4;
+        use windows_core::Interface;
+        if let Ok(s) = wv.controller().CoreWebView2().and_then(|c| c.Settings()) {
+            if let Ok(s4) = s.cast::<ICoreWebView2Settings4>() {
+                let _ = s4.SetIsPasswordAutosaveEnabled(true);
+                let _ = s4.SetIsGeneralAutofillEnabled(true);
+            }
+        }
+    });
+    #[cfg(not(windows))]
+    let _ = w;
 }
 
 /// Shows a site over the page area (also called when the area moves, or the game was switched). `seq`: the page's
