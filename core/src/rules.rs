@@ -539,6 +539,16 @@ pub fn known_bases(segs: &[Segment]) -> HashSet<String> {
         .collect()
 }
 
+/// Every item class a filter's Class lines name (to tell which classes the game has now).
+pub fn known_classes(segs: &[Segment]) -> HashSet<String> {
+    segs.iter()
+        .filter_map(|s| if let Segment::Block(b) = s { Some(b) } else { None })
+        .flat_map(|b| b.lines.iter())
+        .filter(|l| { let t = l.trim_start(); t.starts_with("Class") && t["Class".len()..].starts_with([' ', '\t', '=', '"']) })
+        .flat_map(|l| l.split('"').enumerate().filter(|(k, _)| k % 2 == 1).map(|(_, v)| v.to_string()).collect::<Vec<_>>())
+        .collect()
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Location { pub type_path: Vec<String>, pub tier: Option<String>, pub visibility: String }
 

@@ -49,7 +49,7 @@ pub fn stat_list() -> &'static Vec<StatInfo> {
 pub fn slot_of(class: &str) -> &'static str {
     match class {
         "Helmets" => "Helmet", "Body Armours" => "Body", "Gloves" => "Gloves", "Boots" => "Boots",
-        "Belts" => "Belt", "Rings" => "Ring", "Amulets" => "Amulet", "Shields" | "Quivers" => "Off hand",
+        "Belts" => "Belt", "Rings" => "Ring", "Amulets" => "Amulet", "Shields" | "Tower Shields" | "Crest Shields" | "Targes" | "Quivers" => "Off hand",
         "Life Flasks" | "Mana Flasks" | "Hybrid Flasks" | "Utility Flasks" => "Flask",
         "Jewels" | "Abyss Jewels" => "Jewel",
         c if c.contains("Hand") || ["Bows", "Claws", "Daggers", "Rune Daggers", "Sceptres", "Staves", "Wands", "Warstaves"].contains(&c) => "Weapon",

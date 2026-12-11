@@ -198,7 +198,7 @@ fn check(key: &str, op: &str, vals: &[String], c: &Ctx) -> Tri {
             let part = match key { "BaseArmour" => "ar", "BaseEvasion" => "ev", "BaseEnergyShield" => "es", _ => "ward" };
             match crate::item::defences().get(&it.base_type) {
                 Some(d) => cmp_num(Some(d.split('_').any(|x| x == part) as u32), op, vals),
-                None if ["Body Armours", "Boots", "Gloves", "Helmets", "Shields"].contains(&it.item_class.as_str()) => Tri::Unknown,
+                None if ["Body Armours", "Boots", "Gloves", "Helmets", "Shields", "Tower Shields", "Crest Shields", "Targes"].contains(&it.item_class.as_str()) => Tri::Unknown,
                 None => cmp_num(Some(0), op, vals),
             }
         }

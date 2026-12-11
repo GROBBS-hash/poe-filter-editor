@@ -158,8 +158,8 @@ pub fn weapon_classes(game: Game) -> &'static [&'static str] {
         Game::Poe1 => &["Warstaves", "Two Hand Maces", "Two Hand Axes", "One Hand Maces", "One Hand Axes", "Two Hand Swords",
             "One Hand Swords", "Thrusting One Hand Swords", "Bows", "Quivers", "Claws", "Daggers", "Rune Daggers", "Wands",
             "Sceptres", "Staves", "Shields"],
-        Game::Poe2 => &["Two Hand Maces", "One Hand Maces", "Quarterstaves", "Spears", "Bows", "Crossbows", "Quivers",
-            "Wands", "Sceptres", "Staves", "Foci", "Shields", "Bucklers"],
+        Game::Poe2 => &["Two Hand Maces", "One Hand Maces", "Two Hand Swords", "One Hand Swords", "Daggers", "Traps",
+            "Quarterstaves", "Spears", "Bows", "Crossbows", "Quivers", "Wands", "Sceptres", "Staves", "Foci", "Shields", "Bucklers"],
     }
 }
 
@@ -184,7 +184,7 @@ pub fn build_defaults(id: &str, game: Game) -> (Vec<&'static str>, Vec<&'static 
         ("bow", Game::Poe1) => (vec!["Bows", "Quivers"], vec!["ev", "ev_es", "ar_ev"]),
         ("bow", Game::Poe2) => (vec!["Bows", "Quivers", "Crossbows"], vec!["ev", "ev_es", "ar_ev"]),
         ("sword", Game::Poe1) => (vec!["One Hand Swords", "Thrusting One Hand Swords", "One Hand Axes", "One Hand Maces", "Shields"], vec!["ar", "ar_ev"]),
-        ("sword", Game::Poe2) => (vec!["One Hand Maces", "Shields"], vec!["ar", "ar_ev"]),
+        ("sword", Game::Poe2) => (vec!["One Hand Swords", "One Hand Maces", "Shields"], vec!["ar", "ar_ev"]),
         ("twohand", Game::Poe1) => (vec!["Two Hand Axes", "Two Hand Maces", "Two Hand Swords", "Warstaves"], vec!["ar", "ar_ev"]),
         ("twohand", Game::Poe2) => (vec!["Two Hand Maces", "Quarterstaves"], vec!["ar", "ar_ev"]),
         ("templar", Game::Poe1) => (vec!["Sceptres", "Staves", "Shields"], vec!["ar_es", "es"]),

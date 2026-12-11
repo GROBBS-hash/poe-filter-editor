@@ -189,7 +189,7 @@ fn notes_minions(notes: &str) -> (Vec<(String, bool)>, String, Vec<Gear>, String
                 let slot = match u.class.as_str() {
                     "Helmets" => "Helmet", "Body Armours" => "Body Armour", "Gloves" => "Gloves", "Boots" => "Boots", "Belts" => "Belt",
                     "Amulets" => "Amulet", "Rings" => if gear.iter().any(|g| g.slot == "Ring 1") { "Ring 2" } else { "Ring 1" },
-                    "Shields" | "Quivers" => "Weapon 2",
+                    "Shields" | "Tower Shields" | "Crest Shields" | "Targes" | "Quivers" => "Weapon 2",
                     c if c.contains("Flask") => "Flask 1",
                     c if c.contains("Jewel") => continue,
                     _ => if gear.iter().any(|g| g.slot == "Weapon 1") { "Weapon 2" } else { "Weapon 1" },

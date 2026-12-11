@@ -247,13 +247,15 @@ pub fn is_gear(item: &Item) -> bool {
 }
 
 /// Item classes that come in Normal/Magic/Rare/Unique and can roll mods.
-pub const GEAR_CLASSES: [&str; 45] = [
+pub const GEAR_CLASSES: [&str; 55] = [
     "Abyss Jewels", "Amulets", "Belts", "Body Armours", "Boots", "Bows", "Claws", "Daggers", "Gloves",
     "Heist Brooches", "Heist Cloaks", "Heist Gear", "Heist Tools", "Helmets", "Hybrid Flasks", "Idols",
     "Jewels", "Life Flasks", "Mana Flasks", "One Hand Axes", "One Hand Maces", "One Hand Swords", "Quivers",
     "Rings", "Rune Daggers", "Sceptres", "Shields", "Staves", "Thrusting One Hand Swords", "Tinctures",
     "Two Hand Axes", "Two Hand Maces", "Two Hand Swords", "Utility Flasks", "Wands", "Warstaves", "Maps",
     "Contracts", "Blueprints", "Expedition Logbooks", "Trinkets", "Fishing Rods", "Relics", "Sanctified Relics", "Charms",
+    // PoE 2 (Early Access), then the 1.0 classes (11 Dec 2026: Shields split in three, Traps for the Shadow).
+    "Bucklers", "Foci", "Quarterstaves", "Spears", "Crossbows", "Talismans", "Tower Shields", "Crest Shields", "Targes", "Traps",
 ];
 
 /// Things that drop in stacks (where stack size can matter to the filter).

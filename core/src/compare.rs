@@ -110,7 +110,7 @@ pub fn slots_for(item_class: &str) -> &'static [&'static str] {
     match item_class {
         "Helmets" => &["Helmet"], "Body Armours" => &["Body Armour"], "Gloves" => &["Gloves"], "Boots" => &["Boots"],
         "Belts" => &["Belt"], "Amulets" => &["Amulet"], "Rings" => &["Ring 1", "Ring 2"],
-        "Shields" | "Quivers" => &["Weapon 2"],
+        "Shields" | "Tower Shields" | "Crest Shields" | "Targes" | "Quivers" => &["Weapon 2"],
         "Wands" | "Sceptres" | "Staves" | "Warstaves" | "Daggers" | "Rune Daggers" | "Claws" | "Bows" | "One Hand Swords"
         | "Thrusting One Hand Swords" | "Two Hand Swords" | "One Hand Axes" | "Two Hand Axes" | "One Hand Maces" | "Two Hand Maces" => &["Weapon 1"],
         _ => &[],

@@ -285,20 +285,25 @@ static REBUILT: Mutex<Vec<String>> = Mutex::new(Vec::new());
 fn start_rebuild_old(app: AppHandle) {
     thread::spawn(move || {
         thread::sleep(Duration::from_secs(12));
-        let state = app.state::<AppState>();
-        load_poe2_known(&state);
-        let store = (*state.store.lock().unwrap()).clone();
-        let mut names = vec![];
-        for (id, p) in &store.profiles {
-            let prices = state.prices.lock().unwrap().get(&p.game).cloned();
-            if filter_core::profiles::out_of_date(&store, id, &filter_dir(p.game), prices.as_ref())
-                && build_with_prices(&store, id, &filter_dir(p.game), prices.as_ref()).is_ok() { names.push(p.name.clone()); }
-        }
-        if !names.is_empty() {
-            *REBUILT.lock().unwrap() = names.clone();
-            let _ = app.emit("filters-rebuilt", names);
-        }
+        rebuild_old(&app);
     });
+}
+
+/// Rebuilds every filter whose file isn't what the editor would build now, and tells the main window which.
+fn rebuild_old(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    load_poe2_known(&state);
+    let store = (*state.store.lock().unwrap()).clone();
+    let mut names = vec![];
+    for (id, p) in &store.profiles {
+        let prices = state.prices.lock().unwrap().get(&p.game).cloned();
+        if filter_core::profiles::out_of_date(&store, id, &filter_dir(p.game), prices.as_ref())
+            && build_with_prices(&store, id, &filter_dir(p.game), prices.as_ref()).is_ok() { names.push(p.name.clone()); }
+    }
+    if !names.is_empty() {
+        *REBUILT.lock().unwrap() = names.clone();
+        let _ = app.emit("filters-rebuilt", names);
+    }
 }
 
 #[tauri::command]
@@ -318,18 +323,29 @@ fn take_new_prices(app: &AppHandle) {
     play_app::check_alerts(app);
 }
 
-/// Hourly price updates, and NeverSink updates every 6 hours, in the background.
+/// Hourly price and NeverSink updates, in the background. (NeverSink was every 6 hours until PoE 2 1.0, 11 Dec 2026:
+/// on a launch day his update can land minutes before the servers open, and his files are small.)
 fn start_price_updates(app: AppHandle) {
     thread::spawn(move || {
-        let mut hour = 0u32;
         loop {
             take_new_prices(&app);
-            if hour % 6 == 0 {
-                update_neversink(&app);
-            }
-            hour += 1;
+            update_neversink(&app);
             thread::sleep(Duration::from_secs(60 * 60));
         }
+    });
+}
+
+/// PoE 2 1.0 changes item classes (Shields split in three) the moment it launches. A filter built before then names the
+/// old class; if the editor is open at launch, rebuild the PoE 2 filters right then (and check NeverSink again), so
+/// the file is right when the patched game first loads it.
+fn start_poe2_launch_rebuild(app: AppHandle) {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let launch = filter_core::profiles::POE2_1_0_LAUNCH;
+    if now >= launch { return; }
+    thread::spawn(move || {
+        thread::sleep(Duration::from_secs(launch - now + 5));
+        update_neversink(&app);
+        rebuild_old(&app);
     });
 }
 
@@ -2563,11 +2579,17 @@ fn overview(state: State<AppState>) -> Overview {
 fn load_poe2_known(state: &AppState) {
     let dir = state.data_dir.join("neversink").join(game_key(Game::Poe2));
     let mut names = std::collections::HashSet::new();
+    let mut classes = std::collections::HashSet::new();
     for e in std::fs::read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
         if !e.file_name().to_string_lossy().ends_with(".filter") { continue; }
-        if let Ok(t) = std::fs::read_to_string(e.path()) { names.extend(known_bases(&parse_filter(&t))); }
+        if let Ok(t) = std::fs::read_to_string(e.path()) {
+            let segs = parse_filter(&t);
+            names.extend(known_bases(&segs));
+            classes.extend(filter_core::rules::known_classes(&segs));
+        }
     }
     if !names.is_empty() { filter_core::profiles::set_poe2_known(names); }
+    if !classes.is_empty() { filter_core::profiles::set_poe2_classes(classes); }
 }
 
 fn save_and_build(state: &AppState, store: &Store, id: &str) -> Result<Vec<String>, String> {
@@ -3977,6 +3999,7 @@ pub fn run() {
             start_price_updates(app.handle().clone());
             price_tick::start(app.handle().clone());
             start_rebuild_old(app.handle().clone());
+            start_poe2_launch_rebuild(app.handle().clone());
             let _ = active_game(&app.state::<AppState>()); // sets IN_POE2 for the key list
             // Started in PoE 2: its own saved trade searches (the store was made with PoE 1's).
             {
