@@ -112,6 +112,9 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
   const [confirm, setConfirm] = useState<"clear" | "delete" | null>(null);
 
   useEffect(() => { invoke<WealthView>("wealth_get").then(setWealth).catch(() => {}); }, []);
+  /** The league price checks use (PoE 2: the guides were written in Early Access leagues that end at 1.0, 11 Dec). */
+  const [tradeLeague, setTradeLeague] = useState("");
+  useEffect(() => { invoke<string>("current_trade_league").then(setTradeLeague).catch(() => {}); }, []);
 
   const phases = useMemo(() => (list ? phasesOf(list) : []), [list]);
   const items = useMemo(() => allItems(phases), [phases]);
@@ -260,7 +263,7 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
                 {g.notes && <div className="wish-notes">{g.notes.map((l, i) => <Line key={i} text={l} />)}</div>}
                 {g.items.map((it) => (
                   <Row key={it.id} it={it} on={(i) => isOn(it, i)} stash={(i) => fromStash(it, i)} toggle={(i) => toggle(keys(it)[i])}
-                    found={found[it.id] ?? 0} league={guideOf(list)?.league || wealth?.league || (p2 ? "Runes of Aldur" : "Standard")} poe2={p2}
+                    found={found[it.id] ?? 0} league={p2 ? tradeLeague || "Standard" : guideOf(list)?.league || wealth?.league || "Standard"} poe2={p2}
                     remove={p.id === OWN_PHASE ? () => update((l) => ({ ...l, extra: l.extra.filter((x) => x.id !== it.id) })) : undefined} />
                 ))}
               </div>

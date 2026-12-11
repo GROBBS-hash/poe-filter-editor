@@ -346,6 +346,12 @@ fn start_poe2_launch_rebuild(app: AppHandle) {
         thread::sleep(Duration::from_secs(launch - now + 5));
         update_neversink(&app);
         rebuild_old(&app);
+        // The new league's prices: the price job looks every 10 minutes and switches as soon as poe.ninja has the
+        // league, so look every 10 minutes for the first 3 hours (not just hourly).
+        for _ in 0..18 {
+            thread::sleep(Duration::from_secs(600));
+            take_new_prices(&app);
+        }
     });
 }
 
@@ -761,8 +767,25 @@ fn trade_league(app: &AppHandle) -> (bool, String) {
     let state = app.state::<AppState>();
     let game = active_game(&state);
     let league = state.prices.lock().unwrap().get(&game).map(|f| f.league.clone()).unwrap_or_else(|| "Standard".into());
+    let league = if game == Game::Poe2 { poe2_launch_league(&state, &league).unwrap_or(league) } else { league };
     (game == Game::Poe2, league)
 }
+
+/// PoE 2's new league from its launch (11 Dec 2026, "Conquerors of Wraeclast", named in the challenge list): until
+/// poe.ninja has it, the prices still say Standard, and price checks, wishlists and stash worth would search Standard
+/// for the first hour or so. With the league on Automatic, they go to the new league instead; picking Standard on the
+/// League page still gets Standard.
+fn poe2_launch_league(state: &AppState, league: &str) -> Option<String> {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    if league != "Standard" || now < filter_core::profiles::POE2_1_0_LAUNCH || league_app::picked(state, Game::Poe2).is_some() { return None; }
+    let d = filter_core::challenges::parse(filter_core::challenges::builtin(true)).ok()?;
+    let name = d.league.trim();
+    (!name.is_empty() && name != "Standard").then(|| name.to_string())
+}
+
+/// The trade league for the wishlist's Buy links (the same one price checks use).
+#[tauri::command]
+fn current_trade_league(app: AppHandle) -> String { trade_league(&app).1 }
 
 fn ninja_price(app: &AppHandle, item: &Item) -> Option<(f64, String)> {
     let state = app.state::<AppState>();
@@ -4263,7 +4286,7 @@ pub fn run() {
             list_farm_presets,
             apply_farm_preset,
             list_level_presets,
-            get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
+            get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
             move_tier_item,
             stack_choices,
             gear_setup,

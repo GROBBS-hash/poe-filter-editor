@@ -27,7 +27,7 @@ pub(crate) fn refresh(app: &AppHandle) {
     *LISTS.lock().unwrap() = Some(l);
 }
 
-fn picked(state: &AppState, game: Game) -> Option<String> {
+pub(crate) fn picked(state: &AppState, game: Game) -> Option<String> {
     state.store.lock().unwrap().settings.leagues.get(game_key(game)).cloned()
 }
 
