@@ -8,13 +8,16 @@
 // line prefixes "optional:", "leaguestart:" (league start only) and "twinkrun:" (speedruns with twinked gear: left out).
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const [guideFile, areasFile] = process.argv.slice(2);
 if (!guideFile || !areasFile) { console.error("usage: node tools/build_levelling_poe2.mjs <guide 2.json> <areas 2.json>"); process.exit(1); }
 const guide = JSON.parse(fs.readFileSync(guideFile, "utf8"));
 const areasRaw = JSON.parse(fs.readFileSync(areasFile, "utf8"));
 
-const title = (s) => s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\b(Of|The|To|In|And)\b/g, (w) => w.toLowerCase()).replace(/^./, (c) => c.toUpperCase());
+const title = (s) => s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\b(Of|The|To|In|And)\b/g, (w) => w.toLowerCase()).replace(/^./, (c) => c.toUpperCase())
+  // Exile UI shortens a few for its small window, and its title case gives "Traitor'S".
+  .replace(/\bEncamp\.$/, "Encampment").replace(/^Ard\. /, "Ardura ").replace(/'S\b/g, "'s");
 const areas = {};
 areasRaw.forEach((list, i) => {
   for (const a of list) {
@@ -67,6 +70,8 @@ guide.forEach((act, ai) => {
       let cond = [...pageCond];
       if (/^twinkrun:/i.test(line)) continue;
       if (/^leaguestart:/i.test(line)) { if (!cond.includes("LEAGUE_START")) cond.push("LEAGUE_START"); line = line.replace(/^leaguestart:\s*/i, ""); }
+      // 1.0 (11 Dec 2026): Exile UI's route has Acts 1-4; Acts 5 and 6 are new and not routed by anyone yet.
+      if (/act-tracker ends here/i.test(line)) line = "route ends here for now: Acts 5 and 6 are new in 1.0 and get added once their zones are known";
       const parts = render(line);
       const text = parts.map((p) => p[0] === "text" ? p[1] : areas[p[1]]?.n ?? p[1]).join("").trim();
       if (!text) continue;
@@ -79,6 +84,6 @@ guide.forEach((act, ai) => {
 });
 
 const out = { credit: "PoE 2 route and zones from Exile UI's leveling guide by Lailloken (MIT).", areas, quests: {}, gems: [], steps };
-const dest = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "core", "data", "levelling_poe2.json");
+const dest = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "core", "data", "levelling_poe2.json");
 fs.writeFileSync(dest, JSON.stringify(out));
 console.log(`steps ${steps.length}, areas ${Object.keys(areas).length} -> ${dest}`);
