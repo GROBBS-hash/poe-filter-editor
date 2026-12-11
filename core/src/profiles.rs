@@ -347,14 +347,24 @@ pub fn render_profile(store: &Store, id: &str, filter_dir: &Path, prices: Option
     Ok((text, warnings))
 }
 
-/// PoE 2 1.0 (11 Dec 2026) split "Shields" into Tower Shields, Crest Shields and Targes; a rule saved before then that
-/// still names "Shields" would stop the game loading the filter.
+/// PoE 2 1.0 (11 Dec 2026) renamed some item classes; a Class line naming the old one (exactly, with ==, or one that
+/// no longer matches anything) stops the game loading the filter. "Shields" became Tower Shields, Crest Shields and
+/// Targes; runes and soul cores went from "Socketable" to "Augment" (checked against NeverSink's 1.0.0 filter, 12 Dec);
+/// "Expedition Logbooks" and "Jewel" lost / gained an s. Only Class lines change.
 fn poe2_split_shields(text: &str) -> String {
-    if !text.contains("\"Shields\"") { return text.to_string(); }
+    // (old, new, also when matching loosely: the old name no longer matches anything)
+    const RENAMES: [(&str, &str, bool); 6] = [
+        ("Shields", "Tower Shields\" \"Crest Shields\" \"Targes", true), ("Socketable", "Augment", true), ("Socketables", "Augment", true),
+        ("Expedition Logbooks", "Expedition Logbook", false), ("Jewel", "Jewels", false), ("Logbook", "Expedition Logbook", false)];
+    if !RENAMES.iter().any(|(o, _, _)| text.contains(&format!("\"{o}\""))) { return text.to_string(); }
     let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
     text.split(nl).map(|l| {
         let t = l.trim_start().trim_start_matches('#').trim_start();
-        if t.starts_with("Class") && l.contains("\"Shields\"") { l.replace("\"Shields\"", "\"Tower Shields\" \"Crest Shields\" \"Targes\"") } else { l.to_string() }
+        if !t.starts_with("Class") { return l.to_string(); }
+        let exact = t["Class".len()..].trim_start().starts_with("==");
+        let mut out = l.to_string();
+        for (o, n, loose) in RENAMES { if exact || loose { out = out.replace(&format!("\"{o}\""), &format!("\"{n}\"")); } }
+        out
     }).collect::<Vec<_>>().join(nl)
 }
 
@@ -366,6 +376,28 @@ mod shields_tests {
         let out = super::poe2_split_shields(t);
         assert!(out.contains("Class == \"Boots\" \"Tower Shields\" \"Crest Shields\" \"Targes\"\r\n"));
         assert!(out.contains("BaseType \"Shields\""), "only Class lines change");
+        let t = "Show\n\tClass == \"Socketable\" \"Jewel\"\nShow\n\tClass \"Jewel\" \"Socketable\"\n";
+        let out = super::poe2_split_shields(t);
+        assert!(out.contains("Class == \"Augment\" \"Jewels\"\n"), "{out}");
+        assert!(out.contains("Class \"Jewel\" \"Augment\"\n"), "a loose \"Jewel\" still matches Jewels: left alone");
+    }
+
+    /// His real PoE 2 filters (dev only): after the renames, no exact Class name is one NeverSink's 1.0 filter lacks.
+    #[test]
+    #[ignore]
+    fn his_poe2_filters_1_0() {
+        let dir = std::env::var("USERPROFILE").unwrap() + "/Documents/My Games/Path of Exile 2/";
+        let known = ["Amulets", "Augment", "Belts", "Body Armours", "Boots", "Bows", "Bucklers", "Charms", "Coin", "Crest Shields", "Crossbows",
+            "Daggers", "Expedition Logbook", "Fishing Rods", "Foci", "Gloves", "Helmets", "Incubators", "Instance Local Items", "Jewels",
+            "Life Flasks", "Mana Flasks", "Map Fragments", "Omen", "One Hand Maces", "One Hand Swords", "Pinnacle Keys", "Quarterstaves",
+            "Quest Items", "Quivers", "Rings", "Sceptres", "Skill Gems", "Spears", "Stackable Currency", "Staves", "Support Gems", "Tablet",
+            "Talismans", "Targes", "Tower Shields", "Traps", "Two Hand Maces", "Two Hand Swords", "Vault Keys", "Wands", "Waystones", "Wombgifts"];
+        for f in ["Red maps - d2 sounds.filter", "Poe 2 - League Start.filter", "GIGA STRICT.filter"] {
+            let out = super::poe2_split_shields(&std::fs::read_to_string(dir.clone() + f).unwrap());
+            for l in out.lines().filter(|l| l.trim_start().trim_start_matches('#').trim_start().starts_with("Class ==")) {
+                for v in l.split('"').skip(1).step_by(2) { assert!(known.contains(&v), "{f}: {v}"); }
+            }
+        }
     }
 }
 
