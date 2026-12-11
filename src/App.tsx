@@ -231,6 +231,39 @@ function RebuiltBar() {
   );
 }
 
+type Rescued = { profile: string; filter: string; label: string; item: string; why: string; at: number };
+
+/** Safety net (11 Dec): an item you hid by name got valuable (NeverSink moved it up, or its price passed your limit),
+ *  so its hide was switched off. Keep it showing, or hide it again. */
+function RescuedBar() {
+  const [list, setList] = useState<Rescued[]>([]);
+  useEffect(() => {
+    const load = () => invoke<Rescued[]>("rescued_hides").then((l) => setList(l ?? [])).catch(() => {});
+    load();
+    const a = listen("hides-rescued", load);
+    return () => { a.then((f) => f()); };
+  }, []);
+  if (list.length === 0) return null;
+  const answer = (r: Rescued, hide: boolean) => {
+    setList((l) => l.filter((x) => !(x.profile === r.profile && x.label === r.label)));
+    invoke("rescued_answer", { profile: r.profile, label: r.label, hide }).catch(() => {});
+  };
+  return (
+    <div className="update-bar">
+      <span>
+        <b>Showing again in case it's worth picking up now:</b> <span className="muted small">press F4 in game to load the change.</span>
+        {list.map((r) => (
+          <span key={r.profile + r.label} style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
+            <span><b>{r.item}</b> in “{r.filter}”: {r.why}.</span>
+            <button style={{ whiteSpace: "nowrap" }} onClick={() => answer(r, false)}>Keep showing</button>
+            <button style={{ whiteSpace: "nowrap" }} onClick={() => answer(r, true)}>Hide it again</button>
+          </span>
+        ))}
+      </span>
+    </div>
+  );
+}
+
 /** Loot isn't being counted because the pathofexile.com login has run out (24 Nov: 17 maps went by without it being noticed). */
 function LoginBar() {
   const [note, setNote] = useState("");
@@ -440,6 +473,7 @@ export default function App() {
         <TroubleBar />
         <LoginBar />
         <RebuiltBar />
+        <RescuedBar />
         <ErrorBoundary key={tab + undoN} where={ALL.find((i) => i.id === tab)?.name}>
         <div key={tab} className="page-in">
         <div className="content-head">

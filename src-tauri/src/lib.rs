@@ -303,6 +303,31 @@ fn start_rebuild_old(app: AppHandle) {
     });
 }
 
+/// Items the safety net showed again (newest first), for the editor's note.
+#[tauri::command]
+fn rescued_hides(state: State<AppState>) -> Vec<filter_core::guard::Rescued> {
+    let mut v = state.store.lock().unwrap().rescues.clone();
+    v.reverse();
+    v
+}
+
+/// The note's buttons: "OK, keep it showing" or "Hide it again".
+#[tauri::command]
+fn rescued_answer(app: AppHandle, state: State<AppState>, profile: String, label: String, hide: bool) -> Result<(), String> {
+    let mut store = state.store.lock().unwrap();
+    if hide {
+        filter_core::guard::hide_again(&mut store, &profile, &label);
+        let game = store.profiles.get(&profile).map(|p| p.game);
+        let ids: Vec<String> = store.profiles.values().filter(|p| Some(p.game) == game).map(|p| p.id.clone()).collect();
+        for id in ids { save_and_build(&state, &store, &id)?; }
+    } else {
+        filter_core::guard::dismiss(&mut store, &profile, &label);
+        store.save(&state.store_path).map_err(err)?;
+    }
+    let _ = app.emit("hides-rescued", ());
+    Ok(())
+}
+
 #[tauri::command]
 fn rebuilt_filters(seen: bool) -> Vec<String> {
     let mut r = REBUILT.lock().unwrap();
@@ -320,18 +345,14 @@ fn take_new_prices(app: &AppHandle) {
     play_app::check_alerts(app);
 }
 
-/// Hourly price updates, and NeverSink updates every 6 hours, in the background.
+/// Hourly in the background: new prices, a new NeverSink version (was every 6 hours until 11 Dec; it's one small
+/// download per strictness you use), and the safety net for items hidden by name.
 fn start_price_updates(app: AppHandle) {
-    thread::spawn(move || {
-        let mut hour = 0u32;
-        loop {
-            take_new_prices(&app);
-            if hour % 6 == 0 {
-                update_neversink(&app);
-            }
-            hour += 1;
-            thread::sleep(Duration::from_secs(60 * 60));
-        }
+    thread::spawn(move || loop {
+        take_new_prices(&app);
+        update_neversink(&app);
+        rescue_by_price(&app);
+        thread::sleep(Duration::from_secs(60 * 60));
     });
 }
 
@@ -368,13 +389,47 @@ fn update_neversink(app: &AppHandle) {
         v
     };
     for (game, level) in used {
-        if let Ok((_, version, true)) = download_neversink(&state, game, level) {
-            let store = state.store.lock().unwrap();
+        let old = std::fs::read_to_string(neversink_path(&state, game, level)).ok();
+        if let Ok((path, version, true)) = download_neversink(&state, game, level) {
+            let mut store = state.store.lock().unwrap();
             let ids: Vec<String> = store.profiles.values().filter(|p| p.game == game && p.strictness == Some(level)).map(|p| p.id.clone()).collect();
+            // Safety net: items hidden by name that NeverSink now rates higher show again.
+            if let (Some(old), Ok(new)) = (old, std::fs::read_to_string(&path)) {
+                let found = filter_core::guard::check_neversink(&store, &ids, &parse_filter(&old), &parse_filter(&new), now_secs());
+                rescue(app, &mut store, found);
+            }
             for id in ids { let _ = save_and_build(&state, &store, &id); }
             let _ = app.emit("neversink-updated", version.unwrap_or_default());
         }
     }
+}
+
+fn now_secs() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
+
+/// Switches off the edits the safety net found, rebuilds every filter of that game (children use the edits too) and
+/// tells the editor.
+fn rescue(app: &AppHandle, store: &mut Store, found: Vec<(String, usize, filter_core::guard::Rescued)>) {
+    if found.is_empty() { return; }
+    let state = app.state::<AppState>();
+    let games: Vec<Game> = found.iter().filter_map(|f| store.profiles.get(&f.0).map(|p| p.game)).collect();
+    filter_core::guard::apply(store, found);
+    let ids: Vec<String> = store.profiles.values().filter(|p| games.contains(&p.game)).map(|p| p.id.clone()).collect();
+    for id in ids { let _ = save_and_build(&state, store, &id); }
+    let _ = app.emit("hides-rescued", ());
+}
+
+/// Hourly, after new prices: items hidden by name now worth your limit or more show again.
+fn rescue_by_price(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let mut store = state.store.lock().unwrap();
+    let limit = store.settings.hide_guard_chaos;
+    let mut found = vec![];
+    for g in [Game::Poe1, Game::Poe2] {
+        if let Some(file) = state.prices.lock().unwrap().get(&g) {
+            found.extend(filter_core::guard::check_prices(&store, g, file, limit, now_secs()));
+        }
+    }
+    rescue(app, &mut store, found);
 }
 
 /// The app, for sending events from places that only have the state (set once at startup).
@@ -3712,7 +3767,14 @@ fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> 
     // The league is changed on its own (league_set): the page's copy may be older. So are the earnings tabs (they move).
     store.settings = Settings { fallback_area_level: settings.fallback_area_level.clamp(1, 86), leagues: old.leagues.clone(),
         wealth_tabs: old.wealth_tabs.clone(), ..settings };
-    store.save(&state.store_path).map_err(err)
+    store.save(&state.store_path).map_err(err)?;
+    // A lower safety-net limit can show hidden items now, not in an hour.
+    if store.settings.hide_guard_chaos != old.hide_guard_chaos {
+        drop(store);
+        let app2 = app.clone();
+        thread::spawn(move || rescue_by_price(&app2));
+    }
+    Ok(())
 }
 
 /// Asks Claude (with the player's own key) to read a request into a `Request`.
@@ -4183,6 +4245,8 @@ pub fn run() {
             preview_drops,
             theme_cards,
             rebuilt_filters,
+            rescued_hides,
+            rescued_answer,
             farm_app::farm_find,
             go_back
         ])

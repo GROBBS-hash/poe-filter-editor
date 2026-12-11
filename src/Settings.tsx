@@ -16,6 +16,7 @@ type Settings = {
   trade_helper?: boolean; thanks_message?: string; chat_keys?: { key: string; command: string }[];
   price_compare?: boolean; price_rolls?: boolean; price_instant_all?: boolean; price_buyout_only?: boolean; price_challenges?: boolean; build_with_tree?: boolean; key_tree?: string;
   key_level?: string; key_tracker?: string; key_searches?: string; key_sheet?: string; key_notes?: string; key_splits?: string; key_challenges?: string; key_wiki?: string; key_read?: string; key_find?: string; key_editor?: string;
+  hide_guard_chaos?: number;
 };
 const CHAT_IDEAS = ["/hideout", "/kingsmarch", "/menagerie", "/delve", "/exit", "/invite", "/kick", "/afk", "/remaining"];
 
@@ -143,6 +144,17 @@ export default function SettingsPage() {
       </div>}
 
       {sec === "price" && <><LeaguePicker /><div className="card">
+        <h2>Safety net for things you hid</h2>
+        <p className="muted small">If you hid an item by name and it becomes valuable, it shows again and the editor tells you why.
+          It checks every hour: when NeverSink moves the item up in his update, or when it's worth this much or more (for a
+          stack you hid, the whole stack). PoE 2 prices are turned into chaos.</p>
+        <div className="row">
+          <span>Show again at</span>
+          <input type="number" className="num" min={0} step={1} value={s.hide_guard_chaos ?? 20}
+            onChange={(e) => set({ hide_guard_chaos: Math.max(0, +e.target.value || 0) })} />
+          <span className="muted small">chaos {(s.hide_guard_chaos ?? 20) === 0 ? "(0 = prices off; NeverSink's updates still count)" : ""}</span>
+        </div>
+      </div><div className="card">
         <h2>Price check</h2>
         <p className="muted small">What the price window shows besides the price.</p>
         <label className="check"><input type="checkbox" checked={s.price_compare ?? true} onChange={(e) => set({ price_compare: e.target.checked })} />

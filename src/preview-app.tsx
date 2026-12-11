@@ -255,6 +255,10 @@ mockIPC((cmd, args) => {
       choices: ["Covens", "Hardcore Covens", "Standard", "Hardcore"].map((id) => ({ id, name: id, file: "" })) }];
   }
   if (cmd === "get_settings") return { key_atlas: "F7" };
+  if (cmd === "rescued_hides") return location.search.includes("rescue") ? [
+    { profile: "red-maps", filter: "Red-Maps", label: "Hide: Omen of Return", item: "Omen of Return", why: "NeverSink moved it up to tier 2 in his latest update", at: 0 },
+    { profile: "blasting", filter: "Blasting", label: "Hide: Jeweller's Orb", item: "Jeweller's Orb", why: "it's worth about 25c now (your limit is 20c)", at: 0 },
+  ] : [];
   // Price check page: saved searches (Live on/off and delete work in the preview).
   if (cmd === "saved_list") return savedSearches;
   if (cmd === "saved_live") { const a = args as { id: number; on: boolean }; savedSearches = savedSearches.map((s) => s.id === a.id ? { ...s, live: a.on } : s); return savedSearches; }

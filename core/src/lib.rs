@@ -23,6 +23,7 @@ pub mod temple;
 pub mod explain;
 pub mod filter;
 pub mod gear;
+pub mod guard;
 pub mod history;
 pub mod ground;
 pub mod item;
