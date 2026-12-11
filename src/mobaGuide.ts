@@ -8,7 +8,7 @@ export type Part = { t: string; kind?: string; link?: string };
 export type Line = { list: boolean; parts: Part[] };
 export type GuideSearch = { text: string; label: string };
 export type GuideGear = { slot: string; name: string; unique: boolean; mods: string[]; icon: string | null };
-export type GuideGem = { skill: string; icon: string | null; supports: string[]; set: string | number | null };
+export type GuideGem = { skill: string; icon: string | null; supports: string[]; supportIcons?: (string | null)[]; set: string | number | null };
 export type GuideStage = {
   title: string; from: number | null; to: number | null;
   notes: Line[]; gear: GuideGear[]; gearNotes: Line[]; gems: GuideGem[]; gemNotes: Line[]; searches: GuideSearch[];
@@ -107,6 +107,7 @@ function gemsOf(sg: Any): GuideGem[] {
   return (sg?.gems ?? []).filter((g: Any) => g.activeSkill).map((g: Any) => ({
     skill: g.activeSkill.name ?? fromSlug(g.activeSkill.gemSlug ?? ""), icon: g.activeSkill.gemIconURL ?? null,
     supports: (g.subSkills ?? []).map((s: Any) => s.name ?? fromSlug(s.gemSlug ?? "")),
+    supportIcons: (g.subSkills ?? []).map((s: Any) => s.gemIconURL ?? s.iconURL ?? null),
     set: g.weaponSet ?? null,
   }));
 }

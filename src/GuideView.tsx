@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { friendly } from "./errors";
 import { RoomBar } from "./RoomBar";
 import { type Guide, type Line, findDocument, lineText, parseMobalytics, stageFor } from "./mobaGuide";
+import { Gems, LookFor, Notes, picsOf } from "./GuideParts";
 import "./guide.css";
 
 /** Saved guides: the guides themselves, the one showing, the stage picked for each, and the rewards you ticked. */
@@ -64,6 +65,7 @@ export default function GuideView({ store, setStore, level }: { store: GuideStor
     } catch (e) { flash(friendly(e)); }
   };
   const acts = [...new Set(g.rewards.map((r) => r.act))];
+  const pics = picsOf(g.stages);
   const date = g.updated ? new Date(g.updated).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
 
   return (
@@ -107,30 +109,23 @@ export default function GuideView({ store, setStore, level }: { store: GuideStor
           )}
 
           {lookFor(s.gearNotes).length > 0 && (
-            <div className="gd-card">
+            <div className="gd-card gd-span2">
               <h3>What to look for</h3>
-              {lookFor(s.gearNotes).map((l, i) => <GuideLine key={i} l={l} />)}
+              <LookFor lines={lookFor(s.gearNotes)} pics={pics} />
             </div>
           )}
 
           {s.gems.length > 0 && (
             <div className="gd-card">
               <h3>Gems</h3>
-              {s.gems.map((x, i) => (
-                <div key={i} className="gd-row">
-                  <span className="gd-thing gem">{x.skill}</span>
-                  {x.supports.length > 0 && <span className="muted">+</span>}
-                  <span>{x.supports.map((sp, j) => <span key={j}>{j > 0 && ", "}<span className="gd-thing sup">{sp}</span></span>)}</span>
-                  {x.set && <span className="gd-chip small">weapon set {String(x.set).replace(/\D/g, "")}</span>}
-                </div>
-              ))}
+              <Gems gems={s.gems} pics={pics} />
             </div>
           )}
 
           {s.gemNotes.length > 0 && (
-            <div className="gd-card">
+            <div className="gd-card gd-span2">
               <h3>Where to get them</h3>
-              {s.gemNotes.map((l, i) => <GuideLine key={i} l={l} />)}
+              <Notes lines={s.gemNotes} pics={pics} />
             </div>
           )}
 
@@ -138,19 +133,20 @@ export default function GuideView({ store, setStore, level }: { store: GuideStor
             <div className="gd-card">
               <h3>Gear</h3>
               {s.gear.map((x, i) => (
-                <div key={i} className="gd-row">
-                  <span className="gd-slot">{x.slot}</span>
-                  <span className={x.unique ? "gd-unique" : ""}>{x.name}</span>
-                  {x.mods.length > 0 && <span className="muted small">{x.mods.join(" · ")}</span>}
+                <div key={i} className="gp-slot" title={x.mods.length ? `${x.name}\n${x.mods.join("\n")}` : x.name}>
+                  <span className="gp-pic">{x.icon ? <img src={x.icon} alt="" /> : <span>{x.slot.slice(0, 1)}</span>}</span>
+                  <span className="gp-slot-name">{x.slot}</span>
+                  <span className="gp-gear"><span className={x.unique ? "gd-unique" : ""}>{x.name}</span>
+                    {x.mods.length > 0 && <span className="muted small">{x.mods.join(" · ")}</span>}</span>
                 </div>
               ))}
             </div>
           )}
 
           {s.notes.length > 0 && (
-            <div className="gd-card">
+            <div className="gd-card gd-span2">
               <h3>How to play this stage</h3>
-              {s.notes.map((l, i) => <GuideLine key={i} l={l} />)}
+              <Notes lines={s.notes} pics={pics} />
             </div>
           )}
         </div>
@@ -180,7 +176,7 @@ export default function GuideView({ store, setStore, level }: { store: GuideStor
               <button className="gd-fold" aria-expanded={open === n.title} onClick={() => setOpen(open === n.title ? null : n.title)}>
                 {open === n.title ? "▾" : "▸"} {n.title || "Notes"}
               </button>
-              {open === n.title && n.lines.map((l, i) => <GuideLine key={i} l={l} />)}
+              {open === n.title && <Notes lines={n.lines} pics={pics} />}
             </div>
           ))}
         </div>

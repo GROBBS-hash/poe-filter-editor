@@ -39,3 +39,45 @@
 .gd-strip-here .gd-line { display: inline; padding: 0; color: var(--text); }
 .gd-strip-search { display: flex; gap: 6px; align-items: center; }
 .gd-strip-search code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: Consolas, monospace; font-size: 12px; color: var(--text-2); }
+
+/* Guide pieces with pictures (GuideParts.tsx, 11 Dec: "option A"). */
+.gp-gem, .gp-item { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px 1px 3px; margin: 1px 2px; border-radius: 999px; background: rgba(110, 200, 120, .1); color: var(--green); font-size: 13px; white-space: nowrap; vertical-align: middle; }
+.gp-gem.sup { background: rgba(110, 160, 230, .1); color: var(--blue); }
+.gp-item { background: rgba(220, 180, 90, .1); color: var(--gold); }
+.gp-gem img, .gp-item img, .gp-item .item-icon { width: 20px; height: 20px; object-fit: contain; }
+.gp-dot { width: 10px; height: 10px; margin: 0 3px; transform: rotate(45deg); background: currentColor; border-radius: 2px; opacity: .8; }
+.gp-look { display: flex; flex-direction: column; }
+.gp-slot { display: flex; align-items: center; gap: 9px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.gp-slot:last-child { border-bottom: 0; }
+.gp-pic { width: 34px; height: 34px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--input); border: 1px solid var(--line-2); border-radius: 6px; color: var(--muted); font-weight: 600; }
+.gp-pic img { width: 30px; height: 30px; object-fit: contain; }
+.gp-slot-name { min-width: 74px; font-size: 13px; font-weight: 600; color: var(--text); }
+.gp-tags { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.gp-flow { font-size: 13px; gap: 2px; }
+.gp-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; padding: 2px 9px 2px 3px; border-radius: 999px; background: var(--raised); border: 1px solid var(--line-2); color: var(--text); white-space: nowrap; }
+.gp-tag.top { border-color: var(--gold); color: var(--gold); }
+.gp-n { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; background: var(--input); font-size: 11px; color: var(--muted); }
+.gp-tag.top .gp-n { background: var(--gold-bg); color: var(--gold); }
+.gp-plain { font-size: 13px; color: var(--text-2); padding: 4px 0; }
+.gp-gems { display: flex; flex-direction: column; }
+.gp-gemrow { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.gp-gemrow:last-child { border-bottom: 0; }
+.gp-link { color: var(--muted); margin: 0 2px; }
+.gp-sups { display: inline-flex; flex-wrap: wrap; }
+.gp-gemrow .gd-chip { margin-left: auto; }
+.gp-notes { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.gp-head { margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--line); font-weight: 600; color: var(--gold); font-size: 13px; }
+.gp-notes > .gp-head:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.gp-head-rest { font-weight: 400; color: var(--text); margin-left: 6px; }
+.gp-text { margin: 0; color: var(--text-2); line-height: 1.55; }
+.gp-text.li { padding-left: 14px; position: relative; }
+.gp-text.li::before { content: "•"; position: absolute; left: 3px; color: var(--muted); }
+.gp-combo { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 3px 0; }
+.gp-combo-name { font-size: 12px; color: var(--muted); min-width: 92px; margin-right: 4px; }
+.gp-step { display: inline-flex; align-items: center; color: var(--text-2); }
+.gp-arrow { color: var(--muted); font-size: 16px; margin: 0 4px; }
+.gp-where { display: flex; align-items: center; gap: 8px; padding: 2px 0 2px 8px; }
+.gp-where-name { color: var(--muted); min-width: 120px; font-size: 12.5px; }
+.gp-gear { display: flex; flex-direction: column; font-size: 13px; }
+.gp-pic.gp-none { background: none; border-color: transparent; }
+@media (min-width: 1100px) { .gd-span2 { grid-column: span 2; } }
