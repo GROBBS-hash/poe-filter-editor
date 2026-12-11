@@ -166,6 +166,8 @@ export function LevelWindow() {
           </span>
         </div>
         <LevelChips v={v} />
+        {v.poe2 && <ZoneTips zoneId={v.zone_id ?? null} />}
+
         {v.steps.map((s, i) => <Step key={`${v.pos}-${i}`} s={s} cls={i < v.current ? "done" : i === v.current ? "now" : "next"} />)}
         {v.gem_search && <div className="lv-search">
           <div className="pw-row between"><span className="pw-small">Your build's gems at a vendor</span>
@@ -175,7 +177,6 @@ export function LevelWindow() {
             </span></div>
           <code title={v.gem_search}>{v.gem_search}</code>
         </div>}
-        {v.poe2 && <ZoneTips zoneId={v.zone_id ?? null} />}
         <GuideStrip zone={v.zone} level={v.char_level} />
       </div>
     </div>

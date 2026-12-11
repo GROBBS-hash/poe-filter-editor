@@ -1,1 +1,125 @@
-{"credit":"","sources":[],"general":[],"zones":{}}
+{
+  "credit": "GuyThatDies",
+  "sources": [
+    { "url": "https://mobalytics.gg/poe-2/guides/act-1-guide-guythatdies", "title": "GuyThatDies: How To Complete Act 1 (Mobalytics, 11 Dec 2026)" },
+    { "url": "https://mobalytics.gg/poe-2/guides/guythatdies-how-to-complete-act-2", "title": "GuyThatDies: How To Complete Act 2 (Mobalytics, 11 Dec 2026)" }
+  ],
+  "general": [],
+  "zones": {
+    "g1_1": [
+      { "tip": "Grab weapon and gem, run past everything to the Miller. Keep life topped up for his slam.", "src": 0 }
+    ],
+    "g1_town": [
+      { "tip": "Skip Renly's talisman unless you'll swap to it just for running between fights.", "src": 0 },
+      { "tip": "Before the Executioner: swap the Blank Rune for Lesser Storm, buy the best weapon, socket it.", "src": 0 },
+      { "tip": "After Freythorn, take the Sapphire Charm from Finn: it's for Geonor's cold beams.", "src": 0 }
+    ],
+    "g1_2": [
+      { "tip": "Campfire gem, then the Frostblood Ritual: Beira gives +10% cold res. Watch for her wolves.", "src": 0 }
+    ],
+    "g1_3": [
+      { "tip": "Optional: the Devourer gives a level 2 gem and a support. Skip it for pure speed.", "src": 0 }
+    ],
+    "g1_4": [
+      { "tip": "Areagne's hut: click the cauldron, take the flasks, kill her for a support gem.", "src": 0 },
+      { "tip": "Skip the Brambleghast: tanky for just a level 2 gem.", "src": 0 }
+    ],
+    "g1_5": [
+      { "tip": "Open every Refined Arms chest: together they drop each martial weapon type.", "src": 0 },
+      { "tip": "Third obelisk is the Rust King (level 3 gem), then portal to town.", "src": 0 }
+    ],
+    "g1_6": [
+      { "tip": "Stand by the checkpoint while Una sings: you can walk through the roots early.", "src": 0 },
+      { "tip": "Rotten Druid (support gem) isn't always on the way. Only detour if you need it.", "src": 0 }
+    ],
+    "g1_7": [
+      { "tip": "Open the Sarcophagus if you pass it (Iron or Lazuli ring).", "src": 0 },
+      { "tip": "Leave Lachlann's ring on the ground: skips Una's cutscene, costs nothing.", "src": 0 }
+    ],
+    "g1_8": [
+      { "tip": "Forgotten Riches: pull the hidden lever for a support gem chest. Draven has key two.", "src": 0 }
+    ],
+    "g1_9": [
+      { "tip": "Haunted Treasure: kill the ghost BEFORE opening it, or a death loses the gem.", "src": 0 }
+    ],
+    "g1_11": [
+      { "tip": "Hug a wall. Dryadic Ritual = support gem; the Crowbell = 2 passive points.", "src": 0 }
+    ],
+    "g1_12": [
+      { "tip": "Lost? Follow the dark trails from a done ritual to the others. King in the Mists: +30 Spirit.", "src": 0 }
+    ],
+    "g1_13_1": [
+      { "tip": "Follow the main road. Pounce (talisman, spare level 3 gem) jumps the blockage.", "src": 0 },
+      { "tip": "Una's Lute in her home = 2 passive points. Crop Circle in the crops: Vargir, level 4 gem.", "src": 0 }
+    ],
+    "g1_13_2": [
+      { "tip": "Renly's Tools unlock the Salvage Bench; open the chest for a Blank Rune and Artificer's Orb.", "src": 0 },
+      { "tip": "Portal to town before the Executioner: rune, weapon, Greater Life Flask if Una has one.", "src": 0 }
+    ],
+    "g1_14": [
+      { "tip": "Support gem from the hanging exile at the gallows.", "src": 0 }
+    ],
+    "g1_15": [
+      { "tip": "Candlemass (+20 life): watch his slash and channelled fire blast.", "src": 0 },
+      { "tip": "Geonor: stop hitting at half life until he transforms. Sapphire Charm for the cold beams.", "src": 0 }
+    ],
+    "g2_1": [
+      { "tip": "Follow where the spears on the ground point: that's the boss. Raided Camp has a support gem.", "src": 1 }
+    ],
+    "g2_town": [
+      { "tip": "While the caravan moves, check vendors. Craft a weapon around level 16.", "src": 1 },
+      { "tip": "Before the Dreadnought: be level 28.5+, or Act 3's XP penalty bites.", "src": 1 }
+    ],
+    "g2_10_1": [
+      { "tip": "Only go down a bridge that has a checkpoint before it.", "src": 1 },
+      { "tip": "Faridun War Cache has an Artificer's Orb: open it if you see it, don't hunt.", "src": 1 }
+    ],
+    "g2_10_2": [
+      { "tip": "Skip the lift: when the zone loads, pause and respawn at checkpoint.", "src": 1 },
+      { "tip": "Rudja hits hardest in melee mode. Level 6 gem; free Risu after.", "src": 1 }
+    ],
+    "g2_2": [
+      { "tip": "Rare chest = level 6 gem. Follow the trail of papers to Balbala.", "src": 1 }
+    ],
+    "g2_3": [
+      { "tip": "Summon Asala at gate one, or Pounce over it. Third gate is broken: walk through.", "src": 1 },
+      { "tip": "Jamanra's add phase: sort your inventory. Portal back when the sandstorm blocks you.", "src": 1 }
+    ],
+    "g2_5_1": [
+      { "tip": "Hug one wall to the Lightless Passage, take the waypoint, keep hugging to the Bone Pits.", "src": 1 }
+    ],
+    "g2_5_2": [
+      { "tip": "Kill hyenas until the Sun Clan Relic drops, then skip the rest.", "src": 1 },
+      { "tip": "Kill Iktab before Ekbab: loot drops 6 seconds sooner.", "src": 1 }
+    ],
+    "g2_4_1": [
+      { "tip": "Go the way the entrance faces. Kill snakes until the Kabala Clan Relic drops.", "src": 1 },
+      { "tip": "Kabala = 2 passive points. Grab the amulet in the underground room.", "src": 1 }
+    ],
+    "g2_4_2": [
+      { "tip": "Take the Spirit Gem from the rare chest or sarcophagus. Skip the Galleria (just a jewel).", "src": 1 }
+    ],
+    "g2_4_3": [
+      { "tip": "Two bridges have magic packs: clear them if you need XP. Skip the ring hunt.", "src": 1 }
+    ],
+    "g2_6": [
+      { "tip": "Offer both relics at the Relic Altar: extra charm slot. Take 30% charm charges.", "src": 1 }
+    ],
+    "g2_7": [
+      { "tip": "Optional: the giant sword drops a Lesser Iron Rune.", "src": 1 }
+    ],
+    "g2_8": [
+      { "tip": "Pick up the Final Letter (2 passive points from Shambrin). Brick path leads to the exit.", "src": 1 }
+    ],
+    "g2_9_1": [
+      { "tip": "Lots of bridges: Pounce or a movement skill saves time. Rare urn has a support gem.", "src": 1 }
+    ],
+    "g2_9_2": [
+      { "tip": "Sisters of Garukhan (+10% lightning res) before Torgul: stay in line with the entrance.", "src": 1 },
+      { "tip": "If the statues don't come alive after, you missed the bonus.", "src": 1 }
+    ],
+    "g2_12": [
+      { "tip": "Last XP stop: get to level 28.5 here before Jamanra.", "src": 1 }
+    ]
+  }
+}

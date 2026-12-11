@@ -130,7 +130,7 @@ const winState: Record<string, string> = { level: "closed", tracker: "open", sea
 /** Answers the play windows' commands; null = not a play command. */
 export function playMock(cmd: string, args?: unknown): unknown {
   switch (cmd) {
-    case "level_view": case "level_move": return levelView;
+    case "level_view": case "level_move": return location.search.includes("game=poe2") ? { ...levelView, poe2: true, zone: "Clearfell", zone_id: "g1_2", class: "Shadow" } : levelView;
     case "play_windows_state": return { ...winState };
     case "play_toggle": { const l = (args as { label: string }).label; winState[l] = winState[l] === "open" ? "closed" : "open"; return null; }
     case "tracker_set_tracking": (playView.tracker as { tracking?: boolean }).tracking = (args as { on: boolean }).on; return { ...playView, tracker: { ...playView.tracker } };
