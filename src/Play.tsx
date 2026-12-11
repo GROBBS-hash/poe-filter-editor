@@ -1,4 +1,5 @@
 import Deaths from "./Deaths";
+import { GuideStrip } from "./GuideView";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -173,6 +174,7 @@ export function LevelWindow() {
             </span></div>
           <code title={v.gem_search}>{v.gem_search}</code>
         </div>}
+        <GuideStrip zone={v.zone} level={v.char_level} />
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 // Dev tool: the main window in a normal browser with sample data, to check layout and styling.
 // With the editor running (`npm run tauri dev`), open http://localhost:1420/preview-app.html
 // Pages that need more than the sample data show empty states; Wealth and the menu are the main targets.
+import previewGuides from "./preview-guide.json";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { createRoot } from "react-dom/client";
 import App from "./App";
@@ -147,6 +148,8 @@ const relook = () => { rules = rules.map((r) => r.look ? edit(r.detail.base_type
 let previewGame = new URLSearchParams(location.search).get("game") === "poe2" ? { game: "Poe2", auto: true, has_filter: false } : { game: "Poe1", auto: true, has_filter: true };
 mockIPC((cmd, args) => {
   if (cmd === "game_mode") return previewGame;
+  if (cmd === "guides_get") return previewGuides;
+  if (cmd === "guides_save") return null;
   if (cmd === "stash_price_list") return [[["The Apothecary", 1850, "apot"], ["House of Mirrors", 1200, "e of m"], ["The Doctor", 640, "doct"], ["Unrequited Love", 410, "requi"],
     ["The Fiend", 220, "fien"], ["Brother's Gift", 95, "r's g"], ["The Nurse", 60, "nurs"], ["Seven Years Bad Luck", 31, "n yea"], ["The Enlightened", 18, "nligh"], ["Rain of Chaos", 0.4, "in of"]], "chaos"];
   if (cmd === "searches_get") return { saved: [], made: [{ name: "My build's gems (vendor)", text: '"holy fl|infused ch|controlled d|elemental f|arcane s"' },

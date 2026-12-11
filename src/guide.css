@@ -1,0 +1,41 @@
+/* Build guides (Mobalytics) on My build, and the strip in the levelling window. */
+.gd { display: flex; flex-direction: column; gap: 10px; }
+.gd-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gd-title { font-size: 17px; }
+.gd-chip { font-size: 12px; background: var(--raised); border: 1px solid var(--line-2); border-radius: 6px; padding: 2px 8px; color: var(--text-2); }
+.gd-chip.small { font-size: 11.5px; padding: 0 6px; }
+.gd-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.gd-tab { padding: 6px 12px; font-size: 13px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 7px; color: var(--text); cursor: pointer; }
+.gd-tab:hover { border-color: var(--muted); }
+.gd-tab.on { border-color: var(--gold); background: var(--gold-bg); color: var(--gold); }
+.gd-you { margin-left: 7px; font-size: 12px; color: var(--green); }
+.gd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; align-items: start; }
+.gd-card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.gd-card h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.gd-line { font-size: 13px; padding: 2px 0; color: var(--text-2); }
+.gd-line.li { padding-left: 14px; position: relative; }
+.gd-line.li::before { content: "•"; position: absolute; left: 3px; color: var(--muted); }
+.gd-thing.gem { color: var(--green); }
+.gd-thing.sup { color: var(--blue); }
+.gd-thing.item { color: var(--gold); }
+.gd-row { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 13px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.gd-row:last-child { border-bottom: 0; }
+.gd-slot { color: var(--muted); min-width: 86px; }
+.gd-unique { color: #e08b43; }
+.gd-search code { display: block; font-family: Consolas, monospace; font-size: 13px; background: var(--input); border: 1px solid var(--line-2); border-radius: 6px; padding: 6px 8px; word-break: break-all; }
+.gd-search + .gd-search { margin-top: 8px; }
+.gd-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.gd-rewards { columns: 2 320px; }
+.gd-rewards h3 { column-span: all; }
+.gd-act { break-inside: avoid; margin-bottom: 6px; }
+.gd-act-name { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 4px 0 2px; }
+.gd-reward { display: flex; gap: 7px; align-items: baseline; font-size: 13px; padding: 2px 0; cursor: pointer; }
+.gd-reward.done span { color: var(--muted); text-decoration: line-through; }
+.gd-notes { display: flex; flex-direction: column; gap: 6px; }
+.gd-fold { background: none; border: 0; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
+
+.gd-strip { margin-top: 8px; padding: 7px 9px; border: 1px solid var(--line-2); border-radius: 8px; background: rgba(0, 0, 0, .25); display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.gd-strip-here { color: var(--gold); }
+.gd-strip-here .gd-line { display: inline; padding: 0; color: var(--text); }
+.gd-strip-search { display: flex; gap: 6px; align-items: center; }
+.gd-strip-search code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: Consolas, monospace; font-size: 12px; color: var(--text-2); }

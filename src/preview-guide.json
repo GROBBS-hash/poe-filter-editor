@@ -1,0 +1,17 @@
+{"list":[{"source":"mobalytics","url":"https://mobalytics.gg/poe-2/builds/sample","title":"Sample dagger levelling guide","author":"Preview","updated":"2026-12-11T04:00:00Z","game":"Poe2","cls":"Shadow","asc":"Assassin",
+"stages":[
+{"title":"Level 1-13 (Act 1)","from":1,"to":13,"notes":[{"list":false,"parts":[{"t":"Clear: "},{"t":"Shroud","kind":"activeSkillGems"},{"t":" then "},{"t":"Viper Strike","kind":"activeSkillGems"},{"t":"."}]}],
+ "gear":[{"slot":"Boots","name":"Rough Greaves","unique":false,"icon":null,"mods":["10% increased Movement Speed"]},{"slot":"Ring","name":"Iron Ring","unique":false,"icon":null,"mods":["Adds 1 to 3 Physical Damage to Attacks"]}],
+ "gearNotes":[{"list":false,"parts":[{"t":"Regex: \"dagger|mov\""}]},{"list":false,"parts":[{"t":"Boots: Movement Speed > Resists / Life"}]},{"list":false,"parts":[{"t":"Rings: Flat Phys > Resists / Life"}]}],
+ "gems":[{"skill":"Viper Strike","icon":null,"supports":["Escalating Poison"],"set":"set1"},{"skill":"Shroud","icon":null,"supports":[],"set":null}],
+ "gemNotes":[{"list":false,"parts":[{"t":"Level 1 Skill Gems:"}]},{"list":true,"parts":[{"t":"Clearfell: "},{"t":"Viper Strike","kind":"activeSkillGems"}]}],
+ "searches":[{"text":"\"dagger|mov\"","label":"Regex"}]},
+{"title":"Level 14-51 (Act 2, 3, 4)","from":14,"to":51,"notes":[{"list":false,"parts":[{"t":"Single target: stack poison, then "},{"t":"Viper Strike","kind":"activeSkillGems"},{"t":"."}]}],
+ "gear":[{"slot":"Boots","name":"Threaded Shoes","unique":false,"icon":null,"mods":["15% increased Movement Speed"]},{"slot":"Gloves","name":"Linen Wraps","unique":false,"icon":null,"mods":["Adds 2 to 5 Physical Damage to Attacks"]},{"slot":"Helmet","name":"Hooded Mask","unique":false,"icon":null,"mods":[]}],
+ "gearNotes":[{"list":false,"parts":[{"t":"Regex: \"!(uiv)\" \"dagger|mov|[egdl] da.* to a\""}]},{"list":false,"parts":[{"t":"Daggers: "},{"t":"Skinning Knife","kind":"weapons"},{"t":" @ level 16"}]},{"list":false,"parts":[{"t":"Boots: Movement Speed > Resists / Life / Evasion"}]},{"list":false,"parts":[{"t":"Gloves: Flat Phys > Attack Speed > Resists / Life"}]}],
+ "gems":[{"skill":"Viper Strike","icon":null,"supports":["Escalating Poison","Deadly Poison I"],"set":"set1"},{"skill":"Ethereal Knives","icon":null,"supports":["Brutality II","Retreat I"],"set":"set2"},{"skill":"Herald of Thunder","icon":null,"supports":["Elemental Armament I"],"set":null}],
+ "gemNotes":[{"list":false,"parts":[{"t":"Tier 2 Support Gems:"}]},{"list":true,"parts":[{"t":"Mastodon Badlands: "},{"t":"Brutality II","kind":"supportSkillGems"},{"t":" for "},{"t":"Ethereal Knives","kind":"activeSkillGems"}]},{"list":true,"parts":[{"t":"Clearfell: "},{"t":"Deadly Poison I","kind":"supportSkillGems"}]}],
+ "searches":[{"text":"\"!(uiv)\" \"dagger|mov|[egdl] da.* to a\"","label":"Regex"}]}],
+"notes":[{"title":"Build Overview","lines":[{"list":false,"parts":[{"t":"A short made-up overview for the preview."}]}]}],
+"rewards":[{"act":"Act 1","quest":"Beira of the Rotten Pack","area":"Clearfell","reward":"","what":"+10% to Cold Resistance"},{"act":"Act 1","quest":"The King in the Mists","area":"Freythorn","reward":"","what":"+30 to Spirit"},{"act":"Act 2","quest":"Medallion","area":"Valley of the Titans","reward":"","what":"+1 Charm Slot"},{"act":"Act 2","quest":"Sisters of Garukhan","area":"The Spires of Deshar","reward":"","what":"+10% to Lightning Resistance"}]}],
+"active":"https://mobalytics.gg/poe-2/builds/sample","stage":{},"done":{"https://mobalytics.gg/poe-2/builds/sample":["Beira of the Rotten Pack"]}}

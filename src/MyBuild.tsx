@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import BuildView from "./BuildView";
+import GuideView, { type GuideStore, emptyStore, loadGuides, saveGuides } from "./GuideView";
+import { findDocument, parseMobalytics } from "./mobaGuide";
 import { Tip } from "./Help";
 
 type Saved = { id: string; name: string; link: string; class: string; level: number; active: boolean };
@@ -34,6 +36,60 @@ export default function MyBuild() {
     return () => { c.then((f) => f()); };
   }, []);
   const shown = list.find((b) => b.active);
+
+  // Build guides from Mobalytics (11 Dec 2026): stages, searches, gems and where to get them, quest rewards.
+  const [guides, setGuides] = useState<GuideStore>(emptyStore);
+  const [guideLink, setGuideLink] = useState("");
+  const [guideMsg, setGuideMsg] = useState("");
+  const [level, setLevel] = useState<number | null>(null);
+  useEffect(() => {
+    loadGuides().then(setGuides);
+    invoke<{ char_level: number | null }>("level_view").then((v) => setLevel(v.char_level)).catch(() => {});
+  }, []);
+  const putGuides = (s: GuideStore) => { setGuides(s); saveGuides(s).catch((e) => setGuideMsg(String(e))); };
+  const addGuide = async (url: string) => {
+    setBusy("guide"); setGuideMsg("");
+    try {
+      const state = await invoke<unknown>("guide_read", { url: url.trim() });
+      const found = findDocument(state);
+      if (!found) throw new Error("That page has no build guide in it. Use the link of a build guide on mobalytics.gg.");
+      const g = parseMobalytics(found, url.trim().split(/[?#]/)[0]);
+      putGuides({ ...guides, list: [g, ...guides.list.filter((x) => x.url !== g.url)], active: g.url });
+      setGuideMsg(`Added ${g.title}: ${g.stages.length} stage${g.stages.length === 1 ? "" : "s"}, ${g.rewards.length} quest rewards.`);
+      setGuideLink("");
+    } catch (e) { setGuideMsg(String(e)); } finally { setBusy(""); }
+  };
+  const removeGuide = (url: string) => {
+    const list = guides.list.filter((x) => x.url !== url);
+    putGuides({ ...guides, list, active: guides.active === url ? (list[0]?.url ?? null) : guides.active });
+  };
+  const guideCard = (
+    <div className="card">
+      <h2>Build guides <Tip>Paste the link of a build guide on Mobalytics. Its stages (like "Level 1-13"), searches for vendors,
+        what to look for on gear, gems and where to get them, and quest rewards come in here. The levelling window (F8) shows
+        the stage you're on and what to pick up in each zone.</Tip></h2>
+      {guides.list.length > 1 && (
+        <div className="row">
+          {guides.list.map((x) => (
+            <button key={x.url} className={x.url === (guides.active ?? guides.list[0]?.url) ? "primary" : ""} onClick={() => putGuides({ ...guides, active: x.url })}>{x.asc || x.cls}: {x.title}</button>
+          ))}
+        </div>
+      )}
+      {guides.list.length > 0 && <GuideView store={guides} setStore={putGuides} level={level} />}
+      <div className="row">
+        <input className="text grow" placeholder="Add a guide: https://mobalytics.gg/poe-2/builds/…" value={guideLink}
+          onChange={(e) => setGuideLink(e.target.value)} onKeyDown={(e) => e.key === "Enter" && guideLink.trim() && !busy && addGuide(guideLink)} />
+        <button className="primary" disabled={!!busy || !guideLink.trim()} onClick={() => addGuide(guideLink)}>{busy === "guide" ? "Reading…" : "Add guide"}</button>
+        {(guides.active ?? guides.list[0]?.url) && (
+          <>
+            <button disabled={!!busy} onClick={() => addGuide(guides.active ?? guides.list[0].url)}>{busy === "guide" ? "Updating…" : "Update"}</button>
+            <button className="link" onClick={() => removeGuide(guides.active ?? guides.list[0].url)}>Remove</button>
+          </>
+        )}
+      </div>
+      {guideMsg && <div className="note">{guideMsg}</div>}
+    </div>
+  );
 
   const add = async (from: string, replace?: string) => {
     setBusy(replace ?? "add"); setMsg("");
@@ -116,6 +172,7 @@ export default function MyBuild() {
         </div>
         {msg && <div className="note">{msg}</div>}
       </div>
+      {guideCard}
       {shown && <div className="card"><BuildView key={key} /></div>}
     </>
   );
