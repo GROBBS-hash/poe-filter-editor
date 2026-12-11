@@ -509,6 +509,8 @@ pub struct LevelView {
     /// Index of the current step within `steps`.
     pub current: usize,
     pub zone: Option<String>,
+    /// The route's id for the zone you're in ("g1_2" in PoE 2), for per-zone tips.
+    pub zone_id: Option<String>,
     pub zone_level: Option<u32>,
     pub char_level: Option<u32>,
     pub class: Option<String>,
@@ -601,7 +603,7 @@ pub fn level_view(app: AppHandle) -> LevelView {
     LevelView {
         trials, res_penalty, poe2: active_game(&app.state::<AppState>()) == Game::Poe2,
         pos, total: vis.len(), current: pos - from, steps,
-        zone: zone_label, zone_level, char_level, class: (!class.is_empty()).then_some(class),
+        zone_id: (!zone_id.is_empty()).then(|| zone_id.clone()), zone: zone_label, zone_level, char_level, class: (!class.is_empty()).then_some(class),
         xp_keep: match (char_level, zone_level) { (Some(c), Some(z)) => Some(journey::xp_multiplier(c, z)), _ => None },
         gem_search, gems_left_out: left, options: opts, manual, credit: r.credit.clone(),
     }

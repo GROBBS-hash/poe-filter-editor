@@ -1,5 +1,6 @@
 import Deaths from "./Deaths";
 import { GuideStrip } from "./GuideView";
+import ZoneTips from "./ZoneTips";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -18,7 +19,7 @@ import { SplitsCard } from "./Splits";
 export type RouteOptions = { league_start: boolean; bandit: string; library: boolean };
 type StepView = { act: number; parts: [string, string][]; subs: string[]; rewards: [string, boolean, string][] };
 export type LevelView = {
-  pos: number; total: number; steps: StepView[]; current: number; zone: string | null; zone_level: number | null;
+  pos: number; total: number; steps: StepView[]; current: number; zone: string | null; zone_id?: string | null; zone_level: number | null;
   char_level: number | null; class: string | null; xp_keep: number | null; gem_search: string; gems_left_out: string[];
   options: RouteOptions; manual: boolean; credit: string;
   trials: { zone: string; lab: string; done: boolean; here: boolean }[]; res_penalty: number; poe2: boolean;
@@ -174,6 +175,7 @@ export function LevelWindow() {
             </span></div>
           <code title={v.gem_search}>{v.gem_search}</code>
         </div>}
+        {v.poe2 && <ZoneTips zoneId={v.zone_id ?? null} />}
         <GuideStrip zone={v.zone} level={v.char_level} />
       </div>
     </div>
