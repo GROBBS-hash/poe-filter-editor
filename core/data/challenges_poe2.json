@@ -1,9 +1,150 @@
 {
- "version": 1,
+ "version": 2,
+ "_readme": [
+  "PoE 2 challenges from challenges.html (poe2db.tw), built 2026-12-11 by tools/build_challenges_poe2.mjs. Used by core/src/challenges.rs.",
+  "mode: each = every step; any = 'need' of the steps; total = a running count up to 'need' (no steps)."
+ ],
  "league": "Conquerors of Wraeclast",
  "starts": "11 Dec 2026, 11 am Pacific (19:00 UTC)",
- "rewards": [],
- "challenges": [],
+ "rewards": [
+  [
+   1,
+   "Conquerors of Wraeclast Challenger Statue (a piece with every challenge)"
+  ],
+  [
+   2,
+   "Lordsworn Boots"
+  ],
+  [
+   4,
+   "Lordsworn Gloves"
+  ],
+  [
+   6,
+   "Lordsworn Body Armour"
+  ],
+  [
+   8,
+   "Lordsworn Helmet"
+  ]
+ ],
+ "challenges": [
+  {
+   "name": "The General",
+   "mode": "each",
+   "need": 5,
+   "desc": "Complete the following Conquerors of Wraeclast Missions in the Campaign.",
+   "steps": [
+    "Ogham Prison in Act 1",
+    "Arid Reservoir in Act 2",
+    "Azak Village in Act 3",
+    "Raider Village in Act 4",
+    "Heretical Temple in Act 5"
+   ]
+  },
+  {
+   "name": "The Collector",
+   "mode": "each",
+   "need": 14,
+   "desc": "Collect boons from the following Landmarks in the Campaign.",
+   "steps": [
+    "Beira of the Rotten Pack in Clearfell",
+    "The King in the Mists in Freythorn",
+    "Candlemass, the Living Rite in Ogham Manor",
+    "Medallion in Valley of the Titans",
+    "Sisters of Garukhan in Spires of Deshar",
+    "Ignagduk, the Bog Witch in Azak Bog",
+    "Venom Draught in Venom Crypts",
+    "Blackjaw, the Remnant in Jiquani's Machinarium",
+    "Great White One in Whakapanu Island",
+    "Goddess of Justice in Abandoned Prison",
+    "Navali's Rest in Eye of Hinekora",
+    "Ancestral Tattoos in Halls of the Dead",
+    "Waterwheel in the Cisterns",
+    "Source of the Blight in Blighted Crypt"
+   ]
+  },
+  {
+   "name": "The Ascendent",
+   "mode": "each",
+   "need": 4,
+   "desc": "Earn all 8 Ascendancy Points by completing the Trials of Ascendancy",
+   "steps": [
+    "First Trial",
+    "Third Trial",
+    "Second Trial",
+    "Final Trial"
+   ]
+  },
+  {
+   "name": "The Master",
+   "mode": "total",
+   "need": 1,
+   "desc": "Reach Level 90."
+  },
+  {
+   "name": "The Commander",
+   "mode": "any",
+   "need": 1,
+   "desc": "Fully upgrade your Castle.",
+   "steps": [
+    "Karui x23",
+    "Ezomyte x23",
+    "Sekhema x23"
+   ]
+  },
+  {
+   "name": "The Forgemaster",
+   "mode": "any",
+   "need": 12,
+   "desc": "Use 12 of the following Reforging Currencies.",
+   "steps": [
+    "Crimson Copper",
+    "Sanguine Iron",
+    "Crimson Leather",
+    "Incurable Hide",
+    "Crimson Silver",
+    "Auric Gold",
+    "Raw Bloodstone",
+    "Bloodvial of Eldra",
+    "Bloodvial of Sevira",
+    "Crimson Iron",
+    "Sovereign Iron",
+    "Scarlet Hide",
+    "Undying Hide",
+    "Vermilion Gold",
+    "Eternal Gold",
+    "Bloodvial of Komaki",
+    "Bloodvial of Rithva"
+   ]
+  },
+  {
+   "name": "The Wayfarer",
+   "mode": "any",
+   "need": 3,
+   "desc": "Complete three of the following League objectives.",
+   "steps": [
+    "Complete Maps within a Rite of the Nameless x5",
+    "Complete a Simulacrum",
+    "Complete a Hive Fortress",
+    "Defeat an Abyssal Depths Boss",
+    "Complete a Grand Expedition",
+    "Defeat Xipocado, Royal Architect in Atziri's Temple"
+   ]
+  },
+  {
+   "name": "The Reaper",
+   "mode": "each",
+   "need": 4,
+   "desc": "Defeat the following Conquerors of Wraeclast Bosses.",
+   "steps": [
+    "Sevira, Sovereign of Silas",
+    "Eldra, Warlord of Rathmire",
+    "Rithva, Warlord of Lazarin",
+    "Laukoto, Warlord of Morukoa"
+   ]
+  }
+ ],
  "atlas_maps": [],
  "atlas_tiers": []
 }
