@@ -66,7 +66,7 @@ type Bulk = { offers: Offer[]; url: string; divine: number | null;
 type Listing = { amount: number; currency: string; chaos: number | null; account: string; indexed: string; whisper: string; instant?: boolean; ilvl: number | null; mods?: string[];
   /** Blood-filled Vessels: the unique monsters, how many others, and whether it has all of yours. */
   monsters?: string[]; others?: number | null; same?: boolean };
-type Result = { same?: [number, number] | null; listings: Listing[]; summary: [number, number] | null; total: number; url: string; divine: number | null };
+type Result = { same?: [number, number] | null; listings: Listing[]; summary: [number, number] | null; total: number; url: string; divine: number | null; widened?: boolean };
 
 const UNIT: Record<string, string> = { chaos: "c", exalted: "ex", divine: "div" };
 const KIND: Record<string, string> = { pseudo: "total", implicit: "implicit", crafted: "crafted", enchant: "enchant", fractured: "fractured", mutated: "foulborn", property: "" };
@@ -1122,6 +1122,7 @@ export default function TradeWindow() {
       {res && res.listings.length > 0 && (
         <div className="tw-res">
           <div className="tw-sec tw-res-sec">For sale now <span className="tw-group-hint">{res.same ? "same monsters first" : "cheapest first"}</span></div>
+          {res.widened && <div className="small muted">No one sells this by instant buyout yet, so these include sellers you whisper (new league).</div>}
           {res.same && <div className="small muted">{res.same[0] > 0 ? <><b className="tw-monsters same">{res.same[0]}</b> of the {res.same[1]} cheapest have the same unique monsters{res.same[0] >= 3 ? ": the price above is theirs" : ", too few to price by"}</> : `None of the ${res.same[1]} cheapest have the same unique monsters (the site only searches how many)`}</div>}
           {style === "compare" && <PriceSpread res={res} divine={divine} />}
           <div className="tw-table">

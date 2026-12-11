@@ -1270,6 +1270,9 @@ struct TradeResult {
     url: String,
     /// What a Divine Orb is worth in chaos, for showing prices in divines.
     divine: Option<f64>,
+    /// Instant buyout found nothing, so this is instant buyout and in-person sellers (a new league's first hours:
+    /// 12 Dec, PoE 2 1.0 launch, no one had an instant-buyout tab yet, so every price check said "none listed").
+    widened: bool,
 }
 
 /// Chaos value of each trade currency, from the latest poe.ninja prices.
@@ -1324,8 +1327,16 @@ fn trade_hidden(app: AppHandle, setup: filter_core::trade::TradeSetup) -> Vec<St
 fn trade_search(app: AppHandle, setup: filter_core::trade::TradeSetup) -> Result<TradeResult, String> {
     *LAST_MANUAL.lock().unwrap() = Some(std::time::Instant::now());
     let (poe2, league) = trade_league(&app);
-    let q = trade_query(&app, poe2, &setup);
-    let (id, ids, total) = trade_api::search(poe2, &league, &q)?;
+    let mut q = trade_query(&app, poe2, &setup);
+    let (mut id, mut ids, mut total) = trade_api::search(poe2, &league, &q)?;
+    // Instant buyout by your Settings (not the window's chip) and none listed: in-person sellers too.
+    let mut widened = false;
+    if total == 0 && setup.buyout.is_none() && q["query"]["status"]["option"] == "securable" {
+        q["query"]["status"]["option"] = serde_json::json!("available");
+        if let Ok((i2, ids2, t2)) = trade_api::search(poe2, &league, &q) {
+            if t2 > 0 { (id, ids, total, widened) = (i2, ids2, t2, true); }
+        }
+    }
     let fetched = trade_api::fetch(poe2, &ids, &id)?;
     let rates = currency_rates(&app);
     let mut listings = filter_core::trade::listings(&fetched, &rates);
@@ -1341,7 +1352,7 @@ fn trade_search(app: AppHandle, setup: filter_core::trade::TradeSetup) -> Result
     // Three or more like yours decide the price; fewer and it's every one found.
     let like: Vec<_> = if same.is_some_and(|s| s.0 >= 3) { listings.iter().filter(|l| l.same).cloned().collect() } else { listings.clone() };
     let r = TradeResult { same, summary: filter_core::trade::summary(&like), total, url: trade_api::site_url(poe2, &league, &id),
-        divine: rates.get("divine").copied(), listings };
+        divine: rates.get("divine").copied(), listings, widened };
     save_sample(&app.state::<AppState>().data_dir, &setup.item, ".result", &r);
     Ok(r)
 }
@@ -1634,7 +1645,7 @@ async fn map_tool_trade(app: AppHandle, bad: Vec<i64>, wants: filter_core::mapre
         let fetched = trade_api::fetch(poe2, &ids, &id)?;
         let rates = currency_rates(&app);
         let listings = filter_core::trade::listings(&fetched, &rates);
-        Ok(TradeResult { same: None, summary: filter_core::trade::summary(&listings), total, url: trade_api::site_url(poe2, &league, &id),
+        Ok(TradeResult { same: None, widened: false, summary: filter_core::trade::summary(&listings), total, url: trade_api::site_url(poe2, &league, &id),
             divine: rates.get("divine").copied(), listings })
     }).await.map_err(err)?
 }
