@@ -1375,6 +1375,8 @@ li:hover > .bv-item .bv-price { opacity: 1; }
 .tv-jewel circle:first-child { fill: none; stroke-width: 14; opacity: .85; }
 .tv-jewel.hl circle:first-child { stroke-width: 26; opacity: 1; filter: drop-shadow(0 0 40px #e6c36a); }
 .tv-jewel { cursor: pointer; }
+.tv-badges circle { fill: #e6c36a; stroke: #1a1406; stroke-width: 8; }
+.tv-badges text { fill: #1a1406; font-size: 100px; font-weight: 700; pointer-events: none; }
 .tv-jtip { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .tv-jewel circle.hit { fill: transparent; stroke: none; }
 /* Price box design 2: "your stack" and "each" tiles, and the "N items = 1 divine" line. */

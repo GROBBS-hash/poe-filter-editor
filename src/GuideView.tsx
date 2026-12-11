@@ -5,6 +5,7 @@ import { friendly } from "./errors";
 import { RoomBar } from "./RoomBar";
 import { type Guide, type Line, findDocument, lineText, parseMobalytics, stageFor } from "./mobaGuide";
 import { Gems, LookFor, Notes, picsOf } from "./GuideParts";
+import GuideTreeCard from "./GuideTree";
 import "./guide.css";
 
 /** Saved guides: the guides themselves, the one showing, the stage picked for each, and the rewards you ticked. */
@@ -152,6 +153,10 @@ export default function GuideView({ store, setStore, level }: { store: GuideStor
         </div>
       )}
 
+      {s && <GuideTreeCard g={g} stage={g.stages.indexOf(s)}
+        onCopyPob={() => g.pob && invoke("copy_text", { text: g.pob }).then(() => flash("PoB code copied: in Path of Building, Import / Export Build"))} />}
+      {s?.tree && note && <p className="muted small">{note}</p>}
+
       {g.rewards.length > 0 && (
         <div className="gd-card gd-rewards">
           <h3>Quest rewards to take <span className="muted small">({g.rewards.filter((r) => done.has(r.quest)).length} of {g.rewards.length} done)</span></h3>
@@ -181,7 +186,7 @@ export default function GuideView({ store, setStore, level }: { store: GuideStor
           ))}
         </div>
       )}
-      <p className="muted small">From {g.author}'s guide on Mobalytics. Open it there for videos, the passive tree and comments.</p>
+      <p className="muted small">From {g.author}'s guide on Mobalytics. Open it there for videos and comments.</p>
     </div>
   );
 }

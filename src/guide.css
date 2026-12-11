@@ -81,3 +81,22 @@
 .gp-gear { display: flex; flex-direction: column; font-size: 13px; }
 .gp-pic.gp-none { background: none; border-color: transparent; }
 @media (min-width: 1100px) { .gd-span2 { grid-column: span 2; } }
+
+/* A stage's passive tree (GuideTree.tsx) */
+.gd-tree { margin-top: 10px; }
+.gd-tree-head { display: flex; align-items: center; gap: 8px; }
+.gd-tree-head .grow { flex: 1; }
+.gd-tree-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; align-items: start; }
+@media (max-width: 900px) { .gd-tree-body { grid-template-columns: 1fr; } }
+.gd-tree-side { display: grid; gap: 4px; max-height: 640px; overflow: auto; }
+.gd-tree-sub { font-size: 12px; font-weight: 600; color: var(--muted, #9aa3b2); margin: 6px 0 2px; }
+.gd-tree-sub:first-child { margin-top: 0; }
+.gd-picks { display: grid; gap: 3px; }
+.gd-pick { display: flex; align-items: center; gap: 7px; padding: 3px 6px; border-radius: 6px; background: var(--raised, #1a1d23); font-size: 12.5px; }
+.gd-pick img { width: 24px; height: 24px; border-radius: 50%; flex: none; }
+.gd-pick.asc img { width: 30px; height: 30px; }
+.gd-pick-dot { width: 24px; height: 24px; border-radius: 50%; background: #2a2418; border: 2px solid #8a7a55; flex: none; }
+.gd-pick-n { flex: none; width: 18px; height: 18px; border-radius: 50%; background: #e6c36a; color: #1a1406; font-size: 11px; font-weight: 700;
+  display: grid; place-items: center; }
+.gd-pick.new { box-shadow: inset 3px 0 0 #5ee06a; }
+.gd-new { margin-left: auto; color: #5ee06a; font-size: 11px; }

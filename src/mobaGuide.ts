@@ -9,14 +9,27 @@ export type Line = { list: boolean; parts: Part[] };
 export type GuideSearch = { text: string; label: string };
 export type GuideGear = { slot: string; name: string; unique: boolean; mods: string[]; icon: string | null };
 export type GuideGem = { skill: string; icon: string | null; supports: string[]; supportIcons?: (string | null)[]; set: string | number | null };
+/** A passive the writer put in their "take these in this order" list. */
+export type GuidePick = { id: number; name: string; icon: string | null };
+/** A stage's passive tree: the game's own passive ids (the same ids the tree data uses). */
+export type GuideTree = {
+  nodes: number[]; set1: number[]; set2: number[]; asc: number[];
+  /** Notables / ascendancy points in the order the writer says to take them. */
+  order: GuidePick[]; ascOrder: GuidePick[];
+  /** Attribute passives: which attribute the writer picked on each. */
+  attrs: { id: number; attr: string }[];
+};
 export type GuideStage = {
   title: string; from: number | null; to: number | null;
   notes: Line[]; gear: GuideGear[]; gearNotes: Line[]; gems: GuideGem[]; gemNotes: Line[]; searches: GuideSearch[];
+  tree?: GuideTree | null;
 };
 export type GuideReward = { act: string; quest: string; area: string; reward: string; what: string };
 export type Guide = {
   source: "mobalytics"; url: string; title: string; author: string; updated: string; game: "Poe1" | "Poe2";
   cls: string; asc: string; stages: GuideStage[]; notes: { title: string; lines: Line[] }[]; rewards: GuideReward[];
+  /** The guide's Path of Building code, when the writer gave one. */
+  pob?: string | null;
 };
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -112,6 +125,31 @@ function gemsOf(sg: Any): GuideGem[] {
   }));
 }
 
+/** "node-10364" → 10364. */
+const nodeId = (slug: unknown) => { const m = String(slug ?? "").match(/(\d+)$/); return m ? +m[1] : null; };
+const ids = (list: Any) => (Array.isArray(list) ? list : []).map(nodeId).filter((n: number | null): n is number => n !== null);
+const picks = (list: Any): GuidePick[] => (Array.isArray(list) ? list : [])
+  .map((p: Any) => ({ id: nodeId(p?.slug), name: String(p?.name ?? "").trim(), icon: p?.iconURL ?? null }))
+  .filter((p: { id: number | null }): p is GuidePick => p.id !== null);
+
+/** A stage's passive tree (buildVariants.values[i].passiveTree), or null when the writer left it empty. */
+export function treeOf(pt: Any): GuideTree | null {
+  if (!pt) return null;
+  const t: GuideTree = {
+    nodes: ids(pt.mainTree?.selectedSlugs), set1: ids(pt.set1Tree?.selectedSlugs), set2: ids(pt.set2Tree?.selectedSlugs),
+    asc: ids(pt.ascendancyTree?.selectedSlugs), order: picks(pt.mainTree?.priorityList), ascOrder: picks(pt.ascendancyTree?.priorityList),
+    attrs: (Array.isArray(pt.attributeNodes) ? pt.attributeNodes : []).map((a: Any) => ({ id: nodeId(a?.nodeSlug), attr: String(a?.attribute ?? "") }))
+      .filter((a: { id: number | null }) => a.id !== null) as { id: number; attr: string }[],
+  };
+  return t.nodes.length || t.asc.length ? t : null;
+}
+
+/** The PoB code field: a string, or an object holding one. */
+const pobOf = (v: Any): string | null => {
+  const s = typeof v === "string" ? v : v?.value ?? v?.code ?? v?.pobCode ?? null;
+  return typeof s === "string" && s.trim().length > 20 ? s.trim() : null;
+};
+
 /** The first rich value in a widget's data (each widget names its own: descriptionPoeEquipment, …). */
 function widgetRich(data: Any, prefix: string): Line[] {
   if (!data) return [];
@@ -142,6 +180,7 @@ export function parseMobalytics(found: { doc: Any; game: "Poe1" | "Poe2" }, url:
       title, from: lv ? +lv[1] : null, to: lv && lv[2] ? +lv[2] : null,
       notes, gear: gearOf(v.equipment), gearNotes, gems: gemsOf(v.skillGems), gemNotes,
       searches: searchesIn([...notes, ...gearNotes, ...gemNotes]),
+      tree: treeOf(v.passiveTree),
     };
   });
 
@@ -158,7 +197,7 @@ export function parseMobalytics(found: { doc: Any; game: "Poe1" | "Poe2" }, url:
 
   return {
     source: "mobalytics", url, title: doc.data?.name ?? "Guide", author: doc.author?.name ?? doc.author?.data?.name ?? doc.author?.slug ?? "",
-    updated: doc.updatedAt ?? "", game, cls: tag("class"), asc: tag("ascendancy"), stages, notes, rewards,
+    updated: doc.updatedAt ?? "", game, cls: tag("class"), asc: tag("ascendancy"), stages, notes, rewards, pob: pobOf(doc.data?.pobCode),
   };
 }
 

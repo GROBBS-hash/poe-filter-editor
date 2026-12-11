@@ -1,10 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-type NodeData = [number, number, number, string, string[], string]; // x, y, kind, name, stats, ascendancy
+// x, y, kind, name, stats, ascendancy, and (PoE 2 class start areas) the passive it is for some classes instead.
+type NodeData = [number, number, number, string, string[], string, Record<string, [string, string[]]>?];
 type TreeData = { bounds: [number, number, number, number]; nodes: Record<string, NodeData>; edges: number[][]; effects?: Record<string, string> };
 
-let cache: Promise<TreeData> | null = null;
-const loadTree = () => (cache ??= fetch("/tree_poe1.json").then((r) => r.json()));
+const cache: Record<string, Promise<TreeData>> = {};
+/** PoE 1: tools/build_tree_data.py; PoE 2: tools/build_tree_data_poe2.py (from Path of Building's PoE 2 tree). */
+const loadTree = (game: "Poe1" | "Poe2") => {
+  const file = game === "Poe2" ? "/tree_poe2.json" : "/tree_poe1.json";
+  return (cache[file] ??= fetch(file).then((r) => r.json()));
+};
+/** The tree as one class sees it (PoE 2: some start-area passives are another passive for some classes). */
+const forClass = (t: TreeData, cls?: string): TreeData => {
+  if (!cls) return t;
+  const nodes: Record<string, NodeData> = {};
+  for (const [id, n] of Object.entries(t.nodes)) {
+    const o = n[6]?.[cls];
+    nodes[id] = o ? [n[0], n[1], n[2], o[0], o[1], n[5]] : n;
+  }
+  return { ...t, nodes };
+};
+
+const ordinal = (k: number) => `${k}${k % 100 >= 11 && k % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][k % 10] ?? "th"}`;
 
 const RADIUS = [26, 40, 58, 30, 38, 60, 40]; // by kind: small, notable, keystone, mastery, jewel, start, asc start
 type Box = { x: number; y: number; w: number; h: number };
@@ -18,6 +35,9 @@ function Ascendancy({ tree, name, have, added }: { tree: TreeData; name: string;
   const ids = new Set(list.map(([id]) => id));
   const xs = list.map(([, n]) => n[0]), ys = list.map(([, n]) => n[1]);
   const pad = 260;
+  // PoE 2's ascendancies are drawn much bigger than PoE 1's: names grow with them so they stay readable.
+  const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) + pad * 2;
+  const font = Math.max(54, Math.round(span / 28));
   const vb = `${Math.min(...xs) - pad} ${Math.min(...ys) - pad} ${Math.max(...xs) - Math.min(...xs) + pad * 2} ${Math.max(...ys) - Math.min(...ys) + pad * 2}`;
   const majors = list.filter(([id, n]) => n[2] === 1 && have.has(id));
   const centre = list.find(([, n]) => n[2] === 6)?.[1];
@@ -49,7 +69,7 @@ function Ascendancy({ tree, name, have, added }: { tree: TreeData; name: string;
                 const anchor = dx < -40 ? "end" : dx > 40 ? "start" : "middle";
                 const x = n[0] + (anchor === "end" ? -80 : anchor === "start" ? 80 : 0);
                 const y = n[1] + (anchor === "middle" ? 120 : 18);
-                return <text x={x} y={y} textAnchor={anchor} className={`tv-asc-label ${state}`}>{n[3]}</text>;
+                return <text x={x} y={y} textAnchor={anchor} className={`tv-asc-label ${state}`} style={{ fontSize: font }}>{n[3]}</text>;
               })()}
             </g>
           );
@@ -66,8 +86,15 @@ function Ascendancy({ tree, name, have, added }: { tree: TreeData; name: string;
 
 export type TreeJewel = { node: number; name: string; base: string; colour: string };
 
-export default function TreeView({ nodes, previous, height = 520, ascendancy, masteries = [], prevMasteries, jewels = [], highlight, marks = [], onJewelClick }: {
+export default function TreeView({ nodes, previous, height = 520, ascendancy, masteries = [], prevMasteries, jewels = [], highlight, marks = [], onJewelClick,
+  game = "Poe1", cls, badges, extra }: {
   nodes: number[]; previous?: number[]; height?: number; ascendancy?: string;
+  /** Which game's tree (default PoE 1), and the class (PoE 2 start areas differ by class). */
+  game?: "Poe1" | "Poe2"; cls?: string;
+  /** Small numbers drawn on passives (a guide's "take these in this order"). */
+  badges?: Record<string, number>;
+  /** An extra line in a passive's tip (e.g. which attribute to pick). */
+  extra?: Record<string, string>;
   /** (mastery node, effect picked) for this stage and the one before. */
   masteries?: [number, number][]; prevMasteries?: [number, number][];
   /** Jewels in tree sockets: a ring on each socket, the jewel's name on hover. */
@@ -85,7 +112,7 @@ export default function TreeView({ nodes, previous, height = 520, ascendancy, ma
   const svg = useRef<SVGSVGElement | null>(null);
   const drag = useRef<{ x: number; y: number; box: Box } | null>(null);
 
-  useEffect(() => { loadTree().then(setTree).catch(() => setTree(null)); }, []);
+  useEffect(() => { loadTree(game).then((t) => setTree(forClass(t, cls))).catch(() => setTree(null)); }, [game, cls]);
   // Scrolling over the tree zooms it; the page stays put (React's wheel handler is passive and can't stop it).
   useEffect(() => {
     const el = svg.current;
@@ -214,6 +241,20 @@ export default function TreeView({ nodes, previous, height = 520, ascendancy, ma
             );
           })}
         </g>
+        {badges && (
+          <g className="tv-badges">
+            {Object.entries(badges).map(([id, k]) => {
+              const n = tree.nodes[id];
+              if (!n || n[5]) return null;
+              return (
+                <g key={id} onMouseEnter={(e) => setHover({ id, x: e.clientX, y: e.clientY })} onMouseLeave={() => setHover(null)}>
+                  <circle cx={n[0] + 80} cy={n[1] - 80} r={80} />
+                  <text x={n[0] + 80} y={n[1] - 80} dy="0.36em" textAnchor="middle">{k}</text>
+                </g>
+              );
+            })}
+          </g>
+        )}
         <g className="tv-jewels">
           {jewels.map((j) => {
             const n = tree.nodes[String(j.node)];
@@ -241,6 +282,8 @@ export default function TreeView({ nodes, previous, height = 520, ascendancy, ma
               <div className="muted small">{hovered[4].length - 1} other choices</div>
             </>
           ) : hovered[4].map((s, i) => <div key={i}>{s}</div>)}
+          {extra?.[hover.id] && <div className="tv-pick">{extra[hover.id]}</div>}
+          {badges?.[hover.id] && <div className="tv-pick">Take this {ordinal(badges[hover.id])}</div>}
           {added.has(hover.id) && <div className="tv-tag new">New this stage</div>}
           {removed.has(hover.id) && <div className="tv-tag gone">Take this back this stage</div>}
         </div>
