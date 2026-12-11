@@ -153,9 +153,7 @@ export default function GuideView({ store, setStore, level }: { store: GuideStor
         </div>
       )}
 
-      {s && <GuideTreeCard g={g} stage={g.stages.indexOf(s)}
-        onCopyPob={() => g.pob && invoke("copy_text", { text: g.pob }).then(() => flash("PoB code copied: in Path of Building, Import / Export Build"))} />}
-      {s?.tree && note && <p className="muted small">{note}</p>}
+      {s && <GuideTreeCard g={g} stage={g.stages.indexOf(s)} />}
 
       {g.rewards.length > 0 && (
         <div className="gd-card gd-rewards">

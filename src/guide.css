@@ -100,3 +100,4 @@
   display: grid; place-items: center; }
 .gd-pick.new { background: rgba(94, 224, 106, .1); }
 .gd-new { margin-left: auto; color: #5ee06a; font-size: 11px; }
+.gd-tree-sent { margin: 6px 0 10px; padding: 8px 10px; border-radius: 6px; background: var(--raised, #1a1d23); border: 1px solid var(--line, #2a2f38); font-size: 12.5px; line-height: 1.5; }

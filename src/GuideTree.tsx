@@ -1,3 +1,7 @@
+import { invoke } from "@tauri-apps/api/core";
+import { useState } from "react";
+import { friendly } from "./errors";
+import { canPob, guidePobCode } from "./guidePob";
 import TreeView from "./TreeView";
 import type { Guide, GuideStage, GuideTree } from "./mobaGuide";
 
@@ -6,10 +10,22 @@ const all = (t: GuideTree | null | undefined) => (t ? [...t.nodes, ...t.set1, ..
 
 /** A guide stage's passive tree (11 Dec 2026): the writer's points drawn on the game's tree (new this stage green),
  * their "take these in this order" passives numbered on it and listed, and the ascendancy points in order. */
-export default function GuideTreeCard({ g, stage, onCopyPob }: { g: Guide; stage: number; onCopyPob?: () => void }) {
+export default function GuideTreeCard({ g, stage }: { g: Guide; stage: number }) {
+  const [sent, setSent] = useState<"" | "se" | "pob">("");
+  const [err, setErr] = useState("");
   const s: GuideStage | undefined = g.stages[stage];
   const t = s?.tree;
   if (!t) return null;
+  /** Copies a PoB code: the writer's own when the guide has one, else one made from the guide's trees (this stage open). */
+  const copy = async (to: "se" | "pob") => {
+    setErr("");
+    try {
+      const code = g.pob ?? await guidePobCode(g, stage);
+      await invoke("copy_text", { text: code });
+      setSent(to);
+    } catch (e) { setErr(friendly(e)); }
+  };
+  const made = !g.pob;
   // The last earlier stage that has a tree: what's new since then.
   const before = g.stages.slice(0, stage).reverse().find((x) => x.tree)?.tree ?? null;
   const prev = before ? new Set(all(before)) : null;
@@ -29,8 +45,25 @@ export default function GuideTreeCard({ g, stage, onCopyPob }: { g: Guide; stage
       <div className="gd-tree-head">
         <h3>Passive tree <span className="muted small">{main} points{t.asc.length ? ` · ${t.asc.length} ascendancy` : ""}{prev ? ` · ${newCount} new this stage` : ""}</span></h3>
         <span className="grow" />
-        {g.pob && <button className="small" onClick={onCopyPob}>Copy PoB code</button>}
+        {(g.pob || canPob(g)) && <>
+          <button className="small primary" title="Copies the build code, then shows you where to paste it in Solved Exile" onClick={() => copy("se")}>Open in Solved Exile</button>
+          <button className="small" title="For Path of Building: Import/Export Build, then paste" onClick={() => copy("pob")}>Copy PoB code</button>
+        </>}
       </div>
+      {sent && (
+        <div className="gd-tree-sent">
+          <b>Code copied{made ? " (every stage's tree, this one open)" : ""}.</b>{" "}
+          {sent === "se"
+            ? <>In Solved Exile: click the <b>build name</b> at the top left (folder picture), pick <b>Import</b>, open <b>Paste a build</b> at the bottom, press <b>Ctrl+V</b>, then <b>Import as new build</b>. Each stage is its own tree there.</>
+            : <>In Path of Building: <b>Import/Export Build</b>, paste it in the box, then <b>Import</b>.</>}
+          {made && <span className="muted"> Trees only: gear and gems stay here.</span>}
+          <div className="gd-actions">
+            {sent === "se" && <button className="small primary" onClick={() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "solvedexile" }))}>Go to Solved Exile</button>}
+            <button className="small" onClick={() => setSent("")}>Close</button>
+          </div>
+        </div>
+      )}
+      {err && <p className="muted small">{err}</p>}
       <div className="gd-tree-body">
         <div className="gd-tree-map">
           <TreeView nodes={all(t)} previous={before ? all(before) : undefined} height={460} game={g.game} cls={g.cls || undefined}
