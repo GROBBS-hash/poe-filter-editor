@@ -24,7 +24,11 @@ areasRaw.forEach((list, i) => {
 });
 
 const IMG = { waypoint: "waypoint", portal: "portal", checkpoint: "checkpoint", quest_2: "", quest: "", skill: "skill gem", skill2: "skill gem",
-  support: "support gem", support2: "support gem", "in-out2": "", "in-out": "", ring: "ring", rune: "rune", exa: "exalt", jeweller: "jeweller's orb" };
+  support: "support gem", support2: "support gem", "in-out2": "", "in-out": "", ring: "ring", rune: "rune", exa: "exalt", jeweller: "jeweller's orb",
+  alch: "alchemy orb", artificer: "artificer's orb", aug: "augmentation orb", "b-rune": "rune", gcp: "gemcutter's prism", regal: "regal orb",
+  trans: "transmutation orb", spirit: "spirit gem", spirit2: "spirit gem", flasks: "flasks", town2: "", arena: "boss",
+  // Compass directions (a number pad: 7 = top left).
+  0: "the far", 1: "south-west", 2: "south", 3: "south-east", 4: "west", 6: "east", 7: "north-west", 8: "north", 9: "north-east" };
 
 /** One guide line -> [parts, plain text]. */
 function render(line) {
@@ -35,6 +39,7 @@ function render(line) {
   s = s.replace(/;;[^|,]*?(?=(\|\||,|$))/g, "");
   s = s.replace(/areaid(\w+)/g, (_, id) => areas[id.toLowerCase()]?.n ?? id);
   s = s.replace(/\(img:([\w-]+)\)/g, (_, k) => (IMG[k] ?? k.replace(/_/g, " ")));
+  s = s.replace(/\barena:([\w.]+)/g, (_, b) => b.replace(/_/g, " "));
   s = s.replace(/\(color:[^)]+\)/g, "").replace(/\(quest:([^)]+)\)/g, (_, q) => q.replace(/_/g, " "));
   s = s.replace(/\(hint\)_?\s*-?\s*/g, "").replace(/[<>]/g, "").replace(/_/g, " ").replace(/\|\|/g, "·").replace(/\s+/g, " ").trim();
   const last = ids[ids.length - 1];
@@ -61,7 +66,8 @@ guide.forEach((act, ai) => {
       if (!line) continue;
       const hint = line.startsWith("(hint)");
       // Notes about Exile UI's own settings ("info: optional rewards…") and their hints: not for us.
-      if (/^(\(color:\w+\))?info:/i.test(line)) { skipHints = true; continue; }
+      // Also its markers ("<guide_is_ready_for_1.0_>", "<the_act-tracker_ends_here>") and "how to:" notes.
+      if (/^(\(color:\w+\))?info:/i.test(line) || /^<[^>]*>$/.test(line) || /^how to:/i.test(line)) { skipHints = true; continue; }
       if (hint && skipHints) continue;
       skipHints = false;
       let cond = [...pageCond];
@@ -77,6 +83,11 @@ guide.forEach((act, ai) => {
     }
   }
 });
+
+// PoE 2 1.0 has six acts. Until the guide covers them all, say where the route stops instead of leaving you guessing.
+if (guide.length < 6) {
+  steps.push({ act: guide.length, parts: [["text", `The route ends here: Act ${guide.length + 1} onwards is new in 1.0 and the guide doesn't cover it yet`]], subs: ["Follow the story; the act timer still counts every act"] });
+}
 
 const out = { credit: "PoE 2 route and zones from Exile UI's leveling guide by Lailloken (MIT).", areas, quests: {}, gems: [], steps };
 const dest = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "core", "data", "levelling_poe2.json");
