@@ -56,3 +56,10 @@
 
 /* Map mods page: what each mod costs. */
 .map-mod .ss-cost { margin-left: 6px; }
+
+/* PoE 2 kinds: a box to find a mod among many, the waystone minimums. */
+.ss-filter { width: min(420px, 100%); box-sizing: border-box; margin: 8px 0 2px; padding: 6px 10px; font-size: 13px; color: var(--text);
+  background: var(--input); border: 1px solid var(--line-2); border-radius: 8px; }
+.ss-mins { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.ss-mins label { display: inline-flex; align-items: center; gap: 6px; }
+.ss-sub { font-size: 14px; font-weight: 600; margin: 12px 0 0; }

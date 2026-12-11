@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { friendly } from "./errors";
 import Maps from "./Maps";
 import { RoomBar } from "./RoomBar";
+import { atLeast, combine, lit } from "./searchRegex";
 import flaskData from "../core/data/poe1_flask_mods.json";
 import "./stash-searches.css";
 
@@ -70,28 +71,8 @@ const FAMILIES: Family[] = (flaskData as { families: Family[] }).families;
 
 /** "increased Duration" → "Increased Duration". */
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-/** Escapes a piece of text so the search reads it literally. */
-const lit = (s: string) => s.replace(/["\\]/g, "").replace(/[.*+?^${}()|[\]]/g, "\\$&");
-/** "a|b" in one pair of quotes (any of them) or "a" "b" (all of them). */
-const combine = (parts: string[], all: boolean) => parts.length === 0 ? "" : all ? parts.map((p) => `"${p}"`).join(" ") : `"${parts.join("|")}"`;
-
-/** A whole number of at least n, as a regex (e.g. 15 → 1[5-9]|[2-9]\d|\d{3,}). */
-function atLeast(n: number): string {
-  if (n <= 1) return "\\d+";
-  const s = String(Math.floor(n));
-  const alts = [s];
-  for (let i = s.length - 1; i >= 0; i--) {
-    const d = +s[i];
-    if (d === 9) continue;
-    const rest = "\\d".repeat(s.length - i - 1);
-    alts.push(s.slice(0, i) + (d + 1 === 9 ? "9" : `[${d + 1}-9]`) + rest);
-  }
-  alts.push(`\\d{${s.length + 1},}`);
-  return `(${alts.join("|")})`;
-}
-
 /** The chip a pick shows: its name and how many characters it takes. */
-function Chip({ on, label, cost, tip, onClick }: { on: boolean; label: string; cost: number; tip?: string; onClick: () => void }) {
+export function Chip({ on, label, cost, tip, onClick }: { on: boolean; label: string; cost: number; tip?: string; onClick: () => void }) {
   return (
     <button className={`ss-chip ${on ? "on" : ""}`} aria-pressed={on} title={tip} onClick={onClick}>
       {label}{cost > 0 && <span className="ss-cost">· {cost}</span>}
