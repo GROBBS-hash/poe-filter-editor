@@ -150,3 +150,15 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .gd-tree-fallback { margin: 0 0 6px; padding: 6px 10px; border-radius: 6px; background: rgba(232,180,76,0.12); border: 1px solid rgba(232,180,76,0.35); color: var(--text); }
 /* PoE 2 guide's ascendancy: new points bright blue like the tree (green is weapon set II there). */
 .gpn-panel .tv-asc-svg circle.new { fill: #45d0ff; stroke: #d6f4ff; }
+
+/* Hovering a passive (12 Dec), like Solved Exile / the game: header by kind, stats in the game's blue. */
+.tc-tip { position: fixed; z-index: 1000; width: max-content; max-width: 340px; pointer-events: none; font-size: 13px; line-height: 1.45;
+  background: rgba(8, 9, 12, .97); border: 1px solid #5a4a2c; border-radius: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.6); overflow: hidden; }
+.tc-tip-head { padding: 6px 12px 5px; text-align: center; background: linear-gradient(#2a2418, #17140e); border-bottom: 1px solid #5a4a2c; }
+.tc-tip-name { display: block; font-size: 15px; font-weight: 600; color: #e6dcc4; }
+.tc-tip-kind { display: block; font-size: 11px; color: #9a8f78; }
+.tc-tip.k1 .tc-tip-name { color: #e8b44c; }
+.tc-tip.k2 .tc-tip-name { color: #ffb36b; }
+.tc-tip.k2 .tc-tip-head { background: linear-gradient(#3a2414, #1c120a); }
+.tc-tip-stats { padding: 7px 12px; color: #8a9cff; text-align: center; }
+.tc-tip-guide { padding: 6px 12px 7px; border-top: 1px solid #2a2f38; color: #c9c2b0; font-size: 12px; text-align: center; }

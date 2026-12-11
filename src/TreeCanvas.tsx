@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { loadTree, forClass, type TreeData } from "./TreeView";
 import { lineSet } from "./treeSets";
 
@@ -341,17 +342,46 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
           }}
           onMouseUp={() => { drag.current = null; }} onMouseLeave={() => { drag.current = null; setHover(null); }} />
       </div>
-      {hovered && hover && (
-        <div className="tv-tip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
-          <b>{hovered[3] || "Passive"}</b>
-          {hovered[4].map((s, i) => <div key={i}>{s}</div>)}
-          {attrs?.[hover.id] && <div className="tv-pick">Pick: {{ str: "Strength", dex: "Dexterity", int: "Intelligence" }[attrs[hover.id]]}</div>}
-          {extra?.[hover.id] && <div className="tv-pick">{extra[hover.id]}</div>}
-          {badges?.[hover.id] && <div className="tv-pick">Take this {ordinal(badges[hover.id])}</div>}
-          {added.has(hover.id) && <div className="tv-tag" style={{ color: GREEN }}>New this stage</div>}
-          {removed.has(hover.id) && <div className="tv-tag" style={{ color: RED }}>Take this back this stage</div>}
-        </div>
-      )}
+      {hovered && hover && createPortal(<NodeTip key={hover.id} x={hover.x} y={hover.y} kind={hovered[2]} name={hovered[3]} stats={hovered[4]}
+        taken={have.has(hover.id)} set={have.has(hover.id) ? sets?.[hover.id] : undefined}
+        lines={[
+          attrs?.[hover.id] ? `Pick: ${{ str: "Strength", dex: "Dexterity", int: "Intelligence" }[attrs[hover.id]]}` : "",
+          extra?.[hover.id] ?? "", badges?.[hover.id] ? `Take this ${ordinal(badges[hover.id])}` : "",
+        ].filter(Boolean)}
+        tag={added.has(hover.id) ? ["New this stage", GREEN] : removed.has(hover.id) ? ["Take this back this stage", RED] : null} />, document.body)}
+    </div>
+  );
+}
+
+const KIND_NAME: Record<number, string> = { 0: "Passive", 1: "Notable passive", 2: "Keystone", 3: "Mastery", 4: "Jewel socket", 5: "Class start", 6: "Ascendancy start" };
+
+/** The box on hovering a passive, like Solved Exile's (12 Dec, "I can't mouse over the tree and see what the nodes
+ *  are"): its name in a header coloured by kind, its stats, then what the guide says about it. Drawn on the page itself
+ *  (a panel you can move clips anything inside it, which hid the old box), kept inside the window. */
+function NodeTip({ x, y, kind, name, stats, taken, set, lines, tag }: {
+  x: number; y: number; kind: number; name: string; stats: string[]; taken: boolean; set?: 1 | 2; lines: string[]; tag: [string, string] | null;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: x + 16, top: y + 16 });
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const left = x + 16 + r.width > window.innerWidth - 8 ? Math.max(8, x - 16 - r.width) : x + 16;
+    const top = y + 16 + r.height > window.innerHeight - 8 ? Math.max(8, y - 16 - r.height) : y + 16;
+    setPos({ left, top });
+  }, [x, y]);
+  return (
+    <div ref={box} className={`tc-tip k${kind}`} style={pos}>
+      <div className="tc-tip-head">
+        <span className="tc-tip-name">{name || KIND_NAME[kind] || "Passive"}</span>
+        <span className="tc-tip-kind">{KIND_NAME[kind] ?? "Passive"}{taken ? " · taken" : ""}{set ? ` · weapon set ${set === 1 ? "I" : "II"}` : ""}</span>
+      </div>
+      {stats.length > 0 && <div className="tc-tip-stats">{stats.map((t, i) => <div key={i}>{t}</div>)}</div>}
+      {(lines.length > 0 || tag) && <div className="tc-tip-guide">
+        {lines.map((t) => <div key={t}>{t}</div>)}
+        {tag && <div style={{ color: tag[1] }}>{tag[0]}</div>}
+      </div>}
     </div>
   );
 }
