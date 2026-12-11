@@ -746,7 +746,8 @@ fn save_sample(data_dir: &std::path::Path, item: &filter_core::item::Item, suffi
 fn trade_league(app: &AppHandle) -> (bool, String) {
     let state = app.state::<AppState>();
     let game = active_game(&state);
-    let league = state.prices.lock().unwrap().get(&game).map(|f| f.league.clone()).unwrap_or_else(|| "Standard".into());
+    let league = league_app::trade_league_of(app, game)
+        .or_else(|| state.prices.lock().unwrap().get(&game).map(|f| f.league.clone())).unwrap_or_else(|| "Standard".into());
     (game == Game::Poe2, league)
 }
 
@@ -2054,8 +2055,20 @@ struct SavedPob {
     #[serde(default)] map_tool: Option<filter_core::mapregex::MapTool>,
     /// The game it's for (none = PoE 1, builds saved before 7 Dec).
     #[serde(default)] game: Option<Game>,
+    /// The league it was saved in (11 Dec): builds from an older league hide on My build until shown.
+    #[serde(default)] league: Option<String>,
 }
-impl SavedPob { fn game(&self) -> Game { self.game.unwrap_or(Game::Poe1) } }
+impl SavedPob {
+    fn game(&self) -> Game { self.game.unwrap_or(Game::Poe1) }
+    /// From a league that has ended. Builds saved before leagues were kept: PoE 2 ones from before 1.0 (11 Dec 2026
+    /// 19:00 UTC, id "b<seconds>") count as old; PoE 1 ones as current.
+    fn league_then(&self) -> Option<String> {
+        self.league.clone().or_else(|| {
+            let secs: u64 = self.id.trim_start_matches('b').trim_end_matches('x').parse().ok()?;
+            (self.game() == Game::Poe2 && secs < 1_797_015_600).then(|| "an earlier league".to_string())
+        })
+    }
+}
 
 fn pob_builds_file(state: &AppState) -> PathBuf { state.store_path.with_file_name("pob_builds.json") }
 
@@ -2091,7 +2104,7 @@ fn pob_builds_load(state: &AppState) -> PobBuilds {
                 let id = pob_new_id(&b);
                 let s = state.store.lock().unwrap();
                 b.list.push(SavedPob { id: id.clone(), name: pob_name(&build), link: s.settings.pob_link.clone(), code: code.trim().into(),
-                    stage: s.settings.pob_stage, follow: s.settings.pob_follow, class: pob_class(&build), level: build.level, map_tool: Some(s.settings.map_tool.clone()), game: None });
+                    stage: s.settings.pob_stage, follow: s.settings.pob_follow, class: pob_class(&build), level: build.level, map_tool: Some(s.settings.map_tool.clone()), game: None, league: None });
                 drop(s);
                 b.active = Some(id);
                 let _ = filter_core::keep::save(&pob_builds_file(state), &b, true);
@@ -2175,7 +2188,7 @@ fn pob_import(app: AppHandle, state: State<AppState>, link: String, replace: Opt
         }
         None => {
             let e = SavedPob { id: pob_new_id(&b), name: pob_name(&build), link, code: code.trim().into(), stage: Some(build.active),
-                follow: false, class: pob_class(&build), level: build.level, map_tool: None, game: Some(game) };
+                follow: false, class: pob_class(&build), level: build.level, map_tool: None, game: Some(game), league: league_app::league_now(&state, game) };
             b.list.push(e.clone());
             e
         }
@@ -2187,15 +2200,19 @@ fn pob_import(app: AppHandle, state: State<AppState>, link: String, replace: Opt
 }
 
 #[derive(serde::Serialize)]
-struct PobListItem { id: String, name: String, link: String, class: String, level: u32, active: bool }
+struct PobListItem { id: String, name: String, link: String, class: String, level: u32, active: bool,
+    /// Saved in a league that has ended (that league's name).
+    old: Option<String> }
 
 /// The saved builds for the My build page.
 #[tauri::command]
 fn pob_list(state: State<AppState>) -> Vec<PobListItem> {
     let b = pob_builds_load(&state);
     let g = active_game(&state);
+    let now = league_app::league_now(&state, g);
     b.of(g).map(|e| PobListItem { id: e.id.clone(), name: e.name.clone(), link: e.link.clone(), class: e.class.clone(),
-        level: e.level, active: Some(&e.id) == b.active_for(g) }).collect()
+        level: e.level, active: Some(&e.id) == b.active_for(g),
+        old: e.league_then().filter(|l| now.as_ref().is_some_and(|n| n != l)) }).collect()
 }
 
 /// A saved build's Path of Building code, to copy or edit (28 Nov, he asked to "copy the Pobb code, and/or edit the code here").

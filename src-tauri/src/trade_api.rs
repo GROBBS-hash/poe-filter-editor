@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 
-const UA: &str = "OAuth poe-filter-editor/0.1 (contact: https://github.com/GROBBS-hash/poe-filter-editor)";
+pub(crate) const UA: &str = "OAuth poe-filter-editor/0.1 (contact: https://github.com/GROBBS-hash/poe-filter-editor)";
 
 pub fn api_base(poe2: bool) -> &'static str {
     if poe2 { "https://www.pathofexile.com/api/trade2" } else { "https://www.pathofexile.com/api/trade" }

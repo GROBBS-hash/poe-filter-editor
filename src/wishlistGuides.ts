@@ -1516,6 +1516,7 @@ const P2 = {
 const ZOO: Guide = {
   id: "zoo-spirit-walker",
   poe2: true,
+  league: "Runes of Aldur",
   name: "ZooRUs upgrades",
   intro: "Your level 92 Spirit Walker zoo, gear read from Path of Building 2's last import and compared with Zizaran's Maxroll " +
     "\"Companion Spirit Walker\" at its \"Sylvan Effigy (Expensive)\" stage. You already have the hard parts: Sylvan's Effigy, " +

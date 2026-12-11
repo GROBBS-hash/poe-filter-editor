@@ -304,10 +304,38 @@ def league_file(out_dir, name, game, ex, st, league):
     return True
 
 
+def trade_league(game):
+    """The newest softcore league on the game's own trade site (not Standard, Hardcore, Ruthless or SSF), or None."""
+    url = {"poe1": "https://www.pathofexile.com/api/trade/data/leagues", "poe2": "https://www.pathofexile.com/api/trade2/data/leagues"}[game]
+    realm = {"poe1": "pc", "poe2": "poe2"}[game]
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            result = json.load(r).get("result") or []
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! {url}: {e}", file=sys.stderr)
+        return None
+    for l in result:
+        lid = (l.get("id") or "")
+        w = lid.lower()
+        if l.get("realm") != realm or l.get("private"):
+            continue
+        if w in ("standard", "hardcore") or w.startswith(("hc ", "hardcore ")) or "ruthless" in w or "ssf" in w:
+            continue
+        return lid
+    return None
+
+
 def current_first(game, leagues):
-    """The league poe.ninja is following goes first (it's what "Automatic" uses). Its league list starts with the
-    oldest running league: in Dec 2026 PoE 2's said "Forbidden Rites" while everyone played "Runes of Aldur", which
-    only its index-state marks ("indexed": true, softcore)."""
+    """The league poe.ninja is following goes first (it's what "Automatic" uses). The game's own trade site says which
+    league is newest; that one goes first as soon as poe.ninja lists it (11 Dec 2026, PoE 2 1.0 launch: poe.ninja had
+    moved Runes of Aldur to old leagues before adding Conquerors of Wraeclast, so the list was only Standard). Failing
+    that, its index-state: its league list starts with the oldest running league (in Dec 2026 PoE 2's said "Forbidden
+    Rites" while everyone played "Runes of Aldur", which only index-state marks "indexed": true, softcore)."""
+    newest = trade_league(game)
+    pick = [l for l in leagues if newest and newest in ((l.get("id") or ""), (l.get("name") or ""))]
+    if pick:
+        return pick + [l for l in leagues if l not in pick]
     state = get(f"/{game}/api/data/index-state") or {}
     now = [l.get("name") for l in state.get("economyLeagues") or [] if l.get("indexed") and not l.get("hardcore")]
     if len(now) != 1:

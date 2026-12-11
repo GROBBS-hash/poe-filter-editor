@@ -11,6 +11,66 @@ type Lists = std::collections::HashMap<String, Vec<League>>;
 static LISTS: Mutex<Option<Lists>> = Mutex::new(None);
 
 fn path(state: &AppState) -> PathBuf { state.data_dir.join("leagues.json") }
+fn current_path(state: &AppState) -> PathBuf { state.data_dir.join("current_leagues.json") }
+
+/// The league each game is in now, from the game's own trade site (11 Dec 2026: at PoE 2 1.0's launch poe.ninja had
+/// dropped Runes of Aldur but not added Conquerors of Wraeclast yet, so "Automatic" fell to Standard and Ctrl+D
+/// searched Standard trade). Game key -> league id.
+static CURRENT: Mutex<Option<std::collections::HashMap<String, String>>> = Mutex::new(None);
+
+fn currents(state: &AppState) -> std::collections::HashMap<String, String> {
+    CURRENT.lock().unwrap().get_or_insert_with(||
+        std::fs::read_to_string(current_path(state)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()).clone()
+}
+
+/// The newest softcore trade league in a trade site's list (not Standard, Hardcore, Ruthless, SSF or private).
+fn newest_league(list: &serde_json::Value, realm: &str) -> Option<String> {
+    list.get("result")?.as_array()?.iter()
+        .filter(|l| l.get("realm").and_then(|r| r.as_str()) == Some(realm) && l.get("private").and_then(|p| p.as_bool()) != Some(true))
+        .filter_map(|l| l.get("id").and_then(|i| i.as_str()))
+        .find(|id| {
+            let w = id.to_lowercase();
+            !["standard", "hardcore"].contains(&w.as_str()) && !w.starts_with("hc ") && !w.starts_with("hardcore ")
+                && !w.contains("ruthless") && !w.contains("ssf")
+        })
+        .map(String::from)
+}
+
+/// Asks both games' trade sites which league is the newest. When a new one has started, a league you picked by hand
+/// for the old one is let go (he asked 11 Dec: always the newest league unless he picks another), so everything
+/// follows the new league.
+fn refresh_current(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let mut now = currents(&state);
+    let before = now.clone();
+    for (game, url, realm) in [(Game::Poe1, "https://www.pathofexile.com/api/trade/data/leagues", "pc"),
+                               (Game::Poe2, "https://www.pathofexile.com/api/trade2/data/leagues", "poe2")] {
+        let Some(list) = ureq::get(url).set("User-Agent", crate::trade_api::UA).timeout(Duration::from_secs(15)).call().ok()
+            .and_then(|r| r.into_json::<serde_json::Value>().ok()) else { continue };
+        let Some(newest) = newest_league(&list, realm) else { continue };
+        let key = game_key(game).to_string();
+        let old = before.get(&key).cloned();
+        if old.as_deref() != Some(newest.as_str()) {
+            if old.is_some() {
+                let mut s = state.store.lock().unwrap();
+                if s.settings.leagues.remove(&key).is_some() { let _ = s.save(&state.store_path); }
+            }
+            now.insert(key, newest);
+        }
+    }
+    if now != before {
+        if let Ok(t) = serde_json::to_string(&now) { let _ = std::fs::write(current_path(&state), t); }
+        *CURRENT.lock().unwrap() = Some(now);
+    }
+}
+
+/// The league trade searches, your stash and wishlists use: the one you picked, else the game's newest league (from
+/// its trade site), else the prices' league.
+pub(crate) fn trade_league_of(app: &AppHandle, game: Game) -> Option<String> { league_now(&app.state::<AppState>(), game) }
+
+pub(crate) fn league_now(state: &AppState, game: Game) -> Option<String> {
+    picked(state, game).or_else(|| currents(state).get(game_key(game)).cloned())
+}
 
 fn lists(state: &AppState) -> Lists {
     LISTS.lock().unwrap().get_or_insert_with(||
@@ -19,6 +79,7 @@ fn lists(state: &AppState) -> Lists {
 
 /// Reads the list of leagues with prices again (the last one kept when it can't be read).
 pub(crate) fn refresh(app: &AppHandle) {
+    refresh_current(app);
     let state = app.state::<AppState>();
     let Some(text) = ureq::get(&format!("{PRICE_URL}/leagues.json")).set("User-Agent", "poe-filter-editor").timeout(Duration::from_secs(20))
         .call().ok().and_then(|r| r.into_string().ok()) else { return };
@@ -52,6 +113,8 @@ pub struct LeagueView {
     picked: Option<String>,
     /// The one you picked has no prices (any more).
     gone: bool,
+    /// The newest league on the game's trade site (what trade searches use on Automatic).
+    trade: Option<String>,
     choices: Vec<League>,
 }
 
@@ -73,6 +136,7 @@ pub fn league_get(app: AppHandle) -> Vec<LeagueView> {
             game, automatic: choices.first().map(|l| l.name.clone()),
             now: f.map(|f| f.league_name.clone().unwrap_or_else(|| f.league.clone())), updated: f.map(|f| f.updated.clone()),
             gone: picked.as_ref().is_some_and(|p| !choices.is_empty() && !choices.iter().any(|l| l.id == *p)),
+            trade: currents(&state).get(game_key(game)).cloned(),
             picked, choices,
         }
     }).collect()
@@ -116,6 +180,16 @@ pub async fn league_set(app: AppHandle, game: Game, league: Option<String>) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn newest_league_from_the_trade_site() {
+        let v: serde_json::Value = serde_json::from_str(r#"{"result":[{"id":"Conquerors of Wraeclast","realm":"poe2"},{"id":"HC Conquerors of Wraeclast","realm":"poe2"},{"id":"Standard","realm":"poe2"}]}"#).unwrap();
+        assert_eq!(newest_league(&v, "poe2").as_deref(), Some("Conquerors of Wraeclast"));
+        let v: serde_json::Value = serde_json::from_str(r#"{"result":[{"id":"Covens","realm":"xbox"},{"id":"Standard","realm":"pc"},{"id":"Ruthless Covens","realm":"pc"},{"id":"Hardcore Covens","realm":"pc"},{"id":"Covens","realm":"pc"}]}"#).unwrap();
+        assert_eq!(newest_league(&v, "pc").as_deref(), Some("Covens"));
+        let v: serde_json::Value = serde_json::from_str(r#"{"result":[{"id":"Standard","realm":"poe2"},{"id":"Hardcore","realm":"poe2"}]}"#).unwrap();
+        assert_eq!(newest_league(&v, "poe2"), None);
+    }
 
     #[test]
     fn the_file_for_a_league() {

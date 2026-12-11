@@ -5,7 +5,7 @@ import BuildView from "./BuildView";
 import GuideView, { type GuideStore, addGuideFromPage, emptyStore, loadGuides, saveGuides } from "./GuideView";
 import { Tip } from "./Help";
 
-type Saved = { id: string; name: string; link: string; class: string; level: number; active: boolean };
+type Saved = { id: string; name: string; link: string; class: string; level: number; active: boolean; old?: string | null };
 
 const isLink = (l: string) => /^https?:\/\//.test(l);
 const shortLink = (l: string) => l.replace(/^https?:\/\/(www\.)?/, "");
@@ -13,6 +13,7 @@ const shortLink = (l: string) => l.replace(/^https?:\/\/(www\.)?/, "");
 /** Save several Path of Building builds and swap between them; the shown one is used here, over the game (F6) and by the levelling guide. */
 export default function MyBuild() {
   const [list, setList] = useState<Saved[]>([]);
+  const [showOld, setShowOld] = useState(false);
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
@@ -125,7 +126,7 @@ export default function MyBuild() {
           the levelling guide. Each build remembers which stage you were on. <b>Update</b> picks up changes you made in PoB.</Tip></h2>
         {list.length > 0 && (
           <ul className="rules profiles-list mb-list">
-            {list.map((b) => (
+            {list.filter((b) => showOld || !b.old || b.active).map((b) => (
               <li key={b.id} className={b.active ? "mb-on" : ""}>
                 <span>
                   {renaming?.id === b.id ? (
@@ -136,7 +137,7 @@ export default function MyBuild() {
                       <button className="link" onClick={() => setRenaming(null)}>Cancel</button>
                     </span>
                   ) : (
-                    <><b>{b.name}</b> {b.active && <span className="tag">Showing</span>}</>
+                    <><b>{b.name}</b> {b.active && <span className="tag">Showing</span>} {b.old && <span className="muted small" title="Saved in a league that has ended">({b.old})</span>}</>
                   )}
                   <div className="muted small">
                     {b.class}{b.level ? ` · level ${b.level} in PoB` : ""}{b.link ? ` · ${isLink(b.link) ? shortLink(b.link) : b.link}` : ""}
@@ -164,6 +165,7 @@ export default function MyBuild() {
             ))}
           </ul>
         )}
+        {list.some((b) => b.old && !b.active) && <button className="link small" title="Builds saved in leagues that have ended" onClick={() => setShowOld(!showOld)}>{showOld ? "Hide old leagues" : `Old leagues (${list.filter((b) => b.old && !b.active).length})`}</button>}
         <div className="row">
           <input className="text grow" placeholder="Add a build: https://pobb.in/… or paste the code from PoB" value={link}
             onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => e.key === "Enter" && link.trim() && !busy && add(link)} />

@@ -19,6 +19,8 @@ type SavedList = {
   extra: WishItem[];
   /** Ticked boxes: "itemId" or "itemId#2" for the second of several. */
   ticks: Record<string, boolean>;
+  /** The league it was made in (lists from an older league hide until you show old leagues; 11 Dec). */
+  league?: string;
 };
 type Found = { name: string; tab: string; mods?: string };
 /** A gem's level: the first "Level: N" line (the requirement's level comes later). */
@@ -112,6 +114,15 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
   const [confirm, setConfirm] = useState<"clear" | "delete" | null>(null);
 
   useEffect(() => { invoke<WealthView>("wealth_get").then(setWealth).catch(() => {}); }, []);
+  // Lists from an older league (11 Dec, PoE 2 1.0: "get rid of the wish lists and the builds for old leagues unless we
+  // click back to them"): hidden behind "Old leagues" until you show them. Your own lists without a league stay.
+  const [showOld, setShowOld] = useState(false);
+  const leagueOf = (l: SavedList) => l.league ?? guideOf(l)?.league;
+  const isOld = (l: SavedList) => !!wealth?.league && !!leagueOf(l) && leagueOf(l) !== wealth.league;
+  const old = lists.filter(isOld);
+  useEffect(() => {
+    if (!showOld && list && isOld(list)) { const now = lists.find((l) => !isOld(l)); if (now) setActiveId(now.id); }
+  }, [wealth?.league, showOld, list?.id]);
 
   const phases = useMemo(() => (list ? phasesOf(list) : []), [list]);
   const items = useMemo(() => allItems(phases), [phases]);
@@ -176,22 +187,23 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
 
   const newList = (guide?: Guide) => {
     const id = `${guide?.id ?? "list"}-${Date.now().toString(36)}`;
-    setLists((ls) => [...ls, { id, name: guide?.name ?? "New wishlist", guide: guide?.id, extra: [], ticks: {} }]);
+    setLists((ls) => [...ls, { id, name: guide?.name ?? "New wishlist", guide: guide?.id, extra: [], ticks: {}, league: guide?.league ?? wealth?.league }]);
     setActiveId(id);
   };
 
   return (
     <div className="wish">
       <div className="wish-lists">
-        {lists.map((l) => {
+        {lists.filter((l) => showOld || !isOld(l)).map((l) => {
           const c = Object.values(l.ticks).filter(Boolean).length;
           return (
-            <button key={l.id} className={`wish-pill ${l.id === list.id ? "on" : ""}`} onClick={() => { setActiveId(l.id); setConfirm(null); }}>
-              {l.name} <span className="muted">· {l.id === list.id ? `${total.done}/${total.all}` : `${c}/${allItems(phasesOf(l)).reduce((a, it) => a + keys(it).length, 0)}`}</span>
+            <button key={l.id} className={`wish-pill ${l.id === list.id ? "on" : ""}`} title={isOld(l) ? `From ${leagueOf(l)}, an older league` : undefined} onClick={() => { setActiveId(l.id); setConfirm(null); }}>
+              {l.name}{isOld(l) && <span className="muted"> ({leagueOf(l)})</span>} <span className="muted">· {l.id === list.id ? `${total.done}/${total.all}` : `${c}/${allItems(phasesOf(l)).reduce((a, it) => a + keys(it).length, 0)}`}</span>
             </button>
           );
         })}
         <NewList onPick={newList} poe2={p2} />
+        {old.length > 0 && <button className="link small" title="Wishlists from leagues that have ended" onClick={() => setShowOld(!showOld)}>{showOld ? "Hide old leagues" : `Old leagues (${old.length})`}</button>}
       </div>
 
       <div className="card wish-goal">
@@ -260,7 +272,7 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
                 {g.notes && <div className="wish-notes">{g.notes.map((l, i) => <Line key={i} text={l} />)}</div>}
                 {g.items.map((it) => (
                   <Row key={it.id} it={it} on={(i) => isOn(it, i)} stash={(i) => fromStash(it, i)} toggle={(i) => toggle(keys(it)[i])}
-                    found={found[it.id] ?? 0} league={guideOf(list)?.league || wealth?.league || (p2 ? "Runes of Aldur" : "Standard")} poe2={p2}
+                    found={found[it.id] ?? 0} league={wealth?.league || guideOf(list)?.league || "Standard"} poe2={p2}
                     remove={p.id === OWN_PHASE ? () => update((l) => ({ ...l, extra: l.extra.filter((x) => x.id !== it.id) })) : undefined} />
                 ))}
               </div>
