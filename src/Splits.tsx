@@ -104,7 +104,7 @@ export function SplitsCard() {
   return (
     <div className="card">
       <h2>Campaign runs</h2>
-      <p className="muted small">Every character in your game's log, timed from level 2 to the end of act 10 (time played: breaks over 10 minutes
+      <p className="muted small">Every character in your game's log, timed from level 2 to the end of the last act (act 10 in PoE 1, act 6 in PoE 2; time played: breaks over 10 minutes
         and time on other characters don't count). The split timer window races you against the fastest one, ★. Hide a run to leave it out.</p>
       <table className="pt-table"><thead><tr><th>Character</th><th>Started</th><th>Reached</th><th>Time</th><th></th></tr></thead>
         <tbody>{list.map((p) => (

@@ -18,6 +18,8 @@ use serde::{Deserialize, Serialize};
 pub const IDLE: i64 = 600;
 /// Acts in the PoE 1 campaign.
 pub const ACTS: usize = 10;
+/// Acts in the PoE 2 campaign from 1.0 (11 Dec 2026: Acts 5 and 6 added, the Interludes removed).
+pub const ACTS_POE2: usize = 6;
 /// A zone this many levels above the character is another character's (your main in a map or hideout).
 const OTHER_CHAR_GAP: u32 = 8;
 /// An act done faster than this is a log mix-up, not a split to beat.
@@ -41,10 +43,13 @@ pub struct Run {
     pub level: u32,
     /// Hidden from the history and the bests (a test character, a mix-up).
     pub hidden: bool,
+    /// Acts in its campaign (0 = PoE 1's 10, for runs saved before PoE 2 had a timer).
+    pub acts: usize,
 }
 
 impl Run {
-    pub fn done(&self) -> bool { self.splits.len() >= ACTS }
+    pub fn done(&self) -> bool { self.splits.len() >= self.act_count() }
+    pub fn act_count(&self) -> usize { if self.acts == 0 { ACTS } else { self.acts } }
     /// Seconds act `i` (0-based) took.
     pub fn segment(&self, i: usize) -> Option<i64> {
         let end = *self.splits.get(i)?;
@@ -62,9 +67,15 @@ pub struct Splits {
     pub cur_level: u32,
     /// The log's clock at the last line read (0 after the game starts up).
     pub last_line: i64,
+    /// Reading PoE 2's log (set by the app for each game's own splits file, 11 Dec).
+    #[serde(skip)]
+    pub poe2: bool,
 }
 
 impl Splits {
+    /// Acts in this game's campaign.
+    pub fn acts(&self) -> usize { if self.poe2 { ACTS_POE2 } else { ACTS } }
+
     /// The run being played by `name` (its latest one, unless it's finished).
     fn active_mut(&mut self, name: &str) -> Option<&mut Run> {
         self.runs.iter_mut().rev().find(|r| r.name == name).filter(|r| !r.done())
@@ -85,7 +96,7 @@ impl Splits {
             Some(PlayEvent::Level { name, class, level, .. }) => {
                 let mut changed = false;
                 if level == 2 {
-                    self.runs.push(Run { name: name.clone(), class, started: t, last: t, level: 2, ..Default::default() });
+                    self.runs.push(Run { name: name.clone(), class, started: t, last: t, level: 2, acts: self.acts(), ..Default::default() });
                     changed = true;
                 }
                 if let Some(r) = self.active_mut(&name) { r.level = level; }
@@ -95,17 +106,23 @@ impl Splits {
             }
             Some(PlayEvent::Area { id, level, .. }) => {
                 let Some(name) = self.cur.clone() else { return false };
-                let zone = journey::route().areas.get(&id);
-                if zone.is_none() && journey::is_rest_area(&id) { return false; } // hideouts: no clue who you are
+                let acts = self.acts() as u32;
+                let zone = journey::route_for(self.poe2).areas.get(&journey::area_key(self.poe2, &id));
+                // PoE 2: the act is in the area id ("G3_town", "G5_2"); 1.0's Acts 5 and 6 aren't in the route data yet.
+                let p2 = if self.poe2 { poe2_act(&id, acts) } else { None };
+                let known = zone.is_some() || p2.is_some();
+                if !known && journey::is_rest_area(&id) { return false; } // hideouts: no clue who you are
                 if level > self.cur_level + OTHER_CHAR_GAP {
                     // Towns and hideouts are often above you (Lioneye's Watch is 13 on a level 2 twink, hideouts
                     // are 60) and you visit them mid-run; a map or campaign zone that far up is another character.
-                    if !zone.is_some_and(|z| z.t) && (zone.is_some() || journey::is_map_area(&id)) { self.cur = None; }
+                    let town = zone.is_some_and(|z| z.t) || (self.poe2 && id.to_lowercase().contains("town"));
+                    if !town && (known || journey::is_map_area(&id)) { self.cur = None; }
                     return false;
                 }
-                let act = match zone {
-                    Some(z) if !id.contains("Labyrinth") => z.a,
-                    None if journey::is_map_area(&id) => ACTS as u32 + 1,
+                let act = match (zone, p2) {
+                    (_, Some(a)) => a,
+                    (Some(z), None) if !self.poe2 && !id.contains("Labyrinth") => z.a,
+                    (None, None) if journey::is_map_area(&id) => acts + 1,
                     _ => return false,
                 };
                 let lvl = self.cur_level;
@@ -133,7 +150,7 @@ impl Splits {
     pub fn current(&self) -> Option<usize> {
         if let Some(name) = &self.cur {
             if let Some(i) = self.runs.iter().rposition(|r| &r.name == name && !r.hidden) {
-                if !self.runs[i].done() || self.runs[i].splits.len() == ACTS { return Some(i); }
+                if !self.runs[i].done() || self.runs[i].splits.len() == self.runs[i].act_count() { return Some(i); }
             }
         }
         self.runs.iter().rposition(|r| !r.hidden && !r.splits.is_empty())
@@ -142,13 +159,13 @@ impl Splits {
     /// Your personal best: the fastest finished campaign (not counting `except`).
     pub fn best_run(&self, except: Option<usize>) -> Option<usize> {
         self.runs.iter().enumerate()
-            .filter(|(i, r)| Some(*i) != except && !r.hidden && r.done() && valid(r))
-            .min_by_key(|(_, r)| r.splits[ACTS - 1]).map(|(i, _)| i)
+            .filter(|(i, r)| Some(*i) != except && !r.hidden && r.done() && r.act_count() == self.acts() && valid(r))
+            .min_by_key(|(_, r)| r.splits[self.acts() - 1]).map(|(i, _)| i)
     }
 
     /// Your fastest time for each act on its own, over every run but `except`.
     pub fn best_segments(&self, except: Option<usize>) -> Vec<Option<i64>> {
-        (0..ACTS).map(|a| {
+        (0..self.acts()).map(|a| {
             self.runs.iter().enumerate()
                 .filter(|(i, r)| Some(*i) != except && !r.hidden)
                 .filter_map(|(_, r)| r.segment(a)).filter(|s| *s >= MIN_SEGMENT).min()
@@ -158,7 +175,7 @@ impl Splits {
     /// The times to beat at each act's end: your best run's, or (no finished run yet) your fastest time to each act.
     pub fn compare(&self, except: Option<usize>) -> Vec<Option<i64>> {
         if let Some(b) = self.best_run(except) { return self.runs[b].splits.iter().map(|s| Some(*s)).collect(); }
-        (0..ACTS).map(|a| {
+        (0..self.acts()).map(|a| {
             self.runs.iter().enumerate().filter(|(i, r)| Some(*i) != except && !r.hidden && valid(r))
                 .filter_map(|(_, r)| r.splits.get(a).copied()).min()
         }).collect()
@@ -169,8 +186,18 @@ impl Splits {
 fn valid(r: &Run) -> bool { (0..r.splits.len()).all(|i| r.segment(i).is_some_and(|s| s >= MIN_SEGMENT)) }
 
 /// What the act is called on the timer.
-pub fn act_label(i: usize) -> String {
+pub fn act_label(i: usize, poe2: bool) -> String {
+    if poe2 { return format!("Act {}", i + 1); }
     match i { 4 => "Act 5 · Kitava".into(), 9 => "Act 10 · Kitava".into(), _ => format!("Act {}", i + 1) }
+}
+
+/// A PoE 2 area's act from its id: "G1_4" and "G4_town" are acts 1 and 4, the endgame town ("G_Endgame_Town") is past
+/// the last act. Cruel ("C_G1_…") and the old Interludes ("P1_…") aren't campaign acts from 1.0.
+fn poe2_act(id: &str, acts: u32) -> Option<u32> {
+    let l = id.to_lowercase();
+    if l.starts_with("g_endgame") { return Some(acts + 1); }
+    let n: u32 = l.strip_prefix('g')?.split('_').next()?.parse().ok()?;
+    (1..=acts).contains(&n).then_some(n)
 }
 
 #[cfg(test)]
@@ -285,7 +312,33 @@ mod tests {
     }
 
     #[test]
-    fn label() { assert_eq!(act_label(4), "Act 5 · Kitava"); assert_eq!(act_label(0), "Act 1"); }
+    fn label() { assert_eq!(act_label(4, false), "Act 5 · Kitava"); assert_eq!(act_label(0, false), "Act 1"); assert_eq!(act_label(4, true), "Act 5"); }
+
+    #[test]
+    fn poe2_campaign() {
+        let mut s = Splits { poe2: true, ..Default::default() };
+        let area = |s: &mut Splits, m: i64, lvl: u32, id: &str| s.feed(&format!("{} [DEBUG Client 1] Generating level {lvl} area \"{id}\" with seed 1", at(m, 0)));
+        level(&mut s, 1, "Witchy", 2);
+        assert_eq!(s.runs[0].acts, ACTS_POE2);
+        assert!(!area(&mut s, 2, 2, "G1_2"), "act 1 zones don't split");
+        assert!(!area(&mut s, 3, 40, "HideoutFelled"), "hideouts don't split");
+        level(&mut s, 6, "Witchy", 15);
+        assert!(area(&mut s, 9, 16, "G2_1"), "first act 2 zone ends act 1");
+        let mut m = 9;
+        for (a, lvl) in [(3, 30), (4, 40), (5, 50), (6, 60)] {
+            m += 5;
+            level(&mut s, m - 1, "Witchy", lvl);
+            assert!(area(&mut s, m, lvl, &format!("G{a}_1")), "act {a}");
+        }
+        assert!(!s.runs[0].done());
+        level(&mut s, m + 4, "Witchy", 66);
+        assert!(area(&mut s, m + 5, 65, "G_Endgame_Town"), "the endgame town ends act 6");
+        assert!(s.runs[0].done() && s.runs[0].splits.len() == 6);
+        assert_eq!(s.best_run(None), Some(0));
+        assert_eq!(poe2_act("C_G1_1", 6), None);
+        assert_eq!(poe2_act("P1_town", 6), None);
+        assert_eq!(poe2_act("G4_town", 6), Some(4));
+    }
 }
 
 /// `SPLITS_LOG=<Client.txt> cargo test -p filter-core --lib real_log -- --ignored --nocapture`: every run in a real log.
