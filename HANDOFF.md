@@ -4,6 +4,17 @@ Read this first in a new session. The owner (GROBBS) is non-technical: keep upda
 He tests on Windows by running `Start editor.bat`, which pulls from GitHub every 30s and rebuilds (`npm run tauri dev`),
 so **commit and push after every change** (end commits with the attribution lines the session gives you).
 
+## PoE 2 1.0 launch watch (11 Dec 2026, launch 19:00 UTC)
+Work is on branch `claude/confident-thompson-axccwg`. Two scheduled tasks drive it: "PoE 2 launch watch (hourly)"
+(:30 each hour until 01:00 UTC 12 Dec) and "PoE 2 1.0 just launched: verify filter" (once, 19:20 UTC).
+**If GROBBS starts a new cloud session to take this over** (the old one showed up under his ironscape-optimal repo):
+find both tasks with list_triggers, recreate each with the same name, schedule and prompt pointed at the new session
+(create_trigger with no session id), then delete the old ones. Re-clone NeverSink's PoE 2 filter to
+`/home/user/neversinkdev/neversink-filter-for-poe2` (`GIT_LFS_SKIP_SMUDGE=1 git clone --depth 50 ...`).
+Last seen: NeverSink 1fc5b3a (0.10.4.a); poe2db Version_1.0.0 "Updates for" 10/12 and 11/12 (NZT) read, nothing to change;
+poe.ninja PoE 2 leagues only Standard/Hardcore; Conquerors_of_Wraeclast_challenges still 404.
+Waiting on GROBBS: OK to put only `core/data/challenges_poe2.json` on main once filled? The Exiles Base link (to re-check its searches).
+
 ## Installer and updates (from 21 Nov 2026)
 - `tools/release.ps1 -Notes "…"` (PowerShell 7) bumps the patch version, builds the NSIS installer (per-user, no admin),
   signs it with `%USERPROFILE%\.tauri\poe-filter-editor.key` (no password; **never commit it, losing it means installed
