@@ -22,14 +22,11 @@ export default function Setup({ ov, onDone, onCancel, startGame }: { ov: Overvie
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Look in the game's filter folder; suggest the newest NeverSink file if there is one.
+  // Look in the game's filter folder for files to offer too. NeverSink's own (kept up to date) stays picked: a file in
+  // the folder never gets his updates (11 Dec: a fresh PoE 2 filter for 1.0 would have started on an old export).
   useEffect(() => {
     if (step !== 1) return;
-    invoke<Found[]>("list_filters", { game }).then((f) => {
-      setFound(f);
-      const best = f.find((x) => x.neversink);
-      setStart(best ? { kind: "file", path: best.path, name: best.name } : { kind: "neversink", level: 2 });
-    }).catch(() => setFound([]));
+    invoke<Found[]>("list_filters", { game }).then(setFound).catch(() => setFound([]));
   }, [step, game]);
 
   const pick = async () => {
@@ -91,7 +88,7 @@ export default function Setup({ ov, onDone, onCancel, startGame }: { ov: Overvie
           </label>
 
           {found === null && <div className="muted small">Looking in your {gameName} folder…</div>}
-          {found && found.length > 0 && <div className="muted small found-head">Or one already in your {gameName} folder:</div>}
+          {found && found.length > 0 && <div className="muted small found-head">Or one already in your {gameName} folder (it won't get NeverSink's updates):</div>}
           {found?.map((f) => (
             <label key={f.path} className={`choice ${start.kind === "file" && start.path === f.path ? "on" : ""}`}>
               <input type="radio" checked={start.kind === "file" && start.path === f.path}
