@@ -43,6 +43,23 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
     return () => { un.then((f) => f()); };
   }, [tool.id, game]);
   const start = guide?.url ?? null;
+
+  // The trade site's sign-in box doesn't have his saved password (it keeps its own storage), so on its sign-in page
+  // the bar offers Lodestone's own login window, which does; its login is then copied in (11 Dec 2026).
+  const [loginPage, setLoginPage] = useState(false);
+  const [signing, setSigning] = useState(false);
+  useEffect(() => {
+    if (tool.id !== "trade") return;
+    const a = listen<boolean>("webtool-trade-login", (e) => setLoginPage(e.payload));
+    const b = listen<{ ok: boolean; error: string | null }>("poe-login", (e) => {
+      setSigning(false);
+      if (e.payload.ok) invoke("webtool_relogin").then(() => setLoginPage(false)).catch((x) => setError(friendly(x)));
+      else if (e.payload.error) setError(e.payload.error);
+    });
+    return () => { a.then((f) => f()); b.then((f) => f()); };
+  }, [tool.id]);
+  const signIn = () => { setSigning(true); setError(""); invoke("poe_login").catch((e) => { setSigning(false); setError(friendly(e)); }); };
+
   const ready = tool.id !== "mobalytics" || guide !== undefined;
 
   useEffect(() => {
@@ -97,6 +114,9 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
         <button className="link small" onClick={outside} title="Open this page in your normal web browser">Open in browser ↗</button>
       </div>
       {error && <div className="error small">{error}</div>}
+      {loginPage && !exts && (
+        <div className="note small">Password not filling in? <button className="primary small" disabled={signing} onClick={signIn}>{signing ? "Waiting for you to sign in…" : "Sign in with your saved login"}</button> opens Lodestone's own pathofexile.com sign-in, which remembers your password. Once you're in, the trade site opens signed in.</div>
+      )}
       {tool.id === "mobalytics" && guide === null && !added && (
         <div className="note small">Open the guide of the build you follow and press <b>Add this guide to My build</b>. From then on Mobalytics opens on it, and its stages show in My build and on F8.</div>
       )}

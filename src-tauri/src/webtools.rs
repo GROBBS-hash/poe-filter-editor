@@ -157,7 +157,7 @@ fn window(app: &AppHandle, id: &str, game: Game) -> Result<tauri::WebviewWindow,
     let w = b.build().map_err(err)?;
     remember_passwords(&w);
     if s.own_browser {
-        copy_login(app, &w);
+        copy_login(app, &w, false);
         sync_extensions(app, &w, false);
         let _ = w.navigate(home(s, game).parse().map_err(err)?);
     }
@@ -169,18 +169,30 @@ fn window(app: &AppHandle, id: &str, game: Game) -> Result<tauri::WebviewWindow,
 /// editor's own browser (where "Log in with pathofexile.com" signed you in; the saved POESESSID can be older, it was
 /// refused on 11 Dec), else the saved one. Only when it changed since the last copy, so signing in on the trade page
 /// itself isn't undone at the next start.
-fn copy_login(app: &AppHandle, w: &tauri::WebviewWindow) {
+fn copy_login(app: &AppHandle, w: &tauri::WebviewWindow, force: bool) -> bool {
     let site: tauri::Url = "https://www.pathofexile.com/".parse().unwrap();
     let live = app.get_webview_window("main").and_then(|m| m.cookies_for_url(site).ok())
         .and_then(|c| c.into_iter().find(|c| c.name() == "POESESSID").map(|c| c.value().to_string()));
     let saved = app.state::<AppState>().store.lock().unwrap().settings.poesessid.trim().to_string();
-    let Some(sess) = live.filter(|s| !s.is_empty()).or(Some(saved).filter(|s| !s.is_empty())) else { return };
+    let Some(sess) = live.filter(|s| !s.is_empty()).or(Some(saved).filter(|s| !s.is_empty())) else { return false };
     // A fingerprint of the last one copied (not the login itself).
     let mark = own_browser_dir(app).map(|d| d.join("login-copied.txt"));
     let print = { use std::hash::{Hash, Hasher}; let mut h = std::collections::hash_map::DefaultHasher::new(); sess.hash(&mut h); h.finish().to_string() };
-    if let Ok(m) = &mark { if std::fs::read_to_string(m).ok().as_deref() == Some(print.as_str()) { return; } }
+    if !force { if let Ok(m) = &mark { if std::fs::read_to_string(m).ok().as_deref() == Some(print.as_str()) { return false; } } }
     let c = tauri::webview::Cookie::build(("POESESSID", sess)).domain(".pathofexile.com").path("/").secure(true).http_only(true).build();
-    if w.set_cookie(c).is_ok() { if let Ok(m) = mark { let _ = std::fs::write(m, print); } }
+    if w.set_cookie(c).is_ok() { if let Ok(m) = mark { let _ = std::fs::write(m, print); } return true; }
+    false
+}
+
+/// The trade page's "Sign in with your saved login" (11 Dec: its own sign-in box didn't fill in his password, so he
+/// couldn't sign in): after Lodestone's own login window (`poe_login`, which has his saved password) signs in, its
+/// login is copied into the trade page and the trade page opens again.
+#[tauri::command]
+pub async fn webtool_relogin(app: AppHandle) -> Result<(), String> {
+    let s = site("trade")?;
+    let w = app.get_webview_window(&label("trade")).ok_or("Open Web tools > Trade site first")?;
+    if !copy_login(&app, &w, true) { return Err("Lodestone has no pathofexile.com login yet: sign in in its login window first".into()); }
+    w.navigate(home(s, active_game(&app.state::<AppState>())).parse().map_err(err)?).map_err(err)
 }
 
 /// The last page each site's window loaded.
@@ -193,6 +205,8 @@ fn after_load(app: &AppHandle, id: &str, w: &tauri::WebviewWindow, url: &tauri::
     let path = url.path().to_string();
     let prev = LAST_PATH.lock().unwrap().get_or_insert_with(HashMap::new).insert(id.to_string(), path.clone());
     if s.id != "trade" || url.host_str().is_none_or(|h| !h.ends_with("pathofexile.com")) { return; }
+    // On the sign-in page: the bar offers his saved login (see webtool_relogin).
+    { use tauri::Emitter; let _ = app.emit("webtool-trade-login", path.starts_with("/login")); }
     let from_login = prev.is_some_and(|p| p.starts_with("/login") || p.starts_with("/oauth"));
     if from_login && !path.starts_with("/login") && !path.starts_with("/oauth") && !path.starts_with("/trade") {
         if let Ok(to) = home(s, active_game(&app.state::<AppState>())).parse() { let _ = w.navigate(to); }
