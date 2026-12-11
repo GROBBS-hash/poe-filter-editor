@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { loadTree, forClass, type TreeData } from "./TreeView";
+import { lineSet } from "./treeSets";
 
 /** GGG's own tree pictures (tools/build_tree_art_poe2.py): node icons and frames. */
 type Art = { scale: number; icons: Record<string, [number, number, number]>; frames: Record<string, [number, number, number, number]> };
@@ -175,9 +176,10 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
       const na = tree.nodes[a], nb = tree.nodes[b];
       if (!na || !nb || na[5] || nb[5]) continue;
       if (!inView(na) && !inView(nb)) continue;
-      const on = have.has(a) && have.has(b);
-      const set = on ? (sets?.[a] ?? sets?.[b]) : undefined;
-      if (set) { lines[set === 1 ? "s1" : "s2"].push(e); continue; }
+      const ls = lineSet(a, b, have, sets);
+      if (ls === 1 || ls === 2) { lines[ls === 1 ? "s1" : "s2"].push(e); continue; }
+      if (ls === "split") { lines.off.push(e); continue; }
+      const on = ls === 0;
       lines[on ? (added.has(a) || added.has(b) ? "new" : "on") : removed.has(a) && (removed.has(b) || have.has(b)) ? "gone" : "off"].push(e);
     }
     ctx.lineCap = "round";
