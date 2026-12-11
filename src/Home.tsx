@@ -1,3 +1,4 @@
+import { GuardTileBody } from "./SafetyNet";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -111,6 +112,10 @@ export default function Home({ profile, keys, go, search, gameName, onAdd }: {
                 <div className="muted small">{prices.info?.league ?? ""}{updated ? ` · updated ${updated}` : ""}</div></>
             : <><div><span className="home-off">Off</span> NeverSink's own tiers</div>
                 <div className="muted small">Switch on to tier uniques and cards by live price</div></>}
+        </Tile>
+
+        <Tile title="Safety net for things you hid" action="More" onAction={() => { try { localStorage.setItem("settings.section", "price"); } catch { /* not kept */ } go("settings"); }}>
+          <GuardTileBody key={gameName} game={gameName === "PoE 2" ? "Poe2" : "Poe1"} />
         </Tile>
 
         <Tile title="Your build" action={build ? "My build" : "Import a build"} onAction={() => go("build")}>

@@ -145,6 +145,11 @@ pub struct Settings {
     pub game_auto: bool,
     /// Safety net (11 Dec): an item you hid by name shows again once it's worth this many chaos (0 = off).
     pub hide_guard_chaos: f64,
+    /// 12 Dec: PoE 1's currency for that amount ("chaos" or "divine").
+    pub hide_guard_unit: String,
+    /// PoE 2's own limit and currency ("exalted" or "divine"): chaos is worth far more there.
+    pub hide_guard_poe2: f64,
+    pub hide_guard_poe2_unit: String,
 }
 
 /// A hotkey that types one chat command in game.
@@ -163,7 +168,7 @@ impl Default for Settings {
             trade_helper: true, thanks_message: "thanks, good luck!".into(), chat_keys: vec![], map_tool: Default::default(),
             poe_account: String::new(), poesessid: String::new(), leagues: BTreeMap::new(), wealth_tabs: vec![], wealth_min: 10.0, earn_minutes: 3,
             price_compare: true, price_rolls: true, price_instant_all: false, price_buyout_only: true, price_challenges: false, challenges_auto: true, build_with_tree: false, key_tree: "P".into(), key_atlas: "F7".into(),
-            key_level: "F8".into(), key_tracker: "F9".into(), key_searches: "F10".into(), key_sheet: "F11".into(), key_notes: String::new(), key_splits: "Alt+T".into(), key_challenges: String::new(), key_wiki: "Alt+W".into(), key_read: "Alt+R".into(), key_find: "Alt+F".into(), key_editor: "`".into(), game_auto: true, hide_guard_chaos: 20.0 }
+            key_level: "F8".into(), key_tracker: "F9".into(), key_searches: "F10".into(), key_sheet: "F11".into(), key_notes: String::new(), key_splits: "Alt+T".into(), key_challenges: String::new(), key_wiki: "Alt+W".into(), key_read: "Alt+R".into(), key_find: "Alt+F".into(), key_editor: "`".into(), game_auto: true, hide_guard_chaos: 20.0, hide_guard_unit: "chaos".into(), hide_guard_poe2: 0.1, hide_guard_poe2_unit: "divine".into() }
     }
 }
 

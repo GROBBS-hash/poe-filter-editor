@@ -441,7 +441,7 @@ fn rescue(app: &AppHandle, store: &mut Store, found: Vec<(String, usize, filter_
 fn rescue_by_price(app: &AppHandle) {
     let state = app.state::<AppState>();
     let mut store = state.store.lock().unwrap();
-    let limit = store.settings.hide_guard_chaos;
+    let st = store.settings.clone();
     let mut found = vec![];
     for g in [Game::Poe1, Game::Poe2] {
         let Some(file) = state.prices.lock().unwrap().get(&g).cloned() else { continue };
@@ -449,7 +449,8 @@ fn rescue_by_price(app: &AppHandle) {
         let bases: std::collections::HashMap<String, Vec<filter_core::filter::Segment>> = store.profiles.values()
             .filter(|p| p.game == g && p.rules.iter().any(|r| !filter_core::guard::named_items(r).is_empty()))
             .filter_map(|p| std::fs::read_to_string(filter_dir(g).join(&p.base_file)).ok().map(|t| (p.id.clone(), parse_filter(&t)))).collect();
-        found.extend(filter_core::guard::check_prices(&store, g, &file, limit, &bases, now_secs()));
+        let (amount, unit) = if g == Game::Poe1 { (st.hide_guard_chaos, st.hide_guard_unit.as_str()) } else { (st.hide_guard_poe2, st.hide_guard_poe2_unit.as_str()) };
+        found.extend(filter_core::guard::check_prices_in(&store, g, &file, amount, unit, &bases, now_secs()));
     }
     rescue(app, &mut store, found);
 }
@@ -3791,7 +3792,8 @@ fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> 
         wealth_tabs: old.wealth_tabs.clone(), ..settings };
     store.save(&state.store_path).map_err(err)?;
     // A lower safety-net limit can show hidden items now, not in an hour.
-    if store.settings.hide_guard_chaos != old.hide_guard_chaos {
+    let (n, o) = (&store.settings, &old);
+    if (n.hide_guard_chaos, &n.hide_guard_unit, n.hide_guard_poe2, &n.hide_guard_poe2_unit) != (o.hide_guard_chaos, &o.hide_guard_unit, o.hide_guard_poe2, &o.hide_guard_poe2_unit) {
         drop(store);
         let app2 = app.clone();
         thread::spawn(move || rescue_by_price(&app2));

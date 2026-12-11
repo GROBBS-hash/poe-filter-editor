@@ -1,3 +1,4 @@
+import { GuardRow } from "./SafetyNet";
 import { Tip } from "./Help";
 import ErrorBoundary from "./ErrorBoundary";
 import { pageTop } from "./SideList";
@@ -17,6 +18,9 @@ type Settings = {
   price_compare?: boolean; price_rolls?: boolean; price_instant_all?: boolean; price_buyout_only?: boolean; price_challenges?: boolean; build_with_tree?: boolean; key_tree?: string;
   key_level?: string; key_tracker?: string; key_searches?: string; key_sheet?: string; key_notes?: string; key_splits?: string; key_challenges?: string; key_wiki?: string; key_read?: string; key_find?: string; key_editor?: string;
   hide_guard_chaos?: number;
+  hide_guard_unit?: string;
+  hide_guard_poe2?: number;
+  hide_guard_poe2_unit?: string;
 };
 const CHAT_IDEAS = ["/hideout", "/kingsmarch", "/menagerie", "/delve", "/exit", "/invite", "/kick", "/afk", "/remaining"];
 
@@ -147,13 +151,10 @@ export default function SettingsPage() {
         <h2>Safety net for things you hid</h2>
         <p className="muted small">If you hid an item by name and it becomes valuable, it shows again and the editor tells you why.
           It checks every hour: when NeverSink moves the item up in his update, or when it's worth this much or more (for a
-          stack you hid, the whole stack). PoE 2 prices are turned into chaos.</p>
-        <div className="row">
-          <span>Show again at</span>
-          <input type="number" className="num" min={0} step={1} value={s.hide_guard_chaos ?? 20}
-            onChange={(e) => set({ hide_guard_chaos: Math.max(0, +e.target.value || 0) })} />
-          <span className="muted small">chaos {(s.hide_guard_chaos ?? 20) === 0 ? "(0 = prices off; NeverSink's updates still count)" : ""}</span>
-        </div>
+          stack you hid, the whole stack). Each game has its own limit: chaos is cheap in PoE 1 and dear in PoE 2. Pick divine
+          to follow the market by itself. It's on the home page too.</p>
+        <GuardRow s={s} set={set} game="Poe1" label="PoE 1: show again at" />
+        <GuardRow s={s} set={set} game="Poe2" label="PoE 2: show again at" />
       </div><div className="card">
         <h2>Price check</h2>
         <p className="muted small">What the price window shows besides the price.</p>

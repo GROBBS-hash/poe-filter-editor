@@ -201,6 +201,38 @@ fn biggest_hidden_stack(conditions: &[String]) -> f64 {
 /// again after a rescue, with their worth then; they come back only once they're worth twice that.
 /// `bases`: each profile's NeverSink file (by profile id), to say where the item sits and what's next to it.
 pub fn check_prices(store: &Store, game: Game, file: &PriceFile, limit: f64, bases: &std::collections::HashMap<String, Vec<Segment>>, now: u64) -> Vec<(String, usize, Rescued)> {
+    check_inner(store, game, file, limit, &format!("{limit}c"), bases, now)
+}
+
+/// The limit in chaos for one game's setting (12 Dec: chaos is cheap in PoE 1 and dear in PoE 2, so each game has its
+/// own amount and currency). `unit`: "chaos", "exalted" or "divine"; divine follows the market by itself. None when this
+/// file can't price that currency yet (no Divine Orb on poe.ninja in the first hours of a league).
+pub fn limit_in_chaos(file: &PriceFile, amount: f64, unit: &str) -> Option<f64> {
+    let per = chaos_per_unit(file);
+    let orb = |name: &str| price_of(file, None, name, "Currency").filter(|v| *v > 0.0).map(|v| v * per);
+    match unit {
+        "chaos" => Some(amount),
+        "exalted" if file.unit == "exalted" => Some(amount * per),
+        "exalted" => orb("Exalted Orb").map(|c| amount * c),
+        "divine" => orb("Divine Orb").map(|c| amount * c),
+        _ => Some(amount),
+    }
+}
+
+/// How a limit reads in the notes: "20c", "15 ex", "0.1 div".
+pub fn limit_words(amount: f64, unit: &str) -> String {
+    let n = if amount.fract() == 0.0 { format!("{amount}") } else { format!("{}", (amount * 100.0).round() / 100.0) };
+    match unit { "exalted" => format!("{n} ex"), "divine" => format!("{n} div"), _ => format!("{n}c") }
+}
+
+/// check_prices with one game's own setting (amount and currency).
+pub fn check_prices_in(store: &Store, game: Game, file: &PriceFile, amount: f64, unit: &str, bases: &std::collections::HashMap<String, Vec<Segment>>, now: u64) -> Vec<(String, usize, Rescued)> {
+    if amount <= 0.0 { return vec![]; }
+    let Some(limit) = limit_in_chaos(file, amount, unit) else { return vec![] };
+    check_inner(store, game, file, limit, &limit_words(amount, unit), bases, now)
+}
+
+fn check_inner(store: &Store, game: Game, file: &PriceFile, limit: f64, words: &str, bases: &std::collections::HashMap<String, Vec<Segment>>, now: u64) -> Vec<(String, usize, Rescued)> {
     let mut out = vec![];
     if limit <= 0.0 { return out; }
     let per = chaos_per_unit(file);
@@ -221,7 +253,7 @@ pub fn check_prices(store: &Store, game: Game, file: &PriceFile, limit: f64, bas
                 details.push(format!("poe.ninja ({} league, prices from {}) has one at about {}{}.", file.league_name.as_deref().unwrap_or(&file.league),
                     file.updated.replace('T', " ").trim_end_matches('Z'), chaos_words(each * per),
                     if stack > 1.0 { format!(", so the biggest stack your edit hid ({stack}) is about {}", chaos_words(worth)) } else { String::new() }));
-                details.push(format!("That's at or over your limit of {limit}c (Settings → League and prices → Safety net), so the editor switched your edit off (it's kept in My edits, not deleted)."));
+                details.push(format!("That's at or over your limit of {words} (Home, or Settings → League and prices → Safety net), so the editor switched your edit off (it's kept in My edits, not deleted)."));
                 if let Some(k) = kept { details.push(format!("You hid it again when it was worth {}; it's now more than double that.", chaos_words(k))); }
                 let segs = bases.get(id);
                 let b = segs.and_then(|s| place(s, &item, None));
@@ -230,7 +262,7 @@ pub fn check_prices(store: &Store, game: Game, file: &PriceFile, limit: f64, bas
                 let near = b.map(|b| nearby(b, &item, &hidden, Some(file), |_| false)).unwrap_or_default();
                 out.push((id.clone(), i, Rescued {
                     profile: id.clone(), filter: p.name.clone(), label: label(r), item: item.clone(),
-                    why: format!("{what} (your limit is {limit}c)"), at: now, chaos: Some(worth), details,
+                    why: format!("{what} (your limit is {words})"), at: now, chaos: Some(worth), details,
                     type_path: b.map(|b| b.type_path.clone()).unwrap_or_default(), tier: b.and_then(|b| b.tier.clone()), nearby: near,
                 }));
                 break;
@@ -387,5 +419,13 @@ Show # $type->currency->stackedsix $tier->t5 !c\n\tStackSize >= 6\n\tBaseType ==
         // A stack: 4 portal scrolls at 6c each are 24c.
         assert_eq!(check_prices(&store, Game::Poe1, &prices(&[("Portal Scroll", 6.0)]), 20.0, &bases, 3)[0].1, 1);
         assert!(check_prices(&store, Game::Poe1, &file, 0.0, &bases, 1).is_empty(), "0 = off");
+        // Each game its own currency: 0.1 div with a 200c divine = 20c, same items found; exalted in a chaos file via its price.
+        let mut f2 = file.clone();
+        f2.items.push(crate::prices::PriceItem { name: "Divine Orb".into(), value: 200.0, ..f2.items[0].clone() });
+        f2.items.push(crate::prices::PriceItem { name: "Exalted Orb".into(), value: 10.0, ..f2.items[0].clone() });
+        assert_eq!(limit_in_chaos(&f2, 0.1, "divine"), Some(20.0));
+        assert_eq!(limit_in_chaos(&f2, 2.0, "exalted"), Some(20.0));
+        assert_eq!(limit_words(0.1, "divine"), "0.1 div");
+        assert!(limit_in_chaos(&file, 1.0, "divine").is_none(), "no divine price yet: off, not everything");
     }
 }
