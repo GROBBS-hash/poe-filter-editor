@@ -2753,3 +2753,28 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .carry .carry-opt { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
 .carry .carry-plan ul { margin: 6px 0 8px 18px; }
 .carry details { margin-bottom: 8px; }
+
+/* Safety net note (11 Dec): items you hid that are showing again. Stays until answered. */
+.rescue-card { margin: 0 0 14px; padding: 12px 14px; border: 1px solid #d9a441; border-left-width: 4px; border-radius: 8px;
+  background: color-mix(in srgb, #d9a441 10%, var(--panel, #1b1a17)); }
+.rescue-head { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 6px; }
+.rescue-head b { font-size: 1.05em; }
+.rescue-badge { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #d9a441; color: #1b1a17; font-weight: 800;
+  display: grid; place-items: center; }
+.rescue-row { border-top: 1px solid color-mix(in srgb, #d9a441 30%, transparent); padding-top: 8px; margin-top: 8px; }
+.rescue-main { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.rescue-what { flex: 1; min-width: 200px; }
+.rescue-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.rescue-btns button { white-space: nowrap; }
+.rescue-why { margin: 8px 0 2px 46px; }
+.rescue-why ul { margin: 0 0 8px; padding-left: 18px; }
+.rescue-why li { margin: 3px 0; }
+.rescue-go { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.rescue-sub { font-weight: 600; margin: 6px 0 4px; }
+.rescue-near { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; }
+.rescue-item { display: flex; gap: 6px; align-items: center; min-height: 28px; }
+.rescue-item.hid > span:nth-of-type(1) { color: #e8c37a; }
+.rescue-tag { font-size: 0.75em; padding: 1px 6px; border-radius: 9px; background: color-mix(in srgb, #d9a441 25%, transparent); white-space: nowrap; }
+.rescue-tag.up { background: color-mix(in srgb, #5fb36b 30%, transparent); }
+.small-btn { padding: 1px 8px; font-size: 0.8em; white-space: nowrap; }
+.rescue-item > span:nth-of-type(1) { min-width: 0; }

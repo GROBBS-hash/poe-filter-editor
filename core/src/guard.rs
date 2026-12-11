@@ -22,6 +22,29 @@ pub struct Rescued {
     /// Its price then, in chaos (price rescues), so "hide it again" knows what it was worth.
     #[serde(default)]
     pub chaos: Option<f64>,
+    /// "Why did it come back?": the whole story, a line each.
+    #[serde(default)]
+    pub details: Vec<String>,
+    /// NeverSink's tier it's in now (for "Open its tier" on the Tiers page).
+    #[serde(default)]
+    pub type_path: Vec<String>,
+    #[serde(default)]
+    pub tier: Option<String>,
+    /// The other items in that tier: they may want showing too.
+    #[serde(default)]
+    pub nearby: Vec<Nearby>,
+}
+
+/// Another item in the same NeverSink tier.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Nearby {
+    pub name: String,
+    /// Each, in chaos.
+    pub chaos: Option<f64>,
+    /// NeverSink moved it up in the same update.
+    pub moved_up: bool,
+    /// One of your edits hides it by name.
+    pub hidden_by_you: bool,
 }
 
 /// The items an edit hides or pushes down by name. Only hides and moved bases count; looks and shows don't hide.
@@ -69,9 +92,62 @@ fn tier_words(s: Standing) -> String {
     match s.best { Some(n) => format!("tier {n}"), None => "a shown tier".into() }
 }
 
+/// The NeverSink block that says most about an item: its best shown tier, else the first block naming it.
+pub fn place<'a>(segs: &'a [Segment], item: &str, section: Option<&[String]>) -> Option<&'a Block> {
+    let blocks = || segs.iter().filter_map(|s| if let Segment::Block(b) = s { Some(b) } else { None })
+        .filter(move |b| section.map_or(true, |p| b.type_path == p) && names(b, item));
+    blocks().filter(|b| b.visibility != "Hide").min_by_key(|b| b.tier.as_deref().and_then(tier_number).unwrap_or(99))
+        .or_else(|| blocks().next())
+}
+
+/// "currency → trial → omen, tier t5 (hidden)".
+pub fn block_words(b: &Block) -> String {
+    let shown = if b.visibility == "Hide" { "hidden" } else { "shows" };
+    let stack = b.lines.iter().find(|l| l.trim_start().starts_with("StackSize")).map(|l| format!(", stacks of {}", l.trim().trim_start_matches("StackSize").trim()))
+        .unwrap_or_default();
+    format!("{}, tier {}{stack} ({shown})", b.type_path.join(" → "), b.tier.as_deref().unwrap_or("?"))
+}
+
+/// Items a profile's edits hide by name (its own and its parents').
+fn hidden_by(store: &Store, id: &str) -> Vec<String> {
+    let mut out = vec![];
+    let mut cur = store.profiles.get(id);
+    let mut hops = 0;
+    while let Some(p) = cur {
+        out.extend(p.rules.iter().filter(|r| !r.is_off() && matches!(r, Rule::Override { show: false, .. })).flat_map(named_items));
+        hops += 1;
+        cur = if hops < 10 { p.parent.as_deref().and_then(|x| store.profiles.get(x)) } else { None };
+    }
+    out
+}
+
+fn each_chaos(prices: Option<&PriceFile>, item: &str) -> Option<f64> {
+    let f = prices?;
+    price_of(f, None, item, "Currency").filter(|v| *v > 0.0).map(|v| v * chaos_per_unit(f))
+}
+
+/// The other items in `b`, dearest first (at most 20).
+fn nearby(b: &Block, item: &str, hidden: &[String], prices: Option<&PriceFile>, up: impl Fn(&str) -> bool) -> Vec<Nearby> {
+    let mut v: Vec<Nearby> = b.base_types().into_iter().filter(|x| x != item).map(|name| Nearby {
+        chaos: each_chaos(prices, &name), moved_up: up(&name), hidden_by_you: hidden.contains(&name), name,
+    }).collect();
+    v.sort_by(|a, b| b.hidden_by_you.cmp(&a.hidden_by_you).then(b.chaos.unwrap_or(0.0).total_cmp(&a.chaos.unwrap_or(0.0))));
+    v.truncate(20);
+    v
+}
+
+fn chaos_words(c: f64) -> String { if c >= 10.0 { format!("{}c", c.round()) } else { format!("{:.1}c", c) } }
+
+fn edit_words(r: &Rule, filter: &str) -> String {
+    match r {
+        Rule::MoveBase { to_tier, .. } => format!("You had moved it down to tier {to_tier} in “{filter}” (My edits)."),
+        _ => format!("You had hidden it by name in “{filter}”: the edit “{}” in My edits.", label(r)),
+    }
+}
+
 /// Edits NeverSink's new file says hide something he now rates higher. Profiles built on `old`/`new` (same game and
 /// strictness) are checked. Returns (profile id, rule index, note) for each edit to switch off.
-pub fn check_neversink(store: &Store, ids: &[String], old: &[Segment], new: &[Segment], now: u64) -> Vec<(String, usize, Rescued)> {
+pub fn check_neversink(store: &Store, ids: &[String], old: &[Segment], new: &[Segment], prices: Option<&PriceFile>, version: &str, now: u64) -> Vec<(String, usize, Rescued)> {
     let mut out = vec![];
     for id in ids {
         let Some(p) = store.profiles.get(id) else { continue };
@@ -85,9 +161,21 @@ pub fn check_neversink(store: &Store, ids: &[String], old: &[Segment], new: &[Se
                 if let Rule::MoveBase { to_tier, .. } = r {
                     if let (Some(to), Some(best)) = (tier_number(to_tier), n.best) { if to <= best { continue; } }
                 }
+                let (was, now_b) = (place(old, &item, section), place(new, &item, section));
+                let mut details = vec![edit_words(r, &p.name)];
+                details.push(format!("NeverSink's update{}: before, it was in {}; now it's in {}.",
+                    if version.is_empty() { String::new() } else { format!(" (version {version})") },
+                    was.map_or("no tier".into(), block_words), now_b.map_or("no tier".into(), block_words)));
+                details.push("When NeverSink moves something up, it's because it's worth more now, so the editor switched your edit off (it's kept in My edits, not deleted).".into());
+                if let Some(c) = each_chaos(prices, &item) { details.push(format!("poe.ninja price now: about {} each.", chaos_words(c))); }
+                let hidden = hidden_by(store, id);
+                let near = now_b.map(|b| nearby(b, &item, &hidden, prices, |x| moved_up(standing(old, x, section), standing(new, x, section)))).unwrap_or_default();
+                let with: Vec<&str> = near.iter().filter(|x| x.moved_up).map(|x| x.name.as_str()).collect();
+                if !with.is_empty() { details.push(format!("He moved these up into the same tier too: {}.", with.join(", "))); }
                 out.push((id.clone(), i, Rescued {
                     profile: id.clone(), filter: p.name.clone(), label: label(r), item: item.clone(),
-                    why: format!("NeverSink moved it up to {} in his latest update", tier_words(n)), at: now, chaos: None,
+                    why: format!("NeverSink moved it up to {} in his latest update", tier_words(n)), at: now, chaos: None, details,
+                    type_path: now_b.map(|b| b.type_path.clone()).unwrap_or_default(), tier: now_b.and_then(|b| b.tier.clone()), nearby: near,
                 }));
                 break;
             }
@@ -111,7 +199,8 @@ fn biggest_hidden_stack(conditions: &[String]) -> f64 {
 /// Hides by name of items now worth `limit` chaos or more (the biggest hidden stack's worth). Rares and uniques are
 /// left out: a base's price says nothing about a rare, and uniques have their own price tiers. `kept`: items you hid
 /// again after a rescue, with their worth then; they come back only once they're worth twice that.
-pub fn check_prices(store: &Store, game: Game, file: &PriceFile, limit: f64, now: u64) -> Vec<(String, usize, Rescued)> {
+/// `bases`: each profile's NeverSink file (by profile id), to say where the item sits and what's next to it.
+pub fn check_prices(store: &Store, game: Game, file: &PriceFile, limit: f64, bases: &std::collections::HashMap<String, Vec<Segment>>, now: u64) -> Vec<(String, usize, Rescued)> {
     let mut out = vec![];
     if limit <= 0.0 { return out; }
     let per = chaos_per_unit(file);
@@ -128,9 +217,21 @@ pub fn check_prices(store: &Store, game: Game, file: &PriceFile, limit: f64, now
                 if worth < limit || kept.is_some_and(|k| worth < k * 2.0) { continue; }
                 let what = if stack > 1.0 { format!("a stack of {stack} is worth about {}c", worth.round()) }
                     else { format!("it's worth about {}c now", worth.round()) };
+                let mut details = vec![edit_words(r, &p.name)];
+                details.push(format!("poe.ninja ({} league, prices from {}) has one at about {}{}.", file.league_name.as_deref().unwrap_or(&file.league),
+                    file.updated.replace('T', " ").trim_end_matches('Z'), chaos_words(each * per),
+                    if stack > 1.0 { format!(", so the biggest stack your edit hid ({stack}) is about {}", chaos_words(worth)) } else { String::new() }));
+                details.push(format!("That's at or over your limit of {limit}c (Settings → League and prices → Safety net), so the editor switched your edit off (it's kept in My edits, not deleted)."));
+                if let Some(k) = kept { details.push(format!("You hid it again when it was worth {}; it's now more than double that.", chaos_words(k))); }
+                let segs = bases.get(id);
+                let b = segs.and_then(|s| place(s, &item, None));
+                if let Some(b) = b { details.push(format!("NeverSink puts it in {}.", block_words(b))); }
+                let hidden = hidden_by(store, id);
+                let near = b.map(|b| nearby(b, &item, &hidden, Some(file), |_| false)).unwrap_or_default();
                 out.push((id.clone(), i, Rescued {
                     profile: id.clone(), filter: p.name.clone(), label: label(r), item: item.clone(),
-                    why: format!("{what} (your limit is {limit}c)"), at: now, chaos: Some(worth),
+                    why: format!("{what} (your limit is {limit}c)"), at: now, chaos: Some(worth), details,
+                    type_path: b.map(|b| b.type_path.clone()).unwrap_or_default(), tier: b.and_then(|b| b.tier.clone()), nearby: near,
                 }));
                 break;
             }
@@ -173,6 +274,21 @@ pub fn hide_again(store: &mut Store, profile: &str, label_: &str) -> bool {
     found
 }
 
+/// "Show this too" on a nearby item: switches off the edit (in this filter or one it builds on) that hides it by name.
+/// Returns the filter whose edit it was.
+pub fn show_too(store: &mut Store, profile: &str, item: &str) -> Option<String> {
+    let mut id = profile.to_string();
+    for _ in 0..10 {
+        let p = store.profiles.get_mut(&id)?;
+        if let Some(r) = p.rules.iter_mut().find(|r| !r.is_off() && matches!(r, Rule::Override { show: false, .. }) && named_items(r).iter().any(|x| x == item)) {
+            r.set_off(true);
+            return Some(p.name.clone());
+        }
+        id = p.parent.clone()?;
+    }
+    None
+}
+
 /// "OK": the note goes, the item stays shown.
 pub fn dismiss(store: &mut Store, profile: &str, label_: &str) {
     store.rescues.retain(|n| !(n.profile == profile && n.label == label_));
@@ -207,6 +323,11 @@ Show # $type->currency->stackedsix $tier->t5 !c\n\tStackSize >= 6\n\tBaseType ==
         let segs = parse_filter(OLD);
         assert_eq!(standing(&segs, "Jeweller's Orb", None), Standing { best: Some(5), single_shown: false });
         assert_eq!(standing(&segs, "Nothing", None), Standing::default());
+        let b = place(&segs, "Jeweller's Orb", None).unwrap();
+        assert_eq!(block_words(b), "currency → stackedsix, tier t5, stacks of >= 6 (shows)");
+        let n = nearby(b, "Jeweller's Orb", &["Armourer's Scrap".into()], None, |_| false);
+        assert_eq!(n.len(), 1);
+        assert!(n[0].hidden_by_you);
     }
 
     #[test]
@@ -214,12 +335,15 @@ Show # $type->currency->stackedsix $tier->t5 !c\n\tStackSize >= 6\n\tBaseType ==
         let new = OLD.replace("$type->currency->trial->omen $tier->t5", "$type->currency->trial->omen $tier->t2")
             .replace("Hide # %H3", "Show # %H3");
         let store = profile(vec![hide("Omen of Return", &[]), hide("Jeweller's Orb", &[])]);
-        let found = check_neversink(&store, &["red".into()], &parse_filter(OLD), &parse_filter(&new), 1);
+        let found = check_neversink(&store, &["red".into()], &parse_filter(OLD), &parse_filter(&new), None, "9.9", 1);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].1, 0);
         assert!(found[0].2.why.contains("tier 2"), "{}", found[0].2.why);
+        let d = &found[0].2.details;
+        assert!(d[1].contains("before, it was in currency → trial → omen, tier t5 (hidden)") && d[1].contains("now it's in currency → trial → omen, tier t2 (shows)"), "{d:?}");
+        assert_eq!(found[0].2.type_path, vec!["currency", "trial", "omen"]);
         // Nothing changed: nothing rescued.
-        assert!(check_neversink(&store, &["red".into()], &parse_filter(OLD), &parse_filter(OLD), 1).is_empty());
+        assert!(check_neversink(&store, &["red".into()], &parse_filter(OLD), &parse_filter(OLD), None, "", 1).is_empty());
     }
 
     #[test]
@@ -229,7 +353,7 @@ Show # $type->currency->stackedsix $tier->t5 !c\n\tStackSize >= 6\n\tBaseType ==
         let down = Rule::MoveBase { type_path: p("currency->stackedsix"), base: "Orb of Transmutation".into(), to_tier: "t5".into(), off: false };
         let up = Rule::MoveBase { type_path: p("currency->stackedsix"), base: "Orb of Transmutation".into(), to_tier: "t1".into(), off: false };
         let store = profile(vec![down, up]);
-        let found = check_neversink(&store, &["red".into()], &parse_filter(OLD), &parse_filter(&new), 1);
+        let found = check_neversink(&store, &["red".into()], &parse_filter(OLD), &parse_filter(&new), None, "9.9", 1);
         assert_eq!(found.iter().map(|f| f.1).collect::<Vec<_>>(), vec![0]);
     }
 
@@ -242,20 +366,26 @@ Show # $type->currency->stackedsix $tier->t5 !c\n\tStackSize >= 6\n\tBaseType ==
     fn valuable_hidden_items_are_rescued_and_hide_again_sticks_until_it_doubles() {
         let mut store = profile(vec![hide("Omen of Return", &[]), hide("Portal Scroll", &["StackSize < 5"]), hide("Rare Thing", &["Rarity = Rare"])]);
         let file = prices(&[("Omen of Return", 45.0), ("Portal Scroll", 0.1), ("Rare Thing", 500.0)]);
-        let found = check_prices(&store, Game::Poe1, &file, 20.0, 1);
+        let bases: std::collections::HashMap<String, Vec<Segment>> = [("red".to_string(), parse_filter(OLD))].into();
+        let found = check_prices(&store, Game::Poe1, &file, 20.0, &bases, 1);
         assert_eq!(found.iter().map(|f| f.1).collect::<Vec<_>>(), vec![0]);
         assert!(found[0].2.why.contains("45c"));
+        assert!(found[0].2.details.iter().any(|d| d.contains("currency → trial → omen, tier t5 (hidden)")), "{:?}", found[0].2.details);
+        assert_eq!(found[0].2.tier.as_deref(), Some("t5"));
         assert_eq!(apply(&mut store, found), vec!["red".to_string()]);
         assert!(store.profiles["red"].rules[0].is_off());
         assert_eq!(store.rescues.len(), 1);
 
         assert!(hide_again(&mut store, "red", "Hide: Omen of Return"));
+        assert_eq!(show_too(&mut store, "red", "Portal Scroll").as_deref(), Some("Red-Maps"));
+        assert!(store.profiles["red"].rules[1].is_off());
+        store.profiles.get_mut("red").unwrap().rules[1].set_off(false);
         assert!(!store.profiles["red"].rules[0].is_off());
         assert!(store.rescues.is_empty());
-        assert!(check_prices(&store, Game::Poe1, &file, 20.0, 2).is_empty(), "kept hidden at 45c");
-        assert_eq!(check_prices(&store, Game::Poe1, &prices(&[("Omen of Return", 95.0)]), 20.0, 3).len(), 1);
+        assert!(check_prices(&store, Game::Poe1, &file, 20.0, &bases, 2).is_empty(), "kept hidden at 45c");
+        assert_eq!(check_prices(&store, Game::Poe1, &prices(&[("Omen of Return", 95.0)]), 20.0, &bases, 3).len(), 1);
         // A stack: 4 portal scrolls at 6c each are 24c.
-        assert_eq!(check_prices(&store, Game::Poe1, &prices(&[("Portal Scroll", 6.0)]), 20.0, 3)[0].1, 1);
-        assert!(check_prices(&store, Game::Poe1, &file, 0.0, 1).is_empty(), "0 = off");
+        assert_eq!(check_prices(&store, Game::Poe1, &prices(&[("Portal Scroll", 6.0)]), 20.0, &bases, 3)[0].1, 1);
+        assert!(check_prices(&store, Game::Poe1, &file, 0.0, &bases, 1).is_empty(), "0 = off");
     }
 }

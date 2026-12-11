@@ -305,10 +305,16 @@ fn start_rebuild_old(app: AppHandle) {
 
 /// Items the safety net showed again (newest first), for the editor's note.
 #[tauri::command]
-fn rescued_hides(state: State<AppState>) -> Vec<filter_core::guard::Rescued> {
-    let mut v = state.store.lock().unwrap().rescues.clone();
-    v.reverse();
-    v
+fn rescued_hides(state: State<AppState>) -> Vec<serde_json::Value> {
+    let store = state.store.lock().unwrap();
+    store.rescues.iter().rev().map(|n| {
+        // How My edits names the edit, for "Go to your edit".
+        let edit = store.profiles.get(&n.profile).and_then(|p| p.rules.iter()
+            .find(|r| filter_core::guard::label(r) == n.label && filter_core::guard::named_items(r).contains(&n.item))).map(rule_label);
+        let mut v = serde_json::to_value(n).unwrap_or_default();
+        v["edit_label"] = serde_json::json!(edit.unwrap_or_else(|| n.label.clone()));
+        v
+    }).collect()
 }
 
 /// The note's buttons: "OK, keep it showing" or "Hide it again".
@@ -326,6 +332,17 @@ fn rescued_answer(app: AppHandle, state: State<AppState>, profile: String, label
     }
     let _ = app.emit("hides-rescued", ());
     Ok(())
+}
+
+/// "Show this too" on an item next to a rescued one: switches off your edit hiding it and rebuilds.
+#[tauri::command]
+fn rescued_show_too(state: State<AppState>, profile: String, item: String) -> Result<String, String> {
+    let mut store = state.store.lock().unwrap();
+    let name = filter_core::guard::show_too(&mut store, &profile, &item).ok_or("That edit isn't there any more")?;
+    let game = store.profiles.get(&profile).map(|p| p.game);
+    let ids: Vec<String> = store.profiles.values().filter(|p| Some(p.game) == game).map(|p| p.id.clone()).collect();
+    for id in ids { save_and_build(&state, &store, &id)?; }
+    Ok(name)
 }
 
 #[tauri::command]
@@ -395,7 +412,9 @@ fn update_neversink(app: &AppHandle) {
             let ids: Vec<String> = store.profiles.values().filter(|p| p.game == game && p.strictness == Some(level)).map(|p| p.id.clone()).collect();
             // Safety net: items hidden by name that NeverSink now rates higher show again.
             if let (Some(old), Ok(new)) = (old, std::fs::read_to_string(&path)) {
-                let found = filter_core::guard::check_neversink(&store, &ids, &parse_filter(&old), &parse_filter(&new), now_secs());
+                let prices = state.prices.lock().unwrap().get(&game).cloned();
+                let found = filter_core::guard::check_neversink(&store, &ids, &parse_filter(&old), &parse_filter(&new), prices.as_ref(),
+                    version.as_deref().unwrap_or(""), now_secs());
                 rescue(app, &mut store, found);
             }
             for id in ids { let _ = save_and_build(&state, &store, &id); }
@@ -425,9 +444,12 @@ fn rescue_by_price(app: &AppHandle) {
     let limit = store.settings.hide_guard_chaos;
     let mut found = vec![];
     for g in [Game::Poe1, Game::Poe2] {
-        if let Some(file) = state.prices.lock().unwrap().get(&g) {
-            found.extend(filter_core::guard::check_prices(&store, g, file, limit, now_secs()));
-        }
+        let Some(file) = state.prices.lock().unwrap().get(&g).cloned() else { continue };
+        // Each filter's base file, to say where a rescued item sits (only read when something has a named hide).
+        let bases: std::collections::HashMap<String, Vec<filter_core::filter::Segment>> = store.profiles.values()
+            .filter(|p| p.game == g && p.rules.iter().any(|r| !filter_core::guard::named_items(r).is_empty()))
+            .filter_map(|p| std::fs::read_to_string(filter_dir(g).join(&p.base_file)).ok().map(|t| (p.id.clone(), parse_filter(&t)))).collect();
+        found.extend(filter_core::guard::check_prices(&store, g, &file, limit, &bases, now_secs()));
     }
     rescue(app, &mut store, found);
 }
@@ -4247,6 +4269,7 @@ pub fn run() {
             rebuilt_filters,
             rescued_hides,
             rescued_answer,
+            rescued_show_too,
             farm_app::farm_find,
             go_back
         ])

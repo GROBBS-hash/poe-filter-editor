@@ -8,6 +8,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Overview } from "./types";
 import type { Source } from "./ItemPanel";
+import { ItemIcon } from "./icons";
 import Setup from "./Setup";
 import Profiles from "./Profiles";
 import Edits from "./Edits";
@@ -231,12 +232,18 @@ function RebuiltBar() {
   );
 }
 
-type Rescued = { profile: string; filter: string; label: string; item: string; why: string; at: number };
+type Nearby = { name: string; chaos: number | null; moved_up: boolean; hidden_by_you: boolean };
+type Rescued = { profile: string; filter: string; label: string; item: string; why: string; at: number;
+  details?: string[]; type_path?: string[]; tier?: string | null; nearby?: Nearby[]; edit_label?: string };
+
+const chaosText = (c: number | null) => c == null ? "" : c >= 10 ? `${Math.round(c)}c` : `${c.toFixed(1)}c`;
 
 /** Safety net (11 Dec): an item you hid by name got valuable (NeverSink moved it up, or its price passed your limit),
- *  so its hide was switched off. Keep it showing, or hide it again. */
-function RescuedBar() {
+ *  so its hide was switched off. The note stays (on every page, after restarts and updates) until you answer it. */
+function RescuedBar({ goEdit, goTier }: { goEdit: (profile: string, label: string) => void; goTier: (profile: string, type_path: string[], tier: string | null) => void }) {
   const [list, setList] = useState<Rescued[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [shown, setShown] = useState<string[]>([]);
   useEffect(() => {
     const load = () => invoke<Rescued[]>("rescued_hides").then((l) => setList(l ?? [])).catch(() => {});
     load();
@@ -244,22 +251,69 @@ function RescuedBar() {
     return () => { a.then((f) => f()); };
   }, []);
   if (list.length === 0) return null;
+  const key = (r: Rescued) => r.profile + "|" + r.label;
   const answer = (r: Rescued, hide: boolean) => {
-    setList((l) => l.filter((x) => !(x.profile === r.profile && x.label === r.label)));
+    setList((l) => l.filter((x) => key(x) !== key(r)));
     invoke("rescued_answer", { profile: r.profile, label: r.label, hide }).catch(() => {});
   };
+  const showToo = (r: Rescued, item: string) =>
+    invoke<string>("rescued_show_too", { profile: r.profile, item }).then(() => setShown((s) => [...s, r.profile + "|" + item])).catch(() => {});
   return (
-    <div className="update-bar">
-      <span>
-        <b>Showing again in case it's worth picking up now:</b> <span className="muted small">press F4 in game to load the change.</span>
-        {list.map((r) => (
-          <span key={r.profile + r.label} style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
-            <span><b>{r.item}</b> in “{r.filter}”: {r.why}.</span>
-            <button style={{ whiteSpace: "nowrap" }} onClick={() => answer(r, false)}>Keep showing</button>
-            <button style={{ whiteSpace: "nowrap" }} onClick={() => answer(r, true)}>Hide it again</button>
-          </span>
-        ))}
-      </span>
+    <div className="rescue-card" role="alert">
+      <div className="rescue-head">
+        <span className="rescue-badge">!</span>
+        <div>
+          <b>{list.length === 1 ? "An item you hid is showing again" : `${list.length} items you hid are showing again`}</b>
+          <div className="muted small">It may be worth picking up now. Keep it showing, or hide it again: this stays here until you pick one. Press F4 in game to load the change.</div>
+        </div>
+      </div>
+      {list.map((r) => {
+        const k = key(r), isOpen = open === k;
+        return (
+          <div key={k} className="rescue-row">
+            <div className="rescue-main">
+              <ItemIcon base={r.item} size={36} />
+              <div className="rescue-what">
+                <b>{r.item}</b> <span className="muted small">in “{r.filter}”</span>
+                <div className="small">{r.why[0].toUpperCase() + r.why.slice(1)}.</div>
+              </div>
+              <div className="rescue-btns">
+                <button className="primary" onClick={() => answer(r, false)}>Keep showing</button>
+                <button onClick={() => answer(r, true)}>Hide it again</button>
+                <button className="ghost" onClick={() => setOpen(isOpen ? null : k)}>{isOpen ? "Close" : "Why did it come back?"}</button>
+              </div>
+            </div>
+            {isOpen && (
+              <div className="rescue-why">
+                <ul>{(r.details ?? [r.why]).map((d) => <li key={d}>{d}</li>)}</ul>
+                <div className="rescue-go">
+                  <button onClick={() => goEdit(r.profile, r.edit_label ?? r.label)}>Go to your edit</button>
+                  {r.type_path && r.type_path.length > 0 && <button onClick={() => goTier(r.profile, r.type_path!, r.tier ?? null)}>Open its NeverSink tier</button>}
+                </div>
+                {r.nearby && r.nearby.length > 0 && <>
+                  <div className="rescue-sub">In the same NeverSink tier{r.tier ? ` (${r.tier})` : ""}: check whether any of these should show too</div>
+                  <div className="rescue-near">
+                    {r.nearby.map((n) => {
+                      const done = shown.includes(r.profile + "|" + n.name);
+                      return (
+                        <div key={n.name} className={`rescue-item ${n.hidden_by_you ? "hid" : ""}`}>
+                          <ItemIcon base={n.name} size={24} />
+                          <span>{n.name}</span>
+                          {n.chaos != null && <span className="muted small">{chaosText(n.chaos)}</span>}
+                          {n.moved_up && <span className="rescue-tag up">moved up too</span>}
+                          {n.hidden_by_you && !done && <><span className="rescue-tag">you hide this</span>
+                            <button className="small-btn" onClick={() => showToo(r, n.name)}>Show this too</button></>}
+                          {done && <span className="rescue-tag up">showing now</span>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -473,7 +527,15 @@ export default function App() {
         <TroubleBar />
         <LoginBar />
         <RebuiltBar />
-        <RescuedBar />
+        <RescuedBar
+          goEdit={async (profile, label) => {
+            if (active?.id !== profile) { await invoke("set_active", { id: profile }).catch(() => {}); await refresh(); }
+            setTab("edits"); setFocus({ kind: "edit", label, type_path: [], tier: null, section: null, tier_name: null });
+          }}
+          goTier={async (profile, type_path, tier) => {
+            if (active?.id !== profile) { await invoke("set_active", { id: profile }).catch(() => {}); await refresh(); }
+            setTab("tiers"); setFocus({ kind: "neversink", label: "", type_path, tier, section: null, tier_name: null });
+          }} />
         <ErrorBoundary key={tab + undoN} where={ALL.find((i) => i.id === tab)?.name}>
         <div key={tab} className="page-in">
         <div className="content-head">

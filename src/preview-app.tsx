@@ -255,8 +255,12 @@ mockIPC((cmd, args) => {
       choices: ["Covens", "Hardcore Covens", "Standard", "Hardcore"].map((id) => ({ id, name: id, file: "" })) }];
   }
   if (cmd === "get_settings") return { key_atlas: "F7" };
+  if (cmd === "rescued_show_too") return "Red-Maps";
   if (cmd === "rescued_hides") return location.search.includes("rescue") ? [
-    { profile: "red-maps", filter: "Red-Maps", label: "Hide: Omen of Return", item: "Omen of Return", why: "NeverSink moved it up to tier 2 in his latest update", at: 0 },
+    { profile: "red-maps", filter: "Red-Maps", label: "Hide: Omen of Return", item: "Omen of Return", why: "NeverSink moved it up to tier 2 in his latest update", at: 0,
+      details: ["You had hidden it by name in “Red-Maps”: the edit “Hide: Omen of Return” in My edits.", "NeverSink's update (version 8.22.0): before, it was in currency → trial → omen, tier t5 (hidden); now it's in currency → trial → omen, tier t2 (shows).", "When NeverSink moves something up, it's because it's worth more now, so the editor switched your edit off (it's kept in My edits, not deleted).", "poe.ninja price now: about 38c each.", "He moved these up into the same tier too: Omen of Refreshment."],
+      type_path: ["currency", "trial", "omen"], tier: "t2",
+      nearby: [{ name: "Omen of Amelioration", chaos: 60, moved_up: false, hidden_by_you: true }, { name: "Omen of Refreshment", chaos: 41, moved_up: true, hidden_by_you: false }, { name: "Omen of Fortune", chaos: 25, moved_up: false, hidden_by_you: false }] },
     { profile: "blasting", filter: "Blasting", label: "Hide: Jeweller's Orb", item: "Jeweller's Orb", why: "it's worth about 25c now (your limit is 20c)", at: 0 },
   ] : [];
   // Price check page: saved searches (Live on/off and delete work in the preview).
