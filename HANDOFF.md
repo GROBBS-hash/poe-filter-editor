@@ -40,6 +40,7 @@ fresh install (uninstall old, install new), and tell GROBBS first. The repo/fold
 Title bar switch (auto from the game window). Each game has its own filters, builds, tracker data, wishlists etc.
 (`game_dir`: PoE 2's files in the data folder's poe2). PoE 1-only pages hidden in PoE 2 (`POE1_ONLY`).
 **PoE 2 feature research and ranked ideas: `docs/poe2-research.md`** (PoE 2 1.0 launches 11 Dec 2026).
+**0.2.191 (12 Dec):** guide tree in the game's colours: weapon set I red, II green; new this stage bright blue, take back pink.
 **0.2.190 (12 Dec):** guide tree panels keep their size across stages, stage without a tree shows the last one with a note, weapon set I (blue) / II (purple) points tagged on the tree and in Notables.
 **0.2.189 (12 Dec):** price check falls back to in-person sellers when instant buyout finds none (new league's first hours). Note: gh is only signed in inside Claude's private AppData, so price_tick.rs can't ask GitHub until he runs gh auth login himself.
 **0.2.188 (12 Dec):** merged claude/confident-thompson-axccwg: PoE 2 act timer reads PoE 2's log, Nebula/Sunprism styles, Waystone tiers, PoE 2 challenges + rewards (main's own versions kept where both had the same feature).
