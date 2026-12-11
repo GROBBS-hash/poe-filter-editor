@@ -29,6 +29,7 @@ fresh install (uninstall old, install new), and tell GROBBS first. The repo/fold
 Title bar switch (auto from the game window). Each game has its own filters, builds, tracker data, wishlists etc.
 (`game_dir`: PoE 2's files in the data folder's poe2). PoE 1-only pages hidden in PoE 2 (`POE1_ONLY`).
 **PoE 2 feature research and ranked ideas: `docs/poe2-research.md`** (PoE 2 1.0 launches 11 Dec 2026).
+**0.2.185 (12 Dec):** Build guides keep themselves up to date (guideWatch.ts: background check of the Mobalytics guide every 3 minutes, says what changed; "Check for changes").
 **0.2.184 (12 Dec):** My build guide as panels he drags and resizes (Reset layout), PoE 2 guide tree with GGG's own node art (TreeCanvas), clickable notables, one-click Send to Solved Exile.
 **0.2.183 (12 Dec):** PoE 2 1.0 item types in presets (Daggers, One/Two Hand Swords, Traps; "Shields" split into Tower/Crest Shields and Targes, old "Shields" Class lines rewritten in profiles.rs so filters load). Safety net limit per game with its own currency (hide_guard_unit, hide_guard_poe2, hide_guard_poe2_unit; src/SafetyNet.tsx), also a Home tile.
 
