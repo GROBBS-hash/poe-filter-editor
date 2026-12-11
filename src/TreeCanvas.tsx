@@ -14,6 +14,10 @@ export type Attr = "str" | "dex" | "int";
 const ATTR_COL: Record<Attr, string> = { str: "#e0584c", dex: "#5cc85a", int: "#5a8ee8" };
 const ATTR_LETTER: Record<Attr, string> = { str: "S", dex: "D", int: "I" };
 const GOLD = "#e8b44c", GREEN = "#62e070", RED = "#ff6a5a";
+/** Weapon set I and II points (12 Dec, "does My build show weapon set 1 and 2 passives clearly?"). */
+export const SET_COL: Record<1 | 2, string> = { 1: "#4fa8ff", 2: "#c77dff" };
+const SET_GLOW: Record<1 | 2, string> = { 1: "rgba(79,168,255,0.25)", 2: "rgba(199,125,255,0.25)" };
+const SET_TAG: Record<1 | 2, string> = { 1: "I", 2: "II" };
 /** How big a sprite pixel is on the tree (tuned by eye against the game's tree). */
 const SIZE = 2;
 /** A node's frame and icon size on the tree, by kind (0 small, 1 notable, 2 keystone, 4 jewel, 5 class start, 6 asc start). */
@@ -29,9 +33,11 @@ type View = { x: number; y: number; s: number }; // tree point at the centre, tr
  *  it's very easy to see where we have to go"): your path bright and gold (new this stage green), everything else dim,
  *  the attribute you pick on each attribute passive as a coloured letter, the writer's order numbered, and the names of
  *  the notables you take written on the tree once you zoom in. `focus` flies to a passive (picked in the notables list). */
-export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs, focus, minHeight = 320 }: {
+export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs, sets, focus, minHeight = 320 }: {
   nodes: number[]; previous?: number[]; cls?: string;
   badges?: Record<string, number>; extra?: Record<string, string>; attrs?: Record<string, Attr>;
+  /** Passives that only count with weapon set I or II. */
+  sets?: Record<string, 1 | 2>;
   focus?: { id: number; n: number } | null; minHeight?: number;
 }) {
   const [tree, setTree] = useState<TreeData | null>(null);
@@ -161,13 +167,15 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
         ctx.moveTo(a[0], a[1]); ctx.arc(cx, cy, r, a1, a1 + dd, dd < 0);
       } else { ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
     };
-    const lines: Record<"off" | "on" | "new" | "gone", number[][]> = { off: [], on: [], new: [], gone: [] };
+    const lines: Record<"off" | "on" | "new" | "gone" | "s1" | "s2", number[][]> = { off: [], on: [], new: [], gone: [], s1: [], s2: [] };
     for (const e of tree.edges) {
       const a = String(e[0]), b = String(e[1]);
       const na = tree.nodes[a], nb = tree.nodes[b];
       if (!na || !nb || na[5] || nb[5]) continue;
       if (!inView(na) && !inView(nb)) continue;
       const on = have.has(a) && have.has(b);
+      const set = on ? (sets?.[a] ?? sets?.[b]) : undefined;
+      if (set) { lines[set === 1 ? "s1" : "s2"].push(e); continue; }
       lines[on ? (added.has(a) || added.has(b) ? "new" : "on") : removed.has(a) && (removed.has(b) || have.has(b)) ? "gone" : "off"].push(e);
     }
     ctx.lineCap = "round";
@@ -181,18 +189,25 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
       stroke(list, col === GOLD ? "rgba(232,180,76,0.25)" : "rgba(98,224,112,0.25)", Math.max(40, px(8)));
       stroke(list, col, Math.max(14, px(3)));
     }
+    for (const n of [1, 2] as const) {
+      const list = lines[n === 1 ? "s1" : "s2"];
+      stroke(list, SET_GLOW[n], Math.max(40, px(8)));
+      stroke(list, SET_COL[n], Math.max(14, px(3)));
+    }
 
     // Passives.
     const small = 34 * SIZE / v.s < 5; // too small on screen for pictures: dots
     const labels: [number, number, string, string][] = [];
+    const setTags: [number, number, 1 | 2][] = [];
     for (const [id, n] of Object.entries(tree.nodes)) {
       if (n[5] || !inView(n)) continue;
       const on = have.has(id), isNew = added.has(id), gone = removed.has(id);
+      const set = on ? sets?.[id] : undefined;
       const kind = n[2];
       if (small || !art || kind === 5) {
         const r = (kind === 2 ? 70 : kind === 1 ? 48 : kind === 5 ? 60 : 30) * (small ? 1.4 : 1);
         ctx.beginPath(); ctx.arc(n[0], n[1], Math.max(r, px(on ? 2.5 : 1.5)), 0, Math.PI * 2);
-        ctx.fillStyle = on ? (isNew ? GREEN : GOLD) : gone ? RED : kind === 5 ? "#3a3f4a" : "rgba(120,120,130,0.5)";
+        ctx.fillStyle = on ? (set ? SET_COL[set] : isNew ? GREEN : GOLD) : gone ? RED : kind === 5 ? "#3a3f4a" : "rgba(120,120,130,0.5)";
         ctx.fill();
       } else {
         const ic = art.art.icons[id];
@@ -212,11 +227,23 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
         ctx.globalAlpha = 1;
       }
       const R = (kind === 2 ? 115 : kind === 1 || kind === 4 ? 78 : 52);
+      if (set) {
+        ctx.beginPath(); ctx.arc(n[0], n[1], R + (isNew ? 30 : 8), 0, Math.PI * 2); ctx.strokeStyle = SET_COL[set]; ctx.lineWidth = Math.max(14, px(2.5)); ctx.stroke();
+        if (!small) setTags.push([n[0] - R * 0.95, n[1] + R * 0.95, set]);
+      }
       if (isNew || gone) { ctx.beginPath(); ctx.arc(n[0], n[1], R + 6, 0, Math.PI * 2); ctx.strokeStyle = isNew ? GREEN : RED; ctx.lineWidth = Math.max(10, px(2)); ctx.stroke(); }
       if (found.has(id)) { ctx.beginPath(); ctx.arc(n[0], n[1], R + 26, 0, Math.PI * 2); ctx.strokeStyle = "#6fd3ff"; ctx.lineWidth = Math.max(12, px(2.5)); ctx.stroke(); }
-      if (on && (kind === 1 || kind === 2)) labels.push([n[0], n[1] + R + 20, n[3], isNew ? GREEN : GOLD]);
+      if (on && (kind === 1 || kind === 2)) labels.push([n[0], n[1] + R + 20, n[3], set ? SET_COL[set] : isNew ? GREEN : GOLD]);
     }
 
+    // "I" / "II" on weapon set passives.
+    for (const [x, y, set] of setTags) {
+      const r = Math.max(34, px(7));
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = SET_COL[set]; ctx.fill();
+      ctx.lineWidth = Math.max(4, px(1)); ctx.strokeStyle = "#111"; ctx.stroke();
+      ctx.fillStyle = "#0b0d12"; ctx.font = `800 ${r * (set === 1 ? 1.25 : 1.05)}px Georgia, serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(SET_TAG[set], x, y + r * 0.06);
+    }
     // The attribute you pick on each attribute passive.
     if (attrs) for (const [id, a] of Object.entries(attrs)) {
       const n = tree.nodes[id];
@@ -284,6 +311,8 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
       </div>
       <div className="tv-legend small">
         <span><i className="dot on" /> your path</span>
+        {sets && Object.values(sets).includes(1) && <span><i className="dot" style={{ background: SET_COL[1] }} /> weapon set I</span>}
+        {sets && Object.values(sets).includes(2) && <span><i className="dot" style={{ background: SET_COL[2] }} /> weapon set II</span>}
         {previous && <span><i className="dot new" /> new this stage ({added.size})</span>}
         {previous && removed.size > 0 && <span><i className="dot gone" /> take back ({removed.size})</span>}
         {attrs && Object.keys(attrs).length > 0 && <span className="tc-attrs">attribute to pick: <b style={{ background: ATTR_COL.str }}>S</b><b style={{ background: ATTR_COL.dex }}>D</b><b style={{ background: ATTR_COL.int }}>I</b></span>}

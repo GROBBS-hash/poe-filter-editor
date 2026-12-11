@@ -5,7 +5,7 @@ import { friendly } from "./errors";
 import { RoomBar } from "./RoomBar";
 import { type Guide, type Line, findDocument, lineText, parseMobalytics, stageFor } from "./mobaGuide";
 import { Gems, LookFor, Notes, picsOf } from "./GuideParts";
-import { GuideAscendancy, GuideNotables, GuideTreeMap, type TreeFocus } from "./GuideTree";
+import { GuideAscendancy, GuideNotables, GuideTreeMap, TreeFallbackNote, treeStage, type TreeFocus } from "./GuideTree";
 import GuidePanels, { type Panel } from "./GuidePanels";
 import "./guide.css";
 
@@ -140,17 +140,19 @@ export default function GuideView({ store, setStore, level }: { store: GuideStor
             {open === n.title && <Notes lines={n.lines} pics={pics} />}
           </div>
         ));
-        const hasTree = !!s.tree;
+        // A stage the writer left without a tree shows the last tree before it, with a note saying so.
+        const ti = treeStage(g, si);
+        const hasTree = ti >= 0;
         const panels: Panel[] = [
-          { id: "tree", title: "Passive tree", body: hasTree && <GuideTreeMap g={g} stage={si} focus={focus} minHeight={160} />, fill: true },
-          { id: "notables", title: "Notables in order", body: hasTree && <GuideNotables g={g} stage={si} onPick={(id) => setFocus((f) => ({ id, n: (f?.n ?? 0) + 1 }))} /> },
+          { id: "tree", title: "Passive tree", body: hasTree && <><TreeFallbackNote g={g} stage={si} /><GuideTreeMap g={g} stage={ti} focus={focus} minHeight={160} /></>, fill: true },
+          { id: "notables", title: "Notables in order", body: hasTree && <><TreeFallbackNote g={g} stage={si} /><GuideNotables g={g} stage={ti} onPick={(id) => setFocus((f) => ({ id, n: (f?.n ?? 0) + 1 }))} /></> },
           { id: "gems", title: "Gems", body: s.gems.length > 0 && <Gems gems={s.gems} pics={pics} /> },
           { id: "gear", title: "Gear", body: gear },
           { id: "search", title: "Search at vendors and in your stash", body: search },
           { id: "look", title: "What to look for", body: lookFor(s.gearNotes).length > 0 && <LookFor lines={lookFor(s.gearNotes)} pics={pics} /> },
           { id: "where", title: "Where to get gems", body: s.gemNotes.length > 0 && <Notes lines={s.gemNotes} pics={pics} /> },
           { id: "how", title: "How to play this stage", body: s.notes.length > 0 && <Notes lines={s.notes} pics={pics} /> },
-          { id: "asc", title: "Ascendancy", body: hasTree && !!g.asc && <GuideAscendancy g={g} stage={si} />, fill: true },
+          { id: "asc", title: "Ascendancy", body: hasTree && !!g.asc && <GuideAscendancy g={g} stage={ti} />, fill: true },
           { id: "rewards", title: `Quest rewards to take (${g.rewards.filter((r) => done.has(r.quest)).length} of ${g.rewards.length} done)`, body: rewards },
           { id: "notes", title: "Guide notes", body: notes },
         ];

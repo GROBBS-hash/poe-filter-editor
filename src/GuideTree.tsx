@@ -9,6 +9,20 @@ import type { Guide, GuideTree } from "./mobaGuide";
 const all = (t: GuideTree | null | undefined) => (t ? [...t.nodes, ...t.set1, ...t.set2, ...t.asc] : []);
 export type TreeFocus = { id: number; n: number } | null;
 
+/** The stage whose tree to show for `stage`: itself, or the last one before it with a tree (12 Dec: GuyThatDies left
+ *  Level 52-65's tree empty, and the panel just vanished). -1 when no stage up to here has one. */
+export function treeStage(g: Guide, stage: number) {
+  for (let i = Math.min(stage, g.stages.length - 1); i >= 0; i--) if (g.stages[i]?.tree) return i;
+  return -1;
+}
+
+/** "GuyThatDies hasn't added a tree for this stage yet: showing Level 14-51's tree." */
+export function TreeFallbackNote({ g, stage }: { g: Guide; stage: number }) {
+  const from = treeStage(g, stage);
+  if (from < 0 || from === stage) return null;
+  return <p className="gd-tree-fallback small">{g.author || "The writer"} hasn't added a tree for this stage yet: showing <b>{g.stages[from].title}</b>'s tree.</p>;
+}
+
 /** What a stage's tree shows: its points, what's new since the last stage with a tree, the writer's order. */
 function stageTree(g: Guide, stage: number) {
   const t = g.stages[stage]?.tree;
@@ -18,12 +32,16 @@ function stageTree(g: Guide, stage: number) {
   const order = t.order.filter((p) => t.nodes.includes(p.id) || t.set1.includes(p.id) || t.set2.includes(p.id));
   const badges = Object.fromEntries(order.map((p, i) => [String(p.id), i + 1]));
   const extra: Record<string, string> = {};
-  t.set1.forEach((id) => { extra[String(id)] = "Weapon set 1 point"; });
-  t.set2.forEach((id) => { extra[String(id)] = "Weapon set 2 point"; });
+  t.set1.forEach((id) => { extra[String(id)] = "Weapon set I point: only while you use weapon set I"; });
+  t.set2.forEach((id) => { extra[String(id)] = "Weapon set II point: only while you use weapon set II"; });
+  const sets: Record<string, 1 | 2> = {};
+  t.set1.forEach((id) => { sets[String(id)] = 1; });
+  t.set2.forEach((id) => { sets[String(id)] = 2; });
+  const setOf = (id: number) => sets[String(id)];
   const attrs: Record<string, Attr> = {};
   t.attrs.forEach((a) => { if (a.attr === "str" || a.attr === "dex" || a.attr === "int") attrs[String(a.id)] = a.attr; });
   const isNew = (id: number) => !!prev && !prev.has(id);
-  return { t, before, prev, order, badges, extra, attrs, isNew, main: t.nodes.length + t.set1.length + t.set2.length,
+  return { t, before, prev, order, badges, extra, attrs, isNew, sets, setOf, main: t.nodes.length + t.set1.length + t.set2.length,
     newCount: prev ? all(t).filter((id) => !prev.has(id)).length : 0 };
 }
 
@@ -43,7 +61,7 @@ export function GuideTreeMap({ g, stage, focus, minHeight = 320, popped }: { g: 
   const [msg, setMsg] = useState("");
   const st = stageTree(g, stage);
   if (!st) return <p className="muted small">This stage has no passive tree in the guide.</p>;
-  const { t, before, badges, extra, attrs, main, prev, newCount } = st;
+  const { t, before, badges, extra, attrs, prev, newCount, sets } = st;
   const toSe = () => { setMsg(""); sendToSolvedExile(g, stage).catch((e) => setMsg(friendly(e))); };
   const toPob = async () => {
     setMsg("");
@@ -53,7 +71,7 @@ export function GuideTreeMap({ g, stage, focus, minHeight = 320, popped }: { g: 
   return (
     <div className="gd-tree2">
       <div className="gd-tree-head">
-        <span className="muted small">{main} points{t.asc.length ? ` · ${t.asc.length} ascendancy` : ""}{prev ? ` · ${newCount} new this stage` : ""}</span>
+        <span className="muted small">{t.nodes.length} points{t.set1.length ? <> · <b className="gd-set s1">I</b> {t.set1.length}</> : null}{t.set2.length ? <> · <b className="gd-set s2">II</b> {t.set2.length}</> : null}{t.asc.length ? ` · ${t.asc.length} ascendancy` : ""}{prev ? ` · ${newCount} new this stage` : ""}</span>
         <span className="grow" />
         {!popped && <button className="small" title="The tree in a window of its own, for a second screen. It follows the stage you pick." onClick={() => invoke("guide_tree_window").catch(() => {})}>Pop out</button>}
         {!popped && (g.pob || canPob(g)) && <>
@@ -63,7 +81,7 @@ export function GuideTreeMap({ g, stage, focus, minHeight = 320, popped }: { g: 
       </div>
       {msg && <p className="muted small">{msg} <button className="link small" onClick={() => setMsg("")}>OK</button></p>}
       {g.game === "Poe2"
-        ? <TreeCanvas nodes={all(t)} previous={before ? all(before) : undefined} cls={g.cls || undefined} badges={badges} extra={extra} attrs={attrs} focus={focus} minHeight={minHeight} />
+        ? <TreeCanvas nodes={all(t)} previous={before ? all(before) : undefined} cls={g.cls || undefined} badges={badges} extra={extra} attrs={attrs} sets={sets} focus={focus} minHeight={minHeight} />
         : <TreeView nodes={all(t)} previous={before ? all(before) : undefined} height={minHeight} game={g.game} cls={g.cls || undefined} badges={badges} extra={{ ...extra, ...Object.fromEntries(Object.entries(attrs).map(([k, a]) => [k, `Pick: ${a}`])) }} />}
     </div>
   );
@@ -73,13 +91,14 @@ export function GuideTreeMap({ g, stage, focus, minHeight = 320, popped }: { g: 
 export function GuideNotables({ g, stage, onPick }: { g: Guide; stage: number; onPick?: (id: number) => void }) {
   const st = stageTree(g, stage);
   if (!st) return null;
-  const { t, order, isNew } = st;
+  const { t, order, isNew, setOf } = st;
   const row = (p: { id: number; name: string; icon?: string | null }, i: number, asc = false) => (
     <button key={p.id} className={`gd-pick ${asc ? "asc" : ""} ${isNew(p.id) ? "new" : ""} ${onPick && !asc ? "click" : ""}`}
       disabled={!onPick || asc} title={onPick && !asc ? "Show it on the tree" : undefined} onClick={() => onPick?.(p.id)}>
       <span className="gd-pick-n">{i + 1}</span>
       {p.icon ? <img src={p.icon} alt="" /> : <span className="gd-pick-dot" />}
       <span>{p.name}</span>
+      {setOf(p.id) && <b className={`gd-set s${setOf(p.id)}`} title={`Weapon set ${setOf(p.id) === 1 ? "I" : "II"} only`}>{setOf(p.id) === 1 ? "I" : "II"}</b>}
       {isNew(p.id) && <span className="gd-new">new</span>}
     </button>
   );
@@ -94,7 +113,9 @@ export function GuideNotables({ g, stage, onPick }: { g: Guide; stage: number; o
         <div className="gd-picks">{order.map((p, i) => row(p, i))}</div>
       </>}
       {(t.set1.length > 0 || t.set2.length > 0) && (
-        <p className="muted small">Includes {t.set1.length} weapon set 1 and {t.set2.length} weapon set 2 points (hover a passive to see which).</p>
+        <p className="muted small gd-set-note">Weapon set points work only while you hold that set:
+          {t.set1.length > 0 && <> <b className="gd-set s1">I</b> {t.set1.length} for weapon set I</>}
+          {t.set2.length > 0 && <> <b className="gd-set s2">II</b> {t.set2.length} for weapon set II</>}. They're coloured the same on the tree.</p>
       )}
     </div>
   );
@@ -114,12 +135,14 @@ export function GuideAscendancy({ g, stage }: { g: Guide; stage: number }) {
 /** The pop-out window's tree: map and the ordered list side by side. */
 export default function GuideTreeCard({ g, stage, height = 460, popped }: { g: Guide; stage: number; height?: number; popped?: boolean }) {
   const [focus, setFocus] = useState<TreeFocus>(null);
-  if (!g.stages[stage]?.tree) return null;
+  const ti = treeStage(g, stage);
+  if (ti < 0) return null;
   return (
     <div className="gd-card gd-tree">
+      <TreeFallbackNote g={g} stage={stage} />
       <div className="gd-tree-body">
-        <div className="gd-tree-map"><GuideTreeMap g={g} stage={stage} focus={focus} minHeight={height} popped={popped} /></div>
-        <GuideNotables g={g} stage={stage} onPick={(id) => setFocus((f) => ({ id, n: (f?.n ?? 0) + 1 }))} />
+        <div className="gd-tree-map"><GuideTreeMap g={g} stage={ti} focus={focus} minHeight={height} popped={popped} /></div>
+        <GuideNotables g={g} stage={ti} onPick={(id) => setFocus((f) => ({ id, n: (f?.n ?? 0) + 1 }))} />
       </div>
     </div>
   );
