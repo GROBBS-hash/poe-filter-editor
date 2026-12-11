@@ -5,6 +5,7 @@ import BuildView from "./BuildView";
 import GuideView, { type GuideStore, addGuideFromPage, emptyStore, loadGuides, saveGuides } from "./GuideView";
 import { Tip } from "./Help";
 import { GUIDE_READ } from "./mobaGuide";
+import { checkGuide, watchState, type WatchState } from "./guideWatch";
 
 type Saved = { id: string; name: string; link: string; class: string; level: number; active: boolean; old?: string | null };
 
@@ -46,7 +47,24 @@ export default function MyBuild() {
   useEffect(() => {
     loadGuides().then(setGuides);
     invoke<{ char_level: number | null }>("level_view").then((v) => setLevel(v.char_level)).catch(() => {});
+    // The background check (guideWatch.ts) saved a newer reading of the guide.
+    const un = listen("guides-changed", () => loadGuides().then(setGuides));
+    return () => { un.then((f) => f()); };
   }, []);
+  const [watch, setWatch] = useState<WatchState>(watchState);
+  const [, setNow] = useState(0);
+  useEffect(() => {
+    const f = (e: Event) => setWatch((e as CustomEvent<WatchState>).detail);
+    window.addEventListener("guide-watch", f);
+    const t = window.setInterval(() => setNow(Date.now()), 30_000); // "checked 2 min ago" moves on
+    return () => { window.removeEventListener("guide-watch", f); clearInterval(t); };
+  }, []);
+  const checkNow = async () => {
+    setBusy("guide"); setGuideMsg("");
+    try { const what = await checkGuide(); if (!what.length) setGuideMsg("Checked: no changes since last time."); }
+    catch { await addGuide(guides.active ?? guides.list[0].url); } finally { setBusy((b) => (b === "guide" ? "" : b)); }
+  };
+  const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60_000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
   const putGuides = (s: GuideStore) => { setGuides(s); saveGuides(s).catch((e) => setGuideMsg(String(e))); };
   const addGuide = async (url: string) => {
     setBusy("guide"); setGuideMsg("");
@@ -83,6 +101,16 @@ export default function MyBuild() {
           ))}
         </div>
       )}
+      {guides.list.length > 0 && watch.change && (
+        <div className="note gd-changed">
+          <b>The writer updated the guide ({ago(watch.change.at)}).</b> Changed: {watch.change.what.join(" · ")}.
+          {" "}<button className="link small" onClick={() => { const v = { ...watch, change: null }; localStorage.setItem("guide-watch", JSON.stringify(v)); setWatch(v); }}>OK</button>
+        </div>
+      )}
+      {guides.list.length > 0 && (
+        <p className="muted small">Lodestone checks the guide on Mobalytics for changes every 3 minutes while it's open
+          {watch.checked ? ` · last checked ${ago(watch.checked)}` : ""}{watch.error ? ` · the last check didn't work (${watch.error.replace(/^Error: /, "")})` : ""}.</p>
+      )}
       {guides.list.length > 0 && <GuideView store={guides} setStore={putGuides} level={level} />}
       <div className="row">
         <input className="text grow" placeholder="Add a guide: https://mobalytics.gg/poe-2/builds/…" value={guideLink}
@@ -91,7 +119,7 @@ export default function MyBuild() {
         <button className="link" title="Browse guides on Mobalytics inside Lodestone, then press Add this guide there" onClick={() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "mobalytics" }))}>Find a guide</button>
         {(guides.active ?? guides.list[0]?.url) && (
           <>
-            <button disabled={!!busy} onClick={() => addGuide(guides.active ?? guides.list[0].url)}>{busy === "guide" ? "Updating…" : "Update"}</button>
+            <button disabled={!!busy} title="Checks Mobalytics for changes now (it also checks by itself every 3 minutes)" onClick={checkNow}>{busy === "guide" ? "Checking…" : "Check for changes"}</button>
             <button className="link" onClick={() => removeGuide(guides.active ?? guides.list[0].url)}>Remove</button>
           </>
         )}

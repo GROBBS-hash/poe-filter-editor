@@ -34,6 +34,7 @@ import Search from "./Search";
 import PriceCheck from "./PriceCheck";
 import Challenges from "./Challenges";
 import WebToolPage from "./WebToolPage";
+import { startGuideWatch } from "./guideWatch";
 import { WEB_TOOLS, type WebToolId } from "./webTools";
 import { HOTKEYS, keyOf, pressed } from "./hotkeys";
 
@@ -339,6 +340,8 @@ function LoginBar() {
 
 export default function App() {
   const [ov, setOv] = useState<Overview | null>(null);
+  // The guide he follows on Mobalytics, kept up to date in the background (guideWatch.ts).
+  useEffect(() => startGuideWatch(), []);
   // The game the app is in (title bar switch / the game in front): only its filters are shown.
   const [game, setGame] = useState<"Poe1" | "Poe2" | null>(null);
   useEffect(() => {

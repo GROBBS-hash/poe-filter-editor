@@ -364,6 +364,53 @@ pub async fn webtool_read_guide(app: AppHandle) -> Result<serde_json::Value, Str
     }).await.map_err(err)?
 }
 
+/// Re-reads a saved guide without touching the page he may be looking at (12 Dec 2026, he watches the writer update it
+/// live on stream): the Mobalytics window fetches the guide's page in the background (same storage, so Mobalytics'
+/// human check passes) and the guide is cut out of its `__PRELOADED_STATE__`, like READ_GUIDE does. The window is made
+/// (hidden, on Mobalytics' start page) when it isn't open yet.
+#[tauri::command]
+pub async fn webtool_fetch_guide(app: AppHandle, url: String) -> Result<serde_json::Value, String> {
+    let s = site("mobalytics")?;
+    let to: tauri::Url = url.trim().parse().map_err(|_| "That isn't a link to Mobalytics".to_string())?;
+    if !same_site(s, &to) { return Err("That isn't a link to Mobalytics".into()); }
+    let w = window(&app, "mobalytics", active_game(&app.state::<AppState>()))?;
+    let link = serde_json::to_string(to.as_str()).map_err(err)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        // Wait for the window to be on Mobalytics (a new one is still loading its start page).
+        let mut started = false;
+        for _ in 0..60 {
+            if !started {
+                let v = eval_json(&w, "(() => ({ ok: location.origin === 'https://mobalytics.gg' && document.readyState === 'complete' }))()")?;
+                if v.get("ok").and_then(|x| x.as_bool()) != Some(true) { thread::sleep(Duration::from_millis(500)); continue; }
+                let js = format!(r#"(() => {{ window.__lsFetch = {{ busy: true }};
+  const link = {link}; const slug = new URL(link).pathname.split('/').filter(Boolean).pop() || '';
+  // Mobalytics' cache keeps the page for minutes: a fresh one, so live edits come through.
+  fetch(link.split('?')[0] + '?ls=' + Date.now(), {{ cache: 'no-store', credentials: 'include' }}).then(async (r) => {{
+    if (!r.ok) {{ window.__lsFetch = {{ error: 'Mobalytics answered ' + r.status }}; return; }}
+    const t = await r.text(); const m = 'window.__PRELOADED_STATE__=';
+    const a = t.indexOf(m); if (a < 0) {{ window.__lsFetch = {{ error: 'no guide in the page' }}; return; }}
+    const b = t.indexOf(';</script>', a); const st = JSON.parse(t.slice(a + m.length, b));
+    for (const k of ['poe2State', 'poeState']) {{
+      const qs = st[k] && st[k].apollo && st[k].apollo.graphqlV2 && st[k].apollo.graphqlV2.queries;
+      if (!qs) continue;
+      for (const q of Object.values(qs)) if (String(q.queryHash || '').includes('"' + slug + '"') && q.state && q.state.data) {{
+        window.__lsFetch = {{ url: link.split('?')[0], state: {{ [k]: {{ apollo: {{ graphqlV2: {{ queries: {{ 0: q }} }} }} }} }} }}; return; }}
+    }}
+    window.__lsFetch = {{ error: 'no guide in the page' }};
+  }}).catch((e) => {{ window.__lsFetch = {{ error: String(e) }}; }});
+  return {{ started: true }}; }})()"#);
+                eval_json(&w, &js)?;
+                started = true;
+            }
+            let v = eval_json(&w, "(() => { const r = window.__lsFetch || { busy: true }; if (!r.busy) window.__lsFetch = null; return r; })()")?;
+            if v.get("busy").is_some() { thread::sleep(Duration::from_millis(500)); continue; }
+            if let Some(e) = v.get("error").and_then(|e| e.as_str()) { return Err(format!("Couldn't check the guide: {e}")); }
+            return Ok(v);
+        }
+        Err("Mobalytics didn't answer in time".to_string())
+    }).await.map_err(err)?
+}
+
 // ---------- extensions (trade site) ----------
 
 #[derive(Serialize, serde::Deserialize, Clone, Default)]
