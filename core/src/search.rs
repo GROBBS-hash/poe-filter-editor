@@ -159,15 +159,22 @@ pub fn weapon_classes(game: Game) -> &'static [&'static str] {
             "One Hand Swords", "Thrusting One Hand Swords", "Bows", "Quivers", "Claws", "Daggers", "Rune Daggers", "Wands",
             "Sceptres", "Staves", "Shields"],
         Game::Poe2 => &["Two Hand Maces", "One Hand Maces", "Quarterstaves", "Spears", "Bows", "Crossbows", "Quivers",
-            "Wands", "Sceptres", "Staves", "Foci", "Shields", "Bucklers"],
+            "Wands", "Sceptres", "Staves", "Talismans", "Foci", "Shields", "Bucklers"],
     }
 }
 
-/// Build buttons: (id, title). "custom" keeps whatever you tick.
-pub const LEVEL_BUILDS: [(&str, &str); 8] = [
+/// Build buttons: (id, title). "custom" keeps whatever you tick. PoE 1 has build styles; PoE 2 its 8 classes (11 Dec,
+/// like FilterBlade's PoE 2 page).
+pub const LEVEL_BUILDS: [(&str, &str); 16] = [
     ("custom", "Custom"), ("claw", "Claw & Dagger"), ("bow", "Bow Ranger"), ("sword", "Sword & Shield"),
-    ("twohand", "2H Axe/Mace"), ("templar", "Fire Templar"), ("spells", "Spells & Minions"), ("spear", "Spear (PoE 2)"),
+    ("twohand", "2H Axe/Mace"), ("templar", "Fire Templar"), ("spells", "Spells & Minions"),
+    ("warrior", "Warrior"), ("ranger", "Ranger"), ("huntress", "Huntress"), ("mercenary", "Mercenary"),
+    ("monk", "Monk"), ("witch", "Witch"), ("sorceress", "Sorceress"), ("druid", "Druid"),
+    ("spear", "Spear (PoE 2)"),
 ];
+
+/// Where maps start: levelling rules stop there and endgame rules begin. PoE 2's waystones start at area level 65.
+pub fn maps_from(game: Game) -> u32 { if game == Game::Poe1 { 68 } else { 65 } }
 
 /// Defence types, as on FilterBlade.
 pub const ARMOUR_TYPES: [(&str, &str); 6] = [
@@ -191,13 +198,23 @@ pub fn build_defaults(id: &str, game: Game) -> (Vec<&'static str>, Vec<&'static 
         ("templar", Game::Poe2) => (vec!["Sceptres", "Staves", "Foci"], vec!["ar_es", "es"]),
         ("spells", Game::Poe1) => (vec!["Wands", "Sceptres", "Rune Daggers", "Staves", "Shields"], vec!["es", "ev_es", "ar_es"]),
         ("spells", Game::Poe2) => (vec!["Wands", "Sceptres", "Staves", "Foci"], vec!["es", "ev_es", "ar_es"]),
-        ("spear", Game::Poe2) => (vec!["Spears", "Bucklers"], vec!["ev", "ar_ev", "ev_es"]),
+        ("warrior", Game::Poe2) => (vec!["Two Hand Maces", "One Hand Maces", "Shields"], vec!["ar", "ar_ev", "ar_es"]),
+        ("ranger", Game::Poe2) => (vec!["Bows", "Quivers"], vec!["ev", "ar_ev", "ev_es"]),
+        ("huntress", Game::Poe2) => (vec!["Spears", "Bucklers"], vec!["ev", "ar_ev", "ev_es"]),
+        ("mercenary", Game::Poe2) => (vec!["Crossbows"], vec!["ar_ev", "ev", "ar"]),
+        ("monk", Game::Poe2) => (vec!["Quarterstaves"], vec!["ev", "ev_es"]),
+        ("witch", Game::Poe2) => (vec!["Wands", "Sceptres", "Staves", "Foci"], vec!["es", "ar_es", "ev_es"]),
+        ("sorceress", Game::Poe2) => (vec!["Staves", "Wands", "Foci"], vec!["es", "ev_es"]),
+        ("druid", Game::Poe2) => (vec!["Talismans", "Staves"], vec!["ar_es", "es", "ar"]),
         _ => (vec![], vec![]),
     }
 }
 
 pub fn level_builds(game: Game) -> Vec<(&'static str, &'static str)> {
-    LEVEL_BUILDS.iter().copied().filter(|(id, _)| *id == "custom" || !build_defaults(id, game).0.is_empty()).collect()
+    // PoE 2: its classes; the older style buttons ("bow", "spear"…) only keep their titles for filters that still have them.
+    const POE2: [&str; 8] = ["warrior", "ranger", "huntress", "mercenary", "monk", "witch", "sorceress", "druid"];
+    LEVEL_BUILDS.iter().copied().filter(|(id, _)| *id == "custom" || (!build_defaults(id, game).0.is_empty()
+        && (game == Game::Poe1 || POE2.contains(id)))).collect()
 }
 
 /// Your levelling choices (kept with the profile).
@@ -221,6 +238,19 @@ pub struct LevelOptions {
     pub hide_armour: bool,
     /// Item progression (up to 3 types): the newest base of each is highlighted as you level.
     pub progression: Vec<String>,
+    /// The levelling layer is on (until maps). Off keeps your picks for the endgame layer only.
+    pub levelling: bool,
+    /// The endgame layer (11 Dec): in maps, rares of your weapon and armour types stand out.
+    pub endgame: bool,
+    /// Endgame: also hide rares of the weapon types you didn't pick.
+    pub endgame_hide_other: bool,
+    /// Looks while levelling, picked on the drop preview (None = the stand-out colour for weapons, NeverSink's own
+    /// look for armour and rares to sell).
+    pub weapon_look: Option<CustomStyle>,
+    pub armour_look: Option<CustomStyle>,
+    pub vendor_look: Option<CustomStyle>,
+    /// Look in maps (None = the weapon look).
+    pub endgame_look: Option<CustomStyle>,
 }
 
 /// Base drop levels per item type (PoE 1).
@@ -252,17 +282,29 @@ pub fn progression_steps(class: &str) -> Vec<(Vec<String>, u32, u32)> {
 impl Default for LevelOptions {
     fn default() -> Self {
         Self { build: "custom".into(), keep: vec![], armour_types: vec![], vendor_rares: vec![0, 1], aggressive: false,
-            minion: false, rares_from: 16, hide_armour: false, progression: vec![] }
+            minion: false, rares_from: 16, hide_armour: false, progression: vec![], levelling: true, endgame: false,
+            endgame_hide_other: false, weapon_look: None, armour_look: None, vendor_look: None, endgame_look: None }
     }
 }
 
 pub const LEVEL_PREFIX: &str = "Preset: Levelling";
+pub const ENDGAME_PREFIX: &str = "Preset: Endgame";
 const ARMOUR: [&str; 4] = ["Body Armours", "Boots", "Gloves", "Helmets"];
 const MINION_BASES: [&str; 6] = ["Bone Helmet", "Bone Spirit Shield", "Calling Wand", "Convoking Wand", "Necromancer Circlet", "Necromancer Silks"];
 
 /// The rules for your levelling choices. Later rules win (they go higher in the filter).
 /// Everything is limited to area level < 68, and uniques are never touched.
 pub fn level_rules_opts(game: Game, o: &LevelOptions, style: &CustomStyle) -> Vec<Rule> {
+    let mut out = if o.levelling { levelling_rules(game, o, style) } else { vec![] };
+    out.extend(endgame_rules(game, o, style));
+    out
+}
+
+/// The levelling layer: only below `maps_from` (68 in PoE 1, 65 in PoE 2).
+fn levelling_rules(game: Game, o: &LevelOptions, style: &CustomStyle) -> Vec<Rule> {
+    let m = maps_from(game);
+    let below_maps = format!("AreaLevel < {m}");
+    let style = o.weapon_look.as_ref().unwrap_or(style);
     let title = LEVEL_BUILDS.iter().find(|b| b.0 == o.build).map(|b| b.1).unwrap_or("Custom");
     let poe1 = game == Game::Poe1;
     let all = weapon_classes(game);
@@ -274,10 +316,10 @@ pub fn level_rules_opts(game: Game, o: &LevelOptions, style: &CustomStyle) -> Ve
     // Hides of unpicked gear: white/blue always, rares outside the vendor ranges you picked.
     // Linked items are spared like NeverSink (3-links until 28, 4-links always) unless aggressive.
     let hide = |out: &mut Vec<Rule>, label: String, base: Vec<String>| {
-        let mut variants: Vec<Vec<String>> = vec![vec!["AreaLevel < 68".into(), "Rarity <= Magic".into()]];
+        let mut variants: Vec<Vec<String>> = vec![vec![below_maps.clone(), "Rarity <= Magic".into()]];
         for (i, (from, below)) in VENDOR_RANGES.iter().enumerate() {
-            if !o.vendor_rares.contains(&i) {
-                variants.push(vec![format!("AreaLevel >= {from}"), format!("AreaLevel < {below}"), "Rarity Rare".into()]);
+            if !o.vendor_rares.contains(&i) && *from < m {
+                variants.push(vec![format!("AreaLevel >= {from}"), format!("AreaLevel < {}", below.min(&m)), "Rarity Rare".into()]);
             }
         }
         for v in variants {
@@ -297,7 +339,7 @@ pub fn level_rules_opts(game: Game, o: &LevelOptions, style: &CustomStyle) -> Ve
 
     if !keep.is_empty() {
         out.push(Rule::Override { label: lbl("your weapons stand out"), show: true,
-            conditions: vec!["AreaLevel < 68".into(), "Rarity <= Rare".into(), format!("Class == {}", quote(&keep))],
+            conditions: vec![below_maps.clone(), "Rarity <= Rare".into(), format!("Class == {}", quote(&keep))],
             actions: style_actions(style), off: false, look: None });
         if !other.is_empty() {
             hide(&mut out, lbl("other weapons hidden"), vec![format!("Class == {}", quote(&other))]);
@@ -314,11 +356,27 @@ pub fn level_rules_opts(game: Game, o: &LevelOptions, style: &CustomStyle) -> Ve
             hide(&mut out, lbl(&format!("{} armour hidden", ARMOUR_TYPES.iter().find(|x| x.0 == *t).unwrap().1)), c);
         }
     }
+    // Rares to sell: rares of gear you didn't pick, in the vendor ranges you picked, get their own look.
+    if let Some(v) = &o.vendor_look {
+        for (i, (from, below)) in VENDOR_RANGES.iter().enumerate() {
+            if !o.vendor_rares.contains(&i) || *from >= m { continue; }
+            let mut classes = other.clone();
+            classes.extend(ARMOUR.iter().map(|c| c.to_string()));
+            out.push(Rule::Override { label: lbl("rares to sell"), show: true,
+                conditions: vec![format!("AreaLevel >= {from}"), format!("AreaLevel < {}", below.min(&m)), "Rarity Rare".into(), format!("Class == {}", quote(&classes))],
+                actions: style_actions(v), off: false, look: None });
+        }
+    }
+    // Your armour types: their own look, on top of the hides.
+    if let (Some(a), false) = (&o.armour_look, o.armour_types.is_empty()) {
+        out.push(Rule::Override { label: lbl("your armour stands out"), show: true,
+            conditions: armour_conds(&o.armour_types, vec![below_maps.clone(), "Rarity <= Rare".into()]), actions: style_actions(a), off: false, look: None });
+    }
     let n = o.rares_from;
-    if n > 1 && n < 68 && !keep.is_empty() {
+    if n > 1 && n < m && !keep.is_empty() {
         // Like NeverSink, 3-links are kept until area 28, then only 4-links (unless aggressive).
         let push = |out: &mut Vec<Rule>, what: &str, classes: Vec<String>| {
-            let base = vec![format!("AreaLevel >= {n}"), "AreaLevel < 68".into(), "Rarity <= Magic".into(), format!("Class == {}", quote(&classes))];
+            let base = vec![format!("AreaLevel >= {n}"), below_maps.clone(), "Rarity <= Magic".into(), format!("Class == {}", quote(&classes))];
             let label = lbl(&format!("white & blue {what} hidden from area {n}"));
             if !poe1 || o.aggressive {
                 out.push(Rule::Override { label, show: false, conditions: base, actions: vec![], off: false, look: None });
@@ -351,8 +409,54 @@ pub fn level_rules_opts(game: Game, o: &LevelOptions, style: &CustomStyle) -> Ve
     if o.minion && poe1 {
         let bases: Vec<String> = MINION_BASES.iter().map(|b| b.to_string()).collect();
         out.push(Rule::Override { label: lbl("minion bases stand out"), show: true,
-            conditions: vec!["AreaLevel < 68".into(), "Rarity <= Rare".into(), format!("BaseType == {}", quote(&bases))],
+            conditions: vec![below_maps.clone(), "Rarity <= Rare".into(), format!("BaseType == {}", quote(&bases))],
             actions: style_actions(style), off: false, look: None });
+    }
+    out
+}
+
+/// Armour classes limited to some defence types: one condition list per type is too many, so this uses the
+/// BaseArmour/Evasion/ES conditions of the first type when one is picked, else just the classes. More than one type:
+/// see `armour_rules_each`.
+fn armour_conds(types: &[String], mut base: Vec<String>) -> Vec<String> {
+    let mut classes: Vec<String> = ARMOUR.iter().map(|c| c.to_string()).collect();
+    classes.push("Shields".into());
+    base.push(format!("Class == {}", quote(&classes)));
+    if types.len() == 1 {
+        for (part, key) in [("ar", "BaseArmour"), ("ev", "BaseEvasion"), ("es", "BaseEnergyShield")] {
+            base.push(format!("{key} {}", if types[0].split('_').any(|x| x == part) { "> 0" } else { "== 0" }));
+        }
+    }
+    base
+}
+
+/// The endgame layer: from `maps_from` on, rares of your weapon types (and armour types) stand out; optionally rares
+/// of other weapon types are hidden. Uniques are never touched.
+pub fn endgame_rules(game: Game, o: &LevelOptions, style: &CustomStyle) -> Vec<Rule> {
+    if !o.endgame { return vec![]; }
+    let m = maps_from(game);
+    let look = o.endgame_look.as_ref().or(o.weapon_look.as_ref()).unwrap_or(style);
+    let title = LEVEL_BUILDS.iter().find(|b| b.0 == o.build).map(|b| b.1).unwrap_or("Custom");
+    let lbl = |what: &str| format!("{ENDGAME_PREFIX} ({title}): {what}");
+    let all = weapon_classes(game);
+    let keep: Vec<String> = all.iter().filter(|c| o.keep.iter().any(|k| k == *c)).map(|c| c.to_string()).collect();
+    let other: Vec<String> = all.iter().filter(|c| !keep.contains(&c.to_string())).map(|c| c.to_string()).collect();
+    let mut out = vec![];
+    if o.endgame_hide_other && !keep.is_empty() && !other.is_empty() {
+        out.push(Rule::Override { label: lbl("rares of other weapons hidden"), show: false,
+            conditions: vec![format!("AreaLevel >= {m}"), "Rarity Rare".into(), format!("Class == {}", quote(&other))], actions: vec![], off: false, look: None });
+    }
+    if !o.armour_types.is_empty() {
+        for t in &o.armour_types {
+            out.push(Rule::Override { label: lbl("your armour stands out"), show: true,
+                conditions: armour_conds(std::slice::from_ref(t), vec![format!("AreaLevel >= {m}"), "Rarity Rare".into()]),
+                actions: style_actions(o.armour_look.as_ref().unwrap_or(look)), off: false, look: None });
+        }
+    }
+    if !keep.is_empty() {
+        out.push(Rule::Override { label: lbl("your weapons stand out"), show: true,
+            conditions: vec![format!("AreaLevel >= {m}"), "Rarity Rare".into(), format!("Class == {}", quote(&keep))],
+            actions: style_actions(look), off: false, look: None });
     }
     out
 }
@@ -371,8 +475,23 @@ mod tests {
         let Rule::Override { conditions, show, label, .. } = &r[1] else { panic!() };
         assert!(!show && label.contains("Spells & Minions"));
         assert!(conditions.iter().any(|c| c.contains("\"Two Hand Maces\"")) && !conditions.iter().any(|c| c.contains("\"Wands\"")));
-        assert!(level_builds(Game::Poe1).iter().all(|p| p.0 != "spear"));
-        assert!(level_builds(Game::Poe2).iter().any(|p| p.0 == "spear"));
+        assert!(level_builds(Game::Poe1).iter().all(|p| p.0 != "spear" && p.0 != "witch"));
+        assert_eq!(level_builds(Game::Poe2).len(), 9, "custom + 8 classes");
+        // PoE 2: levelling stops at 65, the endgame layer starts there.
+        let (w, a) = build_defaults("ranger", Game::Poe2);
+        let o2 = LevelOptions { build: "ranger".into(), keep: w.iter().map(|s| s.to_string()).collect(),
+            armour_types: a.iter().map(|s| s.to_string()).collect(), endgame: true, endgame_hide_other: true, ..Default::default() };
+        let r2 = level_rules_opts(Game::Poe2, &o2, &style);
+        assert!(r2.iter().filter(|r| crate::guard::label(r).starts_with(LEVEL_PREFIX)).all(|r| match r {
+            Rule::Override { conditions, .. } => conditions.iter().any(|c| c == "AreaLevel < 65" || c.starts_with("AreaLevel < ") && c[12..].parse::<u32>().unwrap_or(99) <= 65),
+            _ => true }));
+        let end: Vec<&Rule> = r2.iter().filter(|r| crate::guard::label(r).starts_with(ENDGAME_PREFIX)).collect();
+        assert_eq!(end.len(), 5, "hide other, 3 armour types, weapons");
+        let Rule::Override { conditions, show, .. } = end.last().unwrap() else { panic!() };
+        assert!(*show && conditions.contains(&"AreaLevel >= 65".to_string()) && conditions.iter().any(|c| c.contains("\"Bows\"")));
+        let off = LevelOptions { levelling: false, ..o2.clone() };
+        assert!(level_rules_opts(Game::Poe2, &off, &style).iter().all(|r| crate::guard::label(r).starts_with(ENDGAME_PREFIX)));
+        for c in weapon_classes(Game::Poe2) { assert!(!c.is_empty()); }
         let real: BTreeSet<&String> = base_classes().values().collect();
         for c in weapon_classes(Game::Poe1) { assert!(real.contains(&c.to_string()), "{c}"); }
         for b in MINION_BASES { assert!(base_classes().contains_key(b), "{b}"); }

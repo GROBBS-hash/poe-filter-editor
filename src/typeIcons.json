@@ -1,0 +1,178 @@
+{
+ "Poe1": {
+  "Warstaves": {
+   "base": "Gnarled Branch",
+   "img": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9TdGF2ZXMvU3RhZmYxIiwidyI6MSwiaCI6NCwic2NhbGUiOjF9XQ/c4f884eb64/Staff1.png"
+  },
+  "Two Hand Maces": {
+   "base": "Driftwood Maul",
+   "img": "https://web.poecdn.com/image/Art/2DItems/Weapons/TwoHandWeapons/TwoHandMaces/TwoHandMace1.png"
+  },
+  "Two Hand Axes": {
+   "base": "Stone Axe",
+   "img": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Ud29IYW5kQXhlcy9Ud29IYW5kQXhlMSIsInciOjIsImgiOjQsInNjYWxlIjoxfV0/fd3d66a367/TwoHandAxe1.png"
+  },
+  "One Hand Maces": {
+   "base": "Driftwood Club",
+   "img": "https://web.poecdn.com/image/Art/2DItems/Weapons/OneHandWeapons/OneHandMaces/OneHandMace1.png"
+  },
+  "One Hand Axes": {
+   "base": "Rusted Hatchet",
+   "img": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9PbmVIYW5kQXhlcy9PbmVIYW5kQXhlMSIsInciOjEsImgiOjMsInNjYWxlIjoxfV0/0e8f6203f2/OneHandAxe1.png"
+  },
+  "Two Hand Swords": {
+   "base": "Corroded Blade",
+   "img": "https://web.poecdn.com/image/Art/2DItems/Weapons/TwoHandWeapons/TwoHandSwords/TwoHandSword1.png"
+  },
+  "One Hand Swords": {
+   "base": "Rusted Sword",
+   "img": "https://web.poecdn.com/image/Art/2DItems/Weapons/OneHandWeapons/OneHandSwords/OneHandSword1.png"
+  },
+  "Thrusting One Hand Swords": {
+   "base": "Rusted Spike",
+   "img": "https://web.poecdn.com/image/Art/2DItems/Weapons/OneHandWeapons/Rapiers/Rapier1.png"
+  },
+  "Bows": {
+   "base": "Crude Bow",
+   "img": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Cb3dzL0JvdzEiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MX1d/50dd0fd6ac/Bow1.png"
+  },
+  "Quivers": {
+   "base": "Serrated Arrow Quiver",
+   "img": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUXVpdmVycy9RdWl2ZXJTZXJyYXRlZCIsInciOjIsImgiOjMsInNjYWxlIjoxfV0/3660315ba6/QuiverSerrated.png"
+  },
+  "Claws": {
+   "base": "Nailed Fist",
+   "img": "https://web.poecdn.com/image/Art/2DItems/Weapons/OneHandWeapons/Claws/Claw1.png"
+  },
+  "Daggers": {
+   "base": "Glass Shank",
+   "img": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9EYWdnZXJzL0RhZ2dlcjEiLCJ3IjoxLCJoIjozLCJzY2FsZSI6MX1d/aeb581e270/Dagger1.png"
+  },
+  "Rune Daggers": {
+   "base": "Carving Knife",
+   "img": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9EYWdnZXJzL0RhZ2dlcjMiLCJ3IjoxLCJoIjozLCJzY2FsZSI6MX1d/fbc18a1b4f/Dagger3.png"
+  },
+  "Wands": {
+   "base": "Driftwood Wand",
+   "img": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9XYW5kcy9XYW5kMSIsInciOjEsImgiOjMsInNjYWxlIjoxfV0/899dabeaf1/Wand1.png"
+  },
+  "Sceptres": {
+   "base": "Driftwood Sceptre",
+   "img": "https://web.poecdn.com/image/Art/2DItems/Weapons/OneHandWeapons/Scepters/scepter1.png"
+  },
+  "Staves": {
+   "base": "Long Staff",
+   "img": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9TdGF2ZXMvU3RhZmYzIiwidyI6MiwiaCI6NCwic2NhbGUiOjF9XQ/9bc79ef01c/Staff3.png"
+  },
+  "Shields": {
+   "base": "Splintered Tower Shield",
+   "img": "https://web.poecdn.com/image/Art/2DItems/Armours/Shields/ShieldStr1.png"
+  },
+  "ar": {
+   "base": "Plate Vest",
+   "img": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9Cb2R5U3RyMUEiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MX1d/027d388361/BodyStr1A.png"
+  },
+  "ar_ev": {
+   "base": "Scale Vest",
+   "img": "https://web.poecdn.com/image/Art/2DItems/Armours/BodyArmours/BodyStrDex1A.png"
+  },
+  "ev": {
+   "base": "Shabby Jerkin",
+   "img": "https://web.poecdn.com/image/Art/2DItems/Armours/BodyArmours/BodyDex1A.png"
+  },
+  "ev_es": {
+   "base": "Padded Vest",
+   "img": "https://web.poecdn.com/image/Art/2DItems/Armours/BodyArmours/BodyDexInt1A.png"
+  },
+  "es": {
+   "base": "Simple Robe",
+   "img": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9Cb2R5SW50MUEiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MX1d/7c925b445f/BodyInt1A.png"
+  },
+  "ar_es": {
+   "base": "Chainmail Vest",
+   "img": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9Cb2R5U3RySW50MUEiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MX1d/5cc435caff/BodyStrInt1A.png"
+  }
+ },
+ "Poe2": {
+  "Two Hand Maces": {
+   "base": "Felled Greatclub",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Weapons/TwoHandWeapons/TwoHandMaces/Basetypes/2HMace01.png"
+  },
+  "One Hand Maces": {
+   "base": "Wooden Club",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Weapons/OneHandWeapons/OneHandMaces/Basetypes/1HMace01.png"
+  },
+  "Quarterstaves": {
+   "base": "Wrapped Quarterstaff",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Weapons/TwoHandWeapons/WarStaves/Warstaff01.png"
+  },
+  "Spears": {
+   "base": "Hardwood Spear",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Weapons/OneHandWeapons/OneHandSpears/1HSpear01.png"
+  },
+  "Bows": {
+   "base": "Crude Bow",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Weapons/TwoHandWeapons/Bows/Basetypes/Bow01.png"
+  },
+  "Crossbows": {
+   "base": "Makeshift Crossbow",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Weapons/TwoHandWeapons/Crossbows/2HCrossbow01.png"
+  },
+  "Quivers": {
+   "base": "Broadhead Quiver",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Quivers/Basetypes/QuiverBroadhead.png"
+  },
+  "Wands": {
+   "base": "Withered Wand",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Weapons/OneHandWeapons/Wands/Basetypes/Wand01.png"
+  },
+  "Sceptres": {
+   "base": "Rattling Sceptre",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Weapons/OneHandWeapons/Scepters/Basetypes/Sceptre01.png"
+  },
+  "Staves": {
+   "base": "Ashen Staff",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Weapons/TwoHandWeapons/Staves/Basetypes/Staff01.png"
+  },
+  "Foci": {
+   "base": "Twig Focus",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Offhand/Foci/Basetypes/Focus01.png"
+  },
+  "Shields": {
+   "base": "Splintered Tower Shield",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Offhand/Shields/Tower01.png"
+  },
+  "Bucklers": {
+   "base": "Leather Buckler",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Offhand/Shields/Buckler01.png"
+  },
+  "Talismans": {
+   "base": "Changeling Talisman",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Offhand/Talismans/ChangelingTalisman.png"
+  },
+  "ar": {
+   "base": "Rusted Cuirass",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Armours/BodyArmours/Basetypes/BodyStr01.png"
+  },
+  "ar_ev": {
+   "base": "Chain Mail",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Armours/BodyArmours/Basetypes/BodyStrDex01.png"
+  },
+  "ev": {
+   "base": "Leather Vest",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Armours/BodyArmours/Basetypes/BodyDex01.png"
+  },
+  "ev_es": {
+   "base": "Hermit Garb",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Armours/BodyArmours/Basetypes/BodyDexInt01.png"
+  },
+  "es": {
+   "base": "Tattered Robe",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Armours/BodyArmours/Basetypes/BodyInt01.png"
+  },
+  "ar_es": {
+   "base": "Pilgrim Vestments",
+   "img": "https://repoe-fork.github.io/poe2/Art/2DItems/Armours/BodyArmours/Basetypes/BodyIntStr01.png"
+  }
+ }
+}

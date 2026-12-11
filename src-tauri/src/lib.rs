@@ -34,7 +34,7 @@ use filter_core::{
     neversink,
     history::History,
     ask::{claude_tool, plan, read_offline, Plan, Request},
-    search::{build_defaults, farm_presets, farm_rules, level_builds, level_rules_opts, search, weapon_classes, Found, LevelOptions, Preset, ARMOUR_TYPES, LEVEL_PREFIX, VENDOR_RANGES},
+    search::{build_defaults, farm_presets, farm_rules, level_builds, level_rules_opts, search, weapon_classes, Found, LevelOptions, Preset, ARMOUR_TYPES, ENDGAME_PREFIX, LEVEL_PREFIX, VENDOR_RANGES},
     item::{is_stackable, parse_item, resolve_magic_base, Item},
     preview::{preview, PreviewDrop},
     prices::{chaos_per_unit, default_settings, price_of, PriceFile, PriceSettings},
@@ -3886,6 +3886,9 @@ struct LevelState {
     vendor_ranges: Vec<(u32, u32)>,
     /// Your current choices, if a levelling setup is on.
     current: Option<LevelOptions>,
+    /// "Poe1" / "Poe2", for the item pictures; and the area level maps start at (levelling stops, endgame starts).
+    game: Game,
+    maps_from: u32,
 }
 
 /// Levelling setup for the active profile's game (like FilterBlade's Auto-Adjust: Campaign).
@@ -3894,7 +3897,7 @@ fn list_level_presets(state: State<AppState>) -> LevelState {
     let store = state.store.lock().unwrap();
     let p = store.active.as_ref().and_then(|id| store.profiles.get(id));
     let game = p.map(|p| p.game).unwrap_or(filter_core::profiles::Game::Poe1);
-    let on = p.map(|p| p.rules.iter().any(|r| rule_label(r).starts_with(LEVEL_PREFIX))).unwrap_or(false);
+    let on = p.map(|p| p.rules.iter().any(|r| { let l = rule_label(r); l.starts_with(LEVEL_PREFIX) || l.starts_with(ENDGAME_PREFIX) })).unwrap_or(false);
     LevelState {
         builds: level_builds(game).into_iter().map(|(id, title)| {
             let (w, a) = build_defaults(id, game);
@@ -3904,6 +3907,8 @@ fn list_level_presets(state: State<AppState>) -> LevelState {
         armour_types: ARMOUR_TYPES.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(),
         vendor_ranges: VENDOR_RANGES.to_vec(),
         current: if on { p.and_then(|p| p.levelling.clone()) } else { None },
+        game,
+        maps_from: filter_core::search::maps_from(game),
     }
 }
 
@@ -3917,7 +3922,7 @@ fn apply_level_preset(state: State<AppState>, options: Option<LevelOptions>, sty
     if options.is_some() && rules.is_empty() { return Err("Pick at least one weapon or armour type".into()); }
     remember(&state, &store, &pid, if options.is_some() { "Levelling setup" } else { "Levelling setup off" });
     let p = store.profiles.get_mut(&pid).ok_or("Profile not found")?;
-    p.rules.retain(|r| !rule_label(r).starts_with(LEVEL_PREFIX));
+    p.rules.retain(|r| { let l = rule_label(r); !l.starts_with(LEVEL_PREFIX) && !l.starts_with(ENDGAME_PREFIX) });
     p.rules.extend(rules);
     p.levelling = options;
     save_and_build(&state, &store, &pid)
