@@ -1,0 +1,6 @@
+/* Web tools page (11 Dec 2026): a slim bar, then the area the site's window sits exactly over. */
+.webtool-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+.webtool-bar > button:not(.link) { padding: 5px 10px; min-width: 34px; }
+.webtool-fan { flex: 1; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.webtool-area { display: grid; place-items: center; min-height: 200px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--panel); }

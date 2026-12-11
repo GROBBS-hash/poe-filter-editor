@@ -32,12 +32,14 @@ import Home from "./Home";
 import Search from "./Search";
 import PriceCheck from "./PriceCheck";
 import Challenges from "./Challenges";
+import WebToolPage from "./WebToolPage";
+import { WEB_TOOLS, type WebToolId } from "./webTools";
 import { HOTKEYS, keyOf, pressed } from "./hotkeys";
 
 /** Where the main window's look is kept (Settings writes it too). */
 export const APP_LOOK_KEY = "app.look";
 
-type Tab = "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "wishlist" | "maps" | "searches" | "atlas" | "wealth" | "bulk" | "pricecheck" | "craft" | "play" | "runs" | "challenges" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings";
+type Tab = "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "wishlist" | "maps" | "searches" | "atlas" | "wealth" | "bulk" | "pricecheck" | "craft" | "play" | "runs" | "challenges" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings" | WebToolId;
 
 /** Small line icons for the side menu. */
 /** Each page's colour: a tinted tile behind its menu icon (and page title) so the menu is easy to scan. */
@@ -47,6 +49,7 @@ const COLOURS: Record<Tab, string> = {
   build: "#7ad0ff", wishlist: "#7ad0ff", gear: "#f0b45a",
   maps: "#8bd67a", searches: "#8bd67a", atlas: "#a78bfa", wealth: "#f5c542", bulk: "#f5c542", pricecheck: "#f5c542", craft: "#ff9f6b", play: "#6fd0a6", runs: "#8bd67a", challenges: "#e9b46a",
   profiles: "#9fb0c8", settings: "#9fb0c8", help: "#6aa8ff", home: "#e2b96f",
+  solvedexile: "#6fc6d8",
 };
 
 const ICONS: Record<Tab, string> = {
@@ -73,13 +76,15 @@ const ICONS: Record<Tab, string> = {
   craft: "M14 4l6 6-3 3-6-6zM11 7L4 14l2 2 7-7M6 16l-2 4 4-2M15 15l5 5",
   profiles: "M3 7h6l2 2h10v10H3zM3 7v12",
   settings: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 15l1.6 1-2 3.4-1.8-.7a7 7 0 0 1-2 1.2L15 22h-4l-.3-2.1a7 7 0 0 1-2-1.2l-1.8.7-2-3.4 1.6-1a7 7 0 0 1 0-2.4l-1.6-1 2-3.4 1.8.7a7 7 0 0 1 2-1.2L11 2h4l.3 2.1a7 7 0 0 1 2 1.2l1.8-.7 2 3.4-1.6 1a7 7 0 0 1 0 2.4z",
+  // Web tools: a globe.
+  solvedexile: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3.5 9h17M3.5 15h17M12 3c-2.4 2.6-3.6 5.6-3.6 9s1.2 6.4 3.6 9c2.4-2.6 3.6-5.6 3.6-9S14.4 5.6 12 3z",
   help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01",
 };
 
 type MenuItem = { id: Tab; name: string; hint: string };
 /** The groups' colours (22 Nov, GROBBS picked "more, smaller groups" with a colour per kind of group):
  *  blue = the filter, amber = your changes, green = playing, purple = money. */
-const G_FILTER = "#7fb2ea", G_CHANGES = "#e9b46a", G_PLAY = "#6fd0a6", G_MONEY = "#c9a3ea";
+const G_FILTER = "#7fb2ea", G_CHANGES = "#e9b46a", G_PLAY = "#6fd0a6", G_MONEY = "#c9a3ea", G_WEB = "#6fc6d8";
 /** Four groups (28 Nov 2026, he picked sidebar "A · four groups" after the whole-app check: the two filter groups and
  *  "Your changes" merged, "While you play" became Endgame, the grey line under each group became its hover tip so the
  *  menu fits without scrolling). Before that: small groups, each with a line saying what's in it; Settings and Help sit at the bottom. Wording and grouping from
@@ -118,6 +123,9 @@ const MENU: { group: string; sub?: string; colour?: string; items: MenuItem[] }[
     { id: "wealth", name: "Stash worth", hint: "What your stash is worth, what to sell, and what each farming strategy earns" },
     { id: "bulk", name: "Sell in bulk", hint: "Sell lots of one kind (currency, essences, cards, lifeforce…): the price to type in game, the total and a Discord post" },
   ] },
+  // Fan websites shown inside Lodestone (11 Dec 2026, he asked: dock every web tool he uses, Solved Exile first).
+  { group: "Web tools", sub: "Fan websites you use next to the game, right here so you don't alt-tab out", colour: G_WEB,
+    items: WEB_TOOLS.map((w) => ({ id: w.id, name: w.name, hint: w.hint })) },
 ];
 /** A page's colour: its group's colour, or its own (Home, Settings, Help). */
 const tabColour = (t: Tab) => MENU.find((g) => g.items.some((i) => i.id === t))?.colour ?? COLOURS[t];
@@ -423,7 +431,7 @@ export default function App() {
         </div>
       </aside>
 
-      <main className={`content ${tab === "craft" ? "wide" : ""}`}>
+      <main className={`content ${tab === "craft" || WEB_TOOLS.some((w) => w.id === tab) ? "wide" : ""}`}>
         <UpdateBar />
         <TroubleBar />
         <LoginBar />
@@ -456,6 +464,7 @@ export default function App() {
       {tab === "play" && <PlayTools />}
       {tab === "runs" && <PlayTools view="maps" />}
       {tab === "challenges" && <Challenges key={game} />}
+      {WEB_TOOLS.filter((w) => w.id === tab).map((w) => <WebToolPage key={w.id} tool={w} covered={searching} />)}
       {tab === "craft" && game !== "Poe2" && <Craft />}
       {tab === "tiers" && active && <Tiers profile={active} onChange={refresh} focus={focus?.kind === "neversink" || (focus?.kind === "price" && focus.section) ? focus : null} />}
       {tab === "presets" && active && <Find key="presets" view="presets" onChange={refresh} />}
