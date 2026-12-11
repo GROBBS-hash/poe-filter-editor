@@ -1,4 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
 import { friendly } from "./errors";
 import { addGuideFromPage } from "./GuideView";
@@ -9,12 +11,15 @@ import "./web-tools.css";
 let seq = Date.now();
 const next = () => ++seq;
 
-/** A web tool's page (11 Dec 2026): Back, Forward, Reload, Home, Open in browser, the fan-site note, and the area the
+type Ext = { dir: string; name: string; version: string; description: string; on: boolean; id: string | null; error: string | null; store: string | null };
+
+/** A web tool's page (11 Dec 2026): Back, Forward, Reload, Home, Open in browser, who makes it, and the area the
  *  site's own window sits over (see webtools.rs: the site can't be put in the page itself). `covered`: something of
- *  ours is over the page (Search), so the site steps aside until it closes. */
-export default function WebToolPage({ tool, covered }: { tool: WebTool; covered: boolean }) {
+ *  ours is over the page (Search), so the site steps aside until it closes. `game`: the trade site follows it. */
+export default function WebToolPage({ tool, covered, game }: { tool: WebTool; covered: boolean; game: string | null }) {
   const area = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
+  const [exts, setExts] = useState(false);
   const [added, setAdded] = useState("");
   const [adding, setAdding] = useState(false);
   const addGuide = async () => {
@@ -22,9 +27,10 @@ export default function WebToolPage({ tool, covered }: { tool: WebTool; covered:
     try { const g = await addGuideFromPage(); setAdded(`Added “${g.title}” to My build: ${g.stages.length} stage${g.stages.length === 1 ? "" : "s"}, ${g.rewards.length} quest rewards.`); }
     catch (e) { setError(friendly(e)); } finally { setAdding(false); }
   };
+  const hidden = covered || exts;
 
   useEffect(() => {
-    if (covered) { invoke("webtool_hide", { seq: next() }).catch(() => {}); return; }
+    if (hidden) { invoke("webtool_hide", { seq: next() }).catch(() => {}); return; }
     let last = "";
     // Measured often: the page slides in, bars come and go above it, the window resizes.
     const measure = () => {
@@ -47,7 +53,7 @@ export default function WebToolPage({ tool, covered }: { tool: WebTool; covered:
       window.removeEventListener("resize", measure);
       invoke("webtool_hide", { seq: next() }).catch(() => {});
     };
-  }, [tool.id, covered]);
+  }, [tool.id, hidden, game]);
 
   const nav = (what: string) => invoke("webtool_nav", { id: tool.id, what }).catch((e) => setError(friendly(e)));
   const outside = async () => {
@@ -58,20 +64,104 @@ export default function WebToolPage({ tool, covered }: { tool: WebTool; covered:
   return (
     <div className="webtool">
       <div className="webtool-bar">
-        <button title="Back" onClick={() => nav("back")}>←</button>
-        <button title="Forward" onClick={() => nav("forward")}>→</button>
-        <button title="Reload the page" onClick={() => nav("reload")}>⟳</button>
-        <button title={`Back to ${tool.name}'s start page`} onClick={() => nav("home")}>Home</button>
-        <span className="webtool-fan muted small">
-          A fan site by {tool.by}, not made by Lodestone. Its sign-in is kept between restarts.
-        </span>
+        <button title="Back" disabled={exts} onClick={() => nav("back")}>←</button>
+        <button title="Forward" disabled={exts} onClick={() => nav("forward")}>→</button>
+        <button title="Reload the page" disabled={exts} onClick={() => nav("reload")}>⟳</button>
+        <button title={`Back to ${tool.name}'s start page`} disabled={exts} onClick={() => nav("home")}>Home</button>
+        <span className="webtool-fan muted small">{tool.by}</span>
         {tool.id === "mobalytics" && <button className="primary small" disabled={adding} onClick={addGuide} title="Bring the build guide open here into My build">{adding ? "Reading…" : "Add this guide to My build"}</button>}
+        {tool.extensions && (
+          <button className={exts ? "on" : ""} onClick={() => setExts(!exts)} title="Add trade extensions, switch them off or remove them">
+            {exts ? `Back to the ${tool.name.toLowerCase()}` : "Extensions"}
+          </button>
+        )}
         <button className="link small" onClick={outside} title="Open this page in your normal web browser">Open in browser ↗</button>
       </div>
       {error && <div className="error small">{error}</div>}
       {added && <div className="note small">{added} <button className="link small" onClick={() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "build" }))}>Open My build</button></div>}
-      <div ref={area} className="webtool-area">
-        <span className="muted small">Loading {tool.name}…</span>
+      {exts ? <Extensions /> : (
+        <div ref={area} className="webtool-area">
+          <span className="muted small">Loading {tool.name}…</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Trade extensions: add from a Chrome Web Store link, a .zip/.crx file or a folder; switch off; remove. */
+function Extensions() {
+  const [list, setList] = useState<Ext[]>([]);
+  const [link, setLink] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const load = () => invoke<Ext[]>("webtool_ext_list").then(setList).catch(() => {});
+  useEffect(() => {
+    load();
+    const un = listen("webtool-extensions", load);
+    return () => { un.then((f) => f()); };
+  }, []);
+
+  const run = async (what: () => Promise<Ext>) => {
+    setBusy(true); setMsg(null);
+    try { const e = await what(); setMsg({ ok: true, text: `Added ${e.name}. It runs on the trade site from now on.` }); setLink(""); }
+    catch (e) { setMsg({ ok: false, text: friendly(e) }); }
+    setBusy(false);
+    load();
+  };
+  const fromFile = async () => {
+    const p = await open({ multiple: false, filters: [{ name: "Chrome extension", extensions: ["crx", "zip"] }] });
+    if (typeof p === "string") run(() => invoke<Ext>("webtool_ext_add_file", { path: p }));
+  };
+  const fromFolder = async () => {
+    const p = await open({ directory: true, multiple: false });
+    if (typeof p === "string") run(() => invoke<Ext>("webtool_ext_add_folder", { path: p }));
+  };
+
+  return (
+    <div className="webtool-exts">
+      <div className="card">
+        <h3>Trade extensions</h3>
+        <p className="muted small">
+          Chrome extensions that change how the trade site looks or works, running inside Lodestone's trade page.
+          Lodestone can't use your Chrome's extensions or your Google account: add each one here.
+        </p>
+        <label className="small">Chrome Web Store link</label>
+        <div className="row">
+          <input className="text webtool-link" placeholder="https://chromewebstore.google.com/detail/…" value={link}
+            onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && link.trim()) run(() => invoke<Ext>("webtool_ext_add_store", { link })); }} />
+          <button className="primary" disabled={busy || !link.trim()} onClick={() => run(() => invoke<Ext>("webtool_ext_add_store", { link }))}>
+            {busy ? "Adding…" : "Add"}
+          </button>
+        </div>
+        <div className="row small">
+          <span className="muted">Or from your PC:</span>
+          <button className="link small" disabled={busy} onClick={fromFile}>a .crx or .zip file</button>
+          <button className="link small" disabled={busy} onClick={fromFolder}>an unpacked folder</button>
+        </div>
+        {msg && <div className={msg.ok ? "note" : "error"}>{msg.text}</div>}
+        <p className="muted small webtool-rules">
+          Only add extensions that change what the page shows. Ones that send whispers or buy for you break GGG's
+          rules. There's no extensions toolbar here, so an extension's own pop-up or settings page can't be opened:
+          ones that work on the page itself work best.
+        </p>
+      </div>
+      <div className="card">
+        <h3>Added ({list.length})</h3>
+        {list.length === 0 && <p className="muted small">None yet.</p>}
+        {list.map((e) => (
+          <div key={e.dir} className="webtool-ext">
+            <label className="webtool-ext-on" title={e.on ? "Switch it off" : "Switch it on"}>
+              <input type="checkbox" checked={e.on} onChange={(x) => invoke("webtool_ext_set", { dir: e.dir, on: x.target.checked }).then(load)} />
+            </label>
+            <div className="webtool-ext-text">
+              <div>{e.name} <span className="muted small">{e.version}</span></div>
+              {e.description && <div className="muted small">{e.description}</div>}
+              {e.on && e.error && <div className="error small">{e.error}</div>}
+            </div>
+            <button className="link small" onClick={() => invoke("webtool_ext_remove", { dir: e.dir }).then(load)}>Remove</button>
+          </div>
+        ))}
       </div>
     </div>
   );

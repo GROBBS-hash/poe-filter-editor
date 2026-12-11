@@ -4,3 +4,12 @@
 .webtool-fan { flex: 1; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .webtool-area { display: grid; place-items: center; min-height: 200px; border: 1px solid var(--line);
   border-radius: 8px; background: var(--panel); }
+.webtool-bar > button.on { border-color: var(--gold); color: var(--gold); }
+.webtool-exts { display: grid; gap: 12px; max-width: 760px; }
+.webtool-exts h3 { margin: 0 0 6px; }
+.webtool-link { flex: 1; margin: 0; }
+.webtool-rules { margin-top: 12px; }
+.webtool-ext { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.webtool-ext:first-of-type { border-top: none; }
+.webtool-ext-on { padding-top: 2px; }
+.webtool-ext-text { flex: 1; min-width: 0; }

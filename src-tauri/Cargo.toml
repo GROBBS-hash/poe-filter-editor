@@ -24,6 +24,9 @@ serde_json = "1"
 base64 = "0.23.1"
 ureq = { version = "2", features = ["json"] }
 tauri-plugin-updater = "2"
+# Web tools (11 Dec 2026): unpacking browser extensions (.zip and Chrome .crx files).
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 
 [target.'cfg(windows)'.dependencies]
 # One editor at a time (6 Dec): opening it again shows the one that is running.

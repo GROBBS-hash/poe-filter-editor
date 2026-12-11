@@ -1,27 +1,51 @@
-//! Web tools (11 Dec 2026): fan websites he uses next to the game, shown inside Lodestone so he never alt-tabs out.
-//! Solved Exile (app.solvedexile.com, a PoE 1 & 2 build planner) first; add more sites to `SITES` (and to
-//! `src/webTools.ts`).
+//! Web tools (11 Dec 2026): websites he uses next to the game, shown inside Lodestone so he never alt-tabs out.
+//! Solved Exile (a PoE 1 & 2 build planner) and the official trade site; add more sites to `SITES` (and to
+//! `src/webTools.ts`). Docked sites must look exactly like the real website (his rule): the real page, full size.
 //!
-//! Why not an <iframe>: Solved Exile refuses to be framed (X-Frame-Options: DENY, CSP frame-ancestors 'none',
-//! checked 11 Dec). Why not a second webview inside the main window (Tauri's "unstable" multi-webview): once the main
-//! window holds two webviews, Tauri stops treating it as a webview window, so `get_webview_window("main")` (used all
-//! over the app) returns None. So each site gets its own borderless window, owned by the main window (always just above
-//! it, hidden with it when minimised), that the Web tools page keeps laid exactly over its page area: it looks and
-//! moves like part of the page. It uses the editor's own browser storage, so a site's sign-in is kept between restarts
-//! (same as the pathofexile.com login window). Pop-ups the site opens (sign-in, payments) open as normal windows.
+//! Why not an <iframe>: Solved Exile and pathofexile.com refuse to be framed (Solved Exile: X-Frame-Options DENY, CSP
+//! frame-ancestors 'none', checked 11 Dec). Why not a second webview inside the main window (Tauri's "unstable"
+//! multi-webview): once the main window holds two webviews, Tauri stops treating it as a webview window, so
+//! `get_webview_window("main")` (used all over the app) returns None. So each site gets its own borderless window,
+//! owned by the main window (always just above it, hidden with it when minimised), that the Web tools page keeps laid
+//! exactly over its page area: it looks and moves like part of the page. Pop-ups the site opens (sign-in, payments)
+//! open as normal windows.
+//!
+//! Storage: Solved Exile uses the editor's own browser storage (its sign-in kept between restarts, like the
+//! pathofexile.com login window). The trade site uses a browser storage of its own (`WebTools` in the local app data
+//! folder) with browser extensions switched on: WebView2 only allows that per storage folder, and every window sharing
+//! a folder must agree, so turning extensions on for the editor's own folder would mean every window of the app.
+//! Your website login (POESESSID, from "Log in with pathofexile.com") is copied into it each time it opens.
+//!
+//! Extensions (trade site only): unpacked Chrome extensions kept in `extensions/` in the data folder, listed in
+//! `extensions.json`. Added from a folder, a .zip/.crx file, or a Chrome Web Store link (the .crx is fetched from
+//! Google's public update address, the one Chrome itself uses). WebView2 has no toolbar, so an extension's own pop-up
+//! and options pages can't be opened; extensions that change the page work.
 
 use super::*;
 use std::sync::atomic::AtomicU64;
+use std::collections::HashMap;
 
-/// The sites (id, home page). Only these can be opened.
-const SITES: &[(&str, &str, &str)] = &[
-    ("solvedexile", "https://app.solvedexile.com/", "Solved Exile"),
-    ("mobalytics", "https://mobalytics.gg/poe-2/builds", "Mobalytics"),
+struct Site {
+    id: &'static str,
+    name: &'static str,
+    /// Home page in PoE 1 and in PoE 2 (the same for a site covering both).
+    poe1: &'static str,
+    poe2: &'static str,
+    /// Its own browser storage, with extensions (see the top of this file).
+    own_browser: bool,
+}
+
+const SITES: &[Site] = &[
+    Site { id: "solvedexile", name: "Solved Exile", poe1: "https://app.solvedexile.com/", poe2: "https://app.solvedexile.com/", own_browser: false },
+    Site { id: "mobalytics", name: "Mobalytics", poe1: "https://mobalytics.gg/poe-2/builds", poe2: "https://mobalytics.gg/poe-2/builds", own_browser: false },
+    Site { id: "trade", name: "Trade site", poe1: "https://www.pathofexile.com/trade", poe2: "https://www.pathofexile.com/trade2", own_browser: true },
 ];
 
-fn site(id: &str) -> Result<&'static (&'static str, &'static str, &'static str), String> {
-    SITES.iter().find(|s| s.0 == id).ok_or_else(|| format!("No web tool called {id}"))
+fn site(id: &str) -> Result<&'static Site, String> {
+    SITES.iter().find(|s| s.id == id).ok_or_else(|| format!("No web tool called {id}"))
 }
+
+fn home(s: &Site, game: Game) -> &'static str { if game == Game::Poe2 { s.poe2 } else { s.poe1 } }
 
 fn label(id: &str) -> String { format!("webtool-{id}") }
 
@@ -29,7 +53,7 @@ fn label(id: &str) -> String { format!("webtool-{id}") }
 #[derive(Clone, Copy, PartialEq, serde::Deserialize, Debug)]
 pub struct Area { pub x: f64, pub y: f64, pub w: f64, pub h: f64 }
 
-/// The site shown and where, or None when the Web tools page isn't open.
+/// The site shown and where, or None when no Web tools page is open.
 static DOCK: Mutex<Option<(String, Area)>> = Mutex::new(None);
 /// The newest call from the page wins (show and hide can arrive out of order).
 static SEQ: AtomicU64 = AtomicU64::new(0);
@@ -37,14 +61,16 @@ static SEQ: AtomicU64 = AtomicU64::new(0);
 static LAST: Mutex<Option<(i32, i32, u32, u32)>> = Mutex::new(None);
 static WATCHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static POPUPS: AtomicU64 = AtomicU64::new(0);
+/// The game each open site's window was last pointed at (the trade site has a page per game).
+static GAME_OF: Mutex<Option<HashMap<String, Game>>> = Mutex::new(None);
 
 /// The window for a site laid over its area; every other site's window hidden. Hides it while the main window is
 /// hidden (in the tray) or minimised.
 pub fn place(app: &AppHandle) {
     let dock = DOCK.lock().unwrap().clone();
-    for (id, _, _) in SITES {
-        if dock.as_ref().is_some_and(|(d, _)| d == id) { continue; }
-        if let Some(w) = app.get_webview_window(&label(id)) { if w.is_visible().unwrap_or(false) { let _ = w.hide(); } }
+    for s in SITES {
+        if dock.as_ref().is_some_and(|(d, _)| d == s.id) { continue; }
+        if let Some(w) = app.get_webview_window(&label(s.id)) { if w.is_visible().unwrap_or(false) { let _ = w.hide(); } }
     }
     let Some((id, a)) = dock else { *LAST.lock().unwrap() = None; return };
     let (Some(main), Some(w)) = (app.get_webview_window("main"), app.get_webview_window(&label(&id))) else { return };
@@ -84,15 +110,23 @@ fn watch(app: &AppHandle) {
     });
 }
 
-fn window(app: &AppHandle, id: &str) -> Result<tauri::WebviewWindow, String> {
+fn own_browser_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().app_local_data_dir().map_err(err)?.join("WebTools"))
+}
+
+/// Only one call builds a site's window (the page's first calls come together; two builds at once froze the app).
+static BUILDING: Mutex<()> = Mutex::new(());
+
+fn window(app: &AppHandle, id: &str, game: Game) -> Result<tauri::WebviewWindow, String> {
     if let Some(w) = app.get_webview_window(&label(id)) { return Ok(w); }
-    let (_, home, name) = site(id)?;
+    let _one = BUILDING.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(w) = app.get_webview_window(&label(id)) { return Ok(w); }
+    let s = site(id)?;
     let main = app.get_webview_window("main").ok_or("The main window isn't open")?;
-    let url: tauri::Url = home.parse().map_err(err)?;
+    let start: tauri::Url = if s.own_browser { "about:blank".parse().map_err(err)? } else { home(s, game).parse().map_err(err)? };
     let app2 = app.clone();
-    let name = name.to_string();
-    let w = tauri::WebviewWindowBuilder::new(app, label(id), tauri::WebviewUrl::External(url))
-        .title(format!("{name} · PoE Lodestone"))
+    let mut b = tauri::WebviewWindowBuilder::new(app, label(id), tauri::WebviewUrl::External(start))
+        .title(format!("{} · PoE Lodestone", s.name))
         .decorations(false)
         .shadow(false)
         .skip_taskbar(true)
@@ -100,7 +134,7 @@ fn window(app: &AppHandle, id: &str) -> Result<tauri::WebviewWindow, String> {
         .visible(false)
         .focused(false)
         .parent(&main).map_err(err)?
-        // Sign-in and payment pop-ups: a normal window of the editor's browser, so the site can talk to it.
+        // Sign-in and payment pop-ups: a normal window of the same browser storage, so the site can talk to it.
         .on_new_window(move |url, features| {
             let n = POPUPS.fetch_add(1, Ordering::Relaxed);
             let b = tauri::WebviewWindowBuilder::new(&app2, format!("webtool-pop-{n}"), tauri::WebviewUrl::External("about:blank".parse().unwrap()))
@@ -113,20 +147,51 @@ fn window(app: &AppHandle, id: &str) -> Result<tauri::WebviewWindow, String> {
                 Ok(window) => tauri::webview::NewWindowResponse::Create { window },
                 Err(_) => tauri::webview::NewWindowResponse::Allow,
             }
-        })
-        .build()
-        .map_err(err)?;
+        });
+    if s.own_browser {
+        b = b.data_directory(own_browser_dir(app)?).browser_extensions_enabled(true);
+    }
+    let w = b.build().map_err(err)?;
+    if s.own_browser {
+        copy_login(app, &w);
+        sync_extensions(app, &w, false);
+        let _ = w.navigate(home(s, game).parse().map_err(err)?);
+    }
+    GAME_OF.lock().unwrap().get_or_insert_with(HashMap::new).insert(id.to_string(), game);
     Ok(w)
 }
 
-/// Shows a site over the page area (also called when the area moves). `seq`: the page's call number, newest wins.
-/// Must stay `async`: building a window in a plain command deadlocks on Windows (see `poe_login`).
+/// Your pathofexile.com login copied into the trade site's own browser, before its first page loads. Taken from the
+/// editor's own browser (where "Log in with pathofexile.com" signed you in; the saved POESESSID can be older, it was
+/// refused on 11 Dec), else the saved one. Only when it changed since the last copy, so signing in on the trade page
+/// itself isn't undone at the next start.
+fn copy_login(app: &AppHandle, w: &tauri::WebviewWindow) {
+    let site: tauri::Url = "https://www.pathofexile.com/".parse().unwrap();
+    let live = app.get_webview_window("main").and_then(|m| m.cookies_for_url(site).ok())
+        .and_then(|c| c.into_iter().find(|c| c.name() == "POESESSID").map(|c| c.value().to_string()));
+    let saved = app.state::<AppState>().store.lock().unwrap().settings.poesessid.trim().to_string();
+    let Some(sess) = live.filter(|s| !s.is_empty()).or(Some(saved).filter(|s| !s.is_empty())) else { return };
+    // A fingerprint of the last one copied (not the login itself).
+    let mark = own_browser_dir(app).map(|d| d.join("login-copied.txt"));
+    let print = { use std::hash::{Hash, Hasher}; let mut h = std::collections::hash_map::DefaultHasher::new(); sess.hash(&mut h); h.finish().to_string() };
+    if let Ok(m) = &mark { if std::fs::read_to_string(m).ok().as_deref() == Some(print.as_str()) { return; } }
+    let c = tauri::webview::Cookie::build(("POESESSID", sess)).domain(".pathofexile.com").path("/").secure(true).http_only(true).build();
+    if w.set_cookie(c).is_ok() { if let Ok(m) = mark { let _ = std::fs::write(m, print); } }
+}
+
+/// Shows a site over the page area (also called when the area moves, or the game was switched). `seq`: the page's
+/// call number, newest wins. Must stay `async`: building a window in a plain command deadlocks on Windows (see
+/// `poe_login`).
 #[tauri::command]
 pub async fn webtool_show(app: AppHandle, id: String, area: Area, seq: u64) -> Result<(), String> {
     if seq < SEQ.load(Ordering::Relaxed) { return Ok(()); }
     SEQ.store(seq, Ordering::Relaxed);
-    site(&id)?;
-    window(&app, &id)?;
+    let s = site(&id)?;
+    let game = active_game(&app.state::<AppState>());
+    let w = window(&app, &id, game)?;
+    // Switched game at the top: the trade site goes to the other game's trade page.
+    let was = GAME_OF.lock().unwrap().get_or_insert_with(HashMap::new).insert(id.clone(), game);
+    if was.is_some_and(|g| g != game) && s.poe1 != s.poe2 { let _ = w.navigate(home(s, game).parse().map_err(err)?); }
     if seq < SEQ.load(Ordering::Relaxed) { return Ok(()); }
     *DOCK.lock().unwrap() = Some((id, area));
     place(&app);
@@ -147,13 +212,13 @@ pub async fn webtool_hide(app: AppHandle, seq: u64) -> Result<(), String> {
 /// Back, Forward, Reload or Home in a site.
 #[tauri::command]
 pub async fn webtool_nav(app: AppHandle, id: String, what: String) -> Result<(), String> {
-    let (_, home, _) = site(&id)?;
+    let s = site(&id)?;
     let w = app.get_webview_window(&label(&id)).ok_or("Not open yet")?;
     match what.as_str() {
         "back" => w.eval("history.back()").map_err(err),
         "forward" => w.eval("history.forward()").map_err(err),
         "reload" => w.eval("location.reload()").map_err(err),
-        "home" => w.navigate(home.parse().map_err(err)?).map_err(err),
+        "home" => w.navigate(home(s, active_game(&app.state::<AppState>())).parse().map_err(err)?).map_err(err),
         _ => Err("Unknown".into()),
     }
 }
@@ -161,20 +226,22 @@ pub async fn webtool_nav(app: AppHandle, id: String, what: String) -> Result<(),
 /// The page the site is on now (for Open in browser), or its home page before it's opened.
 #[tauri::command]
 pub fn webtool_url(app: AppHandle, id: String) -> Result<String, String> {
-    let (_, home, _) = site(&id)?;
+    let s = site(&id)?;
+    let game = active_game(&app.state::<AppState>());
     Ok(app.get_webview_window(&label(&id)).and_then(|w| w.url().ok()).map(|u| u.to_string())
-        .filter(|u| u.starts_with("https://")).unwrap_or_else(|| home.to_string()))
+        .filter(|u| u.starts_with("https://")).unwrap_or_else(|| home(s, game).to_string()))
 }
 
 /// Sends a site's window to a page of that site (My build's "Add guide" with a Mobalytics link). Other sites' pages
 /// are refused.
 #[tauri::command]
 pub async fn webtool_go(app: AppHandle, id: String, url: String) -> Result<(), String> {
-    let (_, home, name) = site(&id)?;
+    let s = site(&id)?;
+    let name = s.name;
     let to: tauri::Url = url.trim().parse().map_err(|_| format!("That isn't a link to {name}"))?;
-    let host = home.parse::<tauri::Url>().map_err(err)?.host_str().map(String::from);
+    let host = s.poe1.parse::<tauri::Url>().map_err(err)?.host_str().map(String::from);
     if to.scheme() != "https" || to.host_str().map(String::from) != host { return Err(format!("That isn't a link to {name}")); }
-    window(&app, &id)?.navigate(to).map_err(err)
+    window(&app, &id, active_game(&app.state::<AppState>()))?.navigate(to).map_err(err)
 }
 
 /// Runs a script in a site's page and gives back what it returns (as JSON).
@@ -231,4 +298,310 @@ pub async fn webtool_read_guide(app: AppHandle) -> Result<serde_json::Value, Str
             "That page isn't a build guide. In Web tools > Mobalytics, open a build guide (its address has /builds/ in it) and press \"Add this guide\".".to_string()
         })
     }).await.map_err(err)?
+}
+
+// ---------- extensions (trade site) ----------
+
+#[derive(Serialize, serde::Deserialize, Clone, Default)]
+#[serde(default)]
+pub struct Ext {
+    /// Its folder inside `extensions/` (where manifest.json is).
+    pub dir: String,
+    pub name: String,
+    pub version: String,
+    pub description: String,
+    pub on: bool,
+    /// WebView2's id for it once added.
+    pub id: Option<String>,
+    /// Why WebView2 wouldn't take it.
+    pub error: Option<String>,
+    /// The Chrome Web Store id, when it came from there.
+    pub store: Option<String>,
+}
+
+static EXT_LOCK: Mutex<()> = Mutex::new(());
+
+fn ext_root(app: &AppHandle) -> PathBuf { app.state::<AppState>().data_dir.join("extensions") }
+fn ext_list_path(app: &AppHandle) -> PathBuf { app.state::<AppState>().data_dir.join("extensions.json") }
+
+fn load_exts(app: &AppHandle) -> Vec<Ext> {
+    std::fs::read_to_string(ext_list_path(app)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+fn save_exts(app: &AppHandle, list: &[Ext]) {
+    if let Ok(t) = serde_json::to_string_pretty(list) { let _ = std::fs::write(ext_list_path(app), t); }
+    let _ = app.emit("webtool-extensions", ());
+}
+
+fn edit_exts<T>(app: &AppHandle, f: impl FnOnce(&mut Vec<Ext>) -> T) -> T {
+    let _g = EXT_LOCK.lock().unwrap();
+    let mut l = load_exts(app);
+    let r = f(&mut l);
+    save_exts(app, &l);
+    r
+}
+
+/// Makes the trade site's browser match the list: adds the ones switched on, switches each on or off, removes the
+/// ones taken off the list. Reloads the page after a change so it shows.
+#[cfg(windows)]
+fn sync_extensions(app: &AppHandle, w: &tauri::WebviewWindow, reload: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    use webview2_com::*;
+    use windows_core::{Interface, HSTRING, PWSTR};
+    let app = app.clone();
+    let root = ext_root(&app);
+    let list = load_exts(&app);
+    let _ = w.with_webview(move |wv| unsafe {
+        let Ok(core) = wv.controller().CoreWebView2() else { return };
+        let Ok(profile) = core.cast::<ICoreWebView2_13>().and_then(|c| c.Profile()).and_then(|p| p.cast::<ICoreWebView2Profile7>()) else {
+            edit_exts(&app, |l| for e in l.iter_mut() { e.error = Some("This Windows' Edge WebView2 is too old for extensions".into()); });
+            return;
+        };
+        let core2 = core.clone();
+        let profile2 = profile.clone();
+        let handler = ProfileGetBrowserExtensionsCompletedHandler::create(Box::new(move |_, installed| {
+            let mut seen: Vec<String> = Vec::new();
+            if let Some(installed) = installed {
+                let mut n = 0u32;
+                let _ = installed.Count(&mut n);
+                for i in 0..n {
+                    let Ok(x) = installed.GetValueAtIndex(i) else { continue };
+                    let mut p = PWSTR::null();
+                    let id = if x.Id(&mut p).is_ok() { take_pwstr(p) } else { continue };
+                    match list.iter().find(|e| e.id.as_deref() == Some(id.as_str())) {
+                        Some(e) => {
+                            seen.push(e.dir.clone());
+                            let _ = x.Enable(e.on, &BrowserExtensionEnableCompletedHandler::create(Box::new(|_| Ok(()))));
+                        }
+                        None => { let _ = x.Remove(&BrowserExtensionRemoveCompletedHandler::create(Box::new(|_| Ok(())))); }
+                    }
+                }
+            }
+            for e in list.iter().filter(|e| e.on && !seen.contains(&e.dir)) {
+                let path = HSTRING::from(root.join(&e.dir).as_path());
+                let app2 = app.clone();
+                let dir = e.dir.clone();
+                let done = ProfileAddBrowserExtensionCompletedHandler::create(Box::new(move |res, ext| {
+                    let mut id = None;
+                    if let Some(ext) = ext {
+                        let mut p = PWSTR::null();
+                        if ext.Id(&mut p).is_ok() { id = Some(take_pwstr(p)); }
+                    }
+                    let error = match (&res, &id) {
+                        (Ok(()), Some(_)) => None,
+                        (Err(e), _) => Some(format!("Edge's WebView2 wouldn't load it ({})", e.message())),
+                        _ => Some("Edge's WebView2 wouldn't load it".into()),
+                    };
+                    edit_exts(&app2, |l| if let Some(x) = l.iter_mut().find(|x| x.dir == dir) { x.id = id.clone(); x.error = error.clone(); });
+                    Ok(())
+                }));
+                if let Err(err) = profile2.AddBrowserExtension(&path, &done) {
+                    let dir = e.dir.clone();
+                    edit_exts(&app, |l| if let Some(x) = l.iter_mut().find(|x| x.dir == dir) { x.error = Some(format!("Couldn't add it ({})", err.message())); });
+                }
+            }
+            if reload { let _ = core2.Reload(); }
+            Ok(())
+        }));
+        let _ = profile.GetBrowserExtensions(&handler);
+    });
+}
+
+#[cfg(not(windows))]
+fn sync_extensions(_app: &AppHandle, _w: &tauri::WebviewWindow, _reload: bool) {}
+
+fn resync(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(&label("trade")) { sync_extensions(app, &w, true); }
+}
+
+#[tauri::command]
+pub fn webtool_ext_list(app: AppHandle) -> Vec<Ext> { load_exts(&app) }
+
+/// Reads manifest.json's name, version and description (resolving "__MSG_x__" from _locales).
+fn read_manifest(dir: &Path) -> Result<(String, String, String), String> {
+    let text = std::fs::read_to_string(dir.join("manifest.json")).map_err(|_| "No manifest.json in it: not a Chrome extension".to_string())?;
+    let text = text.trim_start_matches('\u{feff}');
+    let m: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("Its manifest.json can't be read ({e})"))?;
+    let locale = m["default_locale"].as_str().unwrap_or("en").to_string();
+    let msgs: serde_json::Value = ["en", locale.as_str()].iter().rev()
+        .find_map(|l| std::fs::read_to_string(dir.join("_locales").join(l).join("messages.json")).ok())
+        .and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or_default();
+    let tr = |v: &serde_json::Value| -> String {
+        let s = v.as_str().unwrap_or("").to_string();
+        match s.strip_prefix("__MSG_").and_then(|x| x.strip_suffix("__")) {
+            Some(key) => msgs.as_object().and_then(|o| o.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)))
+                .and_then(|(_, v)| v["message"].as_str()).unwrap_or(key).to_string(),
+            None => s,
+        }
+    };
+    let name = tr(&m["name"]);
+    Ok((if name.is_empty() { "Extension".into() } else { name }, m["version"].as_str().unwrap_or("").to_string(), tr(&m["description"])))
+}
+
+/// The folder with manifest.json: the folder itself, or its only subfolder (zips often wrap one).
+fn manifest_dir(dir: &Path) -> Option<PathBuf> {
+    if dir.join("manifest.json").is_file() { return Some(dir.to_path_buf()); }
+    let subs: Vec<PathBuf> = std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+    subs.into_iter().find(|p| p.join("manifest.json").is_file())
+}
+
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let p = e.path();
+        if p.is_dir() { copy_dir(&p, &to.join(e.file_name()))?; } else { std::fs::copy(&p, to.join(e.file_name()))?; }
+    }
+    Ok(())
+}
+
+/// A new empty folder in `extensions/` for one extension.
+fn new_dir(app: &AppHandle, hint: &str) -> Result<(PathBuf, String), String> {
+    let root = ext_root(app);
+    std::fs::create_dir_all(&root).map_err(err)?;
+    let base: String = hint.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
+    let base = base.trim_matches('-').chars().take(40).collect::<String>();
+    let base = if base.is_empty() { "extension".to_string() } else { base };
+    for n in 0..1000 {
+        let name = if n == 0 { base.clone() } else { format!("{base}-{n}") };
+        if !root.join(&name).exists() { std::fs::create_dir_all(root.join(&name)).map_err(err)?; return Ok((root.join(&name), name)); }
+    }
+    Err("Too many extensions".into())
+}
+
+/// The zip inside a Chrome .crx file (or the bytes themselves when they're a zip).
+pub fn crx_zip(b: &[u8]) -> Result<&[u8], String> {
+    if b.starts_with(b"PK") { return Ok(b); }
+    if !b.starts_with(b"Cr24") || b.len() < 16 { return Err("Not a .crx or .zip file".into()); }
+    let u = |i: usize| u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]) as usize;
+    let start = match u(4) {
+        3 => 12 + u(8),
+        2 => 16 + u(8) + u(12),
+        v => return Err(format!("Unknown .crx version {v}")),
+    };
+    b.get(start..).filter(|z| z.starts_with(b"PK")).ok_or_else(|| "The .crx file is damaged".to_string())
+}
+
+/// Unpacks a .zip/.crx into a new folder and lists it (on).
+fn add_from_bytes(app: &AppHandle, bytes: &[u8], hint: &str, store: Option<String>) -> Result<Ext, String> {
+    let zip = crx_zip(bytes)?;
+    let (dir, name) = new_dir(app, hint)?;
+    let res = (|| -> Result<Ext, String> {
+        let mut a = zip::ZipArchive::new(std::io::Cursor::new(zip)).map_err(|e| format!("Couldn't open it ({e})"))?;
+        a.extract(&dir).map_err(|e| format!("Couldn't unpack it ({e})"))?;
+        add_listed(app, &dir, &name, store)
+    })();
+    if res.is_err() { let _ = std::fs::remove_dir_all(&dir); }
+    res
+}
+
+fn add_listed(app: &AppHandle, dir: &Path, name: &str, store: Option<String>) -> Result<Ext, String> {
+    let at = manifest_dir(dir).ok_or("No manifest.json in it: not a Chrome extension")?;
+    let (title, version, description) = read_manifest(&at)?;
+    let rel = at.strip_prefix(ext_root(app)).map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_else(|_| name.to_string());
+    let e = Ext { dir: rel, name: title, version, description, on: true, id: None, error: None, store };
+    edit_exts(app, |l| l.push(e.clone()));
+    resync(app);
+    Ok(e)
+}
+
+/// Adds an unpacked extension folder (copied into the data folder, so the original can go).
+#[tauri::command]
+pub async fn webtool_ext_add_folder(app: AppHandle, path: String) -> Result<Ext, String> {
+    let from = PathBuf::from(&path);
+    let src = manifest_dir(&from).ok_or("No manifest.json in that folder: pick the folder that has manifest.json in it")?;
+    let hint = src.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let (dir, name) = new_dir(&app, &hint)?;
+    if let Err(e) = copy_dir(&src, &dir) { let _ = std::fs::remove_dir_all(&dir); return Err(format!("Couldn't copy it ({e})")); }
+    add_listed(&app, &dir, &name, None).inspect_err(|_| { let _ = std::fs::remove_dir_all(&dir); })
+}
+
+/// Adds a .zip or .crx file.
+#[tauri::command]
+pub async fn webtool_ext_add_file(app: AppHandle, path: String) -> Result<Ext, String> {
+    let p = PathBuf::from(&path);
+    let bytes = std::fs::read(&p).map_err(err)?;
+    let hint = p.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    add_from_bytes(&app, &bytes, &hint, None)
+}
+
+/// The 32-letter extension id in a Chrome Web Store link (or the id itself).
+pub fn store_id(link: &str) -> Option<String> {
+    link.split(|c: char| !c.is_ascii_alphanumeric()).find(|w| w.len() == 32 && w.chars().all(|c| ('a'..='p').contains(&c))).map(str::to_string)
+}
+
+/// Fetches an extension from a Chrome Web Store link, the way Chrome does (Google's public update address).
+#[tauri::command]
+pub async fn webtool_ext_add_store(app: AppHandle, link: String) -> Result<Ext, String> {
+    let id = store_id(&link).ok_or("That isn't a Chrome Web Store link (it should have a 32-letter id at the end)")?;
+    if load_exts(&app).iter().any(|e| e.store.as_deref() == Some(id.as_str())) { return Err("That extension is already added".into()); }
+    let url = format!("https://clients2.google.com/service/update2/crx?response=redirect&prodversion=131.0.0.0&acceptformat=crx2,crx3&x=id%3D{id}%26uc");
+    let resp = ureq::get(&url).set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+        .timeout(Duration::from_secs(60)).call().map_err(|e| format!("Couldn't download it from the Chrome Web Store ({e})"))?;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(resp.into_reader(), 64 << 20), &mut bytes).map_err(err)?;
+    if bytes.is_empty() { return Err("The Chrome Web Store sent nothing (the extension may be gone or not public)".into()); }
+    let slug = link.split('/').rev().find(|w| !w.is_empty() && *w != id && !w.contains('?')).unwrap_or("extension").to_string();
+    add_from_bytes(&app, &bytes, &slug, Some(id))
+}
+
+/// Switches an extension on or off (the trade page reloads).
+#[tauri::command]
+pub fn webtool_ext_set(app: AppHandle, dir: String, on: bool) -> Result<(), String> {
+    edit_exts(&app, |l| if let Some(e) = l.iter_mut().find(|e| e.dir == dir) { e.on = on; if on { e.error = None; } });
+    resync(&app);
+    Ok(())
+}
+
+/// Takes an extension off the list (removed from the trade page's browser and its files deleted).
+#[tauri::command]
+pub fn webtool_ext_remove(app: AppHandle, dir: String) -> Result<(), String> {
+    edit_exts(&app, |l| l.retain(|e| e.dir != dir));
+    resync(&app);
+    let top = dir.split('/').next().unwrap_or("").to_string();
+    if !top.is_empty() && !load_exts(&app).iter().any(|e| e.dir.split('/').next() == Some(top.as_str())) {
+        let path = ext_root(&app).join(&top);
+        // The browser may still hold its files for a moment.
+        thread::spawn(move || { thread::sleep(Duration::from_secs(3)); let _ = std::fs::remove_dir_all(path); });
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn store_links() {
+        assert_eq!(store_id("https://chromewebstore.google.com/detail/tft-trade-extension/bikeebdigkompjnpcljicocidefgbhgl").as_deref(), Some("bikeebdigkompjnpcljicocidefgbhgl"));
+        assert_eq!(store_id("https://chromewebstore.google.com/detail/x/bikeebdigkompjnpcljicocidefgbhgl?hl=en").as_deref(), Some("bikeebdigkompjnpcljicocidefgbhgl"));
+        assert_eq!(store_id("bikeebdigkompjnpcljicocidefgbhgl").as_deref(), Some("bikeebdigkompjnpcljicocidefgbhgl"));
+        assert_eq!(store_id("https://example.com/hello"), None);
+    }
+
+    /// A real .crx: `CRX_FILE=<path> cargo test -p poe-filter-editor real_crx -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn real_crx() {
+        let bytes = std::fs::read(std::env::var("CRX_FILE").unwrap()).unwrap();
+        let dir = std::env::temp_dir().join("lodestone-crx-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        zip::ZipArchive::new(std::io::Cursor::new(crx_zip(&bytes).unwrap())).unwrap().extract(&dir).unwrap();
+        let (name, version, _) = read_manifest(&manifest_dir(&dir).unwrap()).unwrap();
+        println!("{name} {version}");
+        assert!(!name.is_empty() && !name.starts_with("__MSG_"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn crx_headers() {
+        let mut v3 = b"Cr24".to_vec();
+        v3.extend(3u32.to_le_bytes());
+        v3.extend(4u32.to_le_bytes());
+        v3.extend([0u8; 4]);
+        v3.extend(b"PK\x03\x04rest");
+        assert!(crx_zip(&v3).unwrap().starts_with(b"PK"));
+        assert!(crx_zip(b"PK\x03\x04").is_ok());
+        assert!(crx_zip(b"hello there, not a crx").is_err());
+    }
 }

@@ -50,7 +50,7 @@ const COLOURS: Record<Tab, string> = {
   maps: "#8bd67a", searches: "#8bd67a", atlas: "#a78bfa", wealth: "#f5c542", bulk: "#f5c542", pricecheck: "#f5c542", craft: "#ff9f6b", play: "#6fd0a6", runs: "#8bd67a", challenges: "#e9b46a",
   profiles: "#9fb0c8", settings: "#9fb0c8", help: "#6aa8ff", home: "#e2b96f",
   solvedexile: "#6fc6d8",
-  mobalytics: "#6fc6d8",
+  mobalytics: "#6fc6d8", trade: "#6fc6d8",
 };
 
 const ICONS: Record<Tab, string> = {
@@ -80,6 +80,8 @@ const ICONS: Record<Tab, string> = {
   // Web tools: a globe.
   solvedexile: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3.5 9h17M3.5 15h17M12 3c-2.4 2.6-3.6 5.6-3.6 9s1.2 6.4 3.6 9c2.4-2.6 3.6-5.6 3.6-9S14.4 5.6 12 3z",
   mobalytics: "M5 4h11l3 3v13H5zM8 9h8M8 13h8M8 17h5",
+  // The trade site: two arrows swapping.
+  trade: "M4 8h13l-3-3M20 16H7l3 3",
   help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01",
 };
 
@@ -466,7 +468,7 @@ export default function App() {
       {tab === "play" && <PlayTools />}
       {tab === "runs" && <PlayTools view="maps" />}
       {tab === "challenges" && <Challenges key={game} />}
-      {WEB_TOOLS.filter((w) => w.id === tab).map((w) => <WebToolPage key={w.id} tool={w} covered={searching} />)}
+      {WEB_TOOLS.filter((w) => w.id === tab).map((w) => <WebToolPage key={w.id} tool={w} covered={searching} game={game} />)}
       {tab === "craft" && game !== "Poe2" && <Craft />}
       {tab === "tiers" && active && <Tiers profile={active} onChange={refresh} focus={focus?.kind === "neversink" || (focus?.kind === "price" && focus.section) ? focus : null} />}
       {tab === "presets" && active && <Find key="presets" view="presets" onChange={refresh} />}

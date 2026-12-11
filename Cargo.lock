@@ -3048,6 +3048,7 @@ dependencies = [
  "dirs 6.0.0",
  "enigo",
  "filter-core",
+ "flate2",
  "libloading",
  "serde",
  "serde_json",
@@ -3063,6 +3064,7 @@ dependencies = [
  "webview2-com",
  "windows 0.61.3",
  "windows-core 0.62.2",
+ "zip",
 ]
 
 [[package]]
@@ -6195,6 +6197,7 @@ checksum = "a9534624d547e3f516ecde0ed9a70d37788f01d340efcfdd03bf3ea8e163c1d0"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
+ "flate2",
  "getrandom 0.4.3",
  "indexmap 2.14.2",
  "libc",
