@@ -9,10 +9,14 @@ type Row = { tier: string; name: string; visibility: string; style: CurrentStyle
 type MapRow = Row & { map_tier: number; band: string };
 export type MapSection = { type_path: string[]; title: string; group: string; tiers: Row[]; shared_bases?: boolean };
 type MapExtra = { key: string; title: string; what: string; tiers: string[]; on: boolean; border?: number[]; sample_tier?: number };
-type MapData = { tiers: MapRow[]; special: MapSection[]; extras?: MapExtra[] };
+type MapData = { tiers: MapRow[]; special: MapSection[]; extras?: MapExtra[];
+  /** Where NeverSink keeps them: ["maps"], or ["waystones"] in PoE 2 (then the page says "waystone"). */
+  base?: string[]; poe2?: boolean };
 
 const BAND_NAMES: Record<string, string> = { a: "red maps, top", b: "red maps", c: "yellow maps", d: "white maps" };
-const MAPS = ["maps"];
+// PoE 2 (11 Dec 2026): NeverSink's waystone borders group tiers 15–16, 12–14, 6–11 and 1–5.
+const BAND_NAMES_POE2: Record<string, string> = { a: "top waystones", b: "high waystones", c: "mid waystones", d: "low waystones" };
+const MAPS_PATH = ["maps"];
 
 /** Like FilterBlade's map options: from which tier maps show on the floor, a look per band of tiers
  *  (whites / yellows / low reds / high reds), and the special kinds NeverSink handles first.
@@ -25,6 +29,10 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
   const [msg, setMsg] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // PoE 2's waystones get the same page in their own words.
+  const p2 = !!data?.poe2;
+  const word = p2 ? "waystone" : "map", Word = p2 ? "Waystone" : "Map";
+  const label = (t: number) => `${Word} (Tier ${t})`;
 
   const load = () => invoke<MapData>("get_map_tiers", { id: profileId }).then(setData).catch((e) => setMsg(String(e)));
   useEffect(() => { load(); }, [profileId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -67,7 +75,7 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
       <div className="mt-wins">
         <span className="mt-wins-badge">Your edit wins</span>
         <span className="mt-wins-text">In game {what} {w.hidden ? <>are <b>hidden</b> by</> : <>show</>} your edit <b>{w.label.replace(/^(Style|Hide|Highlight|Preset): /, "")}</b>{w.hidden ? "" : ":"}</span>
-        {!w.hidden && <Preview s={fromCurrent(w.style, "Maps")} text="Map" />}
+        {!w.hidden && <Preview s={fromCurrent(w.style, "Maps")} text={Word} />}
         <span className="grow" />
         <button className="link small" onClick={() => invoke("open_rule", { source: w.source })}>Change my edit</button>
         <button className="link small" disabled={busy} onClick={() => removeEdit(w)}>Remove it, use this look</button>
@@ -90,8 +98,9 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
   };
 
   if (!data) return <div className="card"><h2>Maps</h2><div className="muted">{msg || "Loading NeverSink's map rules…"}</div></div>;
-  if (data.tiers.length === 0) return <div className="card"><h2>Maps</h2><div className="empty">This filter has no map tier rules.</div></div>;
+  if (data.tiers.length === 0) return <div className="card"><h2>{data.poe2 ? "Waystones" : "Maps"}</h2><div className="empty">This filter has no {data.poe2 ? "waystone" : "map"} tier rules.</div></div>;
 
+  const MAPS = data.base ?? MAPS_PATH;
   const shown = (r: Row) => r.visibility !== "Hide";
   // The lowest tier from which every tier up is shown.
   let from = 17;
@@ -102,7 +111,7 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
     (async () => {
       if (hide.length) await change(MAPS, hide, { show: false }, "");
       if (show.length) await change(MAPS, show, { show: true }, "");
-      setMsg(n <= 1 ? "All map tiers show. Press F4 in game." : `Maps below tier ${n} are hidden now. Press F4 in game.`);
+      setMsg(n <= 1 ? `All ${word} tiers show. Press F4 in game.` : `${Word}s below tier ${n} are hidden now. Press F4 in game.`);
     })();
   };
 
@@ -116,14 +125,14 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
 
   return (
     <div className="card map-tiers">
-      <h2>Maps on the floor <Tip>Everything here changes NeverSink's map rules for this filter and survives NeverSink updates.
+      <h2>{Word}s on the floor <Tip>Everything here changes NeverSink's {word} rules for this filter and survives NeverSink updates.
         Press <b>F4</b> in game after a change to see it.</Tip></h2>
-      <p className="muted small mt-intro">Which maps show on the ground and how they look. Press F4 in game after a change.</p>
+      <p className="muted small mt-intro">Which {word}s show on the ground and how they look. Press F4 in game after a change.</p>
 
       <h3 className="mt-h">1 · Which tiers show</h3>
-      <p className="mt-what">Maps below the tier you pick are hidden on the ground. Special maps (section 4) still show.</p>
+      <p className="mt-what">{Word}s below the tier you pick are hidden on the ground. Special {word}s (section 4) still show.</p>
       <div className="mt-from">
-        <span>Show maps from</span>
+        <span>Show {word}s from</span>
         <select value={from > 16 ? "" : from} disabled={busy} onChange={(e) => setFrom(parseInt(e.target.value, 10))}>
           {from > 16 && <option value="">(all hidden)</option>}
           {data.tiers.map((t) => <option key={t.tier} value={t.map_tier}>tier {t.map_tier}</option>)}
@@ -133,11 +142,11 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
       </div>
 
       <p className="mt-what">Or click a tier to hide or show just that one (crossed out = hidden).</p>
-      <div className="mt-strip" role="group" aria-label="Map tiers">
+      <div className="mt-strip" role="group" aria-label={`${Word} tiers`}>
         {data.tiers.map((t) => (
           <button key={t.tier} className={`mt-chip band-${t.band} ${shown(t) ? "on" : "off"}`} disabled={busy}
-            title={`${shown(t) ? "Shown" : "Hidden"}: click to ${shown(t) ? "hide" : "show"} tier ${t.map_tier} maps`}
-            onClick={() => change(MAPS, [t.tier], { show: !shown(t) }, `Tier ${t.map_tier} maps ${shown(t) ? "hidden" : "shown"}.`)}>
+            title={`${shown(t) ? "Shown" : "Hidden"}: click to ${shown(t) ? "hide" : "show"} tier ${t.map_tier} ${word}s`}
+            onClick={() => change(MAPS, [t.tier], { show: !shown(t) }, `Tier ${t.map_tier} ${word}s ${shown(t) ? "hidden" : "shown"}.`)}>
             {t.map_tier}
           </button>
         ))}
@@ -148,30 +157,30 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
       {bands.map((b) => {
         const rows = bandRows(b);
         const all = rows.every(shown), none = !rows.some(shown);
-        const label = `${range(rows)} · ${BAND_NAMES[b] ?? b}`;
+        const name = `${range(rows)} · ${(p2 ? BAND_NAMES_POE2 : BAND_NAMES)[b] ?? b}`;
         return (
           <div key={b} className={`tier ${none ? "off" : ""}`}>
             <div className="tier-head">
               <label className="tier-name">
                 <input type="checkbox" checked={all} disabled={busy}
                   ref={(el) => { if (el) el.indeterminate = !all && !none; }}
-                  onChange={(e) => change(MAPS, rows.map((r) => r.tier), { show: e.target.checked }, `${label} ${e.target.checked ? "shown" : "hidden"}.`)} />
-                <span>{label}</span>
+                  onChange={(e) => change(MAPS, rows.map((r) => r.tier), { show: e.target.checked }, `${name} ${e.target.checked ? "shown" : "hidden"}.`)} />
+                <span>{name}</span>
               </label>
-              <LookButton className="tier-look" title="Change the look of every map in this group" onClick={() => setEditing(editing === b ? null : b)}>
-                <Preview s={fromCurrent(rows[rows.length - 1].style, "Maps")} text={`Map (Tier ${rows[rows.length - 1].map_tier})`} />
+              <LookButton className="tier-look" title={`Change the look of every ${word} in this group`} onClick={() => setEditing(editing === b ? null : b)}>
+                <Preview s={fromCurrent(rows[rows.length - 1].style, "Maps")} text={label(rows[rows.length - 1].map_tier)} />
               </LookButton>
               <span className="tier-tools">
                 <button className="link small" disabled={busy} title="Put this band back to NeverSink's"
-                  onClick={() => change(MAPS, rows.map((r) => r.tier), { reset: true }, `${label} is back to NeverSink's.`)}>Reset</button>
+                  onClick={() => change(MAPS, rows.map((r) => r.tier), { reset: true }, `${name} is back to NeverSink's.`)}>Reset</button>
               </span>
             </div>
-            {winNote("band:" + b, `rare Tier ${Math.max(...rows.map((x) => x.map_tier))} maps`)}
+            {winNote("band:" + b, `rare Tier ${Math.max(...rows.map((x) => x.map_tier))} ${word}s`)}
             {editing === b && (
               <div className="qm tier-edit">
-                <StyleEditor start={fromCurrent(rows[rows.length - 1].style, "Maps")} label={`Map (Tier ${rows[rows.length - 1].map_tier})`}
+                <StyleEditor start={fromCurrent(rows[rows.length - 1].style, "Maps")} label={label(rows[rows.length - 1].map_tier)}
                   onCancel={() => setEditing(null)}
-                  onSave={(s) => { setEditing(null); change(MAPS, rows.map((r) => r.tier), { style: s }, `${label} restyled.`); }} />
+                  onSave={(s) => { setEditing(null); change(MAPS, rows.map((r) => r.tier), { style: s }, `${name} restyled.`); }} />
               </div>
             )}
           </div>
@@ -180,12 +189,12 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
 
       {(data.extras ?? []).length > 0 && <>
         <h3 className="mt-h">3 · Extra borders</h3>
-        <p className="mt-what">NeverSink adds these borders on top of the looks above. Untick one to drop that border; the map itself still shows.</p>
+        <p className="mt-what">NeverSink adds these borders on top of the looks above. Untick one to drop that border; the {word} itself still shows.</p>
         {(data.extras ?? []).map((x) => {
           const ek = "x:" + x.key;
           const t = data.tiers.find((r) => r.map_tier === (x.sample_tier ?? 14)) ?? data.tiers[data.tiers.length - 1];
           const base = t ? fromCurrent(t.style, "Maps") : null;
-          const text = t ? `Map (Tier ${t.map_tier})` : "Map";
+          const text = t ? label(t.map_tier) : Word;
           return (
           <div key={x.key} className={"tier mt-extra " + (x.on ? "" : "off")}>
             <div className="tier-head">
@@ -206,7 +215,7 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
             </div>
             {editing === ek && base && (
               <div className="qm tier-edit">
-                <p className="mt-what">Only the <b>border</b> counts here: the map's own group look (step 2) sets everything else.</p>
+                <p className="mt-what">Only the <b>border</b> counts here: the {word}'s own group look (step 2) sets everything else.</p>
                 <StyleEditor start={{ ...base, border: x.border ?? base.border }} label={text}
                   onCancel={() => setEditing(null)}
                   onSave={(st) => { setEditing(null); change(MAPS, x.tiers, { style: st }, `${x.title}: new border.`); }} />
@@ -218,7 +227,7 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
       </>}
 
       {data.special.length > 0 && <>
-        <h3 className="mt-h">4 · Special maps</h3>
+        <h3 className="mt-h">4 · Special {word}s</h3>
         <p className="mt-what">NeverSink shows these before the tier rules, so they show even when their tier is hidden. Untick a kind to hide it; Open shows its separate rules.</p>
         {data.special.map((s) => {
           const all = s.tiers.every(shown), none = !s.tiers.some(shown);
@@ -240,7 +249,7 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
                   <span>{s.title}</span>
                 </label>
                 {!bands && <LookButton className="tier-look" title={`Change the look of every rule in ${s.title}`} onClick={() => setEditing(editing === sk ? null : sk)}>
-                  <Preview s={fromCurrent(s.tiers[0].style, "Maps")} text="Map" /></LookButton>}
+                  <Preview s={fromCurrent(s.tiers[0].style, "Maps")} text={Word} /></LookButton>}
                 <span className="tier-tools">
                   <button className="link small" onClick={() => onOpen(s)}>Open</button>
                 </span>
@@ -278,7 +287,7 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
               })}
               {editing === sk && (
                 <div className="qm tier-edit">
-                  <StyleEditor start={fromCurrent(s.tiers[0].style, "Maps")} label="Map"
+                  <StyleEditor start={fromCurrent(s.tiers[0].style, "Maps")} label={Word}
                     onCancel={() => setEditing(null)}
                     onSave={(st) => { setEditing(null); change(s.type_path, s.tiers.map((r) => r.tier), { style: st }, `${s.title} restyled.`); }} />
                 </div>
@@ -300,8 +309,8 @@ function MapPics({ names, size = 30 }: { names: string[]; size?: number }) {
 type Win = { label: string; style: CurrentStyle; hidden: boolean; source: unknown };
 
 /** A rare map of this tier as F2 would read it (for asking who decides its look). */
-function sampleMap(tier: number, extra: Record<string, unknown> = {}) {
-  return { item_class: "Maps", rarity: "Rare", name: null, base_type: `Map (Tier ${tier})`, map_tier: tier, item_level: 83,
+function sampleMap(tier: number, extra: Record<string, unknown> = {}, poe2 = false) {
+  return { item_class: poe2 ? "Waystones" : "Maps", rarity: "Rare", name: null, base_type: `${poe2 ? "Waystone" : "Map"} (Tier ${tier})`, map_tier: tier, item_level: 83,
     corrupted: false, mirrored: false, unidentified: false, ...extra };
 }
 
@@ -310,7 +319,7 @@ function winSamples(data: MapData): [string, ReturnType<typeof sampleMap>][] {
   const out: [string, ReturnType<typeof sampleMap>][] = [];
   for (const b of new Set(data.tiers.map((t) => t.band))) {
     const top = Math.max(...data.tiers.filter((t) => t.band === b).map((t) => t.map_tier));
-    out.push(["band:" + b, sampleMap(top)]);
+    out.push(["band:" + b, sampleMap(top, {}, !!data.poe2)]);
   }
   for (const s of data.special) {
     const zana = s.tiers.every((t) => t.tier.startsWith("zana"));

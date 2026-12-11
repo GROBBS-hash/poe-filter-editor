@@ -182,6 +182,7 @@ async function itemOfChip(s: Section, t: TierRow, base: string): Promise<Item | 
  *  drag items between tiers to re-rank them. */
 export default function Tiers({ profile, onChange, focus }: { profile: ProfileInfo; onChange: () => void;
   focus?: { type_path: string[]; tier: string | null; section?: string | null; kind?: string } | null }) {
+  const poe2 = profile.game === "Poe2";
   const [sections, setSections] = useState<Section[]>([]);
   const [sel, setSel] = useState<string>("");
   const [q, setQ] = useState("");
@@ -213,9 +214,11 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
     }
     // NeverSink's plain map tier rule: the Map tiers panel explains it far better than its raw rows.
     // Special maps (blighted, Valdo…) too: the panel's step 4 row glows.
-    if (focus.type_path[0] === "maps") {
+    // PoE 2's waystones (11 Dec 2026) have the same panel; its enchanted / corrupted row is step 4's "waystones" row.
+    if (focus.type_path[0] === "maps" || focus.type_path[0] === "waystones") {
       setSel(MAPS_KEY); setQ(""); setEditing(null);
-      setMapFocus(focus.type_path.length > 1 ? focus.type_path.join(">") + (focus.tier?.startsWith("zana") ? ">zana" : "") : null);
+      setMapFocus(focus.type_path[0] === "waystones" ? (/^(enchanted|corrupted8)/.test(focus.tier ?? "") ? "waystones" : null)
+        : focus.type_path.length > 1 ? focus.type_path.join(">") + (focus.tier?.startsWith("zana") ? ">zana" : "") : null);
       window.setTimeout(() => setMapFocus(null), 3500);
       return;
     }
@@ -270,8 +273,9 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
     : [];
   // Typing "map" (or a section's name) offers that page too, not just items.
   const pageHits = needle.length >= 2
-    ? [...("maps map tiers".includes(needle) || needle.startsWith("map") ? [{ key: MAPS_KEY, title: "Map tiers", group: "Maps" }] : []),
-      ...("threads".includes(needle) || needle.startsWith("thread") ? [{ key: THREADS_KEY, title: "Threads", group: "Maps" }] : []),
+    ? [...(poe2 ? ("waystones waystone tiers".includes(needle) || needle.startsWith("waystone") || needle.startsWith("map") ? [{ key: MAPS_KEY, title: "Waystone tiers", group: "Maps" }] : [])
+        : "maps map tiers".includes(needle) || needle.startsWith("map") ? [{ key: MAPS_KEY, title: "Map tiers", group: "Maps" }] : []),
+      ...(!poe2 && ("threads".includes(needle) || needle.startsWith("thread")) ? [{ key: THREADS_KEY, title: "Threads", group: "Maps" }] : []),
       ...sections.filter((s) => s.title.toLowerCase().includes(needle)).map((s) => ({ key: s.type_path.join(">"), title: s.title, group: s.group }))]
     : [];
 
@@ -340,9 +344,10 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
         )}
         <div className="tiers-group">
           <div className="tiers-gname">Maps</div>
-          <button className={"tiers-sec " + (sel === MAPS_KEY ? "on" : "")} onClick={() => { setSel(MAPS_KEY); setEditing(null); pageTop(); }}><SectionIcon title="Map tiers" />Map tiers</button>
-          <button className={"tiers-sec " + (sel === THREADS_KEY ? "on" : "")} onClick={() => { setSel(THREADS_KEY); setEditing(null); pageTop(); }}>
-            <span className="tiers-ico"><ItemIcon base="Breach Thread" size={22} /></span>Threads</button>
+          <button className={"tiers-sec " + (sel === MAPS_KEY ? "on" : "")} onClick={() => { setSel(MAPS_KEY); setEditing(null); pageTop(); }}>{poe2 ? <span className="tiers-ico" /> : <SectionIcon title="Map tiers" />}{poe2 ? "Waystone tiers" : "Map tiers"}</button>
+          {/* Threads are PoE 1's (Mirage); PoE 2's filter has none. */}
+          {!poe2 && <button className={"tiers-sec " + (sel === THREADS_KEY ? "on" : "")} onClick={() => { setSel(THREADS_KEY); setEditing(null); pageTop(); }}>
+            <span className="tiers-ico"><ItemIcon base="Breach Thread" size={22} /></span>Threads</button>}
         </div>
         {groups.map(([g, list]) => {
           // Groups fold (28 Nov 2026: ~110 sections in one list): the one you are in stays open, click a name to open others.
