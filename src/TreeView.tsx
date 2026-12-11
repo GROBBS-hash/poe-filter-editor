@@ -2,16 +2,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 // x, y, kind, name, stats, ascendancy, and (PoE 2 class start areas) the passive it is for some classes instead.
 type NodeData = [number, number, number, string, string[], string, Record<string, [string, string[]]>?];
-type TreeData = { bounds: [number, number, number, number]; nodes: Record<string, NodeData>; edges: number[][]; effects?: Record<string, string> };
+export type TreeData = { bounds: [number, number, number, number]; nodes: Record<string, NodeData>; edges: number[][]; effects?: Record<string, string> };
 
 const cache: Record<string, Promise<TreeData>> = {};
 /** PoE 1: tools/build_tree_data.py; PoE 2: tools/build_tree_data_poe2.py (from Path of Building's PoE 2 tree). */
-const loadTree = (game: "Poe1" | "Poe2") => {
+export const loadTree = (game: "Poe1" | "Poe2") => {
   const file = game === "Poe2" ? "/tree_poe2.json" : "/tree_poe1.json";
   return (cache[file] ??= fetch(file).then((r) => r.json()));
 };
 /** The tree as one class sees it (PoE 2: some start-area passives are another passive for some classes). */
-const forClass = (t: TreeData, cls?: string): TreeData => {
+export const forClass = (t: TreeData, cls?: string): TreeData => {
   if (!cls) return t;
   const nodes: Record<string, NodeData> = {};
   for (const [id, n] of Object.entries(t.nodes)) {
@@ -28,7 +28,7 @@ type Box = { x: number; y: number; w: number; h: number };
 
 /** The passive tree for one stage: your points gold, new ones this stage green, respecced-away ones red. */
 /** Your ascendancy on its own: notables named, taken ones gold (new this stage green). Small passives are just dots. */
-function Ascendancy({ tree, name, have, added }: { tree: TreeData; name: string; have: Set<string>; added: Set<string> }) {
+export function Ascendancy({ tree, name, have, added }: { tree: TreeData; name: string; have: Set<string>; added: Set<string> }) {
   const [tip, setTip] = useState<{ id: string; x: number; y: number } | null>(null);
   const list = Object.entries(tree.nodes).filter(([, n]) => n[5] === name);
   if (list.length === 0) return null;

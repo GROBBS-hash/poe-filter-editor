@@ -1,0 +1,324 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { loadTree, forClass, type TreeData } from "./TreeView";
+
+/** GGG's own tree pictures (tools/build_tree_art_poe2.py): node icons and frames. */
+type Art = { scale: number; icons: Record<string, [number, number, number]>; frames: Record<string, [number, number, number, number]> };
+type Sheets = { art: Art; on: HTMLImageElement; off: HTMLImageElement; frame: HTMLImageElement };
+let sheets: Promise<Sheets> | null = null;
+const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const loadSheets = () => (sheets ??= Promise.all([
+  fetch("/tree2/art.json").then((r) => r.json() as Promise<Art>), img("/tree2/skills.webp"), img("/tree2/skills-disabled.webp"), img("/tree2/frame.webp"),
+]).then(([art, on, off, frame]) => ({ art, on, off, frame })));
+
+export type Attr = "str" | "dex" | "int";
+const ATTR_COL: Record<Attr, string> = { str: "#e0584c", dex: "#5cc85a", int: "#5a8ee8" };
+const ATTR_LETTER: Record<Attr, string> = { str: "S", dex: "D", int: "I" };
+const GOLD = "#e8b44c", GREEN = "#62e070", RED = "#ff6a5a";
+/** How big a sprite pixel is on the tree (tuned by eye against the game's tree). */
+const SIZE = 2;
+/** A node's frame and icon size on the tree, by kind (0 small, 1 notable, 2 keystone, 4 jewel, 5 class start, 6 asc start). */
+const FRAME: Record<number, [string, string]> = {
+  0: ["PSSkillFrame", "PSSkillFrameActive"], 1: ["NotableFrameUnallocated", "NotableFrameAllocated"],
+  2: ["KeystoneFrameUnallocated", "KeystoneFrameAllocated"], 4: ["JewelFrameUnallocated", "JewelFrameAllocated"],
+};
+const HIT = [55, 85, 120, 50, 85, 90, 60];
+
+type View = { x: number; y: number; s: number }; // tree point at the centre, tree units per screen pixel
+
+/** The passive tree drawn with the game's own art (12 Dec 2026, after "look at Solved Exile, look at Path of Building,
+ *  it's very easy to see where we have to go"): your path bright and gold (new this stage green), everything else dim,
+ *  the attribute you pick on each attribute passive as a coloured letter, the writer's order numbered, and the names of
+ *  the notables you take written on the tree once you zoom in. `focus` flies to a passive (picked in the notables list). */
+export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs, focus, minHeight = 320 }: {
+  nodes: number[]; previous?: number[]; cls?: string;
+  badges?: Record<string, number>; extra?: Record<string, string>; attrs?: Record<string, Attr>;
+  focus?: { id: number; n: number } | null; minHeight?: number;
+}) {
+  const [tree, setTree] = useState<TreeData | null>(null);
+  const [art, setArt] = useState<Sheets | null>(null);
+  const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [q, setQ] = useState("");
+  const wrap = useRef<HTMLDivElement>(null);
+  const cv = useRef<HTMLCanvasElement>(null);
+  const view = useRef<View | null>(null);
+  const size = useRef({ w: 0, h: 0 });
+  const raf = useRef(0);
+  const drag = useRef<{ x: number; y: number; v: View; moved: boolean } | null>(null);
+  const anim = useRef<number>(0);
+  const pulse = useRef<{ id: string; until: number } | null>(null);
+  const draw = useRef<() => void>(() => {});
+
+  useEffect(() => { loadTree("Poe2").then((t) => setTree(forClass(t, cls))).catch(() => setTree(null)); }, [cls]);
+  useEffect(() => { loadSheets().then(setArt).catch(() => setArt(null)); }, []);
+
+  const have = useMemo(() => new Set(nodes.map(String)), [nodes]);
+  const before = useMemo(() => new Set((previous ?? []).map(String)), [previous]);
+  const added = useMemo(() => new Set([...have].filter((n) => previous && !before.has(n))), [have, before, previous]);
+  const removed = useMemo(() => new Set([...before].filter((n) => !have.has(n))), [have, before]);
+  const needle = q.trim().toLowerCase();
+  const found = useMemo(() => {
+    if (!tree || needle.length < 3) return new Set<string>();
+    return new Set(Object.entries(tree.nodes).filter(([, n]) => !n[5] && (n[3].toLowerCase().includes(needle) || n[4].some((s) => s.toLowerCase().includes(needle)))).map(([id]) => id));
+  }, [tree, needle]);
+
+  const schedule = () => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => draw.current()); };
+  /** Fits a box of the tree into the canvas. */
+  const fitBox = (x0: number, y0: number, x1: number, y1: number) => {
+    const { w, h } = size.current;
+    if (!w || !h) return;
+    view.current = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, s: Math.max((x1 - x0) / w, (y1 - y0) / h) };
+    schedule();
+  };
+  const fit = (all = false) => {
+    if (!tree) return;
+    const pts = all ? [] : [...have].map((id) => tree.nodes[id]).filter((n) => n && !n[5]);
+    if (pts.length < 2) { const [x0, y0, x1, y1] = tree.bounds; fitBox(x0 - 300, y0 - 300, x1 + 300, y1 + 300); return; }
+    const xs = pts.map((n) => n[0]), ys = pts.map((n) => n[1]);
+    fitBox(Math.min(...xs) - 600, Math.min(...ys) - 600, Math.max(...xs) + 600, Math.max(...ys) + 600);
+  };
+  /** Glides to a point and scale. */
+  const fly = (to: View) => {
+    const from = view.current ?? to;
+    const t0 = performance.now();
+    cancelAnimationFrame(anim.current);
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / 380), e = 1 - Math.pow(1 - k, 3);
+      view.current = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, s: from.s * Math.pow(to.s / from.s, e) };
+      draw.current();
+      if (k < 1) anim.current = requestAnimationFrame(step);
+    };
+    anim.current = requestAnimationFrame(step);
+  };
+
+  // The canvas fills its panel and follows it as the panel is resized.
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect();
+      const first = !size.current.w;
+      size.current = { w: r.width, h: r.height };
+      const c = cv.current;
+      if (c) { const d = window.devicePixelRatio || 1; c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); }
+      if (first || !view.current) fit(); else schedule();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [tree]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (size.current.w) fit(); }, [tree, nodes.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const n = tree && focus ? tree.nodes[String(focus.id)] : null;
+    if (!n || !size.current.w) return;
+    pulse.current = { id: String(focus!.id), until: performance.now() + 2600 };
+    fly({ x: n[0], y: n[1], s: Math.min(view.current?.s ?? 4, 2600 / size.current.w) });
+    const t = window.setInterval(() => { draw.current(); if (!pulse.current || performance.now() > pulse.current.until) { pulse.current = null; clearInterval(t); draw.current(); } }, 50);
+    return () => clearInterval(t);
+  }, [focus?.n, tree]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Scrolling over the tree zooms it; the page stays put.
+  useEffect(() => {
+    const c = cv.current;
+    if (!c) return;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const v = view.current;
+      if (!v) return;
+      const r = c.getBoundingClientRect();
+      const px = e.clientX - r.left - r.width / 2, py = e.clientY - r.top - r.height / 2;
+      const f = e.deltaY > 0 ? 1.18 : 0.85;
+      const s = Math.min(Math.max(v.s * f, 0.4), 40);
+      view.current = { x: v.x + px * (v.s - s), y: v.y + py * (v.s - s), s };
+      cancelAnimationFrame(anim.current);
+      schedule();
+    };
+    c.addEventListener("wheel", wheel, { passive: false });
+    return () => c.removeEventListener("wheel", wheel);
+  }, [tree]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  draw.current = () => {
+    const c = cv.current, v = view.current;
+    if (!c || !v || !tree) return;
+    const ctx = c.getContext("2d")!;
+    const d = window.devicePixelRatio || 1;
+    const { w, h } = size.current;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    ctx.fillStyle = "#08090c";
+    ctx.fillRect(0, 0, w, h);
+    // Tree units → screen pixels.
+    const k = 1 / v.s;
+    ctx.setTransform(d * k, 0, 0, d * k, d * (w / 2 - v.x * k), d * (h / 2 - v.y * k));
+    const x0 = v.x - (w / 2) * v.s - 200, x1 = v.x + (w / 2) * v.s + 200, y0 = v.y - (h / 2) * v.s - 200, y1 = v.y + (h / 2) * v.s + 200;
+    const inView = (n: { 0: number; 1: number }) => n[0] > x0 && n[0] < x1 && n[1] > y0 && n[1] < y1;
+    const px = (p: number) => p * v.s; // a size in screen pixels, in tree units
+
+    // Lines: the unpicked ones thin and dim, your path thick and bright on top.
+    const path = (e: number[]) => {
+      const a = tree.nodes[String(e[0])], b = tree.nodes[String(e[1])];
+      if (e.length === 5) {
+        const [, , cx, cy, r] = e;
+        const a1 = Math.atan2(a[1] - cy, a[0] - cx), a2 = Math.atan2(b[1] - cy, b[0] - cx);
+        let dd = a2 - a1; while (dd > Math.PI) dd -= 2 * Math.PI; while (dd < -Math.PI) dd += 2 * Math.PI;
+        ctx.moveTo(a[0], a[1]); ctx.arc(cx, cy, r, a1, a1 + dd, dd < 0);
+      } else { ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
+    };
+    const lines: Record<"off" | "on" | "new" | "gone", number[][]> = { off: [], on: [], new: [], gone: [] };
+    for (const e of tree.edges) {
+      const a = String(e[0]), b = String(e[1]);
+      const na = tree.nodes[a], nb = tree.nodes[b];
+      if (!na || !nb || na[5] || nb[5]) continue;
+      if (!inView(na) && !inView(nb)) continue;
+      const on = have.has(a) && have.has(b);
+      lines[on ? (added.has(a) || added.has(b) ? "new" : "on") : removed.has(a) && (removed.has(b) || have.has(b)) ? "gone" : "off"].push(e);
+    }
+    ctx.lineCap = "round";
+    const stroke = (list: number[][], col: string, width: number) => {
+      if (!list.length) return;
+      ctx.beginPath(); list.forEach(path); ctx.strokeStyle = col; ctx.lineWidth = width; ctx.stroke();
+    };
+    stroke(lines.off, "rgba(150,140,120,0.32)", Math.max(7, px(1.2)));
+    stroke(lines.gone, "rgba(255,106,90,0.55)", Math.max(16, px(2)));
+    for (const [list, col] of [[lines.on, GOLD], [lines.new, GREEN]] as const) {
+      stroke(list, col === GOLD ? "rgba(232,180,76,0.25)" : "rgba(98,224,112,0.25)", Math.max(40, px(8)));
+      stroke(list, col, Math.max(14, px(3)));
+    }
+
+    // Passives.
+    const small = 34 * SIZE / v.s < 5; // too small on screen for pictures: dots
+    const labels: [number, number, string, string][] = [];
+    for (const [id, n] of Object.entries(tree.nodes)) {
+      if (n[5] || !inView(n)) continue;
+      const on = have.has(id), isNew = added.has(id), gone = removed.has(id);
+      const kind = n[2];
+      if (small || !art || kind === 5) {
+        const r = (kind === 2 ? 70 : kind === 1 ? 48 : kind === 5 ? 60 : 30) * (small ? 1.4 : 1);
+        ctx.beginPath(); ctx.arc(n[0], n[1], Math.max(r, px(on ? 2.5 : 1.5)), 0, Math.PI * 2);
+        ctx.fillStyle = on ? (isNew ? GREEN : GOLD) : gone ? RED : kind === 5 ? "#3a3f4a" : "rgba(120,120,130,0.5)";
+        ctx.fill();
+      } else {
+        const ic = art.art.icons[id];
+        const fr = FRAME[kind] ?? FRAME[0];
+        const f = art.art.frames[fr[on ? 1 : 0]];
+        ctx.globalAlpha = on || found.has(id) ? 1 : 0.6;
+        if (ic) {
+          const s = ic[2] * SIZE;
+          ctx.save(); ctx.beginPath(); ctx.arc(n[0], n[1], s / 2, 0, Math.PI * 2); ctx.clip();
+          ctx.drawImage(on ? art.on : art.off, ic[0], ic[1], ic[2], ic[2], n[0] - s / 2, n[1] - s / 2, s, s);
+          ctx.restore();
+        }
+        if (f) {
+          const fw = f[2] * SIZE, fh = f[3] * SIZE;
+          ctx.drawImage(art.frame, f[0], f[1], f[2], f[3], n[0] - fw / 2, n[1] - fh / 2, fw, fh);
+        }
+        ctx.globalAlpha = 1;
+      }
+      const R = (kind === 2 ? 115 : kind === 1 || kind === 4 ? 78 : 52);
+      if (isNew || gone) { ctx.beginPath(); ctx.arc(n[0], n[1], R + 6, 0, Math.PI * 2); ctx.strokeStyle = isNew ? GREEN : RED; ctx.lineWidth = Math.max(10, px(2)); ctx.stroke(); }
+      if (found.has(id)) { ctx.beginPath(); ctx.arc(n[0], n[1], R + 26, 0, Math.PI * 2); ctx.strokeStyle = "#6fd3ff"; ctx.lineWidth = Math.max(12, px(2.5)); ctx.stroke(); }
+      if (on && (kind === 1 || kind === 2)) labels.push([n[0], n[1] + R + 20, n[3], isNew ? GREEN : GOLD]);
+    }
+
+    // The attribute you pick on each attribute passive.
+    if (attrs) for (const [id, a] of Object.entries(attrs)) {
+      const n = tree.nodes[id];
+      if (!n || !inView(n)) continue;
+      const r = Math.max(26, px(6));
+      ctx.beginPath(); ctx.arc(n[0], n[1], r, 0, Math.PI * 2); ctx.fillStyle = ATTR_COL[a]; ctx.fill();
+      ctx.lineWidth = Math.max(4, px(1)); ctx.strokeStyle = "#111"; ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.font = `bold ${r * 1.25}px Segoe UI, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(ATTR_LETTER[a], n[0], n[1] + r * 0.06);
+    }
+    // Names of the notables you take, once there's room to read them.
+    const fs = Math.max(60, px(11));
+    if (fs / v.s >= 9 && fs < 160) {
+      ctx.font = `600 ${fs}px Segoe UI, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.lineJoin = "round"; ctx.lineWidth = fs * 0.28; ctx.strokeStyle = "rgba(0,0,0,0.85)";
+      for (const [x, y, t, col] of labels) { ctx.strokeText(t, x, y); ctx.fillStyle = col; ctx.fillText(t, x, y); }
+    }
+    // The writer's order.
+    if (badges) for (const [id, num] of Object.entries(badges)) {
+      const n = tree.nodes[id];
+      if (!n || n[5] || !inView(n)) continue;
+      const r = Math.max(50, px(9)), bx = n[0] + Math.max(85, px(11)), by = n[1] - Math.max(85, px(11));
+      ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fillStyle = "#1b1d22"; ctx.fill();
+      ctx.lineWidth = Math.max(6, px(1.4)); ctx.strokeStyle = added.has(id) ? GREEN : GOLD; ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.font = `bold ${r * 1.15}px Segoe UI, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(String(num), bx, by + r * 0.06);
+    }
+    // The passive picked in the list: a pulsing ring.
+    const p = pulse.current && tree.nodes[pulse.current.id];
+    if (p) {
+      const t = (performance.now() % 900) / 900;
+      ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(90, px(14)) * (1 + t * 0.8), 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(111,211,255,${1 - t})`; ctx.lineWidth = Math.max(14, px(3)); ctx.stroke();
+    }
+  };
+  useEffect(() => { schedule(); }); // redraw after every render (new stage, search, art loaded)
+
+  const at = (cx: number, cy: number) => {
+    const c = cv.current!, v = view.current!;
+    const r = c.getBoundingClientRect();
+    const x = v.x + (cx - r.left - r.width / 2) * v.s, y = v.y + (cy - r.top - r.height / 2) * v.s;
+    let best: string | null = null, bd = Infinity;
+    for (const [id, n] of Object.entries(tree!.nodes)) {
+      if (n[5]) continue;
+      const dd = Math.hypot(n[0] - x, n[1] - y);
+      const lim = Math.max(HIT[n[2]] ?? 40, 8 * v.s);
+      if (dd < lim && dd < bd) { bd = dd; best = id; }
+    }
+    return best;
+  };
+  const zoom = (f: number) => { const v = view.current; if (v) { view.current = { ...v, s: Math.min(Math.max(v.s * f, 0.4), 40) }; schedule(); } };
+
+  const hovered = hover && tree?.nodes[hover.id];
+  const ordinal = (k: number) => `${k}${k % 100 >= 11 && k % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][k % 10] ?? "th"}`;
+  return (
+    <div className="tc">
+      <div className="tv-tools">
+        <input placeholder="Find on the tree (e.g. life, cast speed)…" value={q} onChange={(e) => setQ(e.target.value)} />
+        {needle.length >= 3 && <span className="muted small">{found.size} found</span>}
+        <span className="grow" />
+        <button className="link small" title="Zoom in" onClick={() => zoom(0.7)}>＋</button>
+        <button className="link small" title="Zoom out" onClick={() => zoom(1.4)}>－</button>
+        <button className="link small" onClick={() => fit()}>My points</button>
+        <button className="link small" onClick={() => fit(true)}>Whole tree</button>
+      </div>
+      <div className="tv-legend small">
+        <span><i className="dot on" /> your path</span>
+        {previous && <span><i className="dot new" /> new this stage ({added.size})</span>}
+        {previous && removed.size > 0 && <span><i className="dot gone" /> take back ({removed.size})</span>}
+        {attrs && Object.keys(attrs).length > 0 && <span className="tc-attrs">attribute to pick: <b style={{ background: ATTR_COL.str }}>S</b><b style={{ background: ATTR_COL.dex }}>D</b><b style={{ background: ATTR_COL.int }}>I</b></span>}
+        {badges && Object.keys(badges).length > 0 && <span><i className="tc-num">1</i> take in this order</span>}
+        <span className="muted">scroll to zoom · drag to move</span>
+      </div>
+      <div ref={wrap} className="tc-wrap" style={{ minHeight }}>
+        {!tree && <div className="empty">Loading the tree…</div>}
+        <canvas ref={cv}
+          onMouseDown={(e) => { if (view.current) drag.current = { x: e.clientX, y: e.clientY, v: view.current, moved: false }; }}
+          onMouseMove={(e) => {
+            const g = drag.current;
+            if (g && (e.buttons & 1)) {
+              if (Math.abs(e.clientX - g.x) + Math.abs(e.clientY - g.y) > 3) g.moved = true;
+              view.current = { ...g.v, x: g.v.x - (e.clientX - g.x) * g.v.s, y: g.v.y - (e.clientY - g.y) * g.v.s };
+              cancelAnimationFrame(anim.current); schedule(); setHover(null);
+              return;
+            }
+            if (!tree || !view.current) return;
+            const id = at(e.clientX, e.clientY);
+            setHover(id ? { id, x: e.clientX, y: e.clientY } : null);
+          }}
+          onMouseUp={() => { drag.current = null; }} onMouseLeave={() => { drag.current = null; setHover(null); }} />
+      </div>
+      {hovered && hover && (
+        <div className="tv-tip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
+          <b>{hovered[3] || "Passive"}</b>
+          {hovered[4].map((s, i) => <div key={i}>{s}</div>)}
+          {attrs?.[hover.id] && <div className="tv-pick">Pick: {{ str: "Strength", dex: "Dexterity", int: "Intelligence" }[attrs[hover.id]]}</div>}
+          {extra?.[hover.id] && <div className="tv-pick">{extra[hover.id]}</div>}
+          {badges?.[hover.id] && <div className="tv-pick">Take this {ordinal(badges[hover.id])}</div>}
+          {added.has(hover.id) && <div className="tv-tag new">New this stage</div>}
+          {removed.has(hover.id) && <div className="tv-tag gone">Take this back this stage</div>}
+        </div>
+      )}
+    </div>
+  );
+}

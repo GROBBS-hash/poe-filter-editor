@@ -29,6 +29,17 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
   };
   const hidden = covered || exts;
 
+  // "Send to Solved Exile" in My build copies the build and comes here (12 Dec 2026): say where to paste it.
+  const W = window as unknown as { __seNote?: boolean | null };
+  const [seNote, setSeNote] = useState<boolean | null>(tool.id === "solvedexile" && W.__seNote != null ? W.__seNote : null);
+  useEffect(() => {
+    if (tool.id !== "solvedexile") return;
+    W.__seNote = null;
+    const f = (e: Event) => { setSeNote(!!(e as CustomEvent).detail); W.__seNote = null; };
+    window.addEventListener("se-note", f);
+    return () => window.removeEventListener("se-note", f);
+  }, [tool.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Mobalytics opens on the guide of the build he follows (My build > Build guides), for the game he's in (11 Dec 2026).
   const [guide, setGuide] = useState<{ url: string; title: string } | null | undefined>(tool.id === "mobalytics" ? undefined : null);
   useEffect(() => {
@@ -114,6 +125,12 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
         <button className="link small" onClick={outside} title="Open this page in your normal web browser">Open in browser ↗</button>
       </div>
       {error && <div className="error small">{error}</div>}
+      {seNote !== null && (
+        <div className="note small"><b>Your build is copied.</b> Click the <b>build name</b> at the top left of Solved Exile, pick <b>Import</b>,
+          open <b>Paste a build</b>, press <b>Ctrl+V</b>, then <b>Import as new build</b>.
+          {seNote && " Each stage of the guide is its own loadout there (next to the level). Gem levels are a guess, and gear only has the mods the guide names."}
+          {" "}<button className="link small" onClick={() => setSeNote(null)}>Got it</button></div>
+      )}
       {loginPage && !exts && (
         <div className="note small">Password not filling in? <button className="primary small" disabled={signing} onClick={signIn}>{signing ? "Waiting for you to sign in…" : "Sign in with your saved login"}</button> opens Lodestone's own pathofexile.com sign-in, which remembers your password. Once you're in, the trade site opens signed in.</div>
       )}

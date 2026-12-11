@@ -102,22 +102,40 @@
 .gd-new { margin-left: auto; color: #5ee06a; font-size: 11px; }
 .gd-tree-sent { margin: 6px 0 10px; padding: 8px 10px; border-radius: 6px; background: var(--raised, #1a1d23); border: 1px solid var(--line, #2a2f38); font-size: 12.5px; line-height: 1.5; }
 
-/* Layout "C" (11 Dec, his pick from three mock-ups; he runs 2560x1440 maximised and an upright 1440x2560 second screen):
- * the stage's cards on the left, tree / where to get gems / how to play in tabs on the right ("side");
- * on upright or mid-size screens the tabs go under the cards ("under"). Under 1100 px: one column (.gd-grid). */
-.gd-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.gd-lay-c { display: grid; gap: 10px; align-items: start; }
-.gd-lay-c.side { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
-.gd-lay-c.under { grid-template-columns: minmax(0, 1fr); }
-.gd-lay-c .gd-tree { margin-top: 0; }
-.gd-lay-c-left { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
-.gd-lay-c-left .gd-span2 { grid-column: auto; }
-.gd-rewards.wide { columns: 5 260px; }
-.gd-notes.wide { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px; }
-.gd-wide .tv-asc-svg { max-height: 200px; }
-.gd-wide .gd-gear-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
-.gd-tabs.small .gd-tab { padding: 4px 10px; font-size: 12.5px; }
-.gd-lay-c.side .gd-tabbed .gd-card:not(.gd-tree) { max-height: calc(100vh - 380px); overflow: auto; }
+/* My build's guide as panels he drags and sizes (12 Dec 2026, GuidePanels.tsx). */
+.gpn-bar { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
+.gpn-bar button { margin-left: auto; }
+.gpn-panel { display: flex; flex-direction: column; background: var(--panel, #14161b); border: 1px solid var(--line, #2a2f38);
+  border-radius: 10px; overflow: hidden; }
+.gpn-head { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 13px; font-weight: 600;
+  cursor: grab; user-select: none; border-bottom: 1px solid var(--line, #2a2f38); background: rgba(255,255,255,.025); }
+.gpn-head:active { cursor: grabbing; }
+.gpn-grip { color: var(--muted, #9aa3b2); font-size: 12px; }
+.gpn-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; }
+.gpn-panel.fill .gpn-body { overflow: hidden; display: flex; flex-direction: column; }
+.gpn-body .gd-tree-side { max-height: none; overflow: visible; }
+.gpn-body .gd-gear-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 14px; }
+.gpn-body .gd-act { break-inside: avoid; }
+.gpn-panel[data-bp] .gpn-body > .gd-act:first-child { margin-top: 0; }
+.gpn-grid .react-grid-item.react-grid-placeholder { background: var(--gold, #e6c36a); opacity: .18; border-radius: 10px; }
+.gpn-grid .react-resizable-handle { opacity: .5; }
+.gpn-grid .react-resizable-handle:hover { opacity: 1; }
+.gpn-body .tv-ascbox { margin: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.gpn-body .tv-asc-svg { flex: 1; min-height: 0; max-height: none; width: 100%; height: 100%; }
+.gd-tree2 { display: flex; flex-direction: column; gap: 4px; flex: 1; min-height: 0; }
+.gd-pick.click { cursor: pointer; border: 0; color: inherit; text-align: left; width: 100%; font: inherit; font-size: 12.5px; }
+.gd-pick.click:hover { background: rgba(230, 195, 106, .14); }
+button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit; text-align: left; width: 100%; font: inherit; font-size: 12.5px; }
+/* The game-art tree (TreeCanvas.tsx). */
+.tc { display: flex; flex-direction: column; flex: 1; min-height: 0; position: relative; }
+.tc-wrap { flex: 1; min-height: 0; position: relative; border: 1px solid var(--line, #2a2f38); border-radius: 8px; overflow: hidden; background: #08090c; }
+.tc-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; display: block; }
+.tc-wrap canvas:active { cursor: grabbing; }
+.tc-wrap .empty { position: absolute; inset: 0; display: grid; place-items: center; }
+.tc-attrs b { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; color: #fff; font-size: 10px; margin-left: 3px; }
+.tc-num { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: #1b1d22; border: 2px solid var(--gold, #e6c36a);
+  color: #fff; font-size: 9px; font-style: normal; font-weight: 700; margin-right: 4px; vertical-align: middle; }
 /* The tree in its own window (GuideTreeWindow). */
 .gtw { padding: 12px 14px; height: 100vh; box-sizing: border-box; overflow: auto; }
 .gtw .gd-tree { margin-top: 8px; }
+.gd-tabs.small .gd-tab { padding: 4px 10px; font-size: 12.5px; }

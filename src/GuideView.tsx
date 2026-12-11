@@ -5,7 +5,8 @@ import { friendly } from "./errors";
 import { RoomBar } from "./RoomBar";
 import { type Guide, type Line, findDocument, lineText, parseMobalytics, stageFor } from "./mobaGuide";
 import { Gems, LookFor, Notes, picsOf } from "./GuideParts";
-import GuideTreeCard from "./GuideTree";
+import { GuideAscendancy, GuideNotables, GuideTreeMap, type TreeFocus } from "./GuideTree";
+import GuidePanels, { type Panel } from "./GuidePanels";
 import "./guide.css";
 
 /** Saved guides: the guides themselves, the one showing, the stage picked for each, and the rewards you ticked. */
@@ -45,15 +46,7 @@ export default function GuideView({ store, setStore, level }: { store: GuideStor
   const g = store.list.find((x) => x.url === store.active) ?? store.list[0];
   const [note, setNote] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  const [showRewards, setShowRewards] = useState(window.innerWidth < 1100);
-  const [pane, setPane] = useState("");
-  // 11 Dec, his pick "C" from three mock-ups: the stage's cards on the left, the tree (and where to get gems, how to play)
-  // in tabs on the right, so a stage fits on one 2560x1440 screen. Upright screens (1440 wide) put the tabs under the
-  // cards with a taller tree; small windows get one column of cards.
-  const [win, setWin] = useState({ w: window.innerWidth, h: window.innerHeight });
-  useEffect(() => { const f = () => setWin({ w: window.innerWidth, h: window.innerHeight }); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
-  const layout = win.w >= 1100 ? "c" : "stack";
-  const sideBySide = win.w >= 1900;
+  const [focus, setFocus] = useState<TreeFocus>(null);
   if (!g) return null;
   const here = level ? stageFor(g, level) : null;
   const pick = store.stage[g.url] ?? here ?? 0;
@@ -79,7 +72,7 @@ export default function GuideView({ store, setStore, level }: { store: GuideStor
   const date = g.updated ? new Date(g.updated).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
 
   return (
-    <div className={`gd ${layout !== "stack" ? "gd-wide" : ""}`}>
+    <div className="gd">
       <div className="gd-head">
         <b className="gd-title">{g.title}</b>
         <span className="gd-chip">Mobalytics · {g.author}{date ? ` · updated ${date}` : ""}</span>
@@ -99,9 +92,9 @@ export default function GuideView({ store, setStore, level }: { store: GuideStor
       )}
 
       {s && (() => {
+        const si = g.stages.indexOf(s);
         const search = s.searches.length > 0 && (
-          <div className="gd-card" key="search">
-            <h3>Search at vendors and in your stash</h3>
+          <>
             {s.searches.map((q) => (
               <div key={q.text} className="gd-search">
                 <code>{q.text}</code>
@@ -114,30 +107,10 @@ export default function GuideView({ store, setStore, level }: { store: GuideStor
               </div>
             ))}
             {note && <p className="muted small">{note}</p>}
-          </div>
-        );
-        const look = lookFor(s.gearNotes).length > 0 && (
-          <div className="gd-card gd-span2" key="look">
-            <h3>What to look for</h3>
-            <LookFor lines={lookFor(s.gearNotes)} pics={pics} />
-          </div>
-        );
-        const gems = s.gems.length > 0 && (
-          <div className="gd-card" key="gems">
-            <h3>Gems</h3>
-            <Gems gems={s.gems} pics={pics} />
-          </div>
-        );
-        const where = s.gemNotes.length > 0 && (
-          <div className="gd-card gd-span2" key="where">
-            <h3>Where to get them</h3>
-            <Notes lines={s.gemNotes} pics={pics} />
-          </div>
+          </>
         );
         const gear = s.gear.length > 0 && (
-          <div className="gd-card" key="gear">
-            <h3>Gear</h3>
-            <div className="gd-gear-list">
+          <div className="gd-gear-list">
             {s.gear.map((x, i) => (
               <div key={i} className="gp-slot" title={x.mods.length ? `${x.name}\n${x.mods.join("\n")}` : x.name}>
                 <span className="gp-pic">{x.icon ? <img src={x.icon} alt="" /> : <span>{x.slot.slice(0, 1)}</span>}</span>
@@ -146,74 +119,44 @@ export default function GuideView({ store, setStore, level }: { store: GuideStor
                   {x.mods.length > 0 && <span className="muted small">{x.mods.join(" · ")}</span>}</span>
               </div>
             ))}
-            </div>
           </div>
         );
-        const how = s.notes.length > 0 && (
-          <div className="gd-card gd-span2" key="how">
-            <h3>How to play this stage</h3>
-            <Notes lines={s.notes} pics={pics} />
+        const rewards = g.rewards.length > 0 && acts.map((a) => (
+          <div key={a} className="gd-act">
+            <div className="gd-act-name">{a}</div>
+            {g.rewards.filter((r) => r.act === a).map((r) => (
+              <label key={r.quest} className={`gd-reward ${done.has(r.quest) ? "done" : ""}`}>
+                <input type="checkbox" checked={done.has(r.quest)} onChange={() => tick(r.quest)} />
+                <span><b>{r.quest}</b>{r.area ? <span className="muted"> ({r.area})</span> : null}{r.what ? `: ${r.what}` : ""}</span>
+              </label>
+            ))}
           </div>
-        );
-        const wide = layout !== "stack";
-        const tree = <GuideTreeCard key="tree" g={g} stage={g.stages.indexOf(s)} height={!wide ? 460 : sideBySide ? 600 : Math.min(900, Math.max(520, win.h - 1100))} />;
-        /** Cards behind small tabs, so the stage fits on one screen. */
-        const tabbed = (panes: [string, React.ReactNode][]) => {
-          const shown = panes.filter(([, n]) => n);
-          const cur = shown.find(([k]) => k === pane) ?? shown[0];
-          return shown.length > 0 && (
-            <div className="gd-col gd-tabbed">
-              <div className="gd-tabs small">{shown.map(([k]) => <button key={k} className={`gd-tab ${cur?.[0] === k ? "on" : ""}`} onClick={() => setPane(k)}>{k}</button>)}</div>
-              {cur?.[1]}
-            </div>
-          );
-        };
-        if (layout === "c") return (
-          <div className={`gd-lay-c ${sideBySide ? "side" : "under"}`}>
-            <div className="gd-lay-c-left">{search}{gems}{look}{gear}</div>
-            {tabbed([["Passive tree", tree], ["Where to get gems", where], ["How to play", how]])}
+        ));
+        const notes = g.notes.length > 0 && g.notes.map((n) => (
+          <div key={n.title} className="gd-note">
+            <button className="gd-fold" aria-expanded={open === n.title} onClick={() => setOpen(open === n.title ? null : n.title)}>
+              {open === n.title ? "▾" : "▸"} {n.title || "Notes"}
+            </button>
+            {open === n.title && <Notes lines={n.lines} pics={pics} />}
           </div>
-        );
-        return (
-          <>
-            <div className="gd-grid">{search}{look}{gems}{where}{gear}{how}</div>
-            {tree}
-          </>
-        );
+        ));
+        const hasTree = !!s.tree;
+        const panels: Panel[] = [
+          { id: "tree", title: "Passive tree", body: hasTree && <GuideTreeMap g={g} stage={si} focus={focus} minHeight={160} />, fill: true },
+          { id: "notables", title: "Notables in order", body: hasTree && <GuideNotables g={g} stage={si} onPick={(id) => setFocus((f) => ({ id, n: (f?.n ?? 0) + 1 }))} /> },
+          { id: "gems", title: "Gems", body: s.gems.length > 0 && <Gems gems={s.gems} pics={pics} /> },
+          { id: "gear", title: "Gear", body: gear },
+          { id: "search", title: "Search at vendors and in your stash", body: search },
+          { id: "look", title: "What to look for", body: lookFor(s.gearNotes).length > 0 && <LookFor lines={lookFor(s.gearNotes)} pics={pics} /> },
+          { id: "where", title: "Where to get gems", body: s.gemNotes.length > 0 && <Notes lines={s.gemNotes} pics={pics} /> },
+          { id: "how", title: "How to play this stage", body: s.notes.length > 0 && <Notes lines={s.notes} pics={pics} /> },
+          { id: "asc", title: "Ascendancy", body: hasTree && !!g.asc && <GuideAscendancy g={g} stage={si} />, fill: true },
+          { id: "rewards", title: `Quest rewards to take (${g.rewards.filter((r) => done.has(r.quest)).length} of ${g.rewards.length} done)`, body: rewards },
+          { id: "notes", title: "Guide notes", body: notes },
+        ];
+        return <GuidePanels panels={panels.filter((p) => p.body)} />;
       })()}
 
-      {g.rewards.length > 0 && (
-        <div className={`gd-card gd-rewards ${layout !== "stack" ? "wide" : ""}`}>
-          <h3>
-            <button className="gd-fold" aria-expanded={showRewards} onClick={() => setShowRewards(!showRewards)}>{showRewards ? "▾" : "▸"} Quest rewards to take</button>
-            <span className="muted small"> ({g.rewards.filter((r) => done.has(r.quest)).length} of {g.rewards.length} done)</span>
-          </h3>
-          {showRewards && acts.map((a) => (
-            <div key={a} className="gd-act">
-              <div className="gd-act-name">{a}</div>
-              {g.rewards.filter((r) => r.act === a).map((r) => (
-                <label key={r.quest} className={`gd-reward ${done.has(r.quest) ? "done" : ""}`}>
-                  <input type="checkbox" checked={done.has(r.quest)} onChange={() => tick(r.quest)} />
-                  <span><b>{r.quest}</b>{r.area ? <span className="muted"> ({r.area})</span> : null}{r.what ? `: ${r.what}` : ""}</span>
-                </label>
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {g.notes.length > 0 && (
-        <div className={`gd-notes ${layout !== "stack" ? "wide" : ""}`}>
-          {g.notes.map((n) => (
-            <div key={n.title} className="gd-card">
-              <button className="gd-fold" aria-expanded={open === n.title} onClick={() => setOpen(open === n.title ? null : n.title)}>
-                {open === n.title ? "▾" : "▸"} {n.title || "Notes"}
-              </button>
-              {open === n.title && <Notes lines={n.lines} pics={pics} />}
-            </div>
-          ))}
-        </div>
-      )}
       <p className="muted small">From {g.author}'s guide on Mobalytics. Open it there for videos and comments.</p>
     </div>
   );

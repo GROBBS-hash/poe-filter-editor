@@ -36,7 +36,7 @@ export default function GuideTreeWindow() {
           </button>
         ))}
       </div>
-      <GuideTreeCard g={g} stage={pick} height={Math.max(300, h - 420)} popped />
+      <GuideTreeCard g={g} stage={pick} height={Math.max(300, h - 230)} popped />
     </div>
   );
 }
