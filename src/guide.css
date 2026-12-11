@@ -98,5 +98,5 @@
 .gd-pick-dot { width: 24px; height: 24px; border-radius: 50%; background: #2a2418; border: 2px solid #8a7a55; flex: none; }
 .gd-pick-n { flex: none; width: 18px; height: 18px; border-radius: 50%; background: #e6c36a; color: #1a1406; font-size: 11px; font-weight: 700;
   display: grid; place-items: center; }
-.gd-pick.new { box-shadow: inset 3px 0 0 #5ee06a; }
+.gd-pick.new { background: rgba(94, 224, 106, .1); }
 .gd-new { margin-left: auto; color: #5ee06a; font-size: 11px; }
