@@ -1,8 +1,8 @@
-/** A Path of Building (PoE 2) code made from a Mobalytics guide's trees (11 Dec 2026): one passive tree per stage
- * (named like the stage), weapon set points and attribute picks included, so Solved Exile or PoB can open it.
- * Only the trees: the guide's gear and gems aren't in it. Format: PoB PoE 2's PassiveSpec:Save / buildMode:Save;
+/** A Path of Building (PoE 2) code made from a Mobalytics guide (11 Dec 2026), so Solved Exile or PoB can open the
+ * whole build and compare gear: per stage, a passive tree (weapon set points and attribute picks included), a gear
+ * set and a skill set, all named like the stage, so PoB's loadouts switch them together. Format: PoB PoE 2's PassiveSpec:Save / buildMode:Save;
  * the code is the XML zlib-deflated, then base64 with - and _ (ImportTab.lua). */
-import type { Guide } from "./mobaGuide";
+import type { Guide, GuideGear, GuideGem, GuideStage } from "./mobaGuide";
 
 /** PoE 2 classes and ascendancies as PoB knows them (tree 1_0: classes[].integerId, ascendancies[].internalId). */
 const CLASSES: Record<string, [number, Record<string, string>]> = {
@@ -21,6 +21,33 @@ const TREE_VERSION = "1_0";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const uniq = (a: number[]) => [...new Set(a)].sort((x, y) => x - y);
+
+/** Guide slot labels (mobaGuide SLOTS) → PoB slots; repeats (two rings, flasks, charms) take the next number. */
+const SLOT_POB: Record<string, string[]> = {
+  Weapon: ["Weapon 1"], "Off hand": ["Weapon 2"], "Weapon swap": ["Weapon 1 Swap"], "Off hand swap": ["Weapon 2 Swap"], Helmet: ["Helmet"], "Body armour": ["Body Armour"],
+  Gloves: ["Gloves"], Boots: ["Boots"], Belt: ["Belt"], Amulet: ["Amulet"], Ring: ["Ring 1", "Ring 2", "Ring 3"],
+  Flask: ["Flask 1", "Flask 2"], Charm: ["Charm 1", "Charm 2", "Charm 3"],
+};
+
+/** PoB's item text: rare with the guide's mods (unrated mods like "+# to Life" left out), plain base without any.
+ * Uniques go by name; PoB fills in the rest from its unique list. */
+function itemText(it: GuideGear): string {
+  const mods = it.mods.filter((m) => !m.includes("#"));
+  if (it.unique) return `Rarity: UNIQUE\n${it.name}\n${mods.join("\n")}`;
+  if (!mods.length) return `Rarity: NORMAL\n${it.name}`;
+  return `Rarity: RARE\nGuide ${it.slot}\n${it.name}\n${mods.join("\n")}`;
+}
+
+/** Rough skill gem level for a character level (uncut gems drop about one level per 3-4 area levels). */
+const gemLevel = (lvl: number) => Math.min(20, Math.max(1, Math.round(lvl / 3.5)));
+
+function skillGroup(gm: GuideGem, lvl: number): string {
+  const set = gm.set == null ? null : String(gm.set);
+  const sets = set === "1" ? ` set1="true" set2="false"` : set === "2" ? ` set1="false" set2="true"` : ` set1="true" set2="true"`;
+  const gem = (name: string, level: number) => `<Gem nameSpec="${esc(name)}" level="${level}" quality="0" enabled="true" count="1"/>`;
+  return `<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1"${sets}>`
+    + gem(gm.skill, gemLevel(lvl)) + gm.supports.map((n) => gem(n, 1)).join("") + `</Skill>`;
+}
 
 /** Can this guide become a PoB code? (PoE 2, a known class, and at least one stage with a tree.) */
 export const canPob = (g: Guide) => g.game === "Poe2" && !!CLASSES[g.cls] && g.stages.some((s) => s.tree);
@@ -42,11 +69,31 @@ export function guidePobXml(g: Guide, active?: number): string {
   });
   const pick = active !== undefined ? stages.indexOf(g.stages[active]) : -1;
   const open = (pick >= 0 ? pick : stages.length - 1) + 1;
-  const level = Math.min(100, Math.max(1, stages[open - 1]?.to ?? stages[open - 1]?.from ?? 90));
-  const notes = `${g.title} by ${g.author} (Mobalytics)\n${g.url}\nPassive trees only, one per stage: pick the stage in the tree list.`;
+  const lvlOf = (s: GuideStage) => Math.min(100, Math.max(1, s.to ?? s.from ?? 90));
+  const level = lvlOf(stages[open - 1]);
+  // The guide doesn't say which skill is the main one: take the one with the most supports (first on a tie),
+  // so the DPS shown isn't a buff's 0.
+  const gems = stages[open - 1]?.gems ?? [];
+  const main = gems.reduce((b, gm, i) => (gm.supports.length > gems[b].supports.length ? i : b), 0) + 1;
+  // Gear and gems: one set per stage, in the same order as the trees.
+  const items: string[] = [], itemSets: string[] = [], skillSets: string[] = [];
+  stages.forEach((s, i) => {
+    const used: Record<string, number> = {};
+    const slots = s.gear.map((it) => {
+      const names = SLOT_POB[it.slot]; if (!names) return "";
+      const n = used[it.slot] = (used[it.slot] ?? 0) + 1; const slot = names[n - 1]; if (!slot) return "";
+      items.push(`<Item id="${items.length + 1}">${esc(itemText(it))}</Item>`);
+      return `<Slot name="${slot}" itemId="${items.length}"/>`;
+    }).join("");
+    itemSets.push(`<ItemSet id="${i + 1}" title="${esc(s.title)}" weaponSet="1">${slots}</ItemSet>`);
+    skillSets.push(`<SkillSet id="${i + 1}" title="${esc(s.title)}">${s.gems.map((gm) => skillGroup(gm, lvlOf(s))).join("")}</SkillSet>`);
+  });
+  const notes = `${g.title} by ${g.author} (Mobalytics)\n${g.url}\nOne tree, gear set and skill set per stage, named like the stage. Gem levels are a guess from the stage's level; rares only carry the mods the guide names.`;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<PathOfBuilding2>`
-    + `<Build level="${level}" targetVersion="0_1" className="${esc(g.cls)}" ascendClassName="${esc(g.asc || "None")}" mainSocketGroup="1" viewMode="TREE" characterLevelAutoMode="false"/>`
+    + `<Build level="${level}" targetVersion="0_1" className="${esc(g.cls)}" ascendClassName="${esc(g.asc || "None")}" mainSocketGroup="${main}" viewMode="TREE" characterLevelAutoMode="false"/>`
     + `<Tree activeSpec="${open}">${specs.join("")}</Tree>`
+    + `<Items activeItemSet="${open}">${items.join("")}${itemSets.join("")}</Items>`
+    + `<Skills activeSkillSet="${open}">${skillSets.join("")}</Skills>`
     + `<Notes>${esc(notes)}</Notes>`
     + `</PathOfBuilding2>`;
 }

@@ -21,7 +21,8 @@
     "stashbox",
     "choice",
     "altar",
-    "pricesearch"
+    "pricesearch",
+    "guidetree"
   ],
   "permissions": [
     "core:default",

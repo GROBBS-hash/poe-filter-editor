@@ -23,3 +23,22 @@ pub fn guides_save(app: AppHandle, v: Value) -> Result<(), String> {
     let _ = app.emit("guides-changed", ());
     Ok(())
 }
+
+/// The guide's passive tree in a window of its own (11 Dec 2026), a normal one with a frame so it can sit on a second
+/// screen; the window-state plugin keeps where it was. Shows the stage picked in My build (guides-changed).
+#[tauri::command]
+pub fn guide_tree_window(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("guidetree") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    tauri::WebviewWindowBuilder::new(&app, "guidetree", tauri::WebviewUrl::App("index.html".into()))
+        .title("Passive tree - PoE Lodestone")
+        .inner_size(1100.0, 1200.0)
+        .min_inner_size(500.0, 500.0)
+        .build()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}

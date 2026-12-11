@@ -522,7 +522,7 @@ export default function App() {
         </div>
       </aside>
 
-      <main className={`content ${tab === "craft" || WEB_TOOLS.some((w) => w.id === tab) ? "wide" : ""}`}>
+      <main className={`content ${tab === "craft" || tab === "build" || WEB_TOOLS.some((w) => w.id === tab) ? "wide" : ""}`}>
         <UpdateBar />
         <TroubleBar />
         <LoginBar />

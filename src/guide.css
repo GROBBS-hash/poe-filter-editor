@@ -101,3 +101,23 @@
 .gd-pick.new { background: rgba(94, 224, 106, .1); }
 .gd-new { margin-left: auto; color: #5ee06a; font-size: 11px; }
 .gd-tree-sent { margin: 6px 0 10px; padding: 8px 10px; border-radius: 6px; background: var(--raised, #1a1d23); border: 1px solid var(--line, #2a2f38); font-size: 12.5px; line-height: 1.5; }
+
+/* Layout "C" (11 Dec, his pick from three mock-ups; he runs 2560x1440 maximised and an upright 1440x2560 second screen):
+ * the stage's cards on the left, tree / where to get gems / how to play in tabs on the right ("side");
+ * on upright or mid-size screens the tabs go under the cards ("under"). Under 1100 px: one column (.gd-grid). */
+.gd-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.gd-lay-c { display: grid; gap: 10px; align-items: start; }
+.gd-lay-c.side { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+.gd-lay-c.under { grid-template-columns: minmax(0, 1fr); }
+.gd-lay-c .gd-tree { margin-top: 0; }
+.gd-lay-c-left { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.gd-lay-c-left .gd-span2 { grid-column: auto; }
+.gd-rewards.wide { columns: 5 260px; }
+.gd-notes.wide { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px; }
+.gd-wide .tv-asc-svg { max-height: 200px; }
+.gd-wide .gd-gear-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
+.gd-tabs.small .gd-tab { padding: 4px 10px; font-size: 12.5px; }
+.gd-lay-c.side .gd-tabbed .gd-card:not(.gd-tree) { max-height: calc(100vh - 380px); overflow: auto; }
+/* The tree in its own window (GuideTreeWindow). */
+.gtw { padding: 12px 14px; height: 100vh; box-sizing: border-box; overflow: auto; }
+.gtw .gd-tree { margin-top: 8px; }

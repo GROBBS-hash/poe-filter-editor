@@ -9,6 +9,7 @@ import AtlasOverlay from "./AtlasOverlay";
 import maxrollSample from "../core/data/test_maxroll_vg1ga30g.json";
 import atlasData from "../public/atlas_poe1.json";
 import BuildOverlay from "./BuildOverlay";
+import GuideTreeWindow from "./GuideTreeWindow";
 import "./styles.css";
 import { ChoiceWindow, LevelWindow, NotesWindow, SearchesWindow, SheetWindow, TrackerWindow } from "./Play";
 import { SplitsWindow } from "./Splits";
@@ -19,6 +20,8 @@ import PriceSearch from "./PriceSearch";
 import { emit } from "@tauri-apps/api/event";
 import powerSample from "./preview-power.json";
 
+// ?page=guide opens My build (no "build" in the address: that opens the overlay); &scroll scrolls to the guide (and a guide layout) straight away: for full-size screenshots from headless Edge.
+{ const q = new URLSearchParams(location.search); const t = q.get("page"); if (t) setTimeout(() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: t === "guide" ? "build" : t })), 400); if (q.has("scroll")) setTimeout(() => { document.querySelector(".gd-head")?.scrollIntoView({ block: "start" }); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; }, 2500); }
 const now = Math.floor(Date.now() / 1000);
 const snap = (t: number, total: number) => ({ time: t, league: "Covens", total, divine: 217, tabs: [["Frags", total * 0.6], ["GEM", total * 0.2]], profile: "Dump tabs" });
 const wealth = {
@@ -503,4 +506,4 @@ if (buildWin) document.body.classList.add("overlay");
 if (atlasWindow) document.body.classList.add("overlay");
 const PLAY_WINS: Record<string, () => React.ReactElement> = { level: LevelWindow, tracker: TrackerWindow, searches: SearchesWindow, sheet: SheetWindow, notes: NotesWindow, splits: SplitsWindow, challenges: ChallengesWindow, merc: MercWindow, choice: ChoiceWindow, pricesearch: PriceSearch };
 function PlayPreview() { const W = PLAY_WINS[playWin ?? ""] ?? SheetWindow; if (playWin === "choice") setTimeout(() => emit("choice-read", choiceView), 300); const [w, h] = ({ level: [380, 440], tracker: [280, 360], searches: [320, 380], sheet: [900, 600], notes: [360, 420], splits: [250, 350], challenges: [300, 460], merc: [380, 600], choice: [380, 480], pricesearch: [860, 520] } as Record<string, number[]>)[playWin ?? ""] ?? [900, 600]; return <div style={{ width: w, height: h, position: "relative", transform: "translateZ(0)" }}><style>{`.bo,.ps{height:${h}px !important}`}</style><W /></div>; }
-createRoot(document.getElementById("root")!).render(playWin ? <PlayPreview /> : atlasWindow ? <AtlasOverlay /> : buildWin ? <BuildOverlay /> : <App />);
+createRoot(document.getElementById("root")!).render(location.search.includes("guidetree") ? <GuideTreeWindow /> : playWin ? <PlayPreview /> : atlasWindow ? <AtlasOverlay /> : buildWin ? <BuildOverlay /> : <App />);

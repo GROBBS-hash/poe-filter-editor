@@ -1,9 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import BuildView from "./BuildView";
 import GuideView, { type GuideStore, addGuideFromPage, emptyStore, loadGuides, saveGuides } from "./GuideView";
 import { Tip } from "./Help";
+import { GUIDE_READ } from "./mobaGuide";
 
 type Saved = { id: string; name: string; link: string; class: string; level: number; active: boolean; old?: string | null };
 
@@ -58,6 +59,14 @@ export default function MyBuild() {
       setGuideLink("");
     } catch (e) { setGuideMsg(String(e)); } finally { setBusy(""); }
   };
+  // Guides read by an older version (no trees before 0.2.180, no weapons before GUIDE_READ 3): read them again once.
+  const refreshed = useRef(false);
+  useEffect(() => {
+    const g = guides.list.find((x) => x.url === (guides.active ?? guides.list[0]?.url));
+    if (!g || refreshed.current || busy || (g.read ?? 0) >= GUIDE_READ) return;
+    refreshed.current = true;
+    addGuide(g.url);
+  }, [guides]); // eslint-disable-line react-hooks/exhaustive-deps
   const removeGuide = (url: string) => {
     const list = guides.list.filter((x) => x.url !== url);
     putGuides({ ...guides, list, active: guides.active === url ? (list[0]?.url ?? null) : guides.active });
@@ -118,8 +127,11 @@ export default function MyBuild() {
     try { await invoke("pob_remove", { id: b.id }); await load(); setMsg(`Removed ${b.name}.`); } catch (e) { setMsg(String(e)); }
   };
 
+  // With a guide, it comes first (11 Dec: he follows guides and didn't want to scroll past the build list); else last.
+  const hasGuide = guides.list.length > 0;
   return (
     <>
+      {hasGuide && guideCard}
       <div className="card">
         <h2>Your builds <Tip>Save as many Path of Building builds as you like (a league starter, a second character, a build
           you're trying out) and click <b>Show this one</b> to swap. The one showing is used here, over the game with <b>F6</b>, and by
@@ -173,7 +185,7 @@ export default function MyBuild() {
         </div>
         {msg && <div className="note">{msg}</div>}
       </div>
-      {guideCard}
+      {!hasGuide && guideCard}
       {shown && <div className="card"><BuildView key={key} /></div>}
     </>
   );

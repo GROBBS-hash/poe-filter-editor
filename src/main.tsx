@@ -14,6 +14,7 @@ import { SplitsWindow } from "./Splits";
 import { ChallengesWindow } from "./Challenges";
 import { MercWindow } from "./Merc";
 import { AltarMarks, ChoiceWindow, LevelWindow, NotesWindow, SearchesWindow, SheetWindow, TrackerWindow } from "./Play";
+import GuideTreeWindow from "./GuideTreeWindow";
 import "./styles.css";
 
 const label = getCurrentWindow().label;
@@ -36,4 +37,4 @@ if (label !== "main") {
   pop();
 }
 const Play = PLAY[label];
-createRoot(document.getElementById("root")!).render(Play ? <Play /> : label === "overlay" ? <QuickMenu /> : label === "build" ? <BuildOverlay /> : label === "trade" ? <TradeWindow /> : label === "trades" ? <TradesWindow /> : label === "earnings" ? <EarningsWindow /> : label === "atlas" ? <AtlasOverlay /> : label === "batch" ? <BatchWindow /> : label === "pricesearch" ? <PriceSearch /> : <App />);
+createRoot(document.getElementById("root")!).render(Play ? <Play /> : label === "overlay" ? <QuickMenu /> : label === "build" ? <BuildOverlay /> : label === "trade" ? <TradeWindow /> : label === "trades" ? <TradesWindow /> : label === "earnings" ? <EarningsWindow /> : label === "atlas" ? <AtlasOverlay /> : label === "batch" ? <BatchWindow /> : label === "pricesearch" ? <PriceSearch /> : label === "guidetree" ? <GuideTreeWindow /> : <App />);

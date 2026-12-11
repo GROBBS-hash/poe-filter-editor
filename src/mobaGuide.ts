@@ -30,7 +30,11 @@ export type Guide = {
   cls: string; asc: string; stages: GuideStage[]; notes: { title: string; lines: Line[] }[]; rewards: GuideReward[];
   /** The guide's Path of Building code, when the writer gave one. */
   pob?: string | null;
+  /** How the guide was read: bump GUIDE_READ when reading improves, so saved guides are read again once. */
+  read?: number;
 };
+/** 2: trees (0.2.180); 3: weapons, which sit per weapon set (11 Dec 2026). */
+export const GUIDE_READ = 3;
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -101,7 +105,7 @@ export function searchesIn(lines: Line[]): GuideSearch[] {
 }
 
 const SLOTS: [string, string][] = [
-  ["weapon", "Weapon"], ["weapon1", "Weapon"], ["mainHand", "Weapon"], ["offHand", "Off hand"], ["weapon2", "Weapon swap"], ["helmet", "Helmet"],
+  ["weapon", "Weapon"], ["weapon1", "Weapon"], ["mainHand", "Weapon"], ["offHand", "Off hand"], ["weapon2", "Weapon swap"], ["offHand2", "Off hand swap"], ["helmet", "Helmet"],
   ["body", "Body armour"], ["gloves", "Gloves"], ["boots", "Boots"], ["belt", "Belt"], ["amulet", "Amulet"], ["leftRing", "Ring"], ["rightRing", "Ring"],
   ["flask1", "Flask"], ["flask2", "Flask"], ["charm1", "Charm"], ["charm2", "Charm"], ["charm3", "Charm"],
 ];
@@ -109,8 +113,16 @@ const SLOTS: [string, string][] = [
 function gearOf(eq: Any): GuideGear[] {
   if (!eq) return [];
   const known = new Map(SLOTS);
-  return Object.entries(eq).filter(([, v]) => (v as Any)?.commonItem).map(([k, v]) => {
-    const it = (v as Any).commonItem;
+  // Weapons sit one level deeper, per weapon set: mainHand.set1.commonItem (seen 11 Dec 2026).
+  const flat: [string, Any][] = [];
+  for (const [k, v] of Object.entries(eq) as [string, Any][]) {
+    if (v?.commonItem) flat.push([k, v]);
+    else if (k === "mainHand" || k === "offHand") for (const n of [1, 2]) {
+      const w = v?.[`set${n}`]; if (w?.commonItem) flat.push([n === 1 ? k : k === "mainHand" ? "weapon2" : "offHand2", w]);
+    }
+  }
+  return flat.map(([k, v]) => {
+    const it = v.commonItem;
     return { slot: known.get(k) ?? fromSlug(k), name: it.name ?? "", unique: !!it.isUnique, icon: it.iconURL ?? null,
       mods: (it.explicitDescriptions ?? []).map((e: Any) => e.description).filter(Boolean) };
   });
@@ -197,7 +209,7 @@ export function parseMobalytics(found: { doc: Any; game: "Poe1" | "Poe2" }, url:
 
   return {
     source: "mobalytics", url, title: doc.data?.name ?? "Guide", author: doc.author?.name ?? doc.author?.data?.name ?? doc.author?.slug ?? "",
-    updated: doc.updatedAt ?? "", game, cls: tag("class"), asc: tag("ascendancy"), stages, notes, rewards, pob: pobOf(doc.data?.pobCode),
+    updated: doc.updatedAt ?? "", game, cls: tag("class"), asc: tag("ascendancy"), stages, notes, rewards, pob: pobOf(doc.data?.pobCode), read: GUIDE_READ,
   };
 }
 
