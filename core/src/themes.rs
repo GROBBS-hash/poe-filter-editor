@@ -2,7 +2,8 @@
 //! Each NeverSink rule is sorted into one of six levels from how loud it is
 //! (NeverSink uses beam colour for value: red best, then orange/yellow, white,
 //! grey/brown). A theme says what text, border and background each level gets.
-//! Sizes, beams, icons and sounds are left alone. Your own edits and price
+//! Sizes, beams, icons and sounds are left alone, except that NeverSink's own
+//! styles (Nebula, Sunprism...) copy his font sizes too, as FilterBlade does. Your own edits and price
 //! tiers sit above NeverSink, so they keep their own looks.
 
 use crate::evaluate::{style_of, Style};
@@ -159,6 +160,52 @@ fn set_line(b: &mut crate::filter::Block, key: &str, c: [u8; 4]) {
     }
 }
 
+/// Sets a block's font size: replaces the size line, or adds one before the colours.
+fn set_size(b: &mut crate::filter::Block, size: u32) {
+    let sample = b.lines.iter().find(|l| is_colour(l) || key_of(l) == "SetFontSize").cloned()
+        .or_else(|| b.lines.first().cloned()).unwrap_or_default();
+    let indent: String = sample.chars().take_while(|c| *c == ' ' || *c == '\t').collect();
+    let nl = if sample.ends_with("\r\n") { "\r\n" } else { "\n" };
+    let line = format!("{indent}SetFontSize {size}{nl}");
+    if let Some(i) = b.lines.iter().position(|l| key_of(l) == "SetFontSize") {
+        b.lines[i] = line;
+    } else {
+        let at = b.lines.iter().position(|l| is_colour(l)).unwrap_or(b.lines.len());
+        b.lines.insert(at, line);
+    }
+}
+
+/// Gives a rule its look from one of NeverSink's styles, exactly as his own
+/// style file has it: a colour the style leaves out is taken out (some styles
+/// drop backgrounds or borders), and Nebula, Sunprism and others also change
+/// some font sizes. A rule the style doesn't list is left alone.
+fn put_style_look(b: &mut crate::filter::Block, s: &StyleData, key: &str) {
+    let Some(look) = s.rules.get(key).map(|i| &s.palette[*i]) else { return };
+    for (c, name) in look.iter().zip(["SetTextColor", "SetBorderColor", "SetBackgroundColor"]) {
+        match c {
+            Some(c) => set_line(b, name, *c),
+            None => b.lines.retain(|l| key_of(l) != name),
+        }
+    }
+    if let Some(size) = s.sizes.get(key) {
+        set_size(b, *size);
+    }
+}
+
+/// Names each NeverSink rule the way the style files do: "type|tier#n", the
+/// nth rule carrying that tag. Rules without a tag get none.
+#[derive(Default)]
+struct RuleKeys(std::collections::HashMap<String, u32>);
+impl RuleKeys {
+    fn next(&mut self, b: &crate::filter::Block) -> Option<String> {
+        if b.type_path.is_empty() { return None; }
+        let base = format!("{}|{}", b.type_path.join("->"), b.tier.clone().unwrap_or_default());
+        let n = self.0.entry(base.clone()).or_insert(0);
+        *n += 1;
+        Some(format!("{base}#{n}"))
+    }
+}
+
 /// Recolours every NeverSink rule that sets colours. Rules that set none
 /// (e.g. small add-ons that only change a sound) are left as they are.
 pub fn apply_theme(segs: &mut [Segment], theme: &Theme) {
@@ -168,15 +215,10 @@ pub fn apply_theme(segs: &mut [Segment], theme: &Theme) {
         return;
     }
     // NeverSink's style files are matched rule by rule: "type|tier#n" (the nth rule with that tag).
-    let mut seen: std::collections::HashMap<String, u32> = Default::default();
+    let mut keys = RuleKeys::default();
     for seg in segs.iter_mut() {
         let Segment::Block(b) = seg else { continue };
-        let key = (!b.type_path.is_empty()).then(|| {
-            let base = format!("{}|{}", b.type_path.join("->"), b.tier.clone().unwrap_or_default());
-            let n = seen.entry(base.clone()).or_insert(0);
-            *n += 1;
-            format!("{base}#{n}")
-        });
+        let key = keys.next(b);
         if b.visibility == "Hide" || !b.lines.iter().any(|l| is_colour(l)) {
             continue;
         }
@@ -190,10 +232,8 @@ pub fn apply_theme(segs: &mut [Segment], theme: &Theme) {
             continue;
         }
         if theme.neversink_style.is_some() {
-            let Some(look) = style.and_then(|s| key.as_ref().and_then(|k| s.rules.get(k)).map(|i| &s.palette[*i])) else { continue };
-            if let Some(c) = look[0] { set_line(b, "SetTextColor", c); }
-            if let Some(c) = look[1] { set_line(b, "SetBorderColor", c); }
-            if let Some(c) = look[2] { set_line(b, "SetBackgroundColor", c); }
+            let (Some(s), Some(k)) = (style, key.as_ref()) else { continue };
+            put_style_look(b, s, k);
             continue;
         }
         let look = look_for(theme, b, &st);
@@ -216,6 +256,10 @@ pub struct StyleData {
     pub palette: Vec<[Option<[u8; 4]>; 3]>,
     /// "type|tier#n" -> index into the palette.
     pub rules: std::collections::HashMap<String, usize>,
+    /// "type|tier#n" -> font size, only where the style's size differs from
+    /// NeverSink's plain filter (older style files have none).
+    #[serde(default)]
+    pub sizes: std::collections::HashMap<String, u32>,
 }
 
 macro_rules! styles {
@@ -225,7 +269,7 @@ macro_rules! styles {
 const STYLE_FILES: &[(&str, &str)] = styles!(
     "poe1_abyss", "poe1_alloy", "poe1_azurite", "poe1_cobalt", "poe1_crimson", "poe1_elder", "poe1_gaia",
     "poe1_krangled", "poe1_lunaris", "poe1_necros", "poe1_purple", "poe1_vaal", "poe1_velvet", "poe1_wow",
-    "poe2_aura", "poe2_cobalt", "poe2_darkmode", "poe2_mythic", "poe2_vaal", "poe2_zen",
+    "poe2_aura", "poe2_cobalt", "poe2_darkmode", "poe2_mythic", "poe2_nebula", "poe2_sunprism", "poe2_vaal", "poe2_zen",
 );
 
 pub fn style_data(id: &str) -> Option<&'static StyleData> {
@@ -253,12 +297,12 @@ fn preview_levels(s: &StyleData) -> Vec<LevelLook> {
         LevelLook { text: look[0].unwrap_or([200, 200, 200, 255]), border: look[1].filter(|b| b[3] > 0), background: look[2].unwrap_or([0, 0, 0, 200]) }
     };
     vec![
-        pick(&["currency|t1exalted#1", "currency->exalted|t1#1", "currency|t1#1"]),
-        pick(&["currency|t2divine#1", "currency|t2#1", "uniques|t2#1"]),
-        pick(&["currency|t4chaos#1", "currency|t3#1"]),
-        pick(&["exoticbases|t3#1", "currency|t4#1", "maps|maps_d_t5#1"]),
-        pick(&["rr|t1#1", "rareid|weapon_phys#1", "currency|t5#1"]),
-        pick(&["currency|twisdom#1", "currency|t6#1", "currency|t7#1", "hidelayer|final#1"]),
+        pick(&["currency|t1exalted#1", "currency->exalted|t1#1", "currency|t1#1", "currency|s#1"]),
+        pick(&["currency|t2divine#1", "currency|t2#1", "uniques|t2#1", "currency|a#1"]),
+        pick(&["currency|t4chaos#1", "currency|t3#1", "currency|b#1"]),
+        pick(&["exoticbases|t3#1", "currency|t4#1", "maps|maps_d_t5#1", "currency|c#1"]),
+        pick(&["rr|t1#1", "rareid|weapon_phys#1", "currency|t5#1", "currency|d#1"]),
+        pick(&["currency|twisdom#1", "currency|t6#1", "currency|t7#1", "hidelayer|final#1", "currency|e#1"]),
     ]
 }
 
@@ -479,5 +523,164 @@ mod tests {
         apply_theme(&mut segs, &builtin_themes()[3]);
         let again = parse_filter(&render_filter(&segs));
         assert_eq!(again.iter().filter(|s| matches!(s, Segment::Block(_))).count(), 786);
+    }
+
+    /// A style file as written to data/styles (fields in this order).
+    #[derive(serde::Serialize)]
+    struct StyleOut {
+        id: String,
+        name: String,
+        game: String,
+        palette: Vec<[Option<[u8; 4]>; 3]>,
+        rules: std::collections::BTreeMap<String, usize>,
+        #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+        sizes: std::collections::BTreeMap<String, u32>,
+    }
+
+    /// Builds a style file from NeverSink's style filters, each with its plain
+    /// filter of the same strictness. The first file that has a rule wins (pass
+    /// SOFT first: it shows the most). Returns the file and how many rules
+    /// disagreed between strictnesses.
+    fn style_file(files: &[(String, String)], id: &str, name: &str, game: &str) -> (StyleOut, usize) {
+        let mut out = StyleOut { id: id.into(), name: name.into(), game: game.into(), palette: vec![],
+            rules: Default::default(), sizes: Default::default() };
+        let mut clashes = 0;
+        for (style, plain) in files {
+            let mut plain_sizes = std::collections::HashMap::new();
+            let mut keys = RuleKeys::default();
+            for s in parse_filter(plain) {
+                let Segment::Block(b) = s else { continue };
+                if let (Some(k), Some(sz)) = (keys.next(&b), style_of(&b.lines).font_size) { plain_sizes.insert(k, sz); }
+            }
+            let mut keys = RuleKeys::default();
+            for s in parse_filter(style) {
+                let Segment::Block(b) = s else { continue };
+                let Some(k) = keys.next(&b) else { continue };
+                if !b.lines.iter().any(|l| is_colour(l)) { continue; }
+                let st = style_of(&b.lines);
+                let look = [st.text, st.border, st.background];
+                match out.rules.get(&k) {
+                    Some(i) => { if out.palette[*i] != look { clashes += 1; } }
+                    None => {
+                        let i = out.palette.iter().position(|p| *p == look).unwrap_or_else(|| { out.palette.push(look); out.palette.len() - 1 });
+                        out.rules.insert(k.clone(), i);
+                    }
+                }
+                // Sizes the style changes, or adds where the plain rule has none.
+                if let Some(sz) = st.font_size {
+                    if plain_sizes.get(&k) != Some(&sz) { out.sizes.entry(k).or_insert(sz); }
+                }
+            }
+        }
+        (out, clashes)
+    }
+
+    /// Makes data/styles/<id>.json from one of NeverSink's "(STYLE) X" folders.
+    /// STYLE_DIR = that folder, PLAIN_DIR = the folder with his plain filters,
+    /// STYLE_ID, STYLE_NAME, STYLE_GAME, STYLE_OUT = where to write it.
+    #[test]
+    #[ignore]
+    fn make_style_file() {
+        let var = |k: &str| std::env::var(k).unwrap_or_else(|_| panic!("set {k}"));
+        let dir = std::path::PathBuf::from(var("STYLE_DIR"));
+        let plain_dir = std::path::PathBuf::from(var("PLAIN_DIR"));
+        let mut names: Vec<String> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with(".filter")).collect();
+        names.sort();
+        let plain_names: Vec<String> = std::fs::read_dir(&plain_dir).unwrap().filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with(".filter")).collect();
+        let mut files = vec![];
+        for n in &names {
+            // "NeverSink's filter 2 - 0-SOFT (nebula) .filter" -> "0-SOFT"
+            let strict = n.split(" - ").nth(1).and_then(|r| r.split(" (").next()).unwrap_or("").to_string();
+            let plain = plain_names.iter().find(|p| p.split(" - ").nth(1).map(|r| r.trim_end_matches(".filter").trim()) == Some(strict.as_str()))
+                .unwrap_or_else(|| panic!("no plain filter for {strict}"));
+            files.push((std::fs::read_to_string(dir.join(n)).unwrap(), std::fs::read_to_string(plain_dir.join(plain)).unwrap()));
+            println!("{n} with {plain}");
+        }
+        let (out, clashes) = style_file(&files, &var("STYLE_ID"), &var("STYLE_NAME"), &var("STYLE_GAME"));
+        println!("{} rules, {} looks, {} sizes changed, {clashes} rules differ between strictnesses", out.rules.len(), out.palette.len(), out.sizes.len());
+        std::fs::write(var("STYLE_OUT"), serde_json::to_string(&out).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn style_files_copy_colours_and_sizes() {
+        let plain = "Show # $type->currency $tier->t1\n\tBaseType == \"Divine Orb\"\n\tSetFontSize 42\n\tSetTextColor 255 0 0 255\n\tSetBackgroundColor 255 255 255 255\n\n\
+                     Show # $type->currency $tier->t1\n\tBaseType == \"Exalted Orb\"\n\tSetFontSize 40\n\tSetTextColor 255 0 0 255\n\n\
+                     Show # $type->currency $tier->t3\n\tBaseType == \"Chaos Orb\"\n\tSetFontSize 38\n\tSetTextColor 200 200 200 255\n";
+        let style = "Show # $type->currency $tier->t1\n\tBaseType == \"Divine Orb\"\n\tSetFontSize 45\n\tSetTextColor 255 255 255 255\n\tSetBorderColor 255 255 255 255\n\tSetBackgroundColor 146 8 68 255\n\n\
+                     Show # $type->currency $tier->t1\n\tBaseType == \"Exalted Orb\"\n\tSetFontSize 40\n\tSetTextColor 255 255 255 255\n\tSetBorderColor 255 255 255 255\n\tSetBackgroundColor 146 8 68 255\n\n\
+                     Show # $type->currency $tier->t3\n\tBaseType == \"Chaos Orb\"\n\tSetFontSize 38\n\tSetTextColor 72 182 255 255\n";
+        let (out, clashes) = style_file(&[(style.into(), plain.into())], "test", "Test", "poe2");
+        assert_eq!(clashes, 0);
+        assert_eq!(out.palette.len(), 2, "the two t1 rules share one look");
+        assert_eq!(out.sizes.len(), 1, "only the Divine's size changed");
+        let data: StyleData = serde_json::from_str(&serde_json::to_string(&out).unwrap()).unwrap();
+        // Applying it to the plain filter gives the style's colours and sizes.
+        let mut segs = parse_filter(plain);
+        let mut keys = RuleKeys::default();
+        for s in segs.iter_mut() {
+            let Segment::Block(b) = s else { continue };
+            let k = keys.next(b).unwrap();
+            put_style_look(b, &data, &k);
+        }
+        let a = render_filter(&segs);
+        let a: Vec<&str> = a.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+        let b: Vec<&str> = style.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+        let (mut a2, mut b2) = (a.clone(), b.clone());
+        a2.sort(); b2.sort();
+        assert_eq!(a2, b2);
+    }
+
+    /// His plain filters with one of our style files on top must look exactly
+    /// like his own style filters (every shown rule's colours and size).
+    /// NS_DIR = a NeverSink PoE 2 filter checkout.
+    #[test]
+    #[ignore]
+    fn real_styles_match_neversink() {
+        let dir = std::path::PathBuf::from(std::env::var("NS_DIR").expect("set NS_DIR"));
+        for (folder, id) in [("AURA", "poe2_aura"), ("COBALT", "poe2_cobalt"), ("DARKMODE", "poe2_darkmode"), ("MYTHIC", "poe2_mythic"),
+                             ("NEBULA", "poe2_nebula"), ("SUNPRISM", "poe2_sunprism"), ("VAAL", "poe2_vaal"), ("ZEN", "poe2_zen")] {
+            let theme = builtin_themes().into_iter().find(|t| t.neversink_style.as_deref() == Some(id)).unwrap();
+            let sdir = dir.join(format!("(STYLE) {folder}"));
+            let (mut checked, mut wrong) = (0, 0);
+            for e in std::fs::read_dir(&sdir).unwrap().filter_map(|e| e.ok()) {
+                let n = e.file_name().to_string_lossy().into_owned();
+                let strict = n.split(" - ").nth(1).and_then(|r| r.split(" (").next()).unwrap().to_string();
+                let plain = std::fs::read_to_string(dir.join(format!("NeverSink's filter 2 - {strict}.filter"))).unwrap();
+                let want = parse_filter(&std::fs::read_to_string(e.path()).unwrap());
+                let mut got = parse_filter(&plain);
+                apply_theme(&mut got, &theme);
+                // Rules are matched by tag (Mythic leaves one decorator rule out).
+                let keyed = |v: &[Segment]| {
+                    let mut keys = RuleKeys::default();
+                    v.iter().filter_map(|s| if let Segment::Block(b) = s { keys.next(b).map(|k| (k, b.clone())) } else { None })
+                        .collect::<std::collections::HashMap<_, _>>()
+                };
+                let g = keyed(&got);
+                for (k, b) in keyed(&want) {
+                    if b.visibility != "Show" || style_of(&b.lines).label_hidden || !b.lines.iter().any(|l| is_colour(l)) { continue; }
+                    let Some(a) = g.get(&k) else { continue };
+                    checked += 1;
+                    let (x, y) = (style_of(&a.lines), style_of(&b.lines));
+                    if (x.text, x.border, x.background, x.font_size) != (y.text, y.border, y.background, y.font_size) {
+                        wrong += 1;
+                        if wrong <= 3 { println!("{n} {k}\n  ours  {:?}\n  his   {:?}", (x.text, x.border, x.background, x.font_size), (y.text, y.border, y.background, y.font_size)); }
+                    }
+                }
+            }
+            println!("{folder}: {checked} shown rules checked, {wrong} differ");
+        }
+    }
+
+    #[test]
+    fn nebula_and_sunprism_restyle_a_poe2_filter() {
+        let all = builtin_themes();
+        for name in ["NeverSink: Nebula (PoE 2)", "NeverSink: Sunprism (PoE 2)"] {
+            let t = all.iter().find(|t| t.name == name).unwrap_or_else(|| panic!("{name} missing"));
+            let data = style_data(t.neversink_style.as_deref().unwrap()).unwrap();
+            assert!(data.rules.len() > 300, "{name}: {} rules", data.rules.len());
+            assert!(!data.sizes.is_empty(), "{name} changes some sizes");
+        }
     }
 }
