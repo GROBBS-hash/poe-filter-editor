@@ -1061,7 +1061,11 @@ fn show_price(app: &AppHandle, payload: PriceCheck, text: &str, compare: bool) {
             // One list of mods you can't run: the Maps page's ticks (which start from the map check list).
             let (mods, _) = map_mods(&state);
             let s = state.store.lock().unwrap().settings.clone();
-            payload.map = Some(if mods.is_empty() {
+            // PoE 2 waystones (11 Dec): the waystone mods ticked Avoid on the Stash searches page, not PoE 1's map list.
+            payload.map = Some(if it.item_class == "Waystones" {
+                let ws = filter_core::poe2search::as_map_mods(&poe2_lists(&state).waystone);
+                filter_core::maps::map_info_bad(&text, &ws, &s.poe2_searches.waystone.avoid)
+            } else if mods.is_empty() {
                 filter_core::maps::map_info(&text, s.map_avoid.as_deref())
             } else {
                 let bad = s.map_tool.bad.clone().unwrap_or_else(|| filter_core::mapregex::default_bad(&mods, s.map_avoid.as_deref()));
@@ -1545,6 +1549,120 @@ async fn map_tool_trade(app: AppHandle, bad: Vec<i64>, wants: filter_core::mapre
 fn map_tool_stats(app: AppHandle) -> Result<Vec<filter_core::mapregex::MapExtra>, String> {
     let (poe2, _) = trade_league(&app);
     trade_api::map_stats(&app.state::<AppState>().data_dir, poe2)
+}
+
+// ---------- PoE 2 stash searches: waystones, tablets, relics (11 Dec 2026) ----------
+
+/// The PoE 2 waystone, tablet and relic mod lists from poe.re: downloaded every 6 hours (the 1.0 launch changes them
+/// on the day), kept on disk, else the copy built into the app.
+pub(crate) fn poe2_lists(state: &AppState) -> filter_core::poe2search::Poe2Lists {
+    use filter_core::poe2search::{bundled, load_mods, load_relics, Poe2Lists};
+    static CACHE: Mutex<Option<(std::time::Instant, Poe2Lists)>> = Mutex::new(None);
+    if let Some((t, l)) = CACHE.lock().unwrap().as_ref() {
+        if t.elapsed() < Duration::from_secs(3600) { return l.clone(); }
+    }
+    let names = ["waystone", "tablet", "relic", "waystone_ids", "tablet_ids"];
+    let path = |n: &str| state.data_dir.join(format!("poere2_{n}.json"));
+    let fresh = std::fs::metadata(path("waystone")).and_then(|m| m.modified()).ok()
+        .and_then(|t| std::time::SystemTime::now().duration_since(t).ok()).map(|a| a < Duration::from_secs(6 * 3600)).unwrap_or(false);
+    if !fresh {
+        let get = |url: &str| -> Result<serde_json::Value, String> {
+            ureq::get(url).set("User-Agent", POERE_UA).timeout(Duration::from_secs(15)).call().map_err(err)?
+                .into_json::<serde_json::Value>().map_err(err)
+        };
+        let download = || -> Result<(), String> {
+            let cur = get(&format!("{POERE}/current.json"))?;
+            let patch = cur["current"]["poe2"]["patch"].as_str().ok_or("no patch")?;
+            let commit = cur["current"]["poe2"]["commit"].as_str().unwrap_or("");
+            let base = format!("{POERE}/generated/poe2/{patch}");
+            let files = [
+                get(&format!("{base}/waystone/Generated.Waystone.ENGLISH.min.json?v={commit}"))?,
+                get(&format!("{base}/tablet/Generated.Tablet.ENGLISH.min.json?v={commit}"))?,
+                get(&format!("{base}/relic/Generated.Relic.ENGLISH.min.json?v={commit}"))?,
+                get(&format!("{base}/trade-ids/Generated.TradeIds.Waystone.min.json?v={commit}")).unwrap_or_default(),
+                get(&format!("{base}/trade-ids/Generated.TradeIds.Tablet.min.json?v={commit}")).unwrap_or_default(),
+            ];
+            if files[0]["tokens"].as_array().map(|a| a.is_empty()).unwrap_or(true) { return Err("empty".into()); }
+            for (n, v) in names.iter().zip(files.iter()) {
+                // The optimisation table isn't used, so it isn't kept.
+                let v = if v.get("tokens").is_some() { serde_json::json!({ "tokens": v["tokens"] }) } else { v.clone() };
+                std::fs::write(path(n), v.to_string()).map_err(err)?;
+            }
+            let _ = std::fs::write(state.data_dir.join("poere2_patch.txt"), patch);
+            Ok(())
+        };
+        let _ = download();
+    }
+    let read = |n: &str| std::fs::read_to_string(path(n)).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
+    let lists = match names.map(read) {
+        [Some(w), Some(t), Some(r), wi, ti] => Poe2Lists {
+            waystone: load_mods(&w, &wi.unwrap_or_default()), tablet: load_mods(&t, &ti.unwrap_or_default()), relic: load_relics(&r),
+            source: format!("poe.re data, patch {}", std::fs::read_to_string(state.data_dir.join("poere2_patch.txt")).unwrap_or_default().trim()),
+        },
+        _ => {
+            let [w, t, r, wi, ti] = bundled();
+            Poe2Lists { waystone: load_mods(&w, &wi), tablet: load_mods(&t, &ti), relic: load_relics(&r), source: "poe.re data (built-in copy)".into() }
+        }
+    };
+    *CACHE.lock().unwrap() = Some((std::time::Instant::now(), lists.clone()));
+    lists
+}
+
+/// The PoE 2 searches set up on the Stash searches page, for the F10 Searches window's "Made for you".
+pub(crate) fn poe2_made_searches(app: &AppHandle) -> Vec<play_app::SearchString> {
+    use filter_core::poe2search as p;
+    let state = app.state::<AppState>();
+    let l = poe2_lists(&state);
+    let s = state.store.lock().unwrap().settings.poe2_searches.clone();
+    let rows = [
+        (p::waystone_name(&l.waystone, &s.waystone), p::waystone_regex(&l.waystone, &s.waystone)),
+        ("Tablets (Stash searches page)".to_string(), p::tablet_regex(&l.tablet, &s.tablet)),
+        ("Relics (Stash searches page)".to_string(), p::relic_regex(&l.relic, &s.relic)),
+    ];
+    rows.into_iter().filter(|(_, t)| !t.trim().is_empty()).map(|(name, text)| play_app::SearchString { name, text }).collect()
+}
+
+#[derive(Serialize)]
+struct Poe2SearchState { lists: filter_core::poe2search::Poe2Lists, saved: filter_core::poe2search::Poe2Searches }
+
+/// The PoE 2 stash search page: the mod lists and what you picked last time.
+#[tauri::command]
+async fn poe2_search_get(app: AppHandle) -> Result<Poe2SearchState, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let lists = poe2_lists(&state);
+        let saved = state.store.lock().unwrap().settings.poe2_searches.clone();
+        Poe2SearchState { lists, saved }
+    }).await.map_err(err)
+}
+
+#[tauri::command]
+fn poe2_search_save(state: State<AppState>, searches: filter_core::poe2search::Poe2Searches) -> Result<(), String> {
+    let mut s = state.store.lock().unwrap();
+    s.settings.poe2_searches = searches;
+    s.save(&state.store_path).map_err(err)
+}
+
+#[derive(Serialize)]
+struct Poe2SearchText { waystone: String, waystone_name: String, tablet: String, relic: String }
+
+/// The stash searches for what's picked.
+#[tauri::command]
+fn poe2_search_text(state: State<AppState>, searches: filter_core::poe2search::Poe2Searches) -> Poe2SearchText {
+    use filter_core::poe2search as p;
+    let l = poe2_lists(&state);
+    Poe2SearchText {
+        waystone: p::waystone_regex(&l.waystone, &searches.waystone),
+        waystone_name: p::waystone_name(&l.waystone, &searches.waystone),
+        tablet: p::tablet_regex(&l.tablet, &searches.tablet),
+        relic: p::relic_regex(&l.relic, &searches.relic),
+    }
+}
+
+/// The waystone mods a pasted search (from a guide or poe2.re) hides, to tick them here.
+#[tauri::command]
+fn poe2_avoid_from_regex(state: State<AppState>, text: String) -> Vec<i64> {
+    filter_core::poe2search::avoid_from_regex(&poe2_lists(&state).waystone, &text)
 }
 
 /// Every map mod the map check knows (for Settings).
@@ -4145,7 +4263,7 @@ pub fn run() {
             list_farm_presets,
             apply_farm_preset,
             list_level_presets,
-            get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
+            get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
             move_tier_item,
             stack_choices,
             gear_setup,

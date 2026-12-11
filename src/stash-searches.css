@@ -56,3 +56,12 @@
 
 /* Map mods page: what each mod costs. */
 .map-mod .ss-cost { margin-left: 6px; }
+
+/* PoE 2 page (11 Dec 2026): each mod has Avoid / Want buttons. */
+.p2-mod { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.p2-mod > span:first-child { flex: 1; min-width: 0; }
+.p2-mod.bad > span:first-child { color: #ff9b9b; }
+.p2-mod.good > span:first-child { color: var(--gold); }
+.p2-mod-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.p2-mod-actions .ss-chip { margin: 0; padding: 2px 8px; font-size: 12px; }
+.p2-mod .ss-cost { margin-left: 6px; }

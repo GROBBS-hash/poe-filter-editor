@@ -35,6 +35,7 @@ pub mod merc_screen;
 pub mod mapregex;
 pub mod neversink;
 pub mod pob;
+pub mod poe2search;
 pub mod preview;
 pub mod prices;
 pub mod price_search;

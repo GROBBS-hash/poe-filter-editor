@@ -88,6 +88,8 @@ pub struct Settings {
     pub chat_keys: Vec<ChatKey>,
     /// Map regex / trade tool choices.
     pub map_tool: crate::mapregex::MapTool,
+    /// PoE 2 stash searches (11 Dec 2026): waystones, tablets and relics.
+    pub poe2_searches: crate::poe2search::Poe2Searches,
     /// Wealth tracker: your PoE account ("Name#1234") and POESESSID (kept on this PC, only sent to pathofexile.com).
     pub poe_account: String,
     pub poesessid: String,
@@ -152,7 +154,7 @@ impl Default for Settings {
             cycle_enabled: false, fallback_area_level: 83, claude_api_key: String::new(),
             key_build: "F6".into(), pob_link: String::new(), pob_stage: None, pob_follow: true,
             key_price: "Ctrl+D".into(), map_avoid: None,
-            trade_helper: true, thanks_message: "thanks, good luck!".into(), chat_keys: vec![], map_tool: Default::default(),
+            trade_helper: true, thanks_message: "thanks, good luck!".into(), chat_keys: vec![], map_tool: Default::default(), poe2_searches: Default::default(),
             poe_account: String::new(), poesessid: String::new(), leagues: BTreeMap::new(), wealth_tabs: vec![], wealth_min: 10.0, earn_minutes: 3,
             price_compare: true, price_rolls: true, price_instant_all: false, price_buyout_only: true, price_challenges: false, challenges_auto: true, build_with_tree: false, key_tree: "P".into(), key_atlas: "F7".into(),
             key_level: "F8".into(), key_tracker: "F9".into(), key_searches: "F10".into(), key_sheet: "F11".into(), key_notes: String::new(), key_splits: "Alt+T".into(), key_challenges: String::new(), key_wiki: "Alt+W".into(), key_read: "Alt+R".into(), key_find: "Alt+F".into(), key_editor: "`".into(), game_auto: true }

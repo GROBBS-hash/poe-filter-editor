@@ -22,6 +22,7 @@ import MyBuild from "./MyBuild";
 import Wishlist from "./Wishlist";
 import Maps from "./Maps";
 import StashSearches from "./StashSearches";
+import Poe2Searches from "./Poe2Searches";
 import Wealth from "./Wealth";
 import Bulk from "./Bulk";
 import PlayTools from "./Play";
@@ -107,7 +108,7 @@ const MENU: { group: string; sub?: string; colour?: string; items: MenuItem[] }[
   { group: "Endgame", sub: "Your atlas tree, maps you can run, and windows over the game", colour: G_CHANGES, items: [
     { id: "atlas", name: "Atlas tree", hint: "Atlas tree plans from maxroll or pathofexile.com, over the game with F7" },
     { id: "maps", name: "Map mods", hint: "Map mods your build can't run, a stash search for good maps, and maps to buy" },
-    { id: "searches", name: "Stash searches", hint: "Searches for your stash and vendors: maps, gear, flasks, chaos recipe, items worth money, your build. Save any to F10" },
+    { id: "searches", name: "Stash searches", hint: "Searches for your stash and vendors: maps or waystones, gear, items worth money and more. Save any to F10" },
     { id: "runs", name: "My maps", hint: "Your map runs and what each dropped, death notes, and this session (from the map tracker, F9)" },
     { id: "challenges", name: "Challenges", hint: "League challenges: what you have left, and map runs that tick off several at once" },
     { id: "play", name: "Game windows", hint: "Set up the windows over the game: levelling route (F8), map tracker (F9), searches (F10), cheat sheets (F11), notes" },
@@ -445,7 +446,7 @@ export default function App() {
       {tab === "build" && <MyBuild />}
       {tab === "wishlist" && game && <Wishlist key={game} game={game} />}
       {tab === "maps" && game !== "Poe2" && <Maps />}
-      {tab === "searches" && game !== "Poe2" && <StashSearches />}
+      {tab === "searches" && (game === "Poe2" ? <Poe2Searches /> : <StashSearches />)}
       {game === "Poe2" && POE1_ONLY.includes(tab) && <div className="card no-game-filter"><h3>PoE 1 only</h3>
         <p className="muted">This page is for Path of Exile 1. Everything on it is kept: switch to PoE 1 at the top to see it.</p></div>}
       {tab === "atlas" && game !== "Poe2" && <Atlas go={(t) => setTab(t as Tab)} />}
@@ -499,7 +500,7 @@ function LoadingShell() {
  *  the atlas tree (PoE 1's atlas), map mods (PoE 1's map mods) and crafting (PoE 1's mod data). The rest works in both,
  *  each game with its own saved data. */
 // Unique finder ("gear"): PoE 1's uniques, levels and trade site.
-const POE1_ONLY: string[] = ["atlas", "maps", "searches", "craft", "gear"];
+const POE1_ONLY: string[] = ["atlas", "maps", "craft", "gear"];
 
 /** The loot filter pages that need a filter of the game the app is in. */
 const FILTER_TABS: string[] = ["profiles", "presets", "themes", "tiers", "prices", "edits", "batch", "find"];
