@@ -98,8 +98,8 @@
 .gd-pick-dot { width: 24px; height: 24px; border-radius: 50%; background: #2a2418; border: 2px solid #8a7a55; flex: none; }
 .gd-pick-n { flex: none; width: 18px; height: 18px; border-radius: 50%; background: #e6c36a; color: #1a1406; font-size: 11px; font-weight: 700;
   display: grid; place-items: center; }
-.gd-pick.new { background: rgba(94, 224, 106, .1); }
-.gd-new { margin-left: auto; color: #5ee06a; font-size: 11px; }
+.gd-pick.new { background: rgba(69, 208, 255, .1); }
+.gd-new { margin-left: auto; color: #45d0ff; font-size: 11px; }
 .gd-tree-sent { margin: 6px 0 10px; padding: 8px 10px; border-radius: 6px; background: var(--raised, #1a1d23); border: 1px solid var(--line, #2a2f38); font-size: 12.5px; line-height: 1.5; }
 
 /* My build's guide as panels he drags and sizes (12 Dec 2026, GuidePanels.tsx). */
@@ -143,8 +143,10 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 /* Weapon set I / II tags (12 Dec), same colours as on the tree. */
 .gd-set { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
   font: 800 11px Georgia, serif; color: #0b0d12; vertical-align: middle; flex-shrink: 0; }
-.gd-set.s1 { background: #4fa8ff; }
-.gd-set.s2 { background: #c77dff; }
+.gd-set.s1 { background: #ff4a3d; }
+.gd-set.s2 { background: #4fe05a; }
 .gd-pick .gd-set { margin-left: auto; }
 .gd-set-note .gd-set { margin: 0 2px 0 6px; }
 .gd-tree-fallback { margin: 0 0 6px; padding: 6px 10px; border-radius: 6px; background: rgba(232,180,76,0.12); border: 1px solid rgba(232,180,76,0.35); color: var(--text); }
+/* PoE 2 guide's ascendancy: new points bright blue like the tree (green is weapon set II there). */
+.gpn-panel .tv-asc-svg circle.new { fill: #45d0ff; stroke: #d6f4ff; }

@@ -13,10 +13,12 @@ const loadSheets = () => (sheets ??= Promise.all([
 export type Attr = "str" | "dex" | "int";
 const ATTR_COL: Record<Attr, string> = { str: "#e0584c", dex: "#5cc85a", int: "#5a8ee8" };
 const ATTR_LETTER: Record<Attr, string> = { str: "S", dex: "D", int: "I" };
-const GOLD = "#e8b44c", GREEN = "#62e070", RED = "#ff6a5a";
+// "New this stage" is bright blue and "take back" pink (12 Dec: he asked for the game's own weapon set colours, red for
+// set I and green for set II, so green went to them). GREEN / RED keep their names for what they mean on the tree.
+const GOLD = "#e8b44c", GREEN = "#45d0ff", RED = "#ff5ad1";
 /** Weapon set I and II points (12 Dec, "does My build show weapon set 1 and 2 passives clearly?"). */
-export const SET_COL: Record<1 | 2, string> = { 1: "#4fa8ff", 2: "#c77dff" };
-const SET_GLOW: Record<1 | 2, string> = { 1: "rgba(79,168,255,0.25)", 2: "rgba(199,125,255,0.25)" };
+export const SET_COL: Record<1 | 2, string> = { 1: "#ff4a3d", 2: "#4fe05a" };
+const SET_GLOW: Record<1 | 2, string> = { 1: "rgba(255,74,61,0.25)", 2: "rgba(79,224,90,0.25)" };
 const SET_TAG: Record<1 | 2, string> = { 1: "I", 2: "II" };
 /** How big a sprite pixel is on the tree (tuned by eye against the game's tree). */
 const SIZE = 2;
@@ -184,9 +186,9 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
       ctx.beginPath(); list.forEach(path); ctx.strokeStyle = col; ctx.lineWidth = width; ctx.stroke();
     };
     stroke(lines.off, "rgba(150,140,120,0.32)", Math.max(7, px(1.2)));
-    stroke(lines.gone, "rgba(255,106,90,0.55)", Math.max(16, px(2)));
+    stroke(lines.gone, "rgba(255,90,209,0.55)", Math.max(16, px(2)));
     for (const [list, col] of [[lines.on, GOLD], [lines.new, GREEN]] as const) {
-      stroke(list, col === GOLD ? "rgba(232,180,76,0.25)" : "rgba(98,224,112,0.25)", Math.max(40, px(8)));
+      stroke(list, col === GOLD ? "rgba(232,180,76,0.25)" : "rgba(69,208,255,0.25)", Math.max(40, px(8)));
       stroke(list, col, Math.max(14, px(3)));
     }
     for (const n of [1, 2] as const) {
@@ -232,7 +234,7 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
         if (!small) setTags.push([n[0] - R * 0.95, n[1] + R * 0.95, set]);
       }
       if (isNew || gone) { ctx.beginPath(); ctx.arc(n[0], n[1], R + 6, 0, Math.PI * 2); ctx.strokeStyle = isNew ? GREEN : RED; ctx.lineWidth = Math.max(10, px(2)); ctx.stroke(); }
-      if (found.has(id)) { ctx.beginPath(); ctx.arc(n[0], n[1], R + 26, 0, Math.PI * 2); ctx.strokeStyle = "#6fd3ff"; ctx.lineWidth = Math.max(12, px(2.5)); ctx.stroke(); }
+      if (found.has(id)) { ctx.beginPath(); ctx.arc(n[0], n[1], R + 26, 0, Math.PI * 2); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = Math.max(12, px(2.5)); ctx.stroke(); }
       if (on && (kind === 1 || kind === 2)) labels.push([n[0], n[1] + R + 20, n[3], set ? SET_COL[set] : isNew ? GREEN : GOLD]);
     }
 
@@ -276,7 +278,7 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
     if (p) {
       const t = (performance.now() % 900) / 900;
       ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(90, px(14)) * (1 + t * 0.8), 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(111,211,255,${1 - t})`; ctx.lineWidth = Math.max(14, px(3)); ctx.stroke();
+      ctx.strokeStyle = `rgba(255,255,255,${1 - t})`; ctx.lineWidth = Math.max(14, px(3)); ctx.stroke();
     }
   };
   useEffect(() => { schedule(); }); // redraw after every render (new stage, search, art loaded)
@@ -313,8 +315,8 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
         <span><i className="dot on" /> your path</span>
         {sets && Object.values(sets).includes(1) && <span><i className="dot" style={{ background: SET_COL[1] }} /> weapon set I</span>}
         {sets && Object.values(sets).includes(2) && <span><i className="dot" style={{ background: SET_COL[2] }} /> weapon set II</span>}
-        {previous && <span><i className="dot new" /> new this stage ({added.size})</span>}
-        {previous && removed.size > 0 && <span><i className="dot gone" /> take back ({removed.size})</span>}
+        {previous && <span><i className="dot" style={{ background: GREEN }} /> new this stage ({added.size})</span>}
+        {previous && removed.size > 0 && <span><i className="dot" style={{ background: RED }} /> take back ({removed.size})</span>}
         {attrs && Object.keys(attrs).length > 0 && <span className="tc-attrs">attribute to pick: <b style={{ background: ATTR_COL.str }}>S</b><b style={{ background: ATTR_COL.dex }}>D</b><b style={{ background: ATTR_COL.int }}>I</b></span>}
         {badges && Object.keys(badges).length > 0 && <span><i className="tc-num">1</i> take in this order</span>}
         <span className="muted">scroll to zoom · drag to move</span>
@@ -344,8 +346,8 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
           {attrs?.[hover.id] && <div className="tv-pick">Pick: {{ str: "Strength", dex: "Dexterity", int: "Intelligence" }[attrs[hover.id]]}</div>}
           {extra?.[hover.id] && <div className="tv-pick">{extra[hover.id]}</div>}
           {badges?.[hover.id] && <div className="tv-pick">Take this {ordinal(badges[hover.id])}</div>}
-          {added.has(hover.id) && <div className="tv-tag new">New this stage</div>}
-          {removed.has(hover.id) && <div className="tv-tag gone">Take this back this stage</div>}
+          {added.has(hover.id) && <div className="tv-tag" style={{ color: GREEN }}>New this stage</div>}
+          {removed.has(hover.id) && <div className="tv-tag" style={{ color: RED }}>Take this back this stage</div>}
         </div>
       )}
     </div>
