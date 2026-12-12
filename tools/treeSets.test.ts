@@ -16,3 +16,17 @@ test("weapon set lines", () => {
   assert.equal(lineSet("main", "other", have, sets), null, "not taken");
   assert.equal(lineSet("main", "main", have, undefined), 0);
 });
+
+test("which smalls go with each weapon set notable (his guide, Level 14-51, checked against Mobalytics 12 Dec)", async () => {
+  const { setPlan } = await import("../src/treeSets.ts");
+  const fs = await import("node:fs");
+  const tree = JSON.parse(fs.readFileSync(new URL("../public/tree_poe2.json", import.meta.url), "utf8"));
+  const kind = (id: number) => tree.nodes[String(id)]?.[2];
+  const order = [49220, 36479, 36931, 63064, 44914, 63365, 41601, 55982, 47569, 18357, 31755];
+  const one = setPlan(tree.edges, kind, [13890, 63365, 44360, 41601], order);
+  assert.deepEqual(one.byNotable, { 63365: [13890], 41601: [44360] }, "set I: Lasting Anguish with its small, Festering Wounds with its small");
+  assert.deepEqual(one.loose, []);
+  const two = setPlan(tree.edges, kind, [12398, 55982, 3418, 18357, 50359, 18286, 31755], order);
+  assert.deepEqual(two.byNotable, { 55982: [3418], 18357: [], 31755: [18286, 50359] });
+  assert.deepEqual(two.loose, [12398], "the set II small beside Lasting Anguish belongs to no set II notable");
+});

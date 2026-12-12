@@ -4,6 +4,7 @@ import { friendly } from "./errors";
 import { canPob, guidePobCode } from "./guidePob";
 import TreeCanvas, { type Attr } from "./TreeCanvas";
 import TreeView, { Ascendancy, loadTree, forClass, type TreeData } from "./TreeView";
+import { setPlan } from "./treeSets";
 import type { Guide, GuideTree } from "./mobaGuide";
 
 const all = (t: GuideTree | null | undefined) => (t ? [...t.nodes, ...t.set1, ...t.set2, ...t.asc] : []);
@@ -87,20 +88,58 @@ export function GuideTreeMap({ g, stage, focus, minHeight = 320, popped }: { g: 
   );
 }
 
-/** The notables and ascendancy points in the writer's order, like Mobalytics: click one to find it on the tree. */
+/** "Maximum Impales ×2" for the small passives of a set. */
+function smallNames(ids: number[], tree: TreeData) {
+  const c = new Map<string, number>();
+  for (const id of ids) { const n = tree.nodes[String(id)]?.[3] ?? "a small passive"; c.set(n, (c.get(n) ?? 0) + 1); }
+  return [...c].map(([n, k]) => (k > 1 ? `${n} ×${k}` : n)).join(", ");
+}
+
+/** The notables and ascendancy points in the writer's order, like Mobalytics: click one to find it on the tree. Each
+ *  weapon set notable says which set it goes on and names the small passives of the same set joined to it, and set
+ *  smalls joined to no notable are listed after (12 Dec 2026: "it's confusing to understand visually"). */
 export function GuideNotables({ g, stage, onPick }: { g: Guide; stage: number; onPick?: (id: number) => void }) {
+  const [tree, setTree] = useState<TreeData | null>(null);
+  useEffect(() => { if (g.game === "Poe2") loadTree("Poe2").then(setTree).catch(() => setTree(null)); }, [g.game]);
   const st = stageTree(g, stage);
   if (!st) return null;
   const { t, order, isNew, setOf } = st;
+  const kind = (id: number) => tree?.nodes[String(id)]?.[2];
+  const ids = order.map((p) => p.id);
+  const plans = tree ? ([1, 2] as const).map((k) => setPlan(tree.edges, kind, k === 1 ? t.set1 : t.set2, ids)) : null;
+  const SET = ["", "I", "II"];
+  const via = (id: number) => {
+    const k = setOf(id);
+    if (!k || !plans || !tree) return null;
+    const smalls = plans[k - 1].byNotable[id] ?? [];
+    return (
+      <div className={`gd-pick-via s${k}`}>Take on <b>weapon set {SET[k]}</b>
+        {smalls.length > 0 && <>, plus {smalls.length === 1 ? "1 small" : `${smalls.length} smalls`} joined to it, also set {SET[k]}: {smallNames(smalls, tree)}</>}
+      </div>
+    );
+  };
+  /** Where a loose set small sits: beside a passive you take with a name. */
+  const near = (id: number) => {
+    if (!tree) return "";
+    const have = new Set(all(t));
+    for (const e of tree.edges) {
+      const o = e[0] === id ? e[1] : e[1] === id ? e[0] : null;
+      if (o != null && have.has(o) && (kind(o) === 1 || kind(o) === 2)) return ` (beside ${tree.nodes[String(o)][3]})`;
+    }
+    return "";
+  };
   const row = (p: { id: number; name: string; icon?: string | null }, i: number, asc = false) => (
-    <button key={p.id} className={`gd-pick ${asc ? "asc" : ""} ${isNew(p.id) ? "new" : ""} ${onPick && !asc ? "click" : ""}`}
-      disabled={!onPick || asc} title={onPick && !asc ? "Show it on the tree" : undefined} onClick={() => onPick?.(p.id)}>
-      <span className="gd-pick-n">{i + 1}</span>
-      {p.icon ? <img src={p.icon} alt="" /> : <span className="gd-pick-dot" />}
-      <span>{p.name}</span>
-      {setOf(p.id) && <b className={`gd-set s${setOf(p.id)}`} title={`Weapon set ${setOf(p.id) === 1 ? "I" : "II"} only`}>{setOf(p.id) === 1 ? "I" : "II"}</b>}
-      {isNew(p.id) && <span className="gd-new">new</span>}
-    </button>
+    <div key={p.id} className="gd-pick-wrap">
+      <button className={`gd-pick ${asc ? "asc" : ""} ${isNew(p.id) ? "new" : ""} ${onPick && !asc ? "click" : ""}`}
+        disabled={!onPick || asc} title={onPick && !asc ? "Show it on the tree" : undefined} onClick={() => onPick?.(p.id)}>
+        <span className="gd-pick-n">{i + 1}</span>
+        {p.icon ? <img src={p.icon} alt="" /> : <span className="gd-pick-dot" />}
+        <span>{p.name}</span>
+        {setOf(p.id) && <b className={`gd-set s${setOf(p.id)}`} title={`Weapon set ${SET[setOf(p.id)!]} only`}>{SET[setOf(p.id)!]}</b>}
+        {isNew(p.id) && <span className="gd-new">new</span>}
+      </button>
+      {!asc && via(p.id)}
+    </div>
   );
   return (
     <div className="gd-tree-side">
@@ -112,10 +151,13 @@ export function GuideNotables({ g, stage, onPick }: { g: Guide; stage: number; o
         <div className="gd-tree-sub">Notables, in this order{onPick && <span className="muted"> · click one to see it on the tree</span>}</div>
         <div className="gd-picks">{order.map((p, i) => row(p, i))}</div>
       </>}
+      {plans && tree && plans.map((pl, i) => pl.loose.length > 0 && (
+        <div key={i} className={`gd-pick-via loose s${i + 1}`}>Also on <b>weapon set {SET[i + 1]}</b>: {pl.loose.map((id) => `${tree.nodes[String(id)]?.[3] ?? "a small passive"}${near(id)}`).join(", ")}</div>
+      ))}
       {(t.set1.length > 0 || t.set2.length > 0) && (
-        <p className="muted small gd-set-note">Weapon set points work only while you hold that set:
-          {t.set1.length > 0 && <> <b className="gd-set s1">I</b> {t.set1.length} for weapon set I</>}
-          {t.set2.length > 0 && <> <b className="gd-set s2">II</b> {t.set2.length} for weapon set II</>}. They're coloured the same on the tree.</p>
+        <p className="muted small gd-set-note"><b>{t.nodes.length}</b> shared points
+          {t.set1.length > 0 && <> · <b className="gd-set s1">I</b> {t.set1.length} on weapon set I</>}
+          {t.set2.length > 0 && <> · <b className="gd-set s2">II</b> {t.set2.length} on weapon set II</>}. Weapon set points work only while you hold that set.</p>
       )}
     </div>
   );

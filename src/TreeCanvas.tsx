@@ -48,6 +48,8 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
   const [art, setArt] = useState<Sheets | null>(null);
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
   const [q, setQ] = useState("");
+  // One weapon set at a time (12 Dec 2026): everything else fades, and every passive of that set is named, small ones too.
+  const [only, setOnly] = useState<0 | 1 | 2>(0);
   const wrap = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const view = useRef<View | null>(null);
@@ -188,17 +190,21 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
       if (!list.length) return;
       ctx.beginPath(); list.forEach(path); ctx.strokeStyle = col; ctx.lineWidth = width; ctx.stroke();
     };
+    ctx.globalAlpha = only ? 0.2 : 1;
     stroke(lines.off, "rgba(150,140,120,0.32)", Math.max(7, px(1.2)));
     stroke(lines.gone, "rgba(255,90,209,0.55)", Math.max(16, px(2)));
+    ctx.globalAlpha = only ? 0.5 : 1; // the shared path stays readable: it's where the set starts from
     for (const [list, col] of [[lines.on, GOLD], [lines.new, GREEN]] as const) {
       stroke(list, col === GOLD ? "rgba(232,180,76,0.25)" : "rgba(69,208,255,0.25)", Math.max(40, px(8)));
       stroke(list, col, Math.max(14, px(3)));
     }
     for (const n of [1, 2] as const) {
+      ctx.globalAlpha = only && only !== n ? 0.12 : 1;
       const list = lines[n === 1 ? "s1" : "s2"];
       stroke(list, SET_GLOW[n], Math.max(40, px(8)));
       stroke(list, SET_COL[n], Math.max(14, px(3)));
     }
+    ctx.globalAlpha = 1;
 
     // Passives.
     const small = 34 * SIZE / v.s < 5; // too small on screen for pictures: dots
@@ -209,6 +215,8 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
       const on = have.has(id), isNew = added.has(id), gone = removed.has(id);
       const set = on ? sets?.[id] : undefined;
       const kind = n[2];
+      const fade = only && set !== only ? (on && !set ? 0.55 : 0.18) : 1;
+      ctx.globalAlpha = fade;
       if (small || !art || kind === 5) {
         const r = (kind === 2 ? 70 : kind === 1 ? 48 : kind === 5 ? 60 : 30) * (small ? 1.4 : 1);
         ctx.beginPath(); ctx.arc(n[0], n[1], Math.max(r, px(on ? 2.5 : 1.5)), 0, Math.PI * 2);
@@ -218,7 +226,7 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
         const ic = art.art.icons[id];
         const fr = FRAME[kind] ?? FRAME[0];
         const f = art.art.frames[fr[on ? 1 : 0]];
-        ctx.globalAlpha = on || found.has(id) ? 1 : 0.6;
+        ctx.globalAlpha = (on || found.has(id) ? 1 : 0.6) * fade;
         if (ic) {
           const s = ic[2] * SIZE;
           ctx.save(); ctx.beginPath(); ctx.arc(n[0], n[1], s / 2, 0, Math.PI * 2); ctx.clip();
@@ -229,16 +237,17 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
           const fw = f[2] * SIZE, fh = f[3] * SIZE;
           ctx.drawImage(art.frame, f[0], f[1], f[2], f[3], n[0] - fw / 2, n[1] - fh / 2, fw, fh);
         }
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = fade;
       }
       const R = (kind === 2 ? 115 : kind === 1 || kind === 4 ? 78 : 52);
       if (set) {
         ctx.beginPath(); ctx.arc(n[0], n[1], R + (isNew ? 30 : 8), 0, Math.PI * 2); ctx.strokeStyle = SET_COL[set]; ctx.lineWidth = Math.max(14, px(2.5)); ctx.stroke();
-        if (!small) setTags.push([n[0] - R * 0.95, n[1] + R * 0.95, set]);
+        if (!small && (!only || only === set)) setTags.push([n[0] - R * 0.95, n[1] + R * 0.95, set]);
       }
       if (isNew || gone) { ctx.beginPath(); ctx.arc(n[0], n[1], R + 6, 0, Math.PI * 2); ctx.strokeStyle = isNew ? GREEN : RED; ctx.lineWidth = Math.max(10, px(2)); ctx.stroke(); }
       if (found.has(id)) { ctx.beginPath(); ctx.arc(n[0], n[1], R + 26, 0, Math.PI * 2); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = Math.max(12, px(2.5)); ctx.stroke(); }
-      if (on && (kind === 1 || kind === 2)) labels.push([n[0], n[1] + R + 20, n[3], set ? SET_COL[set] : isNew ? GREEN : GOLD]);
+      ctx.globalAlpha = 1;
+      if (only ? set === only : on && (kind === 1 || kind === 2)) labels.push([n[0], n[1] + R + 20, n[3], set ? SET_COL[set] : isNew ? GREEN : GOLD]);
     }
 
     // "I" / "II" on weapon set passives.
@@ -261,7 +270,7 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
     }
     // Names of the notables you take, once there's room to read them.
     const fs = Math.max(60, px(11));
-    if (fs / v.s >= 9 && fs < 160) {
+    if ((only ? fs / v.s >= 5 : fs / v.s >= 9) && fs < 160) {
       ctx.font = `600 ${fs}px Segoe UI, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "top";
       ctx.lineJoin = "round"; ctx.lineWidth = fs * 0.28; ctx.strokeStyle = "rgba(0,0,0,0.85)";
       for (const [x, y, t, col] of labels) { ctx.strokeText(t, x, y); ctx.fillStyle = col; ctx.fillText(t, x, y); }
@@ -314,6 +323,22 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
         <button className="link small" onClick={() => fit()}>My points</button>
         <button className="link small" onClick={() => fit(true)}>Whole tree</button>
       </div>
+      {sets && Object.keys(sets).length > 0 && (
+        <div className="tc-sets small">
+          <span className="muted">Show:</span>
+          {([0, 1, 2] as const).filter((k) => !k || Object.values(sets).includes(k)).map((k) => {
+            const count = k ? Object.values(sets).filter((x) => x === k).length : 0;
+            return <button key={k} className={`tc-set-btn s${k} ${only === k ? "on" : ""}`} onClick={() => {
+              setOnly(k);
+              if (k && tree) {
+                const pts = Object.entries(sets).filter(([, x]) => x === k).map(([id]) => tree.nodes[id]).filter(Boolean);
+                if (pts.length) { const xs = pts.map((n) => n[0]), ys = pts.map((n) => n[1]); fitBox(Math.min(...xs) - 900, Math.min(...ys) - 900, Math.max(...xs) + 900, Math.max(...ys) + 900); }
+              } else fit();
+            }}>{k ? `Weapon set ${k === 1 ? "I" : "II"} (${count})` : "Everything"}</button>;
+          })}
+          {only > 0 && <span className="muted">every weapon set {only === 1 ? "I" : "II"} point is named, small ones too</span>}
+        </div>
+      )}
       <div className="tv-legend small">
         <span><i className="dot on" /> your path</span>
         {sets && Object.values(sets).includes(1) && <span><i className="dot" style={{ background: SET_COL[1] }} /> weapon set I</span>}
