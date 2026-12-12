@@ -167,7 +167,7 @@
         "title": "Searches",
         "width": 320,
         "height": 380,
-        "resizable": false,
+        "resizable": true,
         "transparent": true,
         "decorations": false,
         "alwaysOnTop": true,

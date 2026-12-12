@@ -315,18 +315,37 @@ export function SearchesWindow() {
     const un = listen("play-shown", load);
     return () => { un.then((f) => f()); };
   }, []);
+  // Each tab keeps the size he drags it to (12 Dec: "f10 I can't resize"); the first time, small for Saved and big for
+  // Make a search. Grown, it stays on its screen: moved back in if it would hang off an edge.
+  const sizing = useRef(false);
   useEffect(() => {
     try { localStorage.setItem("f10.tab", tab); } catch { /* not kept */ }
-    // Grown, it stays on its screen: moved back in if it would hang off an edge.
     const w = getCurrentWindow();
+    let saved: [number, number] | null = null;
+    try { saved = JSON.parse(localStorage.getItem(`f10.size.${tab}`) ?? "null"); } catch { /* none */ }
+    const [sw, sh] = saved ?? (tab === "make" ? [1120, 860] : [320, 380]);
     (async () => {
-      await w.setSize(tab === "make" ? new LogicalSize(1120, 860) : new LogicalSize(320, 380));
+      sizing.current = true;
+      await w.setSize(new LogicalSize(sw, sh));
       const [m, pos, size] = await Promise.all([currentMonitor(), w.outerPosition(), w.outerSize()]);
-      if (!m) return;
-      const x = Math.min(Math.max(pos.x, m.position.x), m.position.x + m.size.width - size.width);
-      const y = Math.min(Math.max(pos.y, m.position.y), m.position.y + m.size.height - size.height);
-      if (x !== pos.x || y !== pos.y) await w.setPosition(new PhysicalPosition(Math.max(x, m.position.x), Math.max(y, m.position.y)));
-    })().catch(() => {});
+      if (m) {
+        const x = Math.min(Math.max(pos.x, m.position.x), m.position.x + m.size.width - size.width);
+        const y = Math.min(Math.max(pos.y, m.position.y), m.position.y + m.size.height - size.height);
+        if (x !== pos.x || y !== pos.y) await w.setPosition(new PhysicalPosition(Math.max(x, m.position.x), Math.max(y, m.position.y)));
+      }
+    })().catch(() => {}).finally(() => { window.setTimeout(() => { sizing.current = false; }, 400); });
+    // His own resizes are kept for this tab.
+    let t = 0;
+    const un = w.onResized(({ payload }) => {
+      if (sizing.current) return;
+      clearTimeout(t);
+      t = window.setTimeout(async () => {
+        const f = await w.scaleFactor();
+        const l = payload.toLogical(f);
+        if (l.width > 200 && l.height > 150) localStorage.setItem(`f10.size.${tab}`, JSON.stringify([Math.round(l.width), Math.round(l.height)]));
+      }, 300);
+    });
+    return () => { clearTimeout(t); un.then((f) => f()); };
   }, [tab]);
   const go = (t: string) => { setErr(""); invoke("search_type", { text: t }).catch((e) => setErr(String(e))); };
   const item = (s: SearchString, i: number) => (
@@ -348,6 +367,7 @@ export function SearchesWindow() {
           <div className="pw-small" style={{ marginTop: 8 }}>Make your own under <b>Make a search</b>, then press Save to F10.</div>
         </> : <Suspense fallback={<div className="pw-small">Loading…</div>}>{poe2 ? <StashSearches2 /> : <StashSearches />}</Suspense>}
       </div>
+      <ResizeGrips />
     </div>
   );
 }

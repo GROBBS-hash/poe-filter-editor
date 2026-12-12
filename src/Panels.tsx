@@ -47,7 +47,10 @@ export default function Panels({ storeKey, defaults, min = {}, panels: all, hint
   const putHidden = (h: string[]) => { setHidden(h); try { localStorage.setItem(hideKey, JSON.stringify(h)); } catch { /* full */ } };
   const panels = all.filter((p) => !hidden.includes(p.id));
   const off = all.filter((p) => hidden.includes(p.id));
-  const [bp, setBp] = useState("lg");
+  // Which layout is showing, worked out from the width in the same render the grid gets it (12 Dec: kept as state it
+  // lagged a render behind, so when the editor started minimised (narrow) and then opened full size, the panels took
+  // the narrow layout's spots into the wide one: one thin column, every restart). Same rule as the grid's own.
+  const bpOf = (w: number) => (w > 1800 ? "lg" : w > 1000 ? "md" : "sm");
   // The grid follows its box's width (the page can change width without the window resizing: side bar, scroll bar).
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -88,9 +91,9 @@ export default function Panels({ storeKey, defaults, min = {}, panels: all, hint
         <button className="small gpn-reset" onClick={reset}>Reset layout</button>
       </div>
       <div ref={box}>
-      {width > 0 && <Responsive key={gen} width={width} className="gpn-grid" layouts={layouts} breakpoints={{ lg: 1800, md: 1000, sm: 0 }} cols={{ lg: 12, md: 12, sm: 1 }}
+      {width > 0 && (() => { const bp = bpOf(width); return <Responsive key={gen} width={width} className="gpn-grid" layouts={layouts} breakpoints={{ lg: 1800, md: 1000, sm: 0 }} cols={{ lg: 12, md: 12, sm: 1 }}
         rowHeight={30} margin={[10, 10]} containerPadding={[0, 0]} draggableHandle=".gpn-head" draggableCancel="button,input,a"
-        resizeHandles={["se", "e", "s"]} onLayoutChange={change} onBreakpointChange={setBp} compactType="vertical">
+        resizeHandles={["se", "e", "s"]} onLayoutChange={change} compactType="vertical">
         {panels.map((p) => (
           // Its saved spot goes with it: a panel back after a stage without it otherwise comes back 1x1.
           <div key={p.id} className={`gpn-panel ${p.fill ? "fill" : ""}`} data-bp={bp}
@@ -100,7 +103,7 @@ export default function Panels({ storeKey, defaults, min = {}, panels: all, hint
             <div className="gpn-body">{p.body}</div>
           </div>
         ))}
-      </Responsive>}
+      </Responsive>; })()}
       </div>
     </div>
   );
