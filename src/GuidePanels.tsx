@@ -51,12 +51,19 @@ export default function GuidePanels({ panels }: { panels: Panel[] }) {
   // The grid follows its box's width (the page can change width without the window resizing: side bar, scroll bar).
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  // Measured again whenever the window shows or resizes, and every second as a backstop: the F6 window is measured
+  // while hidden (12 Dec: the guide came up as one 160px-wide column on his 2000px-wide F6 window).
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(Math.floor(el.getBoundingClientRect().width)));
+    const measure = () => { const w = Math.floor(el.getBoundingClientRect().width); if (w > 0) setWidth((old) => (old === w ? old : w)); };
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener("resize", measure);
+    window.addEventListener("focus", measure);
+    document.addEventListener("visibilitychange", measure);
+    const t = window.setInterval(measure, 1000);
+    return () => { ro.disconnect(); window.removeEventListener("resize", measure); window.removeEventListener("focus", measure); document.removeEventListener("visibilitychange", measure); clearInterval(t); };
   }, []);
   const [gen, setGen] = useState(0); // a new grid on "Reset layout": the grid keeps its own copy otherwise
   const change = (_cur: Layout[], all: Layouts) => {
