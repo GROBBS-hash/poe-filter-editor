@@ -158,10 +158,28 @@ fn call(kind: &'static str, req: ureq::Request, body: Option<&Value>) -> Result<
     }
 }
 
+/// PoE 2's trade site has one "equipment_filters" group where PoE 1 has "weapon_filters" and "armour_filters"
+/// (12 Dec 2026: every PoE 2 search with DPS or armour ticked failed with "Unknown filter group: weapon_filters").
+/// Takes a search body ({query, sort}) or a bare query.
+pub fn for_game(poe2: bool, q: &Value) -> Value {
+    let mut q = q.clone();
+    if !poe2 { return q; }
+    let filters = if q["query"].is_object() { &mut q["query"]["filters"] } else { &mut q["filters"] };
+    let Some(f) = filters.as_object_mut() else { return q };
+    for old in ["weapon_filters", "armour_filters"] {
+        let Some(group) = f.remove(old) else { continue };
+        if let Some(list) = group["filters"].as_object() {
+            let eq = f.entry("equipment_filters").or_insert_with(|| serde_json::json!({ "filters": {} }));
+            for (k, v) in list { eq["filters"][k] = v.clone(); }
+        }
+    }
+    q
+}
+
 /// Searches; returns (search id, listing ids cheapest first, how many in total).
 pub fn search(poe2: bool, league: &str, query: &Value) -> Result<(String, Vec<String>, u64), String> {
     let url = format!("{}/search/{}", api_base(poe2), enc(league));
-    let v = call("search", ureq::post(&url), Some(query))?;
+    let v = call("search", ureq::post(&url), Some(&for_game(poe2, query)))?;
     let id = v["id"].as_str().ok_or("The trade site didn't return a search")?.to_string();
     let ids = v["result"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
     Ok((id, ids, v["total"].as_u64().unwrap_or(0)))
@@ -172,7 +190,7 @@ pub fn search(poe2: bool, league: &str, query: &Value) -> Result<(String, Vec<St
 pub fn search_logged_in(poe2: bool, league: &str, query: &Value, sessid: &str) -> Result<(String, Vec<String>, u64), String> {
     let url = format!("{}/search/{}", api_base(poe2), enc(league));
     let req = ureq::post(&url).set("Cookie", &format!("POESESSID={}", sessid.trim()));
-    let v = call("search", req, Some(query))?;
+    let v = call("search", req, Some(&for_game(poe2, query)))?;
     let id = v["id"].as_str().ok_or("The trade site didn't return a search")?.to_string();
     let ids = v["result"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
     Ok((id, ids, v["total"].as_u64().unwrap_or(0)))
@@ -245,6 +263,21 @@ pub fn exchange_url(poe2: bool, league: &str, id: &str) -> String {
     let league = enc(league);
     if poe2 { format!("https://www.pathofexile.com/trade2/exchange/poe2/{league}/{id}") }
     else { format!("https://www.pathofexile.com/trade/exchange/{league}/{id}") }
+}
+
+#[cfg(test)]
+mod for_game_tests {
+    #[test]
+    fn poe2_moves_weapon_and_armour_filters() {
+        let q = serde_json::json!({ "query": { "filters": { "weapon_filters": { "filters": { "dps": { "min": 92.9 } } },
+            "armour_filters": { "filters": { "es": { "min": 100 } } }, "type_filters": { "filters": {} } } }, "sort": {} });
+        let p2 = super::for_game(true, &q);
+        let f = &p2["query"]["filters"];
+        assert_eq!(f["equipment_filters"]["filters"]["dps"]["min"], 92.9);
+        assert_eq!(f["equipment_filters"]["filters"]["es"]["min"], 100);
+        assert!(f.get("weapon_filters").is_none() && f.get("armour_filters").is_none() && f.get("type_filters").is_some());
+        assert_eq!(super::for_game(false, &q), q);
+    }
 }
 
 #[cfg(test)]

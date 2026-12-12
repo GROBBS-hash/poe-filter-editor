@@ -196,7 +196,7 @@ pub fn upgrade_search(app: AppHandle, mut plan: filter_core::upgrade::Plan, from
     let level = src.level;
     let q = filter_core::upgrade::query(&plan, level).ok_or("Nothing to search for: switch at least one stat on")?;
     let Some((_, sess, _)) = play_app::account(&app) else {
-        let url = if poe2 { format!("https://www.pathofexile.com/trade2/search/poe2/{}?q={}", trade_api::enc(&league), trade_api::enc(&q.to_string())) }
+        let url = if poe2 { format!("https://www.pathofexile.com/trade2/search/poe2/{}?q={}", trade_api::enc(&league), trade_api::enc(&trade_api::for_game(true, &q).to_string())) }
             else { format!("https://www.pathofexile.com/trade/search/{}?q={}", trade_api::enc(&league), trade_api::enc(&q.to_string())) };
         open_url(url.clone())?;
         return Ok(Upgrades { total: 0, url, items: vec![], logged_in: false, pob_note: String::new() });

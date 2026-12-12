@@ -177,7 +177,14 @@ pub fn props(text: &str) -> Props {
         match k {
             "Quality" => p.quality = first_num(v).unwrap_or(0.0),
             "Physical Damage" => p.phys = ranges(v).first().copied(),
-            "Elemental Damage" => { let r = ranges(v); if !r.is_empty() { p.ele = Some(r.iter().fold((0.0, 0.0), |a, x| (a.0 + x.0, a.1 + x.1))); } }
+            // PoE 1 sums the elements on one line; PoE 2 has a line per element ("Lightning Damage: 1-47 (lightning)").
+            "Elemental Damage" | "Fire Damage" | "Cold Damage" | "Lightning Damage" => {
+                let r = ranges(v);
+                if !r.is_empty() {
+                    let (a, b) = r.iter().fold(p.ele.unwrap_or((0.0, 0.0)), |a, x| (a.0 + x.0, a.1 + x.1));
+                    p.ele = Some((a, b));
+                }
+            }
             "Attacks per Second" => p.aps = first_num(v),
             "Armour" => p.armour = first_num(v),
             "Evasion Rating" => p.evasion = first_num(v),
@@ -237,9 +244,13 @@ pub fn property_filters(text: &str, item: &Item, mods: &[ModLine]) -> (Vec<StatF
             let r = |x: f64| (x * 10.0).floor() / 10.0;
             let phys_weapon = matches!(item.item_class.as_str(), "One Hand Axes" | "Two Hand Axes" | "One Hand Swords" | "Two Hand Swords"
                 | "Thrusting One Hand Swords" | "Bows" | "Warstaves");
-            if pdps > 0.0 && edps > 0.0 { out.push(f("prop.dps", format!("Total DPS: {}", r(dps)), r(dps), true)); }
-            if edps > 0.0 && edps / dps >= 0.67 { out.push(f("prop.edps", format!("Elemental DPS: {}", r(edps)), r(edps), true)); }
-            if pdps > 0.0 && pdps / dps >= 0.67 {
+            // Both kinds: all three rows (12 Dec 2026: "has physical and elemental, needs both and a total"); the
+            // total is ticked unless one kind is two-thirds of it, then that kind is.
+            let both = pdps > 0.0 && edps > 0.0;
+            let mostly = |x: f64| x / dps >= 0.67;
+            if both { out.push(f("prop.dps", format!("Total DPS: {}", r(dps)), r(dps), !mostly(pdps) && !mostly(edps))); }
+            if edps > 0.0 { out.push(f("prop.edps", format!("Elemental DPS: {}", r(edps)), r(edps), mostly(edps))); }
+            if pdps > 0.0 && (both || mostly(pdps)) {
                 out.push(f("prop.pdps", format!("Physical DPS: {} (at 20% quality)", r(pdps)), r(pdps), phys_weapon || edps == 0.0));
             }
             replaced.extend(WEAPON_LOCAL.iter().copied());
@@ -393,6 +404,19 @@ mod tests {
         assert!(pdps.enabled);
         assert!(f.iter().any(|x| x.id == "prop.dps"));
         assert_eq!(hide, vec![0]);
+    }
+
+    #[test]
+    fn poe2_weapon_dps() {
+        // His PoE 2 Horror Razor (12 Dec 2026): PoE 2 writes a line per element, and it's half physical, half lightning.
+        let t = "Item Class: Daggers\nRarity: Rare\nHorror Razor\nObsidian Dagger\n--------\nPhysical Damage: 10-29\nLightning Damage: 1-47 (lightning)\nCritical Hit Chance: 16.00%\nAttacks per Second: 1.96 (augmented)\n--------\nRequires: Level 33, 39 Dex, 29 Int\n--------\nItem Level: 40\n--------\n{ Implicit Modifier }\nAmbushing Hits with this weapon inflict Bleeding\n--------\n{ Prefix Modifier \"Crackling\" (Tier: 7) }\nAdds 1(1-2) to 47(36-52) Lightning Damage\n{ Suffix Modifier \"of Ease\" (Tier: 7) }\n9(8-10)% increased Attack Speed\n";
+        let item = crate::item::parse_item(t).unwrap();
+        let (f, _) = property_filters(t, &item, &mods(t));
+        let get = |id: &str| f.iter().find(|x| x.id == id).map(|x| (x.value, x.enabled));
+        // 19.5 avg * 1.2 (20% quality) * 1.96 = 45.8; 24 * 1.96 = 47.0; total 92.9.
+        assert_eq!(get("prop.pdps"), Some((45.8, false)));
+        assert_eq!(get("prop.edps"), Some((47.0, false)));
+        assert_eq!(get("prop.dps"), Some((92.9, true)));
     }
 
     #[test]

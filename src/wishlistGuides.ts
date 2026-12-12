@@ -81,6 +81,15 @@ export function parseBuys(line: string): { text: string; buys: Buy[] } {
   }
   return { text: text.replace(/\s+$/, "").replace(/\s{2,}/g, " "), buys };
 }
+/** PoE 2's trade site has one equipment_filters group where PoE 1 has weapon_filters and armour_filters (12 Dec 2026:
+ *  "Unknown filter group: weapon_filters"). Same as trade_api::for_game in Rust. */
+function poe2Filters(q: Record<string, any> | undefined): Record<string, any> | undefined {
+  const f = q?.filters;
+  if (!f || (!f.weapon_filters && !f.armour_filters)) return q;
+  const { weapon_filters, armour_filters, ...rest } = f;
+  const eq = { ...(rest.equipment_filters?.filters ?? {}), ...(weapon_filters?.filters ?? {}), ...(armour_filters?.filters ?? {}) };
+  return { ...q, filters: { ...rest, equipment_filters: { filters: eq } } };
+}
 /** The trade site with the search filled in (instant buyout, cheapest first). */
 export function tradeUrl(league: string, b: Buy, poe2 = false): string {
   const lg = encodeURIComponent(league);
@@ -90,7 +99,7 @@ export function tradeUrl(league: string, b: Buy, poe2 = false): string {
     const ex = { exchange: { status: { option: "online" }, have: poe2 ? ["exalted", "divine"] : ["chaos", "divine"], want: [b.ex] } };
     return `${site}/exchange/${realm}${lg}?q=${encodeURIComponent(JSON.stringify(ex))}`;
   }
-  const query = { query: { status: { option: "securable" }, ...b.q }, sort: { price: "asc" } };
+  const query = { query: { status: { option: "securable" }, ...(poe2 ? poe2Filters(b.q) : b.q) }, sort: { price: "asc" } };
   return `${site}/search/${realm}${lg}?q=${encodeURIComponent(JSON.stringify(query))}`;
 }
 export type WishGroup = { name?: string; items: WishItem[]; /** Lines shown above the items (markdown guides). */ notes?: string[] };
