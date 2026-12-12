@@ -40,6 +40,8 @@ fresh install (uninstall old, install new), and tell GROBBS first. The repo/fold
 Title bar switch (auto from the game window). Each game has its own filters, builds, tracker data, wishlists etc.
 (`game_dir`: PoE 2's files in the data folder's poe2). PoE 1-only pages hidden in PoE 2 (`POE1_ONLY`).
 **PoE 2 feature research and ranked ideas: `docs/poe2-research.md`** (PoE 2 1.0 launches 11 Dec 2026).
+**0.2.201 (12 Dec):** PoE 2 weapons: per-element damage lines read, Physical/Elemental/Total DPS rows; PoE 2 searches use equipment_filters (trade_api::for_game).
+
 **0.2.200 (12 Dec):** travel nodes no longer tagged as weapon set points (cleanSets drops main-tree nodes from Mobalytics set lists).
 
 **0.2.199 (12 Dec):** weapon sets clearer: notables list names each set's smalls (setPlan in treeSets.ts, test in tools/treeSets.test.ts); tree buttons show one weapon set at a time.
