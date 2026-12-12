@@ -2,7 +2,7 @@
  * whole build and compare gear: per stage, a passive tree (weapon set points and attribute picks included), a gear
  * set and a skill set, all named like the stage, so PoB's loadouts switch them together. Format: PoB PoE 2's PassiveSpec:Save / buildMode:Save;
  * the code is the XML zlib-deflated, then base64 with - and _ (ImportTab.lua). */
-import type { Guide, GuideGear, GuideGem, GuideStage } from "./mobaGuide";
+import { cleanSets, type Guide, type GuideGear, type GuideGem, type GuideStage } from "./mobaGuide";
 
 /** PoE 2 classes and ascendancies as PoB knows them (tree 1_0: classes[].integerId, ascendancies[].internalId). */
 const CLASSES: Record<string, [number, Record<string, string>]> = {
@@ -59,7 +59,7 @@ export function guidePobXml(g: Guide, active?: number): string {
   const asc = c[1][g.asc] ?? "";
   const stages = g.stages.filter((s) => s.tree);
   const specs = stages.map((s) => {
-    const t = s.tree!;
+    const t = cleanSets(s.tree!);
     const all = uniq([...t.nodes, ...t.set1, ...t.set2, ...t.asc]);
     const attr = (a: string) => t.attrs.filter((x) => x.attr === a).map((x) => x.id).join(",");
     return `<Spec title="${esc(s.title)}" treeVersion="${TREE_VERSION}" classInternalId="${c[0]}" ascendancyInternalId="${asc}" secondaryAscendClassId="0" nodes="${all.join(",")}" masteryEffects="">`

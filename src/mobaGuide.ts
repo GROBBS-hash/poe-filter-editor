@@ -144,6 +144,13 @@ const picks = (list: Any): GuidePick[] => (Array.isArray(list) ? list : [])
   .map((p: Any) => ({ id: nodeId(p?.slug), name: String(p?.name ?? "").trim(), icon: p?.iconURL ?? null }))
   .filter((p: { id: number | null }): p is GuidePick => p.id !== null);
 
+/** Mobalytics also lists some main-tree travel nodes under set I or II (12 Dec 2026, he saw "II" on travel nodes:
+ *  "that's not possible"). A node in the main tree is a normal point, so drop it from the set lists. */
+export function cleanSets(t: GuideTree): GuideTree {
+  const main = new Set(t.nodes);
+  return { ...t, set1: t.set1.filter((id) => !main.has(id)), set2: t.set2.filter((id) => !main.has(id)) };
+}
+
 /** A stage's passive tree (buildVariants.values[i].passiveTree), or null when the writer left it empty. */
 export function treeOf(pt: Any): GuideTree | null {
   if (!pt) return null;
@@ -153,7 +160,7 @@ export function treeOf(pt: Any): GuideTree | null {
     attrs: (Array.isArray(pt.attributeNodes) ? pt.attributeNodes : []).map((a: Any) => ({ id: nodeId(a?.nodeSlug), attr: String(a?.attribute ?? "") }))
       .filter((a: { id: number | null }) => a.id !== null) as { id: number; attr: string }[],
   };
-  return t.nodes.length || t.asc.length ? t : null;
+  return t.nodes.length || t.asc.length ? cleanSets(t) : null;
 }
 
 /** The PoB code field: a string, or an object holding one. */

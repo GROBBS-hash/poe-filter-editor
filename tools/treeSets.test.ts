@@ -30,3 +30,13 @@ test("which smalls go with each weapon set notable (his guide, Level 14-51, chec
   assert.deepEqual(two.byNotable, { 55982: [3418], 18357: [], 31755: [18286, 50359] });
   assert.deepEqual(two.loose, [12398], "the set II small beside Lasting Anguish belongs to no set II notable");
 });
+
+// His guide's "Guy's End of Act 2" (checked on live Mobalytics, 12 Dec): set II also lists travel nodes 12237, 31288,
+// 51741 and 64667, which are in the main tree too, so they're normal points, not set II.
+test("travel nodes in the main tree are not weapon set points", async () => {
+  const { cleanSets } = await import("../src/mobaGuide.ts");
+  const t = cleanSets({ nodes: [12237, 31288, 51741, 64667, 100], set1: [13890, 41601, 44360, 63365, 31288, 64667],
+    set2: [3418, 12398, 55982, 57230, 12237, 31288, 51741, 64667], asc: [], order: [], ascOrder: [], attrs: [] });
+  assert.deepEqual(t.set1, [13890, 41601, 44360, 63365]);
+  assert.deepEqual(t.set2, [3418, 12398, 55982, 57230]);
+});

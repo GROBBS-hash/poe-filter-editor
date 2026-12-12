@@ -5,7 +5,7 @@ import { canPob, guidePobCode } from "./guidePob";
 import TreeCanvas, { type Attr } from "./TreeCanvas";
 import TreeView, { Ascendancy, loadTree, forClass, type TreeData } from "./TreeView";
 import { setPlan } from "./treeSets";
-import type { Guide, GuideTree } from "./mobaGuide";
+import { cleanSets, type Guide, type GuideTree } from "./mobaGuide";
 
 const all = (t: GuideTree | null | undefined) => (t ? [...t.nodes, ...t.set1, ...t.set2, ...t.asc] : []);
 export type TreeFocus = { id: number; n: number } | null;
@@ -26,8 +26,9 @@ export function TreeFallbackNote({ g, stage }: { g: Guide; stage: number }) {
 
 /** What a stage's tree shows: its points, what's new since the last stage with a tree, the writer's order. */
 function stageTree(g: Guide, stage: number) {
-  const t = g.stages[stage]?.tree;
-  if (!t) return null;
+  const raw = g.stages[stage]?.tree;
+  if (!raw) return null;
+  const t = cleanSets(raw);
   const before = g.stages.slice(0, stage).reverse().find((x) => x.tree)?.tree ?? null;
   const prev = before ? new Set(all(before)) : null;
   const order = t.order.filter((p) => t.nodes.includes(p.id) || t.set1.includes(p.id) || t.set2.includes(p.id));
