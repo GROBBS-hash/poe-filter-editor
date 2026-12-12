@@ -1,0 +1,316 @@
+{
+ "poe1:exchange": {
+  "core_keys": [
+   "items",
+   "rates",
+   "primary",
+   "secondary"
+  ],
+  "core_primary": "chaos",
+  "core_secondary": "divine",
+  "core_rates": {
+   "divine": 0.003895
+  },
+  "core_items_sample": [
+   {
+    "id": "chaos",
+    "name": "Chaos Orb",
+    "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjF9XQ/46a2347805/CurrencyRerollRare.png",
+    "category": "Currency",
+    "detailsId": "chaos-orb"
+   },
+   {
+    "id": "divine",
+    "name": "Divine Orb",
+    "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MX1d/ec48896769/CurrencyModValues.png",
+    "category": "Currency",
+    "detailsId": "divine-orb"
+   }
+  ],
+  "line_sample": [
+   {
+    "id": "accelerating-catalyst",
+    "primaryValue": 1.13,
+    "volumePrimaryValue": 151.3,
+    "maxVolumeCurrency": "chaos",
+    "maxVolumeRate": 0.8855,
+    "sparkline": {
+     "totalChange": 64.86,
+     "data": [
+      9.53,
+      -1.49,
+      -6.41,
+      12.28,
+      -6.77,
+      -28.55,
+      64.86
+     ]
+    }
+   },
+   {
+    "id": "chaos",
+    "primaryValue": 1,
+    "volumePrimaryValue": 1981184,
+    "maxVolumeCurrency": "divine",
+    "maxVolumeRate": 256.7,
+    "sparkline": {
+     "totalChange": -25.79,
+     "data": [
+      -2.13,
+      -7.39,
+      -17.56,
+      -23.05,
+      -23.07,
+      -30.74,
+      -25.79
+     ]
+    }
+   },
+   {
+    "id": "divine",
+    "primaryValue": 256.7,
+    "volumePrimaryValue": 1981184,
+    "maxVolumeCurrency": "chaos",
+    "maxVolumeRate": 0.003895,
+    "sparkline": {
+     "totalChange": 34.75,
+     "data": [
+      2.19,
+      8.03,
+      21.54,
+      29.98,
+      29.99,
+      44.77,
+      34.75
+     ]
+    }
+   }
+  ],
+  "top_keys": [
+   "core",
+   "lines",
+   "items"
+  ]
+ },
+ "poe1:stash": {
+  "line_sample": [
+   {
+    "id": 129763,
+    "name": "The Golden Charlatan",
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Ud29IYW5kU3dvcmRzL0ZhaXRoc3RlYWxlciIsInciOjIsImgiOjQsInNjYWxlIjoxfV0/18f49b0446/Faithstealer.png",
+    "levelRequired": 65,
+    "baseType": "Lion Sword",
+    "links": 5,
+    "itemClass": 3,
+    "statIds": [
+     "local_critical_strike_chance_+%",
+     "local_physical_damage_+%"
+    ],
+    "itemType": "Two Handed Sword",
+    "chaosValue": 23103,
+    "exaltedValue": 15300,
+    "divineValue": 90.0,
+    "count": 1,
+    "detailsId": "the-golden-charlatan-lion-sword-5l",
+    "listingCount": 1
+   },
+   {
+    "id": 129648,
+    "name": "The Golden Charlatan",
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Ud29IYW5kU3dvcmRzL0ZhaXRoc3RlYWxlciIsInciOjIsImgiOjQsInNjYWxlIjoxLCJyZWxpYyI6N31d/f7f5e8f1ca/Faithstealer.png",
+    "levelRequired": 65,
+    "baseType": "Lion Sword",
+    "links": 6,
+    "itemClass": 10,
+    "statIds": [
+     "local_critical_strike_chance_+%",
+     "local_physical_damage_+%"
+    ],
+    "itemType": "Two Handed Sword",
+    "chaosValue": 20279,
+    "exaltedValue": 13430,
+    "divineValue": 79.0,
+    "count": 39,
+    "detailsId": "the-golden-charlatan-lion-sword-6l",
+    "listingCount": 42
+   }
+  ]
+ },
+ "poe2:exchange": {
+  "core_keys": [
+   "items",
+   "rates",
+   "primary",
+   "secondary"
+  ],
+  "core_primary": "divine",
+  "core_secondary": "exalted",
+  "core_rates": {
+   "exalted": 60.57,
+   "chaos": 18.31
+  },
+  "core_items_sample": [
+   {
+    "id": "divine",
+    "name": "Divine Orb",
+    "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencymodvalues.webp",
+    "category": "Currency",
+    "detailsId": "divine-orb"
+   },
+   {
+    "id": "exalted",
+    "name": "Exalted Orb",
+    "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyaddmodtorare.webp",
+    "category": "Currency",
+    "detailsId": "exalted-orb"
+   },
+   {
+    "id": "chaos",
+    "name": "Chaos Orb",
+    "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyrerollrare.webp",
+    "category": "Currency",
+    "detailsId": "chaos-orb"
+   }
+  ],
+  "line_sample": [
+   {
+    "id": "alch",
+    "primaryValue": 0.008055,
+    "volumePrimaryValue": 76.41,
+    "maxVolumeCurrency": "exalted",
+    "maxVolumeRate": 2.05,
+    "sparkline": {
+     "totalChange": -18.69,
+     "data": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      0,
+      -18.69
+     ]
+    }
+   },
+   {
+    "id": "exalted",
+    "primaryValue": 0.01651,
+    "volumePrimaryValue": 4977,
+    "maxVolumeCurrency": "divine",
+    "maxVolumeRate": 60.57,
+    "sparkline": {
+     "totalChange": -60.89,
+     "data": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      0,
+      -60.89
+     ]
+    }
+   },
+   {
+    "id": "annul",
+    "primaryValue": 0.1023,
+    "volumePrimaryValue": 97.39,
+    "maxVolumeCurrency": "exalted",
+    "maxVolumeRate": 0.1615,
+    "sparkline": {
+     "totalChange": 19.48,
+     "data": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      19.48
+     ]
+    }
+   }
+  ],
+  "top_keys": [
+   "core",
+   "lines",
+   "items"
+  ]
+ },
+ "poe2:stash": {
+  "line_sample": [
+   {
+    "id": 730,
+    "itemId": "Runeseeker's Call Runic Fork",
+    "detailsId": "runeseekers-call-runic-fork",
+    "name": "Runeseeker's Call",
+    "baseType": "Runic Fork",
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9XYW5kcy9VbmlxdWVzL1J1bmljRGl2aW5lciIsInciOjIsImgiOjMsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/df89e6455f/RunicDiviner.png",
+    "levelRequired": 90,
+    "category": "[Wand]",
+    "primaryValue": 200.0,
+    "listingCount": 1,
+    "corrupted": false,
+    "requirementModifiers": [
+     {
+      "text": "Level: 65",
+      "optional": false
+     },
+     {
+      "text": "[Intelligence|Int]: 114",
+      "optional": false
+     }
+    ],
+    "grantedSkillModifiers": [
+     {
+      "text": "Level 19 The Stars Answer",
+      "optional": false
+     }
+    ]
+   },
+   {
+    "id": 559,
+    "itemId": "Tidebreaker Runeforged Pointed Maul",
+    "detailsId": "tidebreaker-runeforged-pointed-maul",
+    "name": "Tidebreaker",
+    "baseType": "Runeforged Pointed Maul",
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Ud29IYW5kTWFjZXMvVW5pcXVlcy9UaWRlYnJlYWtlciIsInciOjIsImgiOjQsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/d3f1c52b5b/Tidebreaker.png",
+    "levelRequired": 65,
+    "category": "[Mace|Two Hand Mace]",
+    "primaryValue": 50.0,
+    "listingCount": 1,
+    "corrupted": false,
+    "propertyModifiers": [
+     {
+      "text": "[Physical] Damage: 308-464",
+      "optional": false
+     },
+     {
+      "text": "[Critical|Critical Hit] Chance: 6.5%",
+      "optional": false
+     },
+     {
+      "text": "Attacks per Second: 1.1",
+      "optional": false
+     }
+    ],
+    "requirementModifiers": [
+     {
+      "text": "Level: 65",
+      "optional": false
+     },
+     {
+      "text": "[Strength|Str]: 114",
+      "optional": false
+     }
+    ],
+    "grantedSkillModifiers": [
+     {
+      "text": "Level 16 Anchor Drop",
+      "optional": false
+     }
+    ]
+   }
+  ]
+ }
+}
