@@ -1787,6 +1787,8 @@ fn map_suggest(state: State<AppState>) -> Result<Vec<filter_core::maps::Suggesti
 /// "Open the editor" from a window over the game: brings the main window up on that page.
 #[tauri::command]
 fn open_editor(app: AppHandle, tab: Option<String>) {
+    // The F6 window sits over everything: the editor came up behind it, so its buttons seemed to do nothing (12 Dec).
+    if let Some(b) = app.get_webview_window("build") { let _ = b.hide(); }
     win_place::bring_up(&app);
     if let Some(t) = tab { let _ = app.emit_to("main", "open-tab", t); }
 }

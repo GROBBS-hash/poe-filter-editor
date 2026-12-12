@@ -79,6 +79,8 @@ let pobList = [
 ];
 const gem = (name: string, colour: string, support = false) => ({ name, level: 20, quality: 20, enabled: true, support, colour });
 const pob = async () => {
+  // ?build=none: no Path of Building build (F6 then shows the guide, if one is added).
+  if (location.search.includes("build=none")) return null;
   // ?build=real: a real build from public/_pob_sample.json (POB_JSON=public/_pob_sample.json cargo run -p filter-core --example pobdump -- code.txt).
   if (location.search.includes("build=real")) {
     const build = await fetch("/_pob_sample.json").then((r) => r.json());

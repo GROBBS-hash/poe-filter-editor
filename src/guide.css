@@ -162,3 +162,5 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .tc-tip.k2 .tc-tip-head { background: linear-gradient(#3a2414, #1c120a); }
 .tc-tip-stats { padding: 7px 12px; color: #8a9cff; text-align: center; }
 .tc-tip-guide { padding: 6px 12px 7px; border-top: 1px solid #2a2f38; color: #c9c2b0; font-size: 12px; text-align: center; }
+/* The guide in the F6 window: its body clips (for the build view), so the guide scrolls on its own. */
+.guide-in-window { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }

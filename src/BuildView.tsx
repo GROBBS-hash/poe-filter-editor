@@ -1,3 +1,4 @@
+import GuideInWindow from "./GuideInWindow";
 import { friendly } from "./errors";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -535,9 +536,10 @@ export default function BuildView({ compact = false }: { compact?: boolean }) {
   }, []);
   useEffect(() => { try { localStorage.setItem("build.view", view); } catch { /* not kept */ } }, [view]);
 
+  // F6 with no Path of Building build: your guide if you added one.
   if (!st) return compact
-    ? <div className="empty">No build yet. Paste your Path of Building link on the My build page.<br />
-        <button className="primary empty-go" onClick={() => invoke("open_editor", { tab: "build" })}>Open My build</button></div>
+    ? <GuideInWindow empty={<div className="empty">No build yet. Paste your Path of Building link, or add a Mobalytics guide, on the My build page.<br />
+        <button className="primary empty-go" onClick={() => invoke("open_editor", { tab: "build" })}>Open My build</button></div>} />
     : <div className="empty">No build yet. Paste your Path of Building link in the box above.</div>;
   const { build, stage } = st;
   const s = build.stages[stage];
