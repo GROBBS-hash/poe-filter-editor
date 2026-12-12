@@ -20,5 +20,5 @@ export default function GuideInWindow({ empty }: { empty: React.ReactNode }) {
   if (!store) return null;
   if (!store.list.length) return <>{empty}</>;
   const put = (s: GuideStore) => { setStore(s); saveGuides(s).catch(() => {}); };
-  return <div className="guide-in-window"><GuideView store={store} setStore={put} level={level} /></div>;
+  return <div className="guide-in-window"><GuideView store={store} setStore={put} level={level} inGame /></div>;
 }

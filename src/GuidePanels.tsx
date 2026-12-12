@@ -19,7 +19,11 @@ const DEFAULTS: Layouts = {
     L("asc", 0, 61, 1, 7), L("rewards", 0, 68, 1, 8), L("notes", 0, 76, 1, 5)],
 };
 
-/** My build's guide as panels (12 Dec 2026). */
-export default function GuidePanels({ panels }: { panels: Panel[] }) {
-  return <Panels storeKey="guide-panels-v1" defaults={DEFAULTS} min={MIN} panels={panels} />;
+/** My build's guide as panels (12 Dec 2026). In game (F6) it keeps its own layout, and starts with only what you
+ *  glance at mid-map: the tree, notables, gems and gear (the rest one click away in the bar). */
+export default function GuidePanels({ panels, inGame }: { panels: Panel[]; inGame?: boolean }) {
+  return inGame
+    ? <Panels storeKey="guide-panels-game-v1" defaults={DEFAULTS} min={MIN} panels={panels} hint={false}
+        defaultHidden={["look", "where", "how", "asc", "rewards", "notes", "search"]} />
+    : <Panels storeKey="guide-panels-v1" defaults={DEFAULTS} min={MIN} panels={panels} />;
 }

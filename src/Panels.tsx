@@ -34,10 +34,19 @@ function load(key: string, defaults: Layouts, min: Record<string, [number, numbe
  *  its title, drag its edge or corner to size it. Where he puts them is remembered under `storeKey` for each width
  *  (lg from 1800px, md from 1000px, sm narrower); "Reset layout" puts them back. Panels with nothing to show are left
  *  out and keep their place. */
-export default function Panels({ storeKey, defaults, min = {}, panels, hint = true }: {
+export default function Panels({ storeKey, defaults, min = {}, panels: all, hint = true, defaultHidden = [] }: {
   storeKey: string; defaults: Layouts; min?: Record<string, [number, number]>; panels: Panel[]; hint?: boolean;
+  /** Panels hidden until he shows them (the in-game windows start with fewer). */
+  defaultHidden?: string[];
 }) {
   const [layouts, setLayouts] = useState<Layouts>(() => load(storeKey, defaults, min));
+  // Panels he hid with their "Hide" button, listed in the bar to show again (12 Dec: pages in game keep only what you
+  // glance at mid-map).
+  const hideKey = `${storeKey}-hidden`;
+  const [hidden, setHidden] = useState<string[]>(() => { try { const h = localStorage.getItem(hideKey); return h ? JSON.parse(h) : defaultHidden; } catch { return defaultHidden; } });
+  const putHidden = (h: string[]) => { setHidden(h); try { localStorage.setItem(hideKey, JSON.stringify(h)); } catch { /* full */ } };
+  const panels = all.filter((p) => !hidden.includes(p.id));
+  const off = all.filter((p) => hidden.includes(p.id));
   const [bp, setBp] = useState("lg");
   // The grid follows its box's width (the page can change width without the window resizing: side bar, scroll bar).
   const box = useRef<HTMLDivElement>(null);
@@ -68,12 +77,15 @@ export default function Panels({ storeKey, defaults, min = {}, panels, hint = tr
     setLayouts(merged);
     try { localStorage.setItem(storeKey, JSON.stringify(merged)); } catch { /* full */ }
   };
-  const reset = () => { localStorage.removeItem(storeKey); setLayouts(JSON.parse(JSON.stringify(defaults))); setGen((x) => x + 1); };
+  const reset = () => { localStorage.removeItem(storeKey); localStorage.removeItem(hideKey); setHidden(defaultHidden); setLayouts(JSON.parse(JSON.stringify(defaults))); setGen((x) => x + 1); };
   return (
     <div className="gpn">
       <div className="gpn-bar muted small">
         {hint && "Drag a panel by its title to move it, and drag its edge or corner to make it bigger or smaller. Your layout is remembered."}
-        <button className="small" onClick={reset}>Reset layout</button>
+        {off.length > 0 && <span className="gpn-off">Hidden:{off.map((p) => (
+          <button key={p.id} className="small" title="Show this panel again" onClick={() => putHidden(hidden.filter((h) => h !== p.id))}>+ {p.title}</button>
+        ))}</span>}
+        <button className="small gpn-reset" onClick={reset}>Reset layout</button>
       </div>
       <div ref={box}>
       {width > 0 && <Responsive key={gen} width={width} className="gpn-grid" layouts={layouts} breakpoints={{ lg: 1800, md: 1000, sm: 0 }} cols={{ lg: 12, md: 12, sm: 1 }}
@@ -83,7 +95,8 @@ export default function Panels({ storeKey, defaults, min = {}, panels, hint = tr
           // Its saved spot goes with it: a panel back after a stage without it otherwise comes back 1x1.
           <div key={p.id} className={`gpn-panel ${p.fill ? "fill" : ""}`} data-bp={bp}
             data-grid={(layouts[bp] ?? defaults[bp]).find((l) => l.i === p.id) ?? defaults[bp].find((l) => l.i === p.id)}>
-            <div className="gpn-head" title="Drag to move"><span className="gpn-grip">⠿</span>{p.title}</div>
+            <div className="gpn-head" title="Drag to move"><span className="gpn-grip">⠿</span><span className="gpn-title">{p.title}</span>
+              <button className="gpn-hide" title="Hide this panel (show it again from the bar above)" onClick={() => putHidden([...hidden, p.id])}>–</button></div>
             <div className="gpn-body">{p.body}</div>
           </div>
         ))}

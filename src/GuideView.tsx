@@ -42,7 +42,7 @@ export function GuideLine({ l }: { l: Line }) {
 const lookFor = (lines: Line[]) => lines.filter((l) => { const t = lineText(l); return t && !/"[^"]+"/.test(t) && !/click here/i.test(t); });
 
 /** One guide, stage by stage: searches, what to look for, gear, gems and where to get them, notes, quest rewards. */
-export default function GuideView({ store, setStore, level }: { store: GuideStore; setStore: (s: GuideStore) => void; level: number | null }) {
+export default function GuideView({ store, setStore, level, inGame }: { store: GuideStore; setStore: (s: GuideStore) => void; level: number | null; inGame?: boolean }) {
   const g = store.list.find((x) => x.url === store.active) ?? store.list[0];
   const [note, setNote] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -156,7 +156,7 @@ export default function GuideView({ store, setStore, level }: { store: GuideStor
           { id: "rewards", title: `Quest rewards to take (${g.rewards.filter((r) => done.has(r.quest)).length} of ${g.rewards.length} done)`, body: rewards },
           { id: "notes", title: "Guide notes", body: notes },
         ];
-        return <GuidePanels panels={panels.filter((p) => p.body)} />;
+        return <GuidePanels panels={panels.filter((p) => p.body)} inGame={inGame} />;
       })()}
 
       <p className="muted small">From {g.author}'s guide on Mobalytics. Open it there for videos and comments.</p>

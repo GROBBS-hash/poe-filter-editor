@@ -1,6 +1,6 @@
 /* Panels he drags and sizes (Panels.tsx): My build, Home, the F7 atlas window. */
 .gpn-bar { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
-.gpn-bar button { margin-left: auto; }
+.gpn-bar .gpn-reset { margin-left: auto; }
 .gpn-panel { display: flex; flex-direction: column; background: var(--panel, #14161b); border: 1px solid var(--line, #2a2f38);
   border-radius: 10px; overflow: hidden; }
 .gpn-head { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 13px; font-weight: 600;
@@ -18,3 +18,8 @@
 /* The F7 atlas window's panels scroll inside the window (the window itself doesn't scroll). */
 .ao-body.ao-panels { display: block; overflow-y: auto; padding-top: 6px; }
 .ao-panels .gpn-body .ao-treebox { flex: 1; min-height: 0; }
+/* Hide a panel / show it again (12 Dec). */
+.gpn-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gpn-hide { flex: none; padding: 0 7px; line-height: 18px; font-size: 14px; background: none; border: 1px solid transparent; color: var(--muted, #9aa3b2); border-radius: 5px; cursor: pointer; opacity: .55; }
+.gpn-hide:hover { opacity: 1; border-color: var(--line-2, #3a404c); color: var(--text, #e6e6e6); }
+.gpn-off { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
