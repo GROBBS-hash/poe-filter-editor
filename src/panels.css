@@ -1,0 +1,20 @@
+/* Panels he drags and sizes (Panels.tsx): My build, Home, the F7 atlas window. */
+.gpn-bar { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
+.gpn-bar button { margin-left: auto; }
+.gpn-panel { display: flex; flex-direction: column; background: var(--panel, #14161b); border: 1px solid var(--line, #2a2f38);
+  border-radius: 10px; overflow: hidden; }
+.gpn-head { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 13px; font-weight: 600;
+  cursor: grab; user-select: none; border-bottom: 1px solid var(--line, #2a2f38); background: rgba(255,255,255,.025); }
+.gpn-head:active { cursor: grabbing; }
+.gpn-grip { color: var(--muted, #9aa3b2); font-size: 12px; }
+.gpn-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; }
+.gpn-panel.fill .gpn-body { overflow: hidden; display: flex; flex-direction: column; }
+.gpn-grid .react-grid-item.react-grid-placeholder { background: var(--gold, #e6c36a); opacity: .18; border-radius: 10px; }
+.gpn-grid .react-resizable-handle { opacity: .5; }
+.gpn-grid .react-resizable-handle:hover { opacity: 1; }
+/* Home's cards inside panels: the panel is the card now. */
+.home-tile.panel { padding: 0; background: none; border: none; box-shadow: none; border-radius: 0; min-height: 100%; }
+.home-keys-panel .home-keys-links { margin-top: 8px; }
+/* The F7 atlas window's panels scroll inside the window (the window itself doesn't scroll). */
+.ao-body.ao-panels { display: block; overflow-y: auto; padding-top: 6px; }
+.ao-panels .gpn-body .ao-treebox { flex: 1; min-height: 0; }

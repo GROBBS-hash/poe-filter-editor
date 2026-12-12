@@ -103,23 +103,10 @@
 .gd-tree-sent { margin: 6px 0 10px; padding: 8px 10px; border-radius: 6px; background: var(--raised, #1a1d23); border: 1px solid var(--line, #2a2f38); font-size: 12.5px; line-height: 1.5; }
 
 /* My build's guide as panels he drags and sizes (12 Dec 2026, GuidePanels.tsx). */
-.gpn-bar { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
-.gpn-bar button { margin-left: auto; }
-.gpn-panel { display: flex; flex-direction: column; background: var(--panel, #14161b); border: 1px solid var(--line, #2a2f38);
-  border-radius: 10px; overflow: hidden; }
-.gpn-head { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 13px; font-weight: 600;
-  cursor: grab; user-select: none; border-bottom: 1px solid var(--line, #2a2f38); background: rgba(255,255,255,.025); }
-.gpn-head:active { cursor: grabbing; }
-.gpn-grip { color: var(--muted, #9aa3b2); font-size: 12px; }
-.gpn-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; }
-.gpn-panel.fill .gpn-body { overflow: hidden; display: flex; flex-direction: column; }
 .gpn-body .gd-tree-side { max-height: none; overflow: visible; }
 .gpn-body .gd-gear-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 14px; }
 .gpn-body .gd-act { break-inside: avoid; }
 .gpn-panel[data-bp] .gpn-body > .gd-act:first-child { margin-top: 0; }
-.gpn-grid .react-grid-item.react-grid-placeholder { background: var(--gold, #e6c36a); opacity: .18; border-radius: 10px; }
-.gpn-grid .react-resizable-handle { opacity: .5; }
-.gpn-grid .react-resizable-handle:hover { opacity: 1; }
 .gpn-body .tv-ascbox { margin: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .gpn-body .tv-asc-svg { flex: 1; min-height: 0; max-height: none; width: 100%; height: 100%; }
 .gd-tree2 { display: flex; flex-direction: column; gap: 4px; flex: 1; min-height: 0; }

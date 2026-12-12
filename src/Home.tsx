@@ -6,6 +6,7 @@ import { ProfileInfo, STRICTNESS_NAMES } from "./types";
 import type { PobState } from "./BuildView";
 import { currentStrategy, type AtlasStore } from "./AtlasTreeView";
 import KeyList from "./KeyList";
+import Panels, { spot, type Layouts, type Panel } from "./Panels";
 import Tonight from "./Tonight";
 
 type Change = { index: number; at: number; what: string };
@@ -21,15 +22,26 @@ function ago(secs: number) {
   return d === 1 ? "yesterday" : `${d} days ago`;
 }
 
-function Tile({ title, children, action, onAction }: { title: string; children: ReactNode; action: string; onAction: () => void }) {
+/** A Home panel's inside: what it says, then a link to its page. */
+function TileBody({ children, action, onAction }: { children: ReactNode; action: string; onAction: () => void }) {
   return (
-    <section className="home-tile">
-      <h3 aria-level={2}>{title}</h3>
+    <div className="home-tile panel">
       <div className="home-tile-body">{children}</div>
       <button className="link" onClick={onAction}>{action} →</button>
-    </section>
+    </div>
   );
 }
+
+// Home as panels he arranges (12 Dec 2026, "make all our windows modular like the build one"). Rows are 30px.
+const H = spot({});
+const HOME_LAYOUT: Layouts = {
+  lg: [H("filter", 0, 0, 3, 6), H("recent", 3, 0, 3, 6), H("prices", 6, 0, 3, 6), H("safety", 9, 0, 3, 6),
+    H("build", 0, 6, 3, 5), H("atlas", 3, 6, 3, 5), H("craft", 6, 6, 3, 5), H("keys", 0, 11, 12, 7)],
+  md: [H("filter", 0, 0, 4, 6), H("recent", 4, 0, 4, 6), H("prices", 8, 0, 4, 6), H("safety", 0, 6, 4, 6),
+    H("build", 4, 6, 4, 6), H("atlas", 8, 6, 4, 6), H("craft", 0, 12, 4, 5), H("keys", 4, 12, 8, 9)],
+  sm: [H("filter", 0, 0, 1, 6), H("recent", 0, 6, 1, 5), H("prices", 0, 11, 1, 5), H("safety", 0, 16, 1, 6),
+    H("build", 0, 22, 1, 5), H("atlas", 0, 27, 1, 5), H("craft", 0, 32, 1, 5), H("keys", 0, 37, 1, 10)],
+};
 
 /** The first page: what's set up, what changed lately, and the keys that matter in game. */
 export default function Home({ profile, keys, go, search, gameName, onAdd }: {
@@ -80,71 +92,63 @@ export default function Home({ profile, keys, go, search, gameName, onAdd }: {
 
       {gameName !== "PoE 2" && <Tonight go={go} />}
 
-      <div className="home-grid">
-        {!profile ? (
-        <Tile title="Your filter" action={`Set up a ${gameName} filter`} onAction={onAdd}>
-          <div className="home-big">No {gameName} filter yet</div>
-          <div className="muted small">Your filters are for the other game. Make one for {gameName} to change how its loot drops.</div>
-        </Tile>
-        ) : (
-        <Tile title="Your filter" action="Filters" onAction={() => go("profiles")}>
-          <div className="home-big">{profile.name} <span className="muted small">{profile.game === "Poe1" ? "PoE 1" : "PoE 2"}</span></div>
-          <div>{built}</div>
-          <div className="muted small">{profile.rules.length ? `${profile.rules.length} of your own changes on top` : "No changes of your own yet"}
-            {profile.theme ? ` · ${profile.theme} theme` : ""}</div>
-          <button className="home-reload" onClick={() => {
-            setReloaded("Reloading…");
-            invoke("reload_filter").then(() => setReloaded("Reloaded in game")).catch(() => setReloaded("Open the game first, then press F4"));
-          }}>Reload in game</button>
-          {reloaded && <span className="muted small"> {reloaded}</span>}
-        </Tile>
-        )}
-
-        <Tile title="Recent changes" action="My edits" onAction={() => go("edits")}>
+      <Panels storeKey="home-panels-v1" defaults={HOME_LAYOUT} hint={false} panels={([
+        !profile
+          ? { id: "filter", title: "Your filter", body: <TileBody action={`Set up a ${gameName} filter`} onAction={onAdd}>
+              <div className="home-big">No {gameName} filter yet</div>
+              <div className="muted small">Your filters are for the other game. Make one for {gameName} to change how its loot drops.</div>
+            </TileBody> }
+          : { id: "filter", title: "Your filter", body: <TileBody action="Filters" onAction={() => go("profiles")}>
+              <div className="home-big">{profile.name} <span className="muted small">{profile.game === "Poe1" ? "PoE 1" : "PoE 2"}</span></div>
+              <div>{built}</div>
+              <div className="muted small">{profile.rules.length ? `${profile.rules.length} of your own changes on top` : "No changes of your own yet"}
+                {profile.theme ? ` · ${profile.theme} theme` : ""}</div>
+              <div>
+                <button className="home-reload" onClick={() => {
+                  setReloaded("Reloading…");
+                  invoke("reload_filter").then(() => setReloaded("Reloaded in game")).catch(() => setReloaded("Open the game first, then press F4"));
+                }}>Reload in game</button>
+                {reloaded && <span className="muted small"> {reloaded}</span>}
+              </div>
+            </TileBody> },
+        { id: "recent", title: "Recent changes", body: <TileBody action="My edits" onAction={() => go("edits")}>
           {history === null ? <span className="muted">Loading…</span>
             : recent.length === 0 ? <span className="muted">Nothing changed yet. Press {keys.key_quick_edit ?? "F2"} on an item in game to start.</span>
             : <ul className="home-list">{recent.map((c) => <li key={c.index}><span>{c.what}</span><span className="muted small">{ago(c.at)}</span></li>)}</ul>}
-        </Tile>
-
-        <Tile title="Price tiers" action="Price tiers" onAction={() => go("prices")}>
+        </TileBody> },
+        { id: "prices", title: "Price tiers", body: <TileBody action="Price tiers" onAction={() => go("prices")}>
           {prices === null ? <span className="muted">Not loaded</span> : prices.settings.enabled
             ? <><div><span className="home-on">On</span> valuable drops stand out by price</div>
                 <div className="muted small">{prices.info?.league ?? ""}{updated ? ` · updated ${updated}` : ""}</div></>
             : <><div><span className="home-off">Off</span> NeverSink's own tiers</div>
                 <div className="muted small">Switch on to tier uniques and cards by live price</div></>}
-        </Tile>
-
-        <Tile title="Safety net for things you hid" action="More" onAction={() => { try { localStorage.setItem("settings.section", "price"); } catch { /* not kept */ } go("settings"); }}>
+        </TileBody> },
+        { id: "safety", title: "Safety net for things you hid", body: <TileBody action="More" onAction={() => { try { localStorage.setItem("settings.section", "price"); } catch { /* not kept */ } go("settings"); }}>
           <GuardTileBody key={gameName} game={gameName === "PoE 2" ? "Poe2" : "Poe1"} />
-        </Tile>
-
-        <Tile title="Your build" action={build ? "My build" : "Import a build"} onAction={() => go("build")}>
+        </TileBody> },
+        { id: "build", title: "Your build", body: <TileBody action={build ? "My build" : "Import a build"} onAction={() => go("build")}>
           {build === undefined ? <span className="muted">Loading…</span> : build
             ? <><div className="home-big">{build.build.ascendancy || build.build.class}</div>
                 <div className="muted small">Level {build.build.level} · {keys.key_build ?? "F6"} shows it in game</div></>
-            : <span className="muted">No build yet. Paste a Path of Building link to see your gems, gear and tree in game.</span>}
-        </Tile>
-
-        {gameName !== "PoE 2" && <Tile title="Atlas strategy" action="Atlas tree" onAction={() => go("atlas")}>
+            : <span className="muted">No build yet. Paste a Path of Building link, or add a Mobalytics guide, to see it in game.</span>}
+        </TileBody> },
+        gameName !== "PoE 2" && { id: "atlas", title: "Atlas strategy", body: <TileBody action="Atlas tree" onAction={() => go("atlas")}>
           {strat
             ? <><div className="home-big">{strat.name}</div><div className="muted small">{keys.key_atlas ?? "F7"} shows it in game</div></>
             : <span className="muted">None yet. Import one from maxroll or pathofexile.com.</span>}
-        </Tile>}
-
-        {gameName !== "PoE 2" && <Tile title="Crafting" action="Crafting" onAction={() => go("craft")}>
+        </TileBody> },
+        gameName !== "PoE 2" && { id: "craft", title: "Crafting", body: <TileBody action="Crafting" onAction={() => go("craft")}>
           <span className="muted">Press {keys.key_price ?? "Ctrl+D"} on an item and click <b>Craft this</b>, or pick a base here to find the cheapest way to a mod.</span>
-        </Tile>}
-      </div>
-
-      <section className="home-keys">
-        <h3 aria-level={2}>In game</h3>
-        <KeyList keys={keys} strip />
-        <div className="home-keys-links">
-          <button className="link small" onClick={() => go("help")}>What each one does →</button>
-          <button className="link small" onClick={() => go("settings")}>Change hotkeys →</button>
-          <span className="muted small">Rest the mouse on a key to see what it does.</span>
-        </div>
-      </section>
+        </TileBody> },
+        { id: "keys", title: "In game", body: <div className="home-keys-panel">
+          <KeyList keys={keys} strip />
+          <div className="home-keys-links">
+            <button className="link small" onClick={() => go("help")}>What each one does →</button>
+            <button className="link small" onClick={() => go("settings")}>Change hotkeys →</button>
+            <span className="muted small">Rest the mouse on a key to see what it does.</span>
+          </div>
+        </div> },
+      ] as (Panel | false)[]).filter((x): x is Panel => !!x)} />
     </div>
   );
 }

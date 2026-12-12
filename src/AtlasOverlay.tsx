@@ -1,10 +1,25 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ResizeGrips, WinBar } from "./WinFrame";
+import Panels, { spot, type Layouts, type Panel } from "./Panels";
 import AtlasTreeView, { AtlasStore, ChoiceList, StepBar, StepList, StrategyNotes, currentStrategy, useStep } from "./AtlasTreeView";
 
-type View = "tree" | "notes";
+// The F7 window as panels he arranges (12 Dec 2026, "make all our windows modular like the build one"): the tree,
+// its steps, the notables and choices, and the notes, all at once (notes used to be a tab of their own).
+const ATLAS_MIN: Record<string, [number, number]> = { tree: [3, 8] };
+const A = spot(ATLAS_MIN);
+const ATLAS_LAYOUT: Layouts = {
+  lg: [A("steps", 0, 0, 2, 24), A("tree", 2, 0, 7, 24), A("choices", 9, 0, 3, 14), A("notes", 9, 14, 3, 10)],
+  md: [A("steps", 0, 0, 3, 22), A("tree", 3, 0, 9, 22), A("choices", 0, 22, 7, 12), A("notes", 7, 22, 5, 12)],
+  sm: [A("tree", 0, 0, 1, 14), A("steps", 0, 14, 1, 10), A("choices", 0, 24, 1, 10), A("notes", 0, 34, 1, 10)],
+};
+
+/** Gives its child the height it has to draw in. */
+function TreeFill({ children }: { children: (h: number) => React.ReactNode }) {
+  const [ref, size] = useSize<HTMLDivElement>();
+  return <div className="ao-treebox" ref={ref}>{size.h > 0 && children(size.h)}</div>;
+}
 
 /** Size of an element, kept up to date as the window is resized. */
 function useSize<T extends HTMLElement>(): [(el: T | null) => void, { w: number; h: number }] {
@@ -31,10 +46,7 @@ function useSize<T extends HTMLElement>(): [(el: T | null) => void, { w: number;
  */
 export default function AtlasOverlay() {
   const [store, setStore] = useState<AtlasStore | null>(null);
-  const [view, setView] = useState<View>(() => { try { return localStorage.getItem("atlas-view") === "notes" ? "notes" : "tree"; } catch { return "tree"; } });
   const [key, setKey] = useState("F7");
-  const [treeBox, treeSize] = useSize<HTMLDivElement>();
-  const [body, bodySize] = useSize<HTMLDivElement>();
 
   const load = () => {
     invoke<AtlasStore>("atlas_list").then(setStore).catch(() => setStore(null));
@@ -47,7 +59,6 @@ export default function AtlasOverlay() {
     window.addEventListener("keydown", onKey);
     return () => { un.then((f) => f()); window.removeEventListener("keydown", onKey); };
   }, []);
-  const pick = (v: View) => { setView(v); try { localStorage.setItem("atlas-view", v); } catch { /* fine */ } };
 
   const s = currentStrategy(store);
   const vi = s && store ? Math.max(0, Math.min(store.active === s.id ? store.variant : 0, s.variants.length - 1)) : 0;
@@ -56,8 +67,6 @@ export default function AtlasOverlay() {
   const [step, setStep] = useStep(`${s?.id ?? 0}-${vi}`, steps.length);
   const [find, setFind] = useState<{ id: number; n: number } | null>(null);
   const finder = (id: number) => setFind((f) => ({ id, n: (f?.n ?? 0) + 1 }));
-  // Narrow window: no room for the list beside the tree (the arrows still step through).
-  const side = steps.length > 0 && bodySize.w >= 560;
 
   return (
     <div className="bo ao">
@@ -80,32 +89,18 @@ export default function AtlasOverlay() {
               </select>
             )}
             <span className="grow" />
-            <div className="ao-tabs">
-              <button className={view === "tree" ? "on" : ""} onClick={() => pick("tree")}>Tree</button>
-              <button className={view === "notes" ? "on" : ""} onClick={() => pick("notes")}>Notes</button>
-            </div>
           </div>
-          <div className="ao-body" ref={body}>
-            {view === "notes" ? (
-              <div className="ao-scroll ao-notes"><StrategyNotes s={s} v={v} /></div>
-            ) : (
-              <div className={`ao-split ${side ? "" : "solo"}`}>
-                {side && (
-                  <div className="ao-steps">
-                    <div className="ao-steps-head"><b>Steps</b><span className="muted small">{steps[steps.length - 1].total} points</span></div>
-                    <div className="ao-scroll"><StepList steps={steps} step={step} onStep={setStep} /></div>
-                  </div>
-                )}
-                <div className="ao-treecol">
-                  {steps.length > 0 && <StepBar steps={steps} step={step} onStep={setStep} />}
-                  <div className="ao-treebox" ref={treeBox}>
-                    {v && treeSize.h > 0 && <AtlasTreeView key={`${s.id}-${vi}`} nodes={v.nodes} choices={v.choices}
-                      steps={steps} step={step} height={Math.max(160, treeSize.h - 34)} compact find={find} />}
-                  </div>
-                  {v && <div className="ao-choices ao-scroll"><ChoiceList nodes={v.nodes} choices={v.choices} steps={steps} step={step} onFind={finder} /></div>}
-                </div>
-              </div>
-            )}
+          <div className="ao-body ao-panels">
+            <Panels storeKey="atlas-panels-v1" defaults={ATLAS_LAYOUT} min={ATLAS_MIN} hint={false} panels={([
+              { id: "tree", title: "Tree", fill: true, body: <>
+                {steps.length > 0 && <StepBar steps={steps} step={step} onStep={setStep} />}
+                <TreeFill>{(h) => v && <AtlasTreeView key={`${s.id}-${vi}`} nodes={v.nodes} choices={v.choices}
+                  steps={steps} step={step} height={Math.max(160, h - 34)} compact find={find} />}</TreeFill>
+              </> },
+              steps.length > 0 && { id: "steps", title: `Steps · ${steps[steps.length - 1].total} points`, body: <StepList steps={steps} step={step} onStep={setStep} /> },
+              v && { id: "choices", title: "Notables and choices", body: <ChoiceList nodes={v.nodes} choices={v.choices} steps={steps} step={step} onFind={finder} /> },
+              { id: "notes", title: "Notes", body: <div className="ao-notes"><StrategyNotes s={s} v={v} /></div> },
+            ] as (Panel | false | undefined)[]).filter((x): x is Panel => !!x)} />
           </div>
         </>
       )}
