@@ -104,6 +104,7 @@ export default function MyBuild() {
       {guides.list.length > 0 && watch.change && (
         <div className="note gd-changed">
           <b>The writer updated the guide ({ago(watch.change.at)}).</b> Changed: {watch.change.what.join(" · ")}.
+          {watch.change.stages && <> The stages marked <span className="gd-tab-changed">changed</span> say exactly what's different.</>}
           {" "}<button className="link small" onClick={() => { const v = { ...watch, change: null }; localStorage.setItem("guide-watch", JSON.stringify(v)); setWatch(v); }}>OK</button>
         </div>
       )}

@@ -7,6 +7,7 @@ import { type Guide, type Line, findDocument, lineText, parseMobalytics, stageFo
 import { Gems, LookFor, Notes, picsOf } from "./GuideParts";
 import { GuideAscendancy, GuideNotables, GuideTreeMap, TreeFallbackNote, treeStage, type TreeFocus } from "./GuideTree";
 import GuidePanels, { type Panel } from "./GuidePanels";
+import { watchState, type WatchState } from "./guideWatch";
 import "./guide.css";
 
 /** Saved guides: the guides themselves, the one showing, the stage picked for each, and the rewards you ticked. */
@@ -41,13 +42,31 @@ export function GuideLine({ l }: { l: Line }) {
 /** "Regex: …" and "For an in-depth explanation … click here." aren't priorities: leave them out of "What to look for". */
 const lookFor = (lines: Line[]) => lines.filter((l) => { const t = lineText(l); return t && !/"[^"]+"/.test(t) && !/click here/i.test(t); });
 
+const agoShort = (t: number) => { const m = Math.round((Date.now() - t) / 60_000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString(); };
+
 /** One guide, stage by stage: searches, what to look for, gear, gems and where to get them, notes, quest rewards. */
 export default function GuideView({ store, setStore, level, inGame }: { store: GuideStore; setStore: (s: GuideStore) => void; level: number | null; inGame?: boolean }) {
   const g = store.list.find((x) => x.url === store.active) ?? store.list[0];
   const [note, setNote] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [focus, setFocus] = useState<TreeFocus>(null);
+  // What the writer last changed (guideWatch.ts), shown on the stage tabs and at the top of a changed stage.
+  const [watch, setWatch] = useState<WatchState>(watchState);
+  useEffect(() => {
+    const f = () => setWatch(watchState());
+    window.addEventListener("guide-watch", f);
+    const un = listen("guides-changed", f);
+    return () => { window.removeEventListener("guide-watch", f); un.then((x) => x()); };
+  }, []);
   if (!g) return null;
+  const change = watch.change && watch.change.title === g.title && watch.change.stages ? watch.change : null;
+  const changedIn = (title: string) => (change && !(change.seen ?? []).includes(title) ? change.stages?.[title] ?? null : null);
+  const seen = (title: string) => {
+    if (!change) return;
+    const v = { ...watch, change: { ...change, seen: [...(change.seen ?? []), title] } };
+    try { localStorage.setItem("guide-watch", JSON.stringify(v)); } catch { /* not kept */ }
+    setWatch(v);
+  };
   const here = level ? stageFor(g, level) : null;
   const pick = store.stage[g.url] ?? here ?? 0;
   const s = g.stages[Math.min(pick, g.stages.length - 1)];
@@ -86,6 +105,7 @@ export default function GuideView({ store, setStore, level, inGame }: { store: G
           {g.stages.map((x, i) => (
             <button key={i} role="tab" aria-selected={x === s} className={`gd-tab ${x === s ? "on" : ""}`} onClick={() => setStage(i)}>
               {x.title}{here === i && <span className="gd-you">you're here</span>}
+              {changedIn(x.title) && <span className="gd-tab-changed" title={`Changed by the writer: ${changedIn(x.title)!.join("; ")}`}>changed</span>}
             </button>
           ))}
         </div>
@@ -156,7 +176,16 @@ export default function GuideView({ store, setStore, level, inGame }: { store: G
           { id: "rewards", title: `Quest rewards to take (${g.rewards.filter((r) => done.has(r.quest)).length} of ${g.rewards.length} done)`, body: rewards },
           { id: "notes", title: "Guide notes", body: notes },
         ];
-        return <GuidePanels panels={panels.filter((p) => p.body)} inGame={inGame} />;
+        const diff = changedIn(s.title);
+        return <>
+          {diff && <div className="gd-whatchanged">
+            <div className="gd-whatchanged-head"><b>What {g.author || "the writer"} changed in this stage</b>
+              <span className="muted small"> · {agoShort(change!.at)}</span><span className="grow" />
+              <button className="small" onClick={() => seen(s.title)}>Got it</button></div>
+            <ul>{diff.map((d) => <li key={d}>{d}</li>)}</ul>
+          </div>}
+          <GuidePanels panels={panels.filter((p) => p.body)} inGame={inGame} />
+        </>;
       })()}
 
       <p className="muted small">From {g.author}'s guide on Mobalytics. Open it there for videos and comments.</p>

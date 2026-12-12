@@ -151,3 +151,9 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .tc-tip-guide { padding: 6px 12px 7px; border-top: 1px solid #2a2f38; color: #c9c2b0; font-size: 12px; text-align: center; }
 /* The guide in the F6 window: its body clips (for the build view), so the guide scrolls on its own. */
 .guide-in-window { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+/* What the writer changed (12 Dec): a mark on the stage tab, a box at the top of the stage. */
+.gd-tab-changed { margin-left: 7px; padding: 0 6px; border-radius: 8px; font-size: 11px; background: rgba(232,180,76,.18); color: var(--gold); border: 1px solid rgba(232,180,76,.45); }
+.gd-whatchanged { margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: rgba(232,180,76,.08); border: 1px solid rgba(232,180,76,.4); }
+.gd-whatchanged-head { display: flex; align-items: center; gap: 4px; }
+.gd-whatchanged ul { margin: 6px 0 2px; padding-left: 20px; }
+.gd-whatchanged li { margin: 2px 0; }
