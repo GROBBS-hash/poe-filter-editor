@@ -164,8 +164,8 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .gd-pick-via.s1 b { color: #ff6a5d; }
 .gd-pick-via.s2 b { color: #6ff07a; }
 .gd-pick-via.loose { margin: 8px 0 0; padding: 5px 8px; border-radius: 6px; background: var(--raised, #1a1d23); }
-.gd-pick-via.loose.s1 { border-left: 3px solid #ff4a3d; }
-.gd-pick-via.loose.s2 { border-left: 3px solid #4fe05a; }
+.gd-pick-via.loose.s1 { border: 1px solid rgba(255,74,61,.45); background: rgba(255,74,61,.07); }
+.gd-pick-via.loose.s2 { border: 1px solid rgba(79,224,90,.4); background: rgba(79,224,90,.06); }
 
 /* Show one weapon set at a time on the tree (12 Dec). */
 .tc-sets { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin: 4px 0 2px; }
