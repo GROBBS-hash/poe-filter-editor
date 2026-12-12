@@ -4,7 +4,8 @@ import ZoneTips from "./ZoneTips";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
-import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { currentMonitor, getCurrentWindow, LogicalSize, PhysicalPosition } from "@tauri-apps/api/window";
 import SideList, { type Part as SidePart, useSidePart } from "./SideList";
 import { ResizeGrips, WinBar, useFitHeight } from "./WinFrame";
 import { CurrencyIcon, ItemIcon } from "./icons";
@@ -292,31 +293,60 @@ export function TrackerWindow() {
 
 // ---------- searches ----------
 
-/** One-click searches (F10): click one and it's typed into the game's stash or vendor search box. */
+const StashSearches = lazy(() => import("./StashSearches"));
+const StashSearches2 = lazy(() => import("./StashSearches2"));
+
+/** One-click searches (F10): click one and it's typed into the game's stash or vendor search box. "Make a search" is
+ *  the whole Stash searches page from the editor, in the window over the game (12 Dec 2026: "the pages are made really
+ *  nice, why can't we have them in game as they are?"); the window grows for it and shrinks back for the quick list. */
 export function SearchesWindow() {
   const [v, setV] = useState<SearchView | null>(null);
   const [err, setErr] = useState("");
+  const [poe2, setPoe2] = useState(false);
+  const [tab, setTab] = useState<"quick" | "make">(() => { try { return localStorage.getItem("f10.tab") === "make" ? "make" : "quick"; } catch { return "quick"; } });
   const keys = useKeys();
   useEsc("searches");
   useEffect(() => {
-    const load = () => invoke<SearchView>("searches_get").then(setV).catch(() => {});
+    const load = () => {
+      invoke<SearchView>("searches_get").then(setV).catch(() => {});
+      invoke<{ game: string }>("game_mode").then((m) => setPoe2(m.game === "Poe2")).catch(() => {});
+    };
     load();
     const un = listen("play-shown", load);
     return () => { un.then((f) => f()); };
   }, []);
+  useEffect(() => {
+    try { localStorage.setItem("f10.tab", tab); } catch { /* not kept */ }
+    // Grown, it stays on its screen: moved back in if it would hang off an edge.
+    const w = getCurrentWindow();
+    (async () => {
+      await w.setSize(tab === "make" ? new LogicalSize(1120, 860) : new LogicalSize(320, 380));
+      const [m, pos, size] = await Promise.all([currentMonitor(), w.outerPosition(), w.outerSize()]);
+      if (!m) return;
+      const x = Math.min(Math.max(pos.x, m.position.x), m.position.x + m.size.width - size.width);
+      const y = Math.min(Math.max(pos.y, m.position.y), m.position.y + m.size.height - size.height);
+      if (x !== pos.x || y !== pos.y) await w.setPosition(new PhysicalPosition(Math.max(x, m.position.x), Math.max(y, m.position.y)));
+    })().catch(() => {});
+  }, [tab]);
   const go = (t: string) => { setErr(""); invoke("search_type", { text: t }).catch((e) => setErr(String(e))); };
   const item = (s: SearchString, i: number) => (
     <button key={i} className="ss-item" onClick={() => go(s.text)} title={s.text}><span className="ss-name">{s.name}</span><code>{s.text}</code></button>
   );
   return (
-    <div className="bo pw">
+    <div className={`bo pw f10 ${tab}`}>
       <WinBar title="Stash searches" hint={`Esc / ${keys.key_searches || "F10"}`} onClose={() => invoke("play_hide", { label: "searches" })} />
+      <div className="f10-tabs">
+        <button className={tab === "quick" ? "on" : ""} onClick={() => setTab("quick")}>Saved</button>
+        <button className={tab === "make" ? "on" : ""} onClick={() => setTab("make")}>Make a search</button>
+      </div>
       <div className="bo-body">
-        <div className="pw-small">Open your stash or a vendor, then click one: it's typed into the search box.</div>
-        {err && <div className="error small">{err}</div>}
-        {v && v.made.length > 0 && <><div className="ss-head">Made for you</div><div className="ss-list">{v.made.map(item)}</div></>}
-        {v && <><div className="ss-head">Saved</div><div className="ss-list">{v.saved.map(item)}</div></>}
-        <div className="pw-small" style={{ marginTop: 8 }}>Add your own on the Game windows page.</div>
+        {tab === "quick" ? <>
+          <div className="pw-small">Open your stash or a vendor, then click one: it's typed into the search box.</div>
+          {err && <div className="error small">{err}</div>}
+          {v && v.made.length > 0 && <><div className="ss-head">Made for you</div><div className="ss-list">{v.made.map(item)}</div></>}
+          {v && <><div className="ss-head">Saved</div><div className="ss-list">{v.saved.map(item)}</div></>}
+          <div className="pw-small" style={{ marginTop: 8 }}>Make your own under <b>Make a search</b>, then press Save to F10.</div>
+        </> : <Suspense fallback={<div className="pw-small">Loading…</div>}>{poe2 ? <StashSearches2 /> : <StashSearches />}</Suspense>}
       </div>
     </div>
   );

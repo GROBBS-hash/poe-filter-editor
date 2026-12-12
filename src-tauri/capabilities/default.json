@@ -31,6 +31,7 @@
     "core:window:allow-set-focus",
     "dialog:default",
     "core:window:allow-set-size",
+    "core:window:allow-set-position",
     "core:window:allow-start-dragging",
     "core:window:allow-start-resize-dragging",
     "core:window:allow-minimize",
