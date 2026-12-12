@@ -40,6 +40,7 @@ fresh install (uninstall old, install new), and tell GROBBS first. The repo/fold
 Title bar switch (auto from the game window). Each game has its own filters, builds, tracker data, wishlists etc.
 (`game_dir`: PoE 2's files in the data folder's poe2). PoE 1-only pages hidden in PoE 2 (`POE1_ONLY`).
 **PoE 2 feature research and ranked ideas: `docs/poe2-research.md`** (PoE 2 1.0 launches 11 Dec 2026).
+**0.2.195 (12 Dec):** F6 shows the Mobalytics guide when there is no PoB build (GuideInWindow.tsx); open_editor hides the F6 window first.
 **0.2.194 (12 Dec):** editor window comes back maximised after a restart behind the game or from the tray (win_place::bring_up, restore-to-maximised when minimised).
 **0.2.193 (12 Dec):** guide tree hover box works inside the panels again, styled like Solved Exile (portal to the page).
 **0.2.192 (12 Dec):** a line between a weapon set I and a set II passive is no longer coloured.
