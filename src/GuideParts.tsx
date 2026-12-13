@@ -137,18 +137,46 @@ function SlotPic({ g, label }: { g?: GuideGear; label: string }) {
   );
 }
 
-/** Gems: the skill's picture, then its supports beside it, and which weapon set. */
-export function Gems({ gems, pics }: { gems: GuideGem[]; pics: Pics }) {
+/** Which weapon set each skill of a stage goes on: 1, 2, or 0 for both (13 Dec 2026: "this should show us which skill
+ *  should be on which weapon set"). Mobalytics marks it per gem ("set1"/"set2"), but writers often mark it only in some
+ *  stages (GuyThatDies: the Level stages, not his "End of Act" ones), so a skill left unmarked takes the set the writer
+ *  gave the same skill in the nearest stage before (else after), with `from` naming that stage. `null` when the guide
+ *  never uses weapon sets. */
+export function gemSets(stages: GuideStage[], si: number): { set: 0 | 1 | 2; from: string | null }[] | null {
+  const num = (v: GuideGem["set"]) => { const n = Number(String(v ?? "").replace(/\D/g, "")); return n === 1 || n === 2 ? n : 0; };
+  if (!stages.some((s) => s.gems.some((g) => num(g.set)))) return null;
+  const order = [...stages.keys()].filter((i) => i !== si).sort((a, b) => (a < si) === (b < si) ? Math.abs(a - si) - Math.abs(b - si) : a < si ? -1 : 1);
+  return (stages[si]?.gems ?? []).map((g) => {
+    if (num(g.set)) return { set: num(g.set) as 1 | 2, from: null };
+    for (const i of order) {
+      const o = stages[i].gems.find((x) => num(x.set) && x.skill.toLowerCase() === g.skill.toLowerCase());
+      if (o) return { set: num(o.set) as 1 | 2, from: stages[i].title };
+    }
+    return { set: 0, from: null };
+  });
+}
+
+/** Gems: the skill's picture, then its supports beside it, and which weapon set (I red, II green, as on the tree). */
+export function Gems({ gems, pics, sets }: { gems: GuideGem[]; pics: Pics; sets?: ReturnType<typeof gemSets> }) {
+  const R = ["", "I", "II"];
   return (
     <div className="gp-gems">
-      {gems.map((x, i) => (
-        <div key={i} className="gp-gemrow">
-          <Gem name={x.skill} icon={x.icon} pics={pics} />
-          {x.supports.length > 0 && <span className="gp-link" aria-hidden="true">⟶</span>}
-          <span className="gp-sups">{x.supports.map((sp, j) => <Gem key={j} name={sp} support icon={x.supportIcons?.[j]} pics={pics} />)}</span>
-          {x.set && <span className="gd-chip small">set {String(x.set).replace(/\D/g, "")}</span>}
-        </div>
-      ))}
+      {sets && <p className="muted small gp-set-note">Put <b className="gd-set s1">I</b> skills on weapon set I and <b className="gd-set s2">II</b> skills on weapon set II; the rest work from both.</p>}
+      {gems.map((x, i) => {
+        const w = sets?.[i];
+        return (
+          <div key={i} className="gp-gemrow">
+            <Gem name={x.skill} icon={x.icon} pics={pics} />
+            {x.supports.length > 0 && <span className="gp-link" aria-hidden="true">⟶</span>}
+            <span className="gp-sups">{x.supports.map((sp, j) => <Gem key={j} name={sp} support icon={x.supportIcons?.[j]} pics={pics} />)}</span>
+            {w && (w.set
+              ? <span className="gp-wset" title={w.from ? `Not marked in this stage: the writer puts ${x.skill} on weapon set ${R[w.set]} in "${w.from}"` : `The writer puts ${x.skill} on weapon set ${R[w.set]}`}>
+                  <b className={`gd-set s${w.set}`}>{R[w.set]}</b> weapon set {R[w.set]}{w.from ? "*" : ""}</span>
+              : <span className="gp-wset muted">both sets</span>)}
+          </div>
+        );
+      })}
+      {sets?.some((w) => w.from) && <p className="muted small gp-set-note">* Not marked in this stage; taken from the writer's other stages.</p>}
     </div>
   );
 }

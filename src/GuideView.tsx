@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { friendly } from "./errors";
 import { RoomBar } from "./RoomBar";
 import { type Guide, type Line, findDocument, lineText, parseMobalytics, stageFor } from "./mobaGuide";
-import { Gems, LookFor, Notes, picsOf } from "./GuideParts";
+import { Gems, gemSets, LookFor, Notes, picsOf } from "./GuideParts";
 import { GuideAscendancy, GuideNotables, GuideTreeMap, TreeFallbackNote, treeStage, type TreeFocus } from "./GuideTree";
 import GuidePanels, { type Panel } from "./GuidePanels";
 import { watchState, type WatchState } from "./guideWatch";
@@ -166,7 +166,7 @@ export default function GuideView({ store, setStore, level, inGame }: { store: G
         const panels: Panel[] = [
           { id: "tree", title: "Passive tree", body: hasTree && <><TreeFallbackNote g={g} stage={si} /><GuideTreeMap g={g} stage={ti} focus={focus} minHeight={160} /></>, fill: true },
           { id: "notables", title: "Notables in order", body: hasTree && <><TreeFallbackNote g={g} stage={si} /><GuideNotables g={g} stage={ti} onPick={(id) => setFocus((f) => ({ id, n: (f?.n ?? 0) + 1 }))} /></> },
-          { id: "gems", title: "Gems", body: s.gems.length > 0 && <Gems gems={s.gems} pics={pics} /> },
+          { id: "gems", title: "Gems", body: s.gems.length > 0 && <Gems gems={s.gems} pics={pics} sets={gemSets(g.stages, si)} /> },
           { id: "gear", title: "Gear", body: gear },
           { id: "search", title: "Search at vendors and in your stash", body: search },
           { id: "look", title: "What to look for", body: lookFor(s.gearNotes).length > 0 && <LookFor lines={lookFor(s.gearNotes)} pics={pics} /> },

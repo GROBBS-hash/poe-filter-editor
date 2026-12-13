@@ -65,6 +65,10 @@
 .gp-link { color: var(--muted); margin: 0 2px; }
 .gp-sups { display: inline-flex; flex-wrap: wrap; }
 .gp-gemrow .gd-chip { margin-left: auto; }
+.gp-wset { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; padding-left: 8px; }
+.gp-set-note { margin: 2px 0 6px; }
+.gp-set-note:last-child { margin: 8px 0 0; }
+.gp-set-note .gd-set { margin: 0 2px; }
 .gp-notes { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .gp-head { margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--line); font-weight: 600; color: var(--gold); font-size: 13px; }
 .gp-notes > .gp-head:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
