@@ -535,7 +535,11 @@ pub fn section_title(type_path: &[String]) -> Option<String> {
 pub fn gold_name(t: &str) -> String {
     match t {
         "stack3" => "Huge piles".into(), "stack2" => "Large piles".into(), "stack1" => "Medium piles".into(),
-        "stacklvl1" => "Small piles (levelling only)".into(), "anyother" => "Any other gold".into(), _ => tier_name(t),
+        "stacklvl1" => "Small piles (levelling only)".into(), "anyother" | "any" => "Small piles (all other gold)".into(),
+        // PoE 2's campaign rows (13 Dec, he found "Stackxl1lvl, Stack2lvl…" a mess): smaller piles count while levelling.
+        "stack1lvl" => "Medium piles, start of the campaign".into(), "stackxl1lvl" => "Large piles, early campaign".into(),
+        "stack2lvl" => "Medium piles, mid campaign".into(), "stack3lvl" => "Medium piles, late campaign".into(),
+        "stackxl2lvl" => "Large piles, late campaign".into(), _ => tier_name(t),
     }
 }
 

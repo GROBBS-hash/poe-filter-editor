@@ -294,6 +294,7 @@ div.tiers { display: grid; grid-template-columns: 190px 1fr; gap: 12px; align-it
 .tiers-sec { text-align: left; padding: 5px 8px; border: 1px solid transparent; border-radius: 5px; background: none; color: var(--text); font-size: 13px; cursor: pointer; }
 .tiers-sec:hover { background: var(--raised); }
 .tiers-sec.on { background: var(--gold-bg); border-color: var(--gold); color: var(--text); }
+.gold-head { margin: 18px 0 2px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
 .tier { border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; margin: 8px 0; background: var(--raised); transition: border-color .1s, background .1s; }
 .tier.off { opacity: .55; }
 .tier.over { border-color: var(--gold); background: var(--gold-bg); }
@@ -1392,6 +1393,7 @@ li:hover > .bv-item .bv-price { opacity: 1; }
 .tw-tile2-sub { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
 .tw-perdiv { margin-top: 8px; font-size: 13.5px; color: var(--text-2); }
 .tw-perdiv b { color: #fff; }
+.tw-rates { margin-top: 4px; display: flex; align-items: center; gap: 3px; }
 
 /* Price window: Awakened-style "This item / As a base" tabs, and what the base search looks for. */
 .tw-tabs { display: flex; gap: 4px; margin: 10px 0 6px; padding: 3px; border-radius: 9px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }

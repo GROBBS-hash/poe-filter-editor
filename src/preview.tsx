@@ -32,7 +32,7 @@ const EXAMPLE: { check: Json; result: Json } = {
       gain: ["11% increased Global Accuracy Rating"], lose: ["28% increased Cold Damage"] }],
   },
   result: {
-    total: 10000, url: "https://www.pathofexile.com/trade", divine: 225, summary: [0.04, 0.044],
+    total: 10000, url: "https://www.pathofexile.com/trade", divine: 225, summary: [0.04, 0.04],
     listings: Array.from({ length: 10 }, (_, i) => ({ amount: i < 6 ? 1 : 3, currency: i < 6 ? "alch" : "chaos", chaos: i < 6 ? 0.04 : 3,
       account: ["bluuflick", "VeenBearer", "Cerauful", "Ghorkus#7335"][i % 4], indexed: new Date(Date.now() - (i + 1) * 3.6e6 * 7).toISOString(),
       whisper: "@x Hi, I'd like to buy...", instant: i === 3, ilvl: 70 + i,

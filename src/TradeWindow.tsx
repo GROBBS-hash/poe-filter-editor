@@ -110,8 +110,8 @@ function useCountUp(target: number, ms = 280) {
   return v;
 }
 
-function CountPrice({ n, cur }: { n: number; cur: string }) {
-  return <Price n={useCountUp(n)} cur={cur} />;
+function CountPrice({ n, cur, real }: { n: number; cur: string; real?: boolean }) {
+  return <Price n={useCountUp(n)} cur={cur} real={real} />;
 }
 
 /** A small turning ring while something loads. */
@@ -409,9 +409,15 @@ function PriceHero({ res, bulk, busy, err, divine, ninja, ninjaNote, waiting, st
       </div>
     );
   }
+  const sm = useSmall();
   let main: number | null = null, label = "", sub: React.ReactNode = null, source = "", low = false;
+  // What the typical seller really asks, when it's in another currency than the one prices show in (13 Dec, PoE 2:
+  // "the first few listings are in chaos ... it should come up as selling for 1 chaos"): that's the headline.
+  let asked: Listing | null = null;
   if (res?.summary) {
     main = res.summary[1];
+    const typ = res.listings.find((l) => l.chaos === res.summary![1]);
+    if (typ && typ.currency !== sm.id && typ.currency !== "divine") asked = typ;
     const ps = res.listings.map((l) => l.chaos).filter((x): x is number => x != null);
     const top = ps.length ? Math.max(...ps) : null;
     if (res.total < LOW_CONFIDENCE) {
@@ -454,10 +460,11 @@ function PriceHero({ res, bulk, busy, err, divine, ninja, ninjaNote, waiting, st
         </div>
       ) : main != null && big != null ? (
         <div className="tw-hero-main">
-          <span className="tw-hero-price" title={source || undefined}>{showDiv ? <CountPrice n={big / divine!} cur="divine" /> : <CountPrice n={big} cur="chaos" />}</span>
+          <span className="tw-hero-price" title={source || undefined}>{asked ? <CountPrice n={asked.amount} cur={asked.currency} real /> : showDiv ? <CountPrice n={big / divine!} cur="divine" /> : <CountPrice n={big} cur="chaos" />}</span>
           <span className="tw-hero-side">
             <span className={low ? "tw-hero-label tw-low-tag" : "tw-hero-label"}>{label}</span>
-            {divine && <span className="muted">{showDiv ? <>= <Price n={big} cur="chaos" /></> : big / divine >= 0.01 ? <>= <Price n={big / divine} cur="divine" /></> : null}</span>}
+            {asked ? <span className="muted">= <Price n={big} cur="chaos" />{divine && big / divine >= 0.01 ? <> = <Price n={big / divine} cur="divine" /></> : null}</span>
+              : divine && <span className="muted">{showDiv ? <>= <Price n={big} cur="chaos" /></> : big / divine >= 0.01 ? <>= <Price n={big / divine} cur="divine" /></> : null}</span>}
           </span>
         </div>
       ) : (
@@ -468,6 +475,12 @@ function PriceHero({ res, bulk, busy, err, divine, ninja, ninjaNote, waiting, st
         <div className="tw-perdiv">{perDiv >= 1
           ? <><b>{perDiv >= 10 ? Math.round(perDiv).toLocaleString() : +perDiv.toFixed(1)}</b> {name} = 1 <CurrencyIcon id="divine" /></>
           : <>1 {name} = <b>{+(1 / perDiv).toFixed(1)}</b> <CurrencyIcon id="divine" /></>}</div>
+      )}
+      {res?.summary && sm.id === "exalted" && divine && (
+        // PoE 2: today's rates, so a price in chaos or divines can be read in exalted (poe.ninja).
+        <div className="tw-rates muted small" title="Today's rates on poe.ninja">
+          1 <CurrencyIcon id="divine" /> = {Math.round(inSmall(divine))} <CurrencyIcon id="exalted" /> · 1 <CurrencyIcon id="chaos" /> = {+inSmall(1).toFixed(1)} <CurrencyIcon id="exalted" />
+        </div>
       )}
       <div className="tw-hero-foot muted small">
         {sub}

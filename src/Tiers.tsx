@@ -2,7 +2,7 @@ import WorthLine, { SectionWorth, worthText } from "./WorthLine";
 import { pageTop } from "./SideList";
 import { invoke } from "@tauri-apps/api/core";
 import { Tip } from "./Help";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { ProfileInfo } from "./types";
 import StyleEditor, { CurrentStyle, CustomStyle, LookButton, Preview, fromCurrent } from "./StyleEditor";
 import { ItemIcon, useIcons } from "./icons";
@@ -31,6 +31,10 @@ function menuFor(s: { group: string; title: string }): Menu {
 const CDN = "https://web.poecdn.com/image/Art/2DItems/";
 /** The picture next to each section in the menu: an item from the game ("×3" etc. for stacks). Sections not listed
  *  here use their first item; ones with no items and no picture get none. */
+/** Gold rows by pile size (NeverSink's looks: !gold_pilehuge / large / medium), PoE 1 and PoE 2. */
+const GOLD_SIZE: Record<string, string> = { stack3: "huge", stack2: "large", stack1: "medium",
+  stackxl1lvl: "large", stackxl2lvl: "large", stack1lvl: "medium", stack2lvl: "medium", stack3lvl: "medium" };
+
 const SECTION_ICON: Record<string, { item?: string; url?: string; badge?: string }> = {
   "Map tiers": { item: "Map (Tier 16)" },
   "Currency": { item: "Chaos Orb" }, "Stacks of 3+": { item: "Chaos Orb", badge: "×3" }, "Stacks of 6+": { item: "Chaos Orb", badge: "×6" },
@@ -293,6 +297,7 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
   const unit = profile.game === "Poe2" ? "exalted" : "chaos";
   const section = sections.find((s) => s.type_path.join(">") === sel) ?? (extra && extraKey === sel ? extra : undefined);
   const isExtra = !!extra && section === extra;
+  const isGold = !isExtra && section?.type_path.join(">") === "gold";
   const isOpen = (t: TierRow, b: string) => !!opened && opened.sec === section?.type_path.join(">") && opened.tier === t.tier && opened.base === b;
   const done = async (p: Promise<unknown>, m: string) => {
     try { await p; setMsg(`${m} Press F4 in game.`); onChange(); await load(); } catch (e) { setMsg(String(e)); }
@@ -302,6 +307,17 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
       style: patch.style ?? null, minStack: patch.minStack ?? null, minItemTier: patch.minItemTier ?? null, reset: !!patch.reset }),
       patch.reset ? `${t.name} is back to NeverSink's.` : patch.style ? `${t.name} restyled.`
         : patch.minStack ? `${t.name} now applies to stacks of ${patch.minStack}+.` : `${t.name} ${patch.show ? "shown" : "hidden"}.`);
+  // Gold (13 Dec): one look per pile size. Restyling a maps row (Huge / Large / Medium piles) gives the campaign rows of
+  // that size the same look, so gold reads as one scheme.
+  const goldSame = (t: TierRow) => section?.type_path.join(">") === "gold" && GOLD_SIZE[t.tier]
+    ? section.tiers.filter((x) => x.tier !== t.tier && GOLD_SIZE[x.tier] === GOLD_SIZE[t.tier] && /lvl/.test(x.tier) && !/lvl/.test(t.tier)) : [];
+  const styleTier = (t: TierRow, style: CustomStyle) => {
+    const also = goldSame(t);
+    if (!also.length) return setTier(t, { style });
+    const one = (x: TierRow) => invoke("set_tier", { id: profile.id, typePath: section!.type_path, tier: x.tier, show: null, style, minStack: null, minItemTier: null, reset: false });
+    done([t, ...also].reduce<Promise<unknown>>((p, x) => p.then(() => one(x)), Promise.resolve()),
+      `${t.name} restyled, and the ${also.length} campaign row${also.length > 1 ? "s" : ""} of that size with it.`);
+  };
   const setConds = (t: TierRow, set: Record<string, string>, undo: string[], m: string) =>
     done(invoke("set_tier_conds", { id: profile.id, typePath: section!.type_path, tier: t.tier, set, undo }), `${t.name}: ${m}`);
   const addTo = (t: TierRow, base: string) => {
@@ -388,7 +404,7 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
               <div className="note">This is one of NeverSink's own rules (not a tier list). <b>Untick</b> a row to hide what it
                 catches, <b>click its look</b> to restyle it, <b>Reset</b> to undo your change. Your change survives NeverSink updates.</div>
             )}
-            {section.shared_bases && !isExtra && section.group !== "Before maps" && (
+            {section.shared_bases && !isExtra && !isGold && section.group !== "Before maps" && (
               <div className="note">Each base sits in several rows here (one per item tier), so dragging is off: use the
                 item tier boxes, ticks and looks instead. Top bases are the most valuable to pick up.</div>
             )}
@@ -433,13 +449,23 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
                 const item = await itemOfChip(section, t, b);
                 if (item) done(invoke("only_show_stack", { item, min: t.min_stack, opts: { same_rarity: false } }), `Stacks of ${t.min_stack}+ ${b} show in this filter now.`);
               }} />
-            {section.tiers.map((t) => {
+            {isGold && (
+              <div className="note">Gold drops in piles, and one look per size: <b>Huge</b>, <b>Large</b> and <b>Medium piles</b> are
+                for maps. While levelling you carry less gold, so <b>smaller piles count</b> as large or medium until maps (the
+                campaign rows, each up to an area level). Restyle a size in maps and its campaign rows follow. Untick <b>Small piles</b> to hide the rest.</div>
+            )}
+            {section.tiers.map((t, ti) => {
               const key = t.tier;
+              // Gold: headings between the maps rows, the campaign rows and the rest.
+              const goldHead = (k: string) => /lvl/.test(k) ? "While levelling" : GOLD_SIZE[k] ? "In maps" : "All other gold";
+              const head = isGold && (ti === 0 || goldHead(section.tiers[ti - 1].tier) !== goldHead(key)) ? goldHead(key) : null;
               const shown = t.visibility !== "Hide";
               const open = expanded[key];
               const items = open ? t.bases : t.bases.slice(0, SHOW_ITEMS);
               return (
-                <div key={key} data-tier={key} className={`tier ${over === key ? "over" : ""} ${shown ? "" : "off"} ${focusTier === key ? "focus" : ""}`}
+                <Fragment key={key}>
+                {head && <h3 className="gold-head">{head}</h3>}
+                <div data-tier={key} className={`tier ${over === key ? "over" : ""} ${shown ? "" : "off"} ${focusTier === key ? "focus" : ""}`}
                   onDragOver={(e) => { if (drag && drag.from !== key && !section.shared_bases) { e.preventDefault(); setOver(key); } }}
                   onDragLeave={() => setOver((o) => (o === key ? null : o))}
                   onDrop={(e) => { e.preventDefault(); drop(t); }}>
@@ -460,7 +486,7 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
                       <button className="link small" title="Copy this tier's look"
                         onClick={() => { setCopied({ style: fromCurrent(t.style, "Currency"), from: t.name }); setMsg(`Copied the look of ${t.name}. Use Paste on another tier.`); }}>Copy</button>
                       {copied && copied.from !== t.name && (
-                        <button className="link small" title={`Give this tier the look of ${copied.from}`} onClick={() => setTier(t, { style: copied.style })}>Paste</button>
+                        <button className="link small" title={`Give this tier the look of ${copied.from}`} onClick={() => styleTier(t, copied.style)}>Paste</button>
                       )}
                       <button className="link small" title="Undo your changes to this tier" onClick={() => setTier(t, { reset: true })}>Reset</button>
                     </span>
@@ -469,7 +495,7 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
                     <div className="qm tier-edit">
                       <StyleEditor start={fromCurrent(t.style, "Currency")} label={t.bases[0] ?? t.name}
                         onCancel={() => setEditing(null)}
-                        onSave={(s) => { setEditing(null); setTier(t, { style: s }); }} />
+                        onSave={(s) => { setEditing(null); styleTier(t, s); }} />
                     </div>
                   )}
                   {t.conds && <StepConds conds={t.conds.filter((c) => !(c.key === "StackSize" && t.min_stack != null) && !(c.key === "UnidentifiedItemTier" && t.min_item_tier != null))} changed={t.changed ?? []} menu={menuFor(section)}
@@ -504,6 +530,7 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
                     </div>
                   )}
                 </div>
+                </Fragment>
               );
             })}
           </div>
