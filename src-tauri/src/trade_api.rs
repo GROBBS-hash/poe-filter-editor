@@ -164,8 +164,10 @@ fn call(kind: &'static str, req: ureq::Request, body: Option<&Value>) -> Result<
 pub fn for_game(poe2: bool, q: &Value) -> Value {
     let mut q = q.clone();
     if !poe2 { return q; }
-    let filters = if q["query"].is_object() { &mut q["query"]["filters"] } else { &mut q["filters"] };
-    let Some(f) = filters.as_object_mut() else { return q };
+    // get_mut, not q["query"]["filters"]: indexing a missing key adds it as null, and the site then refuses the whole
+    // search with "filters must be an object" (14 Dec: Prospero's Coins, whose search has no filters at all).
+    let root = if q["query"].is_object() { q.get_mut("query") } else { Some(&mut q) };
+    let Some(f) = root.and_then(|r| r.get_mut("filters")).and_then(|f| f.as_object_mut()) else { return q };
     for old in ["weapon_filters", "armour_filters"] {
         let Some(group) = f.remove(old) else { continue };
         if let Some(list) = group["filters"].as_object() {
@@ -282,6 +284,15 @@ mod for_game_tests {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn poe2_search_without_filters_gets_no_null_filters() {
+        // A Prospero's Coin search: a base and two stats, no filters. The site refuses "filters": null.
+        let q = serde_json::json!({ "query": { "type": "Prospero's Coin", "stats": [] }, "sort": { "price": "asc" } });
+        assert_eq!(super::for_game(true, &q), q);
+        let q = serde_json::json!({ "query": { "filters": { "weapon_filters": { "filters": { "dps": { "min": 100 } } } } } });
+        assert_eq!(super::for_game(true, &q)["query"]["filters"]["equipment_filters"]["filters"]["dps"]["min"], 100);
+    }
+
     #[test]
     fn rules_from_headers() {
         assert_eq!(super::parse_rules("8:10:60,15:60:300"), vec![(8, 10), (15, 60)]);
