@@ -55,6 +55,8 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+#[cfg(windows)]
+mod key_hook;
 
 // ---------- state ----------
 
@@ -189,10 +191,11 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
     // and a key press on that thread reads this list. Holding it froze the editor (24 Nov, "app crashed": a key
     // pressed while the game came back to the front, so the focus watcher was re-registering).
     let mut map = std::collections::HashMap::new();
+    let mut taken: Vec<Shortcut> = Vec::new();
     let result = (|| {
     for (sc, action) in parsed {
         match gs.register(sc) {
-            Ok(()) => { map.insert(sc.id(), action); }
+            Ok(()) => { map.insert(sc.id(), action); taken.push(sc); }
             // Another price checker (e.g. Awakened PoE Trade) may own Ctrl+D: carry on without it.
             Err(e) if action == HotAction::Price => {
                 key_log(app, &format!("price check key unavailable: {e}"));
@@ -213,7 +216,60 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
     Ok(())
     })();
     *state.hotkeys.lock().unwrap() = map;
+    #[cfg(windows)]
+    key_hook::set_keys(&taken);
     result
+}
+
+/// Runs a hotkey's action. From the shortcut plugin, or from `key_hook` when it swallowed the key so the game didn't
+/// see it (13 Dec 2026: Ctrl+D in a PoE 2 reward window walked him right with WASD).
+fn fire_hotkey(app: &AppHandle, id: u32) {
+    let Some(state) = app.try_state::<AppState>() else { return };
+    let action = state.hotkeys.lock().unwrap().get(&id).copied();
+    if action == Some(HotAction::Cycle) {
+        let app = app.clone();
+        thread::spawn(move || cycle_filter(&app));
+    } else if action == Some(HotAction::QuickEdit) {
+        quick_edit(app.clone());
+    } else if action == Some(HotAction::Reload) {
+        let app = app.clone();
+        thread::spawn(move || {
+            if let Err(e) = reload_in_game(&app, 0) {
+                let _ = app.emit("reload-failed", e);
+            }
+        });
+    } else if action == Some(HotAction::Price) {
+        price_check(app.clone());
+    } else if let Some(HotAction::Chat(i)) = action {
+        // One key press, one chat command, and only when the game is in front.
+        let cmd = state.store.lock().unwrap().settings.chat_keys.get(i).map(|c| c.command.trim().to_string());
+        if let Some(cmd) = cmd {
+            let app = app.clone();
+            thread::spawn(move || {
+                if let Err(e) = type_in_chat(&cmd, 0) { let _ = app.emit("reload-failed", e); }
+            });
+        }
+    } else if action == Some(HotAction::Atlas) {
+        atlas_app::toggle_atlas_window(app);
+    } else if let Some(HotAction::Play(label)) = action {
+        play_app::toggle(app, label);
+    } else if action == Some(HotAction::Wiki) {
+        play_app::wiki_lookup(app.clone());
+    } else if action == Some(HotAction::Editor) {
+        open_editor(app.clone(), None);
+    } else if action == Some(HotAction::Find) {
+        price_search_app::toggle(app);
+    } else if action == Some(HotAction::Read) {
+        play_app::read_choice(app.clone());
+    } else if action == Some(HotAction::Build) {
+        toggle_build_window(app);
+    } else if action == Some(HotAction::Batch) {
+        let on = !BATCH_ON.load(Ordering::Relaxed);
+        set_batch_mode(app.clone(), on);
+        // Turning it on no longer pops the editor over the game (the small batch window shows instead);
+        // turning it off with items collected opens the Batch page to choose what to do with them.
+        if !on && !BATCH_LIST.lock().unwrap().is_empty() { open_editor(app.clone(), Some("batch".into())); }
+    }
 }
 
 /// Switches to the next filter for this game and loads it in game.
@@ -4193,52 +4249,7 @@ pub fn run() {
                     if ev.state() != ShortcutState::Pressed {
                         return;
                     }
-                    let Some(state) = app.try_state::<AppState>() else { return };
-                    let action = state.hotkeys.lock().unwrap().get(&sc.id()).copied();
-                    if action == Some(HotAction::Cycle) {
-                        let app = app.clone();
-                        thread::spawn(move || cycle_filter(&app));
-                    } else if action == Some(HotAction::QuickEdit) {
-                        quick_edit(app.clone());
-                    } else if action == Some(HotAction::Reload) {
-                        let app = app.clone();
-                        thread::spawn(move || {
-                            if let Err(e) = reload_in_game(&app, 0) {
-                                let _ = app.emit("reload-failed", e);
-                            }
-                        });
-                    } else if action == Some(HotAction::Price) {
-                        price_check(app.clone());
-                    } else if let Some(HotAction::Chat(i)) = action {
-                        // One key press, one chat command, and only when the game is in front.
-                        let cmd = state.store.lock().unwrap().settings.chat_keys.get(i).map(|c| c.command.trim().to_string());
-                        if let Some(cmd) = cmd {
-                            let app = app.clone();
-                            thread::spawn(move || {
-                                if let Err(e) = type_in_chat(&cmd, 0) { let _ = app.emit("reload-failed", e); }
-                            });
-                        }
-                    } else if action == Some(HotAction::Atlas) {
-                        atlas_app::toggle_atlas_window(app);
-                    } else if let Some(HotAction::Play(label)) = action {
-                        play_app::toggle(app, label);
-                    } else if action == Some(HotAction::Wiki) {
-                        play_app::wiki_lookup(app.clone());
-                    } else if action == Some(HotAction::Editor) {
-                        open_editor(app.clone(), None);
-                    } else if action == Some(HotAction::Find) {
-                        price_search_app::toggle(app);
-                    } else if action == Some(HotAction::Read) {
-                        play_app::read_choice(app.clone());
-                    } else if action == Some(HotAction::Build) {
-                        toggle_build_window(app);
-                    } else if action == Some(HotAction::Batch) {
-                        let on = !BATCH_ON.load(Ordering::Relaxed);
-                        set_batch_mode(app.clone(), on);
-                        // Turning it on no longer pops the editor over the game (the small batch window shows instead);
-                        // turning it off with items collected opens the Batch page to choose what to do with them.
-                        if !on && !BATCH_LIST.lock().unwrap().is_empty() { open_editor(app.clone(), Some("batch".into())); }
-                    }
+                    fire_hotkey(app, sc.id());
                 })
                 .build(),
         )
@@ -4265,6 +4276,8 @@ pub fn run() {
             }
             start_batch_watcher(app.handle().clone());
             start_hotkey_focus_watcher(app.handle().clone());
+            #[cfg(windows)]
+            key_hook::start(app.handle().clone());
             start_trade_closer(app.handle().clone());
             start_whisper_watcher(app.handle().clone());
             splits_app::start(app.handle().clone());
