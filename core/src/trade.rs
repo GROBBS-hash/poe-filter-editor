@@ -871,6 +871,9 @@ fn is_invitation(it: &Item) -> bool { crate::maps::runs_like_map(&it.item_class,
 /// "Perpetual Sapphire Flask of Craft"): their base is the longest one inside it.
 pub fn plain_base(it: &Item) -> String {
     if it.rarity != "Magic" { return it.base_type.clone(); }
+    // PoE 2 coins (1.0, 14 Dec): "Prospero's Coin - Weapon Mastery: Malice" is the base "Prospero's Coin" and then its
+    // suffix's name; the trade site lists them under the plain base (it said "Unknown item base type" to the full name).
+    if let Some((b, _)) = it.base_type.split_once(" - ") { return b.trim().to_string(); }
     crate::item::base_classes().keys().filter(|b| it.base_type.contains(b.as_str())).max_by_key(|b| b.len()).cloned()
         .unwrap_or_else(|| it.base_type.clone())
 }
@@ -1226,6 +1229,15 @@ impl ItemTypes {
             if let Some(i) = (1..words.len()).find(|i| self.bases.contains(&words[*i..].join(" ").to_lowercase())) {
                 t = words[i..].join(" ");
                 q["query"]["type"] = json!(t);
+            } else {
+                // Words after it too (a PoE 2 magic item's suffix, which our PoE 1 base list can't strip): the longest
+                // run of words that's a base the site knows.
+                let n = words.len();
+                if let Some(b) = (1..n).rev().flat_map(|len| (0..=n - len).map(move |i| (i, len)))
+                    .map(|(i, len)| words[i..i + len].join(" ")).find(|b| self.bases.contains(&b.to_lowercase())) {
+                    t = b;
+                    q["query"]["type"] = json!(t);
+                }
             }
         }
         if let Some((ty, disc)) = self.by_text.get(&t.to_lowercase()) {
@@ -1469,6 +1481,32 @@ pub fn buy_loosen(q: &Value, drop: usize) -> Option<(Value, usize, usize)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prosperos_coin_is_searched_by_its_plain_base() {
+        // PoE 2 1.0 (14 Dec): his corrupted coin, copied with Ctrl+Alt+C. The trade site knows the base "Prospero's Coin";
+        // "- Weapon Mastery: Malice" is the suffix's name.
+        let t = "Item Class: Coin\r\nRarity: Magic\r\n Prospero's Coin - Weapon Mastery: Malice\r\n--------\r\nItem Level: 47\r\n--------\r\n{ Prefix Modifier \"\" (Tier: 2) \u{2014} Damage, Attack }\n18(15-20)% increased Attack Damage\r\n{ Suffix Modifier \"- Weapon Mastery: Malice\" (Tier: 1) }\nHits with Empowered Attacks Impale\r\n--------\r\nCorrupted\r\n";
+        let idx = StatIndex::from_json(&json!({ "result": [ { "label": "Explicit", "entries": [
+            { "id": "explicit.stat_2843214518", "text": "#% increased Attack Damage", "type": "explicit" },
+            { "id": "explicit.stat_2459521163", "text": "Hits with Empowered Attacks Impale", "type": "explicit" } ] } ] }));
+        let s = setup(t, &idx).unwrap();
+        assert_eq!(s.base, "Prospero's Coin");
+        assert!(s.unknown.is_empty());
+        let ids: Vec<_> = s.filters.iter().filter(|f| f.enabled).map(|f| f.id.as_str()).collect();
+        assert_eq!(ids, ["explicit.stat_2843214518", "explicit.stat_2459521163"]);
+        let q = query(&s);
+        assert_eq!(q["query"]["type"], "Prospero's Coin");
+        assert!(q["query"].get("filters").map(|f| f.is_object()).unwrap_or(true));
+    }
+
+    #[test]
+    fn fix_query_finds_a_base_with_words_after_it() {
+        let types = ItemTypes::from_json(&json!({ "result": [ { "entries": [ { "type": "Prospero's Coin" } ] } ] }));
+        let mut q = json!({ "query": { "type": "Prospero's Coin - Whoever Pays Best" } });
+        types.fix_query(&mut q);
+        assert_eq!(q["query"]["type"], "Prospero's Coin");
+    }
 
     #[test]
     fn cluster_base_asks_for_the_item_level_the_notables_need() {
