@@ -182,6 +182,89 @@ pub fn carry(src_segs: &[Segment], src_rules: &[Rule], src_theme: Option<&Theme>
     r
 }
 
+/// What `sounds` kept from your old file.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SoundCarry {
+    /// The edits to add (tier looks with your sound, and item looks for sounds your file gave single items).
+    pub rules: Vec<Rule>,
+    /// Sounds copied.
+    pub kept: usize,
+    /// Sounds that found no place in NeverSink's filter, in words.
+    pub skipped: Vec<String>,
+}
+
+const SOUND_KEYS: [&str; 4] = ["PlayAlertSound", "PlayAlertSoundPositional", "CustomAlertSound", "CustomAlertSoundOptional"];
+const LOOK_KEYS: [&str; 14] = ["SetFontSize", "SetTextColor", "SetBorderColor", "SetBackgroundColor", "PlayAlertSound",
+    "PlayAlertSoundPositional", "CustomAlertSound", "CustomAlertSoundOptional", "DisableDropSound", "EnableDropSound",
+    "DisableDropSoundIfAlertSound", "EnableDropSoundIfAlertSound", "PlayEffect", "MinimapIcon"];
+
+fn key(l: &str) -> &str { l.split_whitespace().next().unwrap_or("") }
+
+fn sound_lines(b: &Block) -> Vec<String> {
+    let mut v: Vec<String> = b.style_lines().into_iter().filter(|l| SOUND_KEYS.contains(&key(l))).collect();
+    v.sort();
+    v
+}
+
+/// NeverSink's look for the block with your sound in place of his.
+fn with_sound(b: &Block, sound: &[String]) -> Vec<String> {
+    let mut a: Vec<String> = b.style_lines().into_iter().filter(|l| !SOUND_KEYS.contains(&key(l))).collect();
+    a.extend(sound.iter().cloned());
+    a
+}
+
+/// Moving a filter from your own file (e.g. a FilterBlade download with a sound pack, like his "Diablo 2" one) onto
+/// NeverSink's kept-up-to-date filter (13 Dec): every sound your file gave that NeverSink's doesn't becomes an edit, so
+/// the filter keeps sounding the same. Colours stay NeverSink's. A tier your file shares with NeverSink's gets your
+/// sound on NeverSink's look; a block your file had for single items (no tier tag) becomes an item edit, when
+/// NeverSink shows those items. Tiers NeverSink no longer has are listed in `skipped`.
+pub fn sounds(old: &[Segment], new: &[Segment]) -> SoundCarry {
+    let mut r = SoundCarry::default();
+    let mut done: Vec<(Vec<String>, String)> = Vec::new();
+    for b in blocks(old) {
+        if b.visibility == "Hide" { continue; }
+        let mine = sound_lines(b);
+        if mine.is_empty() { continue; }
+        match b.tier.as_deref() {
+            Some(tier) if !b.type_path.is_empty() => {
+                if done.iter().any(|(p, t)| *p == b.type_path && t == tier) { continue; }
+                done.push((b.type_path.clone(), tier.to_string()));
+                let Some(nb) = find(new, &b.type_path, tier) else {
+                    // Switched off by NeverSink at this strictness: nothing drops there, so nothing to say.
+                    if !crate::filter::has_commented(new, &b.type_path, tier) {
+                        r.skipped.push(format!("{}: {} (that tier isn't in NeverSink's new filter)", tier_label(&b.type_path, tier), mine.join(", ")));
+                    }
+                    continue;
+                };
+                if sound_lines(nb) == mine { continue; }
+                r.rules.push(Rule::Tier { type_path: b.type_path.clone(), tier: tier.to_string(), show: None,
+                    actions: Some(with_sound(nb, &mine)), min_stack: None, min_item_tier: None, conds: None, off: false, look: None });
+                r.kept += 1;
+            }
+            _ => {
+                let names = b.base_types();
+                let Some(first) = names.first() else { continue };
+                let label = if names.len() > 2 { format!("{}, {}…", names[0], names[1]) } else { names.join(", ") };
+                let Some(nb) = blocks(new).find(|x| x.base_types().contains(first)) else {
+                    r.skipped.push(format!("{label}: not in NeverSink's new filter"));
+                    continue;
+                };
+                if nb.visibility == "Hide" {
+                    r.skipped.push(format!("{label}: NeverSink hides it at this strictness"));
+                    continue;
+                }
+                if sound_lines(nb) == mine { continue; }
+                let conditions: Vec<String> = b.lines.iter().map(|l| l.trim().to_string())
+                    .filter(|l| !l.is_empty() && !l.starts_with('#') && !LOOK_KEYS.contains(&key(l)) && key(l) != "Continue").collect();
+                r.rules.push(Rule::Override { label: format!("Sound: {label}"), show: true, conditions,
+                    actions: with_sound(nb, &mine), off: false, look: None });
+                r.kept += 1;
+            }
+        }
+    }
+    r
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -236,5 +319,24 @@ Show # $type->currency $tier->t2\n\tBaseType == \"Exalted Orb\"\n\tPlayEffect Ye
         let (name, made) = carry_theme(abyss, "poe2", "poe1");
         assert_eq!(name.as_deref(), Some("NeverSink: Abyss (from PoE 1)"));
         assert_eq!(made.unwrap().levels, abyss.levels);
+    }
+
+    #[test]
+    fn sounds_from_your_old_file() {
+        let old = parse_filter("Show # $type->currency $tier->t1\n\tBaseType == \"Divine Orb\"\n\tSetFontSize 45\n\tCustomAlertSound \"d2.wav\" 300\n\n\
+Show # $type->currency $tier->gone\n\tBaseType == \"Old Orb\"\n\tCustomAlertSound \"x.wav\" 300\n\n\
+Show\n\tClass Currency\n\tBaseType == \"Mirror of Kalandra\"\n\tPlayAlertSound ShMirror 300\n\n\
+Show # $type->currency $tier->t2\n\tBaseType == \"Chaos Orb\"\n\tPlayAlertSound 2 300\n\n");
+        let new = parse_filter("Show # $type->currency $tier->t1\n\tBaseType == \"Divine Orb\" \"Mirror of Kalandra\"\n\tSetFontSize 45\n\tSetTextColor 255 0 0 255\n\tPlayAlertSound 1 300\n\n\
+Show # $type->currency $tier->t2\n\tBaseType == \"Chaos Orb\"\n\tPlayAlertSound 2 300\n\n");
+        let r = sounds(&old, &new);
+        assert_eq!(r.kept, 2);
+        assert_eq!(r.skipped.len(), 1);
+        // NeverSink's colours, your sound.
+        assert!(matches!(&r.rules[0], Rule::Tier { tier, actions: Some(a), .. } if tier == "t1"
+            && a.contains(&"SetTextColor 255 0 0 255".to_string()) && a.contains(&"CustomAlertSound \"d2.wav\" 300".to_string())
+            && !a.iter().any(|l| l.starts_with("PlayAlertSound"))));
+        assert!(matches!(&r.rules[1], Rule::Override { conditions, actions, .. }
+            if conditions.len() == 2 && actions.contains(&"PlayAlertSound ShMirror 300".to_string())));
     }
 }

@@ -19,8 +19,11 @@ function BaseChooser({ p, dir, onChange, onMsg }: { p: ProfileInfo; dir: string;
         onMsg(`“${p.name}” is now built on your file. Press F4 in game to load it.`);
       } else if (v !== "file") {
         onMsg(`Downloading NeverSink's ${STRICTNESS_NAMES[+v]} filter…`);
-        await invoke("set_base", { id: p.id, strictness: +v, filePath: null });
-        onMsg(`“${p.name}” is now NeverSink ${STRICTNESS_NAMES[+v]}, with your edits, prices and theme kept. Press F4 in game.`);
+        const r = await invoke<{ sounds_kept: number; sounds_skipped: string[] }>("set_base", { id: p.id, strictness: +v, filePath: null });
+        // Moving off your own file (e.g. a FilterBlade one with a sound pack): its sounds came along as edits.
+        const kept = r.sounds_kept ? ` Kept ${r.sounds_kept} sounds from your old file as edits (colours are NeverSink's).` : "";
+        const lost = r.sounds_skipped.length ? ` ${r.sounds_skipped.length} had no place in NeverSink's new filter: ${r.sounds_skipped.join("; ")}.` : "";
+        onMsg(`“${p.name}” is now NeverSink ${STRICTNESS_NAMES[+v]}, with your edits, prices and theme kept.${kept}${lost} Press F4 in game.`);
       }
       onChange();
     } catch (e) { onMsg(String(e)); } finally { setBusy(false); }

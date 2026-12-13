@@ -468,7 +468,8 @@ fn download_neversink(state: &AppState, game: Game, level: u8) -> Result<(PathBu
         return Err("The download didn't look like NeverSink's filter".into());
     }
     let old = std::fs::read_to_string(&path).ok();
-    let changed = old.as_deref().map(neversink::version_of) != Some(neversink::version_of(&body));
+    // Any change counts, not just a new VERSION line: NeverSink sometimes pushes fixes without bumping it (13 Dec).
+    let changed = old.as_deref() != Some(body.as_str());
     if changed || old.is_none() {
         std::fs::create_dir_all(path.parent().unwrap()).map_err(err)?;
         std::fs::write(&path, &body).map_err(err)?;
@@ -3814,8 +3815,17 @@ fn list_themes(state: State<AppState>) -> ThemeList {
 /// What a filter is built on: NeverSink at a strictness (downloaded and kept
 /// up to date), or a file of your own (e.g. a FilterBlade download).
 #[tauri::command]
-fn set_base(state: State<AppState>, id: String, strictness: Option<u8>, file_path: Option<String>) -> Result<Vec<String>, String> {
-    let game = state.store.lock().unwrap().profiles.get(&id).ok_or("Profile not found")?.game;
+fn set_base(state: State<AppState>, id: String, strictness: Option<u8>, file_path: Option<String>) -> Result<SetBaseResult, String> {
+    let (game, old_file) = {
+        let store = state.store.lock().unwrap();
+        let p = store.profiles.get(&id).ok_or("Profile not found")?;
+        // Built on your own file (e.g. FilterBlade's): read it, to keep its sounds when moving onto NeverSink.
+        let old = if p.strictness.is_none() {
+            let f = Path::new(&p.base_file);
+            std::fs::read_to_string(if f.is_absolute() { f.to_path_buf() } else { filter_dir(p.game).join(f) }).ok()
+        } else { None };
+        (p.game, old)
+    };
     let (base_file, level) = match (strictness, file_path) {
         (Some(level), _) => {
             let level = level.min(6);
@@ -3837,11 +3847,22 @@ fn set_base(state: State<AppState>, id: String, strictness: Option<u8>, file_pat
     let mut store = state.store.lock().unwrap();
     let what = match level { Some(l) => format!("Built on NeverSink {}", neversink::STRICTNESS_NAMES[l as usize]), None => format!("Built on {base_file}") };
     remember(&state, &store, &id, &what);
+    // From your own file onto NeverSink (13 Dec, his "Red maps - d2 sounds"): the file's sounds become edits.
+    let sounds = match (&old_file, level) {
+        (Some(old), Some(_)) => std::fs::read_to_string(&base_file).ok()
+            .map(|new| filter_core::carry::sounds(&parse_filter(old), &parse_filter(&new))),
+        _ => None,
+    }.unwrap_or_default();
     let p = store.profiles.get_mut(&id).ok_or("Profile not found")?;
     p.base_file = base_file;
     p.strictness = level;
-    save_and_build(&state, &store, &id)
+    for r in &sounds.rules { if !p.rules.contains(r) { p.rules.push(r.clone()); } }
+    let warnings = save_and_build(&state, &store, &id)?;
+    Ok(SetBaseResult { warnings, sounds_kept: sounds.kept, sounds_skipped: sounds.skipped })
 }
+
+#[derive(Serialize)]
+struct SetBaseResult { warnings: Vec<String>, sounds_kept: usize, sounds_skipped: Vec<String> }
 
 #[tauri::command]
 fn set_profile_theme(state: State<AppState>, id: String, name: Option<String>) -> Result<Vec<String>, String> {
