@@ -40,6 +40,7 @@ fresh install (uninstall old, install new), and tell GROBBS first. The repo/fold
 Title bar switch (auto from the game window). Each game has its own filters, builds, tracker data, wishlists etc.
 (`game_dir`: PoE 2's files in the data folder's poe2). PoE 1-only pages hidden in PoE 2 (`POE1_ONLY`).
 **PoE 2 feature research and ranked ideas: `docs/poe2-research.md`** (PoE 2 1.0 launches 11 Dec 2026).
+**0.2.204 (13 Dec):** gold edits no longer write `Class == "Gold"` (PoE 2 refused the whole filter); a filter built on its own file (FilterBlade) keeps that file's sounds when moved onto NeverSink (`carry::sounds`); NeverSink downloads count any change, not only a new VERSION.
 **0.2.203 (13 Dec):** hotkeys swallowed by a low-level keyboard hook (key_hook.rs) so the game never sees them; Ctrl+D no longer walks right with WASD.
 
 **0.2.202 (13 Dec):** guide gems tagged with weapon set I/II/both (gemSets in GuideParts.tsx; unmarked stages borrow from the writer's other stages).
