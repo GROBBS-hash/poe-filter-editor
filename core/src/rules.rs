@@ -169,7 +169,9 @@ pub fn colour(name: &str) -> (&'static str, &'static str) {
 
 pub fn quick_rule(item: &Item, action: Action, colour_name: Option<&str>, opts: &MatchOpts) -> Rule {
     // An empty base means "every item of this type" (e.g. every Two Hand Maces).
-    let mut conditions = vec![format!("Class == \"{}\"", item.item_class)];
+    // Gold has no item class in the filter language (13 Dec, PoE 2: "No item classes found exactly matching Gold"):
+    // NeverSink matches it by name alone.
+    let mut conditions = if item.item_class == "Gold" { vec![] } else { vec![format!("Class == \"{}\"", item.item_class)] };
     if !item.base_type.is_empty() {
         conditions.push(format!("BaseType == \"{}\"", item.base_type));
     }
@@ -410,6 +412,8 @@ pub fn rule_detail(rule: &Rule) -> Option<RuleDetail> {
             d.mods = rest.split('"').skip(1).step_by(2).map(str::to_string).collect();
         }
     }
+    // Gold edits carry no Class line (the game has no such class).
+    if d.item_class.is_empty() && d.base_type == "Gold" { d.item_class = "Gold".into(); }
     Some(d)
 }
 
@@ -582,6 +586,15 @@ fn rarity_matches(b: &Block, rarity: &str) -> bool {
     }
 }
 
+/// Edits saved before 13 Dec say `Class == "Gold"`, which the game rejects (the whole filter fails to load): gold is
+/// matched by name instead.
+fn game_safe(conditions: &[String]) -> Vec<String> {
+    let gold = |c: &String| c.trim() == "Class == \"Gold\"";
+    if !conditions.iter().any(gold) { return conditions.to_vec(); }
+    let named = conditions.iter().any(|c| c.trim_start().starts_with("BaseType"));
+    conditions.iter().filter_map(|c| if gold(c) { (!named).then(|| "BaseType == \"Gold\"".to_string()) } else { Some(c.clone()) }).collect()
+}
+
 pub const START: &str = "#=== LIVE-EDITOR START ===";
 pub const END: &str = "#=== LIVE-EDITOR END ===";
 
@@ -604,7 +617,7 @@ pub fn apply_with_extra(segs: &mut Vec<Segment>, rules: &[Rule], extra: &str, nl
     for rule in rules.iter().rev().filter(|r| !r.is_off()) {
         if let Rule::Override { label, show, conditions, actions, .. } = rule {
             top.push_str(&format!("{} # {label}{nl}", if *show { "Show" } else { "Hide" }));
-            for l in conditions.iter().chain(actions) {
+            for l in game_safe(conditions).iter().chain(actions) {
                 top.push_str(&format!("    {l}{nl}"));
             }
             top.push_str(nl);
@@ -853,6 +866,15 @@ mod tests {
 
         let mut segs = parse_filter("Show\n    BaseType == \"Gold\"\n    SetFontSize 30\n");
         apply(&mut segs, &rules, "\n");
+        // No `Class == "Gold"`: the game has no such class and refuses the whole filter (13 Dec).
+        assert!(!crate::filter::render_filter(&segs).contains("Class"));
+        // An edit saved before the fix is written without it too.
+        let old = vec![Rule::Override { label: "Style: Gold".into(), show: true, conditions: vec!["Class == \"Gold\"".into(), "BaseType == \"Gold\"".into()],
+            actions: vec!["SetFontSize 40".into()], off: false, look: None }];
+        let mut s2 = parse_filter("Show\n    BaseType == \"Gold\"\n");
+        apply(&mut s2, &old, "\n");
+        let out = crate::filter::render_filter(&s2);
+        assert!(!out.contains("Class") && out.contains("BaseType == \"Gold\""));
         let segs = parse_filter(&crate::filter::render_filter(&segs));
         let at = |n: u32| status(&segs, &crate::item::Item { stack_size: Some(n), ..gold.clone() }, Some(70), false).verdict;
         assert_eq!(at(200).visibility, "Hide");
