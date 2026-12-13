@@ -913,6 +913,7 @@ export default function TradeWindow() {
       <BaseWorth item={it} />
       {!poe2 && <UniqueDust item={it} />}
       {it.rarity === "Unique" && !it.name && it.base_type && <BaseUniques base={it.base_type} divine={divine} />}
+      {it.rarity === "Normal" && !it.unidentified && it.base_type && <BaseUniques base={it.base_type} divine={divine} chance />}
 
       {check.map && <MapCheck map={check.map} rarity={it.rarity} corrupted={/\nCorrupted/.test(setup?.raw ?? "")} />}
       {check.map && <MapChallenges hits={check.challenges ?? []} />}
