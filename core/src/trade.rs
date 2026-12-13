@@ -246,7 +246,9 @@ impl StatIndex {
         // Small wording differences: "-3 to Total Mana Cost" listed as "+# to Total Mana Cost", "Has 1 Abyssal Socket" as
         // "Has # Abyssal Sockets", "Grants Level 20 Aspect of Solaris Skill" as "Grants Level # Aspect of Solaris".
         let plural = t.split_once("# ").map(|(a, b)| { let (w, r) = b.split_once(' ').unwrap_or((b, "")); format!("{a}# {w}s {r}").trim().to_string() });
-        let variants = [(t.contains("-#").then(|| t.replacen("-#", "+#", 1)), -value), (plural, value),
+        // And the other way: PoE 2's "Has 2 Charm Slots" is listed as "Has # Charm Slot".
+        let singular = t.strip_suffix('s').filter(|_| t.contains('#')).map(String::from);
+        let variants = [(t.contains("-#").then(|| t.replacen("-#", "+#", 1)), -value), (plural, value), (singular, value),
             (t.strip_suffix(" Skill").map(String::from), value), (Some(format!("{t}s")), value)];
         for (v, val) in variants {
             let Some(v) = v else { continue };
@@ -621,6 +623,9 @@ pub fn setup(text: &str, index: &StatIndex) -> Option<TradeSetup> {
         if is_map(&item) && (m.kind == "enchant" || m.kind == "implicit" && ["influenced by", "occupied by", "Citadel", "Originator"].iter().any(|k| m.text.contains(k))) {
             enabled = true;
         }
+        // PoE 2 belts: how many charm slots it has is a big part of the price (14 Dec: his Utility Belt's "Has 2 Charm
+        // Slots" was left out as not searchable). Ticked, at least yours.
+        if t.starts_with("Has # Charm Slot") && !whole { enabled = true; min = Some(value); }
         // Wickerman body parts: the one mod is what you pay for.
         if item.item_class == "Viscera" { enabled = true; }
         filters.push(StatFilter { id, label: m.text.clone(), value, min, max, enabled, kind, tier: m.tier, junk, roll: m.roll, range: m.range.clone(), affix: m.affix.clone(), source: m.source.clone() });
@@ -1498,6 +1503,22 @@ mod tests {
         let q = query(&s);
         assert_eq!(q["query"]["type"], "Prospero's Coin");
         assert!(q["query"].get("filters").map(|f| f.is_object()).unwrap_or(true));
+    }
+
+    #[test]
+    fn charm_slots_are_searched_and_ticked() {
+        // PoE 2 Utility Belt (14 Dec): the copy says "Slots", the trade site "Has # Charm Slot".
+        let t = "Item Class: Belts\r\nRarity: Normal\r\nUtility Belt\r\n--------\r\nRequires: Level 55\r\n--------\r\nItem Level: 58\r\n--------\r\n{ Implicit Modifier }\n20% of Flask Recovery applied Instantly\r\n{ Implicit Modifier \u{2014} Charm }\nHas 2(1-2) Charm Slots\r\n";
+        let idx = StatIndex::from_json(&json!({ "result": [
+            { "label": "Explicit", "entries": [ { "id": "explicit.stat_2582079000", "text": "Has # Charm Slot", "type": "explicit" } ] },
+            { "label": "Implicit", "entries": [ { "id": "implicit.stat_1416292992", "text": "Has # Charm Slot", "type": "implicit" },
+                { "id": "implicit.stat_462041840", "text": "#% of Flask Recovery applied Instantly", "type": "implicit" } ] } ] }));
+        let s = setup(t, &idx).unwrap();
+        assert!(s.unknown.is_empty(), "{:?}", s.unknown);
+        let f = s.filters.iter().find(|f| f.id == "implicit.stat_1416292992").unwrap();
+        assert!(f.enabled);
+        assert_eq!(f.min, Some(2.0));
+        assert_eq!(query(&s)["query"]["type"], "Utility Belt");
     }
 
     #[test]
