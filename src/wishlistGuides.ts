@@ -1699,7 +1699,121 @@ const TWISTER: Guide = {
   ],
 };
 
-export const GUIDES: Guide[] = [TWISTER, ZOO, SEBK, TUNA, REDVILE_EK, RUETOO_DS, RUETOO_DL, MASTERT_HF, SHAYD_ONE,
+/** PoE 2: Rage-stacking poison Assassin (Viper Strike + Viper's Bite), 14 Dec 2026, Conquerors of Wraeclast. Built from
+ *  Blakeu_Assa (level 94, poe.ninja: Inner Rage on Viper Strike, Tacati's Ire on Viper's Bite), Spud the King (Mobalytics:
+ *  poison stacking, Soul Core of Tacati, coins) and Uncovering (Rage coins). Rules and numbers from poe2db (1.0): Rage max 30
+ *  by default, 1.0 made poison last 4 s (was 2 s), so "deal damage faster" counts double. Prices: live PoE 2 trade and
+ *  poe.ninja, 14 Dec (1 divine = about 139 exalted = about 22.6 chaos; an Orb of Chance is about 1/6 divine).
+ *  Not checked in Path of Building. */
+const RAGE_ART = {
+  ire: "https://assets.poe.ninja/poe2/items/supportskillgem/lineagetacati.webp",
+  inner: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9OZXcvTmV3U3VwcG9ydC9EZWF0aHNGdXJ5U3VwcG9ydEdlbSIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/2986428036/DeathsFurySupportGem.png",
+  escalating: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9OZXcvTmV3U3VwcG9ydC9NdWx0aXBsZVBvaXNvblN1cHBvcnRHZW0iLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/64ad1a6bfc/MultiplePoisonSupportGem.png",
+  bristleboar: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL0JyaXN0bGVib2FyIiwidyI6MiwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/a990c318c3/Bristleboar.png",
+  ngamahu: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQ2hhcm1zL1VuaXF1ZXMvUnVieVVuaXF1ZUNoYXJtIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/f88d02b00c/RubyUniqueCharm.png",
+  coin: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL1NoYWRvd1Byb3NwZXJvc0NvaW4xIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/aad9af24e0/ShadowProsperosCoin1.png",
+  dagger: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9EYWdnZXJzL0Jhc2V0eXBlcy9EYWdnZXIwNSIsInciOjEsImgiOjMsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/f2d74e0d5f/Dagger05.png",
+  tacati: "https://assets.poe.ninja/poe2/items/soulcore/greatersoulcorechaos.webp",
+  ferocity: "https://assets.poe.ninja/poe2/items/soulcore/newsoulcorerage.webp",
+};
+/** PoE 2 trade stat ids for the Rage list (api/trade2/data/stats, 14 Dec). */
+const P2R = {
+  maxRage: "explicit.stat_1181501418", poisons: "explicit.stat_1755296234", faster: "explicit.stat_538241406",
+  flatPhys: "explicit.stat_3032590688", melee: "explicit.stat_9187492", attack: "explicit.stat_3035140377",
+};
+const coinQ = (id: string, min: number) => ({ type: "Prospero's Coin", stats: [{ type: "and", filters: [st(id, { min })] }] });
+const daggerQ = (pdps: number, ...filters: ReturnType<typeof st>[]) =>
+  ({ filters: { type_filters: { filters: { category: { option: "weapon.dagger" } } }, equipment_filters: { filters: { pdps: { min: pdps } } } },
+     ...(filters.length ? { stats: [{ type: "and", filters }] } : {}) });
+const RAGE_ASSASSIN: Guide = {
+  id: "rage-poison-assassin",
+  poe2: true,
+  league: "Conquerors of Wraeclast",
+  name: "Rage poison Assassin",
+  intro: "Rage makes your poisons tick faster: Tacati's Ire on Viper's Bite gives 2% faster poison damage per Rage, so 60 Rage is " +
+    "120% faster, more than double the damage per second. In 1.0 poison lasts 4 seconds (it was 2), which is why speeding it up " +
+    "pays so well. Rage also gives 1% more attack damage each. Inner Rage on Viper Strike turns the Darkness you spend into Rage, " +
+    "so keep Shroud and Conceal (they make the Darkness) but drop Eclipse and the Shade nodes for Rage and poison-speed nodes. " +
+    "Most Rage gear is dirt cheap right now. DO THESE IN ORDER.",
+  source: "Blakeu_Assa (level 94 Assassin, poe.ninja: Inner Rage on Viper Strike, Tacati's Ire on Viper's Bite), Spud the King's " +
+    "Viper Strike guide (Mobalytics) and Uncovering's Rage coins. Mod and node numbers from poe2db (1.0). Prices: live PoE 2 trade " +
+    "and poe.ninja, Conquerors of Wraeclast, 14 Dec (1 divine = about 139 exalted = about 22.6 chaos). Not checked in Path of Building: " +
+    "try each change on your character and keep what hits harder.",
+  phases: [
+    { id: "gems", title: "Phase 1", sub: "Gems and passive tree (almost free)", base: true,
+      note: "The engine. Viper Strike spends Darkness → Inner Rage turns it into Rage → Tacati's Ire makes Viper's Bite's poisons tick faster per Rage. Weapon set 1 keeps Viper Strike and Viper's Bite; Ethereal Knives stays on set 2 for clearing.",
+      groups: [{ items: [
+        { id: "ire", icon: "", art: RAGE_ART.ire, name: "Tacati's Ire on Viper's Bite", kind: "gem", cost: "~2 ex", div: 0.015,
+          what: "Level 65 support: poisons from the skill deal damage 2% faster per Rage. This is the whole point of the build. Blakeu runs it with Corrosion, Deadly Poison II, Brutality II and Swift Affliction II.",
+          rolls: ["Sold on the currency exchange (lineage supports), about 2 exalted on poe.ninja"] },
+        { id: "inner", icon: "", art: RAGE_ART.inner, name: "Inner Rage on Viper Strike", kind: "gem", cost: "~3 chaos", div: 0.13,
+          what: "Gain Rage equal to the Darkness the skill spends. Blakeu: Viper Strike + Inner Rage, Deadly Poison II, Swift Affliction II, Brutality II, Escalating Poison.",
+          buy: [{ label: "Inner Rage", q: { type: "Inner Rage" } }] },
+        { id: "escalating", icon: "", art: RAGE_ART.escalating, name: "Escalating Poison on Viper Strike", kind: "gem", cost: "~1 chaos", div: 0.04,
+          what: "More poisons on the target before Viper's Bite turns them Necrotic (Spud: 5 poisons become 10 Necrotic).",
+          buy: [{ label: "Escalating Poison", q: { type: "Escalating Poison" } }] },
+        { id: "drop-eclipse", icon: "", name: "**Drop Eclipse and the Shade nodes**, keep Shroud + Conceal", kind: "normal", md: true, cost: "free", div: 0,
+          what: "Rage and Darkness push each other out when there's no room for both, so a big Darkness pool fights your Rage. Shroud and Conceal still matter: they make the Darkness that Inner Rage turns into Rage.",
+          warn: "Not measured yet. Try a fight with and without Eclipse before you respec the Shade points for good." },
+        { id: "no-venom", icon: "", name: "**Don't take Lethal Venom**", kind: "normal", md: true, cost: "free", div: 0,
+          what: "Its 30% faster poison looks great, but it stops more than one normal poison on a target, which breaks Spud's 5 → 10 Necrotic stacking." },
+        { id: "tree", icon: "", name: "**Rage and poison-speed notables:** Battle Trance (+8 max Rage), Unforgiving (+4, Rage lasts longer), Prolonged Fury (Rage lasts longer), Fast Acting Toxins (12% faster)", kind: "normal", md: true, cost: "respec", div: 0,
+          what: "Spend the points you take out of Shade nodes here, closest first.",
+          rolls: ["Anger Management gives +15 max Rage but Rage starts draining 3 times sooner: try it only if you hit nonstop", "Grace of the Ancestors (10% attack speed, evasion per Rage) is an anoint for later"] },
+      ] }] },
+    { id: "rage", title: "Phase 2", sub: "Cheap Rage gear (under 1 divine for all of it)", base: true,
+      note: "Daggers can't roll max Rage, so it comes from coins, the body armour and the tree. Every extra Rage is another 2% faster poison.",
+      groups: [{ items: [
+        { id: "rage-coins", icon: "", art: RAGE_ART.coin, name: "Prospero's Coins: +8-10 to Maximum Rage", kind: "magic", n: 2, cost: "~1 chaos each", div: 0.05,
+          what: "Uncovering's plan: two Rage coins for about +20. Fill your other coin slots with the poison coin below and the ailment coins in Phase 4.",
+          buy: [{ label: "Rage coin", q: coinQ(P2R.maxRage, 8) }] },
+        { id: "poison-coin", icon: "", art: RAGE_ART.coin, name: "Prospero's Coin: +1 poison at the same time", kind: "magic", cost: "~1 chaos", div: 0.05,
+          what: "One more poison on the target for Viper's Bite to turn Necrotic. It also has 20% less poison duration, which with Tacati's Ire is fine: the same damage lands sooner.",
+          buy: [{ label: "Poison coin", q: coinQ(P2R.poisons, 1) }] },
+        { id: "bristleboar", icon: "", art: RAGE_ART.bristleboar, name: "Bristleboar (body armour): +15-20 Maximum Rage", kind: "unique", cost: "~1 alchemy", div: 0.012,
+          what: "Leather Vest with life, +15-20 max Rage, Rage when hit and 30 Rage when crit. The biggest single Rage item.",
+          warn: "It has 50% reduced evasion. Check your evasion and resistances after the swap; if you die more, keep your old chest.",
+          buy: [{ label: "Bristleboar", q: { name: "Bristleboar", type: "Leather Vest" } }] },
+        { id: "ngamahu", icon: "", art: RAGE_ART.ngamahu, name: "Ngamahu's Chosen (charm): full Rage on use", kind: "unique", cost: "~1 Orb of Chance", div: 0.17,
+          what: "Ruby Charm that fills your Rage when it goes off: full poison speed from the first hit of a boss fight.",
+          buy: [{ label: "Ngamahu's Chosen", q: { name: "Ngamahu's Chosen", type: "Ruby Charm" } }] },
+      ] }] },
+    { id: "damage", title: "Phase 3", sub: "Damage gear (about 3-6 divines)", base: true,
+      note: "Poison is built on the hit, so physical damage on the daggers is the base of everything. Spud runs two daggers around 300 physical DPS.",
+      groups: [{ items: [
+        { id: "daggers", icon: "", art: RAGE_ART.dagger, name: "Daggers: 300+ physical DPS", kind: "rare", n: 2, cost: "~50-75 chaos each", div: 2.5,
+          what: "Spud's are around 300 pDPS with + levels to attack skills. 250+ pDPS ones are 10-20 chaos if money's tight.",
+          rolls: ["+2 to attack skills on top: about 3-5 divines each", "A 'Trigger Engulf in Darkness on Hit with Chaos Skills' fractured dagger is Blakeu's clear helper (explosions)"],
+          buy: [{ label: "300 pDPS", q: daggerQ(300) }, { label: "+2 attack skills", q: daggerQ(280, st(P2R.attack, { min: 2 })) }] },
+        { id: "tacati-core", icon: "", art: RAGE_ART.tacati, name: "Soul Core of Tacati in each dagger", kind: "currency", n: 2, cost: "~22 ex each", div: 0.16,
+          what: "25% increased magnitude of poison in a weapon (Spud's pick). In armour it gives 13% chaos resistance instead.",
+          buy: [{ label: "Soul Core of Tacati", ex: "soul-core-of-tacati" }] },
+        { id: "gloves", icon: "", art: ZOO_ART.gloves, name: "Gloves: flat physical to attacks, 60+ life, 40%+ resistances", kind: "rare", cost: "~1 chaos", div: 0.05,
+          what: "Flat physical adds to every hit and so to every poison. Fractured +2 melee skill gloves are also about 1 chaos.",
+          buy: [{ label: "Gloves", q: rareQ("armour.gloves", st(P2R.flatPhys), st(P2.life, { min: 60 }), st(P2.eleRes, { min: 40 })) }] },
+        { id: "rings", icon: "", art: ZOO_ART.ring, name: "Rings: flat physical to attacks, 60+ life, 40%+ resistances", kind: "rare", n: 2, cost: "~1 chaos each", div: 0.05,
+          what: "Same idea as the gloves (Uncovering runs flat physical rings).",
+          buy: [{ label: "Ring", q: rareQ("accessory.ring", st(P2R.flatPhys), st(P2.life, { min: 60 }), st(P2.eleRes, { min: 40 })) }] },
+        { id: "amulet", icon: "", art: ZOO_ART.amulet, name: "Amulet: +2 melee skills and life", kind: "rare", cost: "~15-25 chaos", div: 1,
+          what: "Viper Strike and Viper's Bite are melee: +2 levels is a big damage jump. +3 ones are about 60-120 chaos (3-5 divines).",
+          buy: [{ label: "+2 amulet", q: rareQ("accessory.amulet", st(P2R.melee, { min: 2 }), st(P2.life, { min: 50 })) }, { label: "+3 amulet", q: rareQ("accessory.amulet", st(P2R.melee, { min: 3 })) }] },
+      ] }] },
+    { id: "chase", title: "Phase 4", sub: "Min-max (1-2 divines each)",
+      note: "Once the build works: more speed for the poisons and more Rage.",
+      groups: [{ items: [
+        { id: "faster-coin", icon: "", art: RAGE_ART.coin, name: "Prospero's Coin: damaging ailments deal damage 12%+ faster", kind: "magic", n: 2, cost: "~1-2 div each", div: 1.5,
+          what: "Stacks with Tacati's Ire. The 5-10% ones cost about 1 alchemy: use those until you can afford these.",
+          buy: [{ label: "12%+ faster coin", q: coinQ(P2R.faster, 12) }, { label: "Cheap faster coin", q: coinQ(P2R.faster, 5) }] },
+        { id: "ferocity", icon: "", art: RAGE_ART.ferocity, name: "Tzamoto's Soul Core of Ferocity in your helmet: +4 Maximum Rage", kind: "currency", cost: "~0.8 div", div: 0.8,
+          what: "Helmet only. Four more Rage is 8% faster poison.",
+          buy: [{ label: "Ferocity core", ex: "tzamotos-soul-core-of-ferocity" }] },
+        { id: "grace", icon: "", name: "**Anoint: Grace of the Ancestors**", kind: "currency", md: true, cost: "delirium oils", div: 0.5,
+          what: "10% attack speed and 1% increased evasion per Rage: at 60 Rage that's 60% more evasion. Anoint the amulet." },
+      ] }] },
+  ],
+};
+
+export const GUIDES: Guide[] = [RAGE_ASSASSIN, TWISTER, ZOO, SEBK, TUNA, REDVILE_EK, RUETOO_DS, RUETOO_DL, MASTERT_HF, SHAYD_ONE,
   fromMarkdown("mastert-tendrils", "NerfDis Tendrils crafting", "MASTER T's guide page and crafting videos (30 Nov). For the saved build \"Raise Spectre Elementalist\".", TENDRILS_MD),
   fromMarkdown("nerfdis-check", "NerfDis build check", "Research agents and Path of Building on your character, 30 Nov: what to fix, cheap damage, and the rules behind it.", CHECK_MD),
   fromMarkdown("nerfdis-next", "NerfDis next steps (3.30 guide)", "MASTER T's full 3.30 guide video and PoB (1 Dec), checked in Path of Building on your character: what to do next, in order.", NEXT_MD)];
