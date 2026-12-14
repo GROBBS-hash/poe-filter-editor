@@ -1414,6 +1414,19 @@ fn trade_search(app: AppHandle, setup: filter_core::trade::TradeSetup) -> Result
     Ok(r)
 }
 
+/// A white base an Orb of Chance could make a pricey unique (14 Dec: "the bases for mageblood and headhunter to chance
+/// are way more"): how many instant-buyout sellers ask 1 divine or more for the very same search. Checked live that
+/// day: thousands of white Heavy and Utility Belts ask 10 ex to 30 div, looking no different from the ones that sell at
+/// 1 alch (same item levels and charm slots, not corrupted), so the window shows both. One search request, no fetch.
+#[tauri::command(async)]
+fn trade_dear_count(app: AppHandle, setup: filter_core::trade::TradeSetup) -> Result<u64, String> {
+    let (poe2, league) = trade_league(&app);
+    let mut q = trade_query(&app, poe2, &setup);
+    q["query"]["status"]["option"] = serde_json::json!("securable");
+    q["query"]["filters"]["trade_filters"]["filters"]["price"] = serde_json::json!({ "option": "divine", "min": 1 });
+    Ok(trade_api::search(poe2, &league, &q)?.2)
+}
+
 #[derive(Serialize)]
 struct UntickTry {
     /// A filter id, or "base" (same base only) / "ilvl" (item level).
@@ -4374,7 +4387,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            price_build_item, buy_build_item, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_hidden, overview,
+            price_build_item, buy_build_item, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_dear_count, trade_hidden, overview,
             craft_bases, craft_start, craft_pool, craft_ways, craft_plan, craft_routes, craft_now, craft_buy, craft_search, craft_buy_plan, jewel_mods,
             create_profile,
             list_filters,

@@ -80,6 +80,10 @@ mockWindows("trade");
 // preview.html?poe2: PoE 2 money (exalted, 1 chaos = 4.3 ex) and pictures.
 const POE2 = location.search.includes("poe2") ? "?poe2" : "";
 mockIPC(async (cmd, args) => {
+  if (cmd === "trade_dear_count") return 268;
+  // Uniques on a base, priced from the price file (core/src/related.rs does it for real).
+  if (cmd === "base_uniques") return (prices as unknown as { name: string; base?: string; value: number }[]).filter((i) => i.base === (args as Json).base)
+    .map((i) => [i.name, i.value]).sort((a, b) => (b[1] as number) - (a[1] as number));
   if (cmd === "money_unit") return POE2 ? { small: "exalted", per_chaos: 4.3 } : null;
   if (cmd === "trade_search") {
     if (mode === "error") throw "Waiting on the trade site's limit: try again in 12s";

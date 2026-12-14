@@ -2834,3 +2834,6 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .tw-price-own { min-width: 64px; }
 .tw-eq { margin-left: 0; font-size: 12.5px; }
 .tw-eq .cur-icon { width: 17px !important; height: 17px !important; vertical-align: -4px !important; }
+/* A white chance base: the going rate, and how many ask far more (14 Dec). */
+.bu-market { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(175,96,37,0.3); font-size: 13px; line-height: 1.4; display: grid; gap: 4px; }
+.bu-market .cur-icon { width: 17px; height: 17px; vertical-align: -4px; }
