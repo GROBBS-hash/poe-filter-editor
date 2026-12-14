@@ -928,9 +928,13 @@ pub fn query(s: &TradeSetup) -> Value {
     }
     let mut filters = json!({});
     let mut type_f = json!({});
-    if matches!(it.rarity.as_str(), "Rare" | "Magic" | "Normal") && s.category.is_some() {
-        type_f["rarity"] = json!({ "option": "nonunique" });
-        if !s.base_only { type_f["category"] = json!({ "option": s.category }); }
+    // The item's own rarity, never "any non-unique" (14 Dec: his white Heavy Belt, worth a lot because an Orb of Chance
+    // can make it a Headhunter, was priced from magic belts at 1 alch; a magic one can't be chanced). Every kind of
+    // item, not only those we have a category for (PoE 2 classes like Charms aren't in the list).
+    let own = match it.rarity.as_str() { "Normal" => Some("normal"), "Magic" => Some("magic"), "Rare" => Some("rare"), _ => None };
+    if let Some(r) = own {
+        type_f["rarity"] = json!({ "option": r });
+        if s.category.is_some() && !s.base_only { type_f["category"] = json!({ "option": s.category }); }
     }
     if type_f.as_object().map(|o| !o.is_empty()).unwrap_or(false) { filters["type_filters"] = json!({ "filters": type_f }); }
     let mut misc = json!({});
@@ -1014,6 +1018,9 @@ pub fn describe(q: &Value) -> Vec<String> {
     let f = &q["filters"];
     match f["type_filters"]["filters"]["rarity"]["option"].as_str() {
         Some("nonunique") => out.push("Not unique".into()),
+        Some("normal") => out.push("Normal only".into()),
+        Some("magic") => out.push("Magic only".into()),
+        Some("rare") => out.push("Rare only".into()),
         Some(r) => out.push(format!("Rarity: {r}")),
         None => {}
     }
@@ -1503,6 +1510,28 @@ mod tests {
         let q = query(&s);
         assert_eq!(q["query"]["type"], "Prospero's Coin");
         assert!(q["query"].get("filters").map(|f| f.is_object()).unwrap_or(true));
+    }
+
+    #[test]
+    fn a_white_item_is_searched_as_white_only() {
+        // His white Heavy Belt (14 Dec): it's chanced for a Headhunter, so only white ones are its price.
+        let t = "Item Class: Belts\r\nRarity: Normal\r\nHeavy Belt\r\n--------\r\nRequires: Level 50\r\n--------\r\nItem Level: 65\r\n--------\r\n{ Implicit Modifier }\n24% increased Stun Threshold\r\n{ Implicit Modifier }\nHas 1(1-2) Charm Slot\r\n";
+        let idx = StatIndex::from_json(&json!({ "result": [ { "label": "Implicit", "entries": [
+            { "id": "implicit.stat_1416292992", "text": "Has # Charm Slot", "type": "implicit" } ] } ] }));
+        let s = setup(t, &idx).unwrap();
+        let q = query(&s);
+        assert_eq!(q["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"], "normal");
+        assert!(describe(&q).iter().any(|d| d == "Normal only"), "{:?}", describe(&q));
+        // Magic and rare items: their own rarity too, never a cheaper one's.
+        for (r, want) in [("Magic", "magic"), ("Rare", "rare")] {
+            let mut s2 = s.clone();
+            s2.item.rarity = r.into();
+            assert_eq!(query(&s2)["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"], want);
+        }
+        // A PoE 2 class we have no category for still gets its rarity.
+        let mut s3 = s.clone();
+        s3.category = None;
+        assert_eq!(query(&s3)["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"], "normal");
     }
 
     #[test]

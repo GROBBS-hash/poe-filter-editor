@@ -100,7 +100,7 @@ mockIPC(async (cmd, args) => {
     const out = [s.buyout === false ? "Any listing" : "Instant buyout only"];
     if (s.item.rarity === "Unique" && s.item.name) out.push(`Named ${s.item.name}`);
     if (s.base_only || s.item.rarity === "Unique") out.push(`Base: ${s.base || s.item.base_type}`);
-    if (s.item.rarity !== "Unique" && s.category) out.push("Not unique");
+    if (["Normal", "Magic", "Rare"].includes(s.item.rarity)) out.push(`${s.item.rarity} only`);
     if (!s.base_only && s.category && s.item.rarity !== "Unique") out.push(`Any ${String(s.category).split(".").pop()}`);
     if (s.ilvl_min) out.push(`Item level ${s.ilvl_min}+`);
     if (s.corrupted != null) out.push(s.corrupted ? "Corrupted" : "Not corrupted");

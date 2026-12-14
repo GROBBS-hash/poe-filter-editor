@@ -600,7 +600,7 @@ mod polish_tests {
         assert!(s.base_item.as_ref().unwrap().misc.is_empty(), "no old shaper_item switch");
         let words = describe(&query(&s));
         assert_eq!(words[0], "Instant buyout and in person");
-        assert!(words.contains(&"Not unique".to_string()) && words.contains(&"Any boots".to_string()), "{words:?}");
+        assert!(words.contains(&"Rare only".to_string()) && words.contains(&"Any boots".to_string()), "{words:?}");
     }
 }
 
