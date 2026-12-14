@@ -2809,3 +2809,28 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .lvl-where { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .lvl-where button { background: transparent; border: 0; padding: 4px 10px; font-size: 12px; color: var(--muted); cursor: pointer; }
 .lvl-where button.on { background: var(--gold-bg); color: var(--gold); }
+
+/* Price window header, his pick 14 Dec (mock-up B): the price as tiles (listed at / in exalted / in divine) and
+   today's rates in their own labelled strip; listing rows show each currency's picture and line up. */
+.tw-hero-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.tw-hero-top .tw-hero-label { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.tw-hero-top .tw-hero-label.tw-low-tag { color: var(--gold); }
+.tw-hero-count { font-size: 12.5px; text-align: right; }
+.tw-hero .tw-hero-count .cur-icon { width: 16px !important; height: 16px !important; vertical-align: -3px !important; }
+.tw-tiles3 { display: grid; gap: 8px; margin-top: 8px; }
+.tw-tile3 { background: rgba(0,0,0,.22); border: 1px solid var(--line-2); border-radius: 8px; padding: 6px 8px 7px; text-align: center; min-width: 0; }
+.tw-tile3.hi { border-color: rgba(240,200,90,.55); background: rgba(240,200,90,.08); }
+.tw-tile3-lab { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.tw-tile3-val { font-size: 22px; font-weight: 800; white-space: nowrap; color: var(--text); margin-top: 1px; font-variant-numeric: tabular-nums; }
+.tw-tile3.hi .tw-tile3-val { color: var(--gold); }
+.tw-hero .tw-tile3-val .cur-icon { width: 25px !important; height: 25px !important; vertical-align: -6px !important; margin-left: 3px; }
+.tw-ratestrip { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 6px 12px; border-radius: 8px;
+  background: rgba(121,180,255,.07); border: 1px solid rgba(121,180,255,.25); font-size: 15px; font-weight: 600; color: var(--text); white-space: nowrap; }
+.tw-ratestrip-lab { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--blue); }
+.tw-ratestrip-sep { width: 1px; height: 20px; background: var(--line-2); }
+.tw-hero .tw-ratestrip .cur-icon { width: 22px !important; height: 22px !important; vertical-align: -5px !important; }
+.tw-th, .tw-tr { grid-template-columns: 168px 30px 40px 1fr auto; }
+.tw-price { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tw-price-own { min-width: 64px; }
+.tw-eq { margin-left: 0; font-size: 12.5px; }
+.tw-eq .cur-icon { width: 17px !important; height: 17px !important; vertical-align: -4px !important; }

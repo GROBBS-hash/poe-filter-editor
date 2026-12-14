@@ -77,7 +77,10 @@ function fragmentCheck(name: string): Json {
 }
 
 mockWindows("trade");
+// preview.html?poe2: PoE 2 money (exalted, 1 chaos = 4.3 ex) and pictures.
+const POE2 = location.search.includes("poe2") ? "?poe2" : "";
 mockIPC(async (cmd, args) => {
+  if (cmd === "money_unit") return POE2 ? { small: "exalted", per_chaos: 4.3 } : null;
   if (cmd === "trade_search") {
     if (mode === "error") throw "Waiting on the trade site's limit: try again in 12s";
     await new Promise((r) => setTimeout(r, mode === "slow" ? 2500 : 400));
@@ -166,8 +169,8 @@ function Controls() {
   useEffect(() => {
     // Prices and icons first, so the first window drawn already has them.
     Promise.all([
-      fetch("/preview-data/prices").then((r) => r.json()).then((j) => { prices = j?.items ?? []; }).catch(() => {}),
-      fetch("/preview-data/icons").then((r) => r.json()).then((j) => { icons = j ?? {}; }).catch(() => {}),
+      fetch("/preview-data/prices" + POE2).then((r) => r.json()).then((j) => { prices = j?.items ?? []; }).catch(() => {}),
+      fetch("/preview-data/icons" + POE2).then((r) => r.json()).then((j) => { icons = j ?? {}; }).catch(() => {}),
     ]).then(() => fetch("/preview-data/samples")).then((r) => r.json()).then((l) => { setList(l ?? []); load(""); }).catch(() => load(""));
   }, []);
   return (

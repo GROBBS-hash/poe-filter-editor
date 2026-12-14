@@ -80,7 +80,15 @@ const CURRENCY_ART: Record<string, string> = {
   exalted: "https://web.poecdn.com/image/Art/2DItems/Currency/CurrencyAddModToRare.png",
   vaal: "https://web.poecdn.com/image/Art/2DItems/Currency/CurrencyVaal.png",
 };
-const CURRENCY_NAME: Record<string, string> = { chaos: "Chaos Orb", divine: "Divine Orb", exalted: "Exalted Orb", vaal: "Vaal Orb" };
+// The trade site's ids for the currencies sellers price in (14 Dec: an Orb of Alchemy or Chance price had no picture).
+const CURRENCY_NAME: Record<string, string> = { chaos: "Chaos Orb", divine: "Divine Orb", exalted: "Exalted Orb", vaal: "Vaal Orb",
+  alch: "Orb of Alchemy", chance: "Orb of Chance", regal: "Regal Orb", aug: "Orb of Augmentation", transmute: "Orb of Transmutation",
+  annul: "Orb of Annulment", alt: "Orb of Alteration", fusing: "Orb of Fusing", jewellers: "Jeweller's Orb", chrome: "Chromatic Orb",
+  scour: "Orb of Scouring", gcp: "Gemcutter's Prism", mirror: "Mirror of Kalandra", wisdom: "Scroll of Wisdom", artificers: "Artificer's Orb",
+  blessed: "Blessed Orb", regret: "Orb of Regret", engineers: "Engineer's Orb", chisel: "Cartographer's Chisel", "fracturing-orb": "Fracturing Orb",
+  "greater-exalted-orb": "Greater Exalted Orb", "perfect-exalted-orb": "Perfect Exalted Orb", "greater-chaos-orb": "Greater Chaos Orb",
+  "perfect-chaos-orb": "Perfect Chaos Orb", "greater-regal-orb": "Greater Regal Orb", "chance-shard": "Chance Shard", "regal-shard": "Regal Shard",
+  "transmutation-shard": "Transmutation Shard", "artificers-shard": "Artificer's Shard" };
 
 /** A small chaos / divine orb picture next to a price. */
 export function CurrencyIcon({ id, size = 16 }: { id: string; size?: number }) {

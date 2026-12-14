@@ -87,8 +87,9 @@ function money(c: number, divine: number | null) { return moneyText(c, divine); 
 function Price({ n: n0, cur: cur0, real }: { n: number; cur: string; real?: boolean }) {
   const sm = useSmall();
   const [n, cur] = cur0 === "chaos" && !real ? [inSmall(n0), sm.id] : [n0, cur0];
-  const v = n < 1 ? +n.toFixed(3) : n < 10 ? +n.toFixed(2) : n < 100 ? +n.toFixed(1) : Math.round(n);
-  return <span className="tw-pr">{v}{["chaos", "divine", "exalted"].includes(cur) ? <CurrencyIcon id={cur} /> : <> {UNIT[cur] ?? cur}</>}</span>;
+  const v = n < 0.1 ? +n.toFixed(3) : n < 10 ? +n.toFixed(2) : n < 100 ? +n.toFixed(1) : Math.round(n);
+  // Every currency with its picture (no picture: its short name).
+  return <span className="tw-pr">{v}<CurrencyIcon id={cur} /></span>;
 }
 
 /** A number that counts up to its value (a quarter second) when it first shows or changes: the big price arriving. */
@@ -414,6 +415,8 @@ function PriceHero({ res, bulk, busy, err, divine, ninja, ninjaNote, waiting, st
   // What the typical seller really asks, when it's in another currency than the one prices show in (13 Dec, PoE 2:
   // "the first few listings are in chaos ... it should come up as selling for 1 chaos"): that's the headline.
   let asked: Listing | null = null;
+  // An amount in chaos with its orb picture (divines once it's worth one), like the tiles above it.
+  const pm = (c: number) => (divine && c >= divine ? <Price n={c / divine} cur="divine" /> : <Price n={c} cur="chaos" />);
   if (res?.summary) {
     main = res.summary[1];
     const typ = res.listings.find((l) => l.chaos === res.summary![1]);
@@ -423,10 +426,10 @@ function PriceHero({ res, bulk, busy, err, divine, ninja, ninjaNote, waiting, st
     if (res.total < LOW_CONFIDENCE) {
       // A handful of listings is a few people's asking prices, not a price (his Dragon Turn: one at 45 div).
       label = "low confidence"; low = true;
-      sub = <>only {res.total} listed{res.total > 1 ? <> · {money(res.summary[0], divine)}{top != null && top > res.summary[0] ? <> to {money(top, divine)}</> : null}</> : null}</>;
+      sub = <>only {res.total} listed{res.total > 1 ? <> · {pm(res.summary[0])}{top != null && top > res.summary[0] ? <> to {pm(top)}</> : null}</> : null}</>;
     } else {
       label = "sells for about";
-      sub = <>{money(res.summary[0], divine)}{top != null && top > res.summary[0] ? <> to {money(top, divine)}</> : null} · {res.total.toLocaleString()} listed</>;
+      sub = <>{pm(res.summary[0])}{top != null && top > res.summary[0] ? <> to {pm(top)}</> : null} · {res.total.toLocaleString()} listed</>;
     }
   } else if (bulk?.offers[0]) {
     // Like Awakened: the headline is poe.ninja's price (from real in-game Currency Exchange trades, which price
@@ -458,16 +461,25 @@ function PriceHero({ res, bulk, busy, err, divine, ninja, ninjaNote, waiting, st
             {divine && big < divine && big / divine >= 0.01 && <div className="tw-tile2-sub">= <Price n={big / divine} cur="divine" /></div>}</div>
           <div className="tw-tile2"><div className="tw-tile2-lab">EACH</div><div className="tw-tile2-val">{amount(main)}</div></div>
         </div>
-      ) : main != null && big != null ? (
-        <div className="tw-hero-main">
-          <span className="tw-hero-price" title={source || undefined}>{asked ? <CountPrice n={asked.amount} cur={asked.currency} real /> : showDiv ? <CountPrice n={big / divine!} cur="divine" /> : <CountPrice n={big} cur="chaos" />}</span>
-          <span className="tw-hero-side">
-            <span className={low ? "tw-hero-label tw-low-tag" : "tw-hero-label"}>{label}</span>
-            {asked ? <span className="muted">= <Price n={big} cur="chaos" />{divine && big / divine >= 0.01 ? <> = <Price n={big / divine} cur="divine" /></> : null}</span>
-              : divine && <span className="muted">{showDiv ? <>= <Price n={big} cur="chaos" /></> : big / divine >= 0.01 ? <>= <Price n={big / divine} cur="divine" /></> : null}</span>}
-          </span>
-        </div>
-      ) : (
+      ) : main != null && big != null ? (() => {
+        // 14 Dec, his pick (mock-up B): what it's listed at, then the same in exalted (PoE 1: chaos) and in divines,
+        // each its own tile, so the price and its conversions don't run together on one small line.
+        const first = asked ? { n: asked.amount, cur: asked.currency } : showDiv ? { n: big / divine!, cur: "divine" } : { n: big, cur: sm.id };
+        const tiles: [string, React.ReactNode][] = [[asked ? "Listed at" : "Typical", <CountPrice n={asked || showDiv ? first.n : big} cur={asked ? first.cur : showDiv ? "divine" : "chaos"} real={!!asked} />]];
+        if (first.cur !== sm.id) tiles.push([`In ${sm.id}`, <Price n={big} cur="chaos" />]);
+        if (divine && first.cur !== "divine" && big / divine >= 0.01) tiles.push(["In divine", <Price n={big / divine} cur="divine" />]);
+        return (
+          <div title={source || undefined}>
+            <div className="tw-hero-top">
+              <span className={low ? "tw-hero-label tw-low-tag" : "tw-hero-label"}>{label}</span>
+              {res?.summary && <span className="tw-hero-count muted">{sub}</span>}
+            </div>
+            <div className="tw-tiles3" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
+              {tiles.map(([lab, v], i) => <div key={lab} className={`tw-tile3 ${i === 0 ? "hi" : ""}`}><div className="tw-tile3-lab">{lab}</div><div className="tw-tile3-val">{v}</div></div>)}
+            </div>
+          </div>
+        );
+      })() : (
         <div className="tw-hero-main"><span className="tw-hero-label">
           {busy ? <><Spinner /> Checking the trade site…</> : res && res.total === 0 ? "None listed like this: untick a stat or two" : res ? `${res.total} listed, none priced` : err ? "No trade price" : waiting ?? "No price yet"}</span></div>
       )}
@@ -478,12 +490,15 @@ function PriceHero({ res, bulk, busy, err, divine, ninja, ninjaNote, waiting, st
       )}
       {res?.summary && sm.id === "exalted" && divine && (
         // PoE 2: today's rates, so a price in chaos or divines can be read in exalted (poe.ninja).
-        <div className="tw-rates muted small" title="Today's rates on poe.ninja">
-          1 <CurrencyIcon id="divine" /> = {Math.round(inSmall(divine))} <CurrencyIcon id="exalted" /> · 1 <CurrencyIcon id="chaos" /> = {+inSmall(1).toFixed(1)} <CurrencyIcon id="exalted" />
+        <div className="tw-ratestrip" title="Today's rates on poe.ninja">
+          <span className="tw-ratestrip-lab">Today's rates</span>
+          <span>1 <CurrencyIcon id="divine" /> = {Math.round(inSmall(divine))} <CurrencyIcon id="exalted" /></span>
+          <span className="tw-ratestrip-sep" />
+          <span>1 <CurrencyIcon id="chaos" /> = {+inSmall(1).toFixed(1)} <CurrencyIcon id="exalted" /></span>
         </div>
       )}
       <div className="tw-hero-foot muted small">
-        {sub}
+        {!(res?.summary && main != null && !many) && sub}
         {busy && main != null && <span className="tw-hero-busy"> · <Spinner /> checking trade…</span>}
         {res?.summary && ninjaChaos != null && <span> · poe.ninja {money(ninjaChaos, divine)}{high != null && <> to {money(high, divine)}, by version</>}</span>}
       </div>
@@ -1143,8 +1158,8 @@ export default function TradeWindow() {
             <div className="tw-th"><span>Price</span><span>{ilvls ? "ilvl" : ""}</span><span>Listed</span><span>Seller</span><span /></div>
             {collapsed.map(({ l, n, i }) => (
               <div key={i} className="tw-tr">
-                <span className="tw-price"><Price n={l.amount} cur={l.currency} real />
-                  {l.chaos != null && ![smallUnit().id, "divine"].includes(l.currency) && <span className="tw-eq">{money(l.chaos, divine)}</span>}
+                <span className="tw-price"><span className="tw-price-own"><Price n={l.amount} cur={l.currency} real /></span>
+                  {l.chaos != null && ![smallUnit().id, "divine"].includes(l.currency) && <span className="tw-eq">= <Price n={l.chaos} cur="chaos" /></span>}
                   {n > 1 && <span className="tw-times" title={`The same seller lists ${n} of these at this price`}>× {n}</span>}</span>
                 <span className="muted">{ilvls ? l.ilvl || "" : ""}</span>
                 <span className="muted">{ago(l.indexed)}</span>
