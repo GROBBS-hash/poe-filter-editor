@@ -78,6 +78,18 @@ export const TESTS: TestDef[] = [
     fields: ["Setup", "Map", "Minutes to boss", "Feel (1-5)"],
   },
   {
+    id: "shroud-detection", group: "Shroud and Stealth (poison Assassin)", added: "15 Dec",
+    title: "Smaller enemy detection circles after Shroud",
+    why: "Blind shrinks enemy detection range a lot. Shroud only Blinds enemies near the Shade it leaves where you STARTED, not where you land. So Shrouding into a pack leaves them with big circles.",
+    steps: [
+      "Walk up next to a pack (don't sprint: sprinting gets you spotted straight away).",
+      "Shroud from right beside or inside the pack, dashing out. Look at the circle size.",
+      "Now Shroud from far away INTO a similar pack. Compare the circles.",
+      "If you try Bloodstalker in Eclipse's old slot: does it shrink the circles of everyone except your Prey?",
+    ],
+    fields: ["How you Shrouded", "Circles (small/medium/big)", "Spotted?"],
+  },
+  {
     id: "pob2-update", group: "Lodestone (new in 0.2.214)", added: "15 Dec",
     title: "Update Path of Building for PoE 2, then Best gains first",
     why: "Your PoE 2 Path of Building is 0.24 and can't read 1.0 builds. 0.26 can. Then Best gains first can measure on your character.",

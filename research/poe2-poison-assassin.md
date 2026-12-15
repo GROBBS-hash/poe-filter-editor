@@ -2,6 +2,19 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): Shroud and enemy detection range
+- His problem: after Shroud in maps, enemy detection circles are huge. Others seem to have tiny ones.
+- Rules (poe2db Stealth page, 1.0):
+  - **Blinding an enemy dramatically reduces its Detection Range.** This is the main lever.
+  - Shroud: you dash and enter Stealth, leaving a Shade at your **previous** spot. Targets near the Shade are Blinded, and Unique monsters in a much larger radius. So Shrouding INTO a pack blinds nothing at your destination. Shroud from inside or next to the pack.
+  - Bloodstalker: enter Stealth, one nearby enemy becomes your Prey, and all others are Deathtouched, which reduces their detection range. 34% of Viper Strike Assassins and 49% of Eclipse + Viper Strike ones run it (poe.ninja, 15 Dec). **A candidate for Eclipse's freed slot.**
+  - Into the Shadows (Assassin, triggered when Hit): Stealth, plus enemies around you detect you as if Blinded.
+  - High Alert enemies (after being disturbed): 30% increased Detection Range, and **Unique monsters can't be Blinded while on High Alert.**
+  - Sprinting gets you detected immediately.
+  - Haunted debuff: 20% reduced Stealth detection range.
+  - Beguiling Shades (he has it on Shroud and Into the Shadows): when you're about to be detected, sacrifices the nearest Shade for 1 s of detection immunity. It can happen multiple times.
+- Scaling: Blinding Potency (he has it on Shroud) gives increased Blind effect. Tree: Pocket Sand (50% increased Blind Effect), Disorientation (25%), Frantic Swings (20%), small Blind Effect nodes (10-20%), Unsight (enemies near enemies you Mark are Blinded), Commandments of Silence (up to 30% per Darkness spent). He has taken: Reduced Enemy Detection Range (Assassin small, 15% within 10 m) and Blinding Strike (10%). **Unconfirmed: whether more Blind effect makes detection smaller, or only makes Blind's other effects stronger.** Test in game.
+
 ## 15 Dec (night): DECISION: drop Eclipse, go Rage
 - GROBBS: "happy to not run Eclipse if that's going to be better for smoothness." Also, Eclipse often lacks the Glory to cast at the start of a fight, so you wait. Rage needs no waiting.
 - Reasons: Inner Rage ends Eclipse (video 3), nobody on the ladder pairs them, and in video 1 Eclipse was cast at 0 Darkness anyway.
