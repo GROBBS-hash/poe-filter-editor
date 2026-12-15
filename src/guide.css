@@ -198,7 +198,7 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .tp-help { margin: 0; }
 .tp-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; }
 .tp-route { display: flex; flex-direction: column; gap: 4px; }
-.tp-next { padding: 8px 10px; border-radius: 6px; background: rgba(232, 180, 76, 0.14); border-left: 3px solid #e8b44c; }
+.tp-next { padding: 8px 10px; border-radius: 6px; background: rgba(232, 180, 76, 0.14); border: 1px solid rgba(232, 180, 76, 0.55); }
 .tp-step { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 4px; cursor: pointer; }
 .tp-step:hover { background: rgba(255, 255, 255, 0.05); }
 .tp-step.next { outline: 1px solid rgba(232, 180, 76, 0.6); }
