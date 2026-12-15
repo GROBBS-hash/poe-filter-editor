@@ -2,6 +2,17 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): daggers: what to craft (top players, Spud, the Reforging Bench)
+- He's happy with his own tree for now. Next question: dagger crafting, big physical damage, the "Engulf in Darkness on hit" mod, melee levels, attack speed, ailment magnitude.
+- Top players' daggers (poe.ninja PoB exports):
+  - Steak_puree: Spectral Kris (49% + desecrated 136% increased phys, adds 24-42 phys, +4 melee skills, +6 max Darkness, Bonded rune 8% extra phys + 13% extra chaos) and Ritual Dagger (139% phys, adds 24-41, +3 melee, desecrated +1 Shade Limit, crafted 16% damage as extra phys, 25% poison magnitude rune).
+  - poopygigas: two Storm Daggers (79%/77% + desecrated 175%/159% increased phys, crafted adds ~20-40 phys, +2 melee skills, +186-200 accuracy).
+  - Shadowonehit: Hexed Blade and Storm Dagger with fire/lightning flat damage, +4 melee or +2 attack skills, 38% Magnitude of Damaging Ailments, fractured Bloodforged triggers (Toxic Pustule on poison, Impaling Blade on Heavy Stun), 50%/25% poison magnitude runes.
+  - Nobody runs attack speed on daggers; it competes with +levels and phys.
+- Spud (Mobalytics, 1.0): Storm Dagger best, Ritual Dagger alternative (Ambush Corrupted Blood), from about level 77-78. Prefixes: increased phys, added phys, hybrid phys. Suffixes: +level of all attack skills, crit chance, crit damage, Magnitude of Damaging Ailments. Target about 300 physical DPS per dagger early. Budget craft: good phys prefixes, finish, then Perfect Essence of Battle for a guaranteed +2 attack skills (+4 with two daggers). Sockets: Soul Core of Tacati (poison magnitude).
+- **Engulf in Darkness on hit = a Bloodforged mod.** "Trigger Engulf in Darkness on Hit with Chaos Skills" (Viper Strike has the Chaos tag, so it works). It comes from a **Bloodvial of Komaki** (about 64 exalted on 13 Dec, per ConquestCapped) used on Varric's Reforging Bench: it replaces one suffix with a random fractured Bloodforged suffix. The dagger pool has 4: Toxic Pustule on poison, Ambush Corrupted Blood 30-50%, Engulf in Darkness on hit with Chaos skills, Impaling Blade on Heavy Stun. Weights aren't public; one Bloodmark per item, one reforge per item. Engulf in Darkness: enemies explode and leave a Remnant when they die or are Immobilised, and Remnants give Darkness. None of the three top players uses the Engulf version; Shadowonehit uses Toxic Pustule and Impaling Blade.
+- Sources: mobalytics.gg Spud guide; conquestcapped.com fractured-reforging (13 Dec 2026); poe.ninja character pages.
+
 ## 15 Dec (night): Rage setup tree rebuilt in the top players' layout (PoB, his level 68 tree, 24 weapon set points each)
 - Main (70 of 71): take back Ambush Damage x4 and Mystic Stance; take Escalating Toxins. Keep Blighted Blade, Shade Life/Duration and the Darkness nodes.
 - Set 1 (22 of 24, poison): Low Tolerance, Crippling Toxins, Festering Wounds, Building Toxins, Honed Blade, Lasting Anguish, Surpassing extraction x3, Shuriken, Faster Poison, Poison Damage. Out: Frantic Reach, Attack Area x2, Blinding Strike, Attack Damage x2. With Escalating Toxins on the main tree, Building Toxins costs only 4 set 1 points.
