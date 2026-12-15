@@ -501,7 +501,9 @@ function PriceHero({ res, bulk, busy, err, divine, ninja, ninjaNote, waiting, st
         // The cheapest seller who isn't a likely price fixer (those are hidden in the list below too).
         const o = bulk?.offers.length ? bulkTypical(bulk.offers, divine, bulk.asking?.each ?? ninjaChaos).first : undefined;
         const cheapest = o ? toChaos(o.each, o.pay_currency, divine) : null;
-        const far = cheapest != null && Math.abs(cheapest - main) / main > 0.15;
+        // Only a bargain is worth a line: trade-site sellers asking more than the exchange rate are no rate at all
+        // (15 Dec, PoE 2 Chaos: sellers at 8-20ex while the in-game exchange traded them at 5.45).
+        const far = cheapest != null && (bulk?.asking ? Math.abs(cheapest - main) / main > 0.15 : cheapest < main * 0.85);
         return (
           <div className="tw-perdiv">
             <div className="tw-perdiv-lab">{bulk?.asking ? "What sellers ask" : "poe.ninja's rate (real trades on the exchange)"}</div>
@@ -1145,6 +1147,9 @@ export default function TradeWindow() {
               <input type="checkbox" checked={minStock} onChange={(e) => { setMinStock(e.target.checked); runBulk(check.bulk!, pay, e.target.checked ? stack : null); }} />
               Only sellers with at least {stack} in stock
             </label>
+          )}
+          {poe2 && ninjaC != null && !asking && bt && bt.cheapest > ninjaC * 1.15 && (
+            <div className="small muted tw-dear-note">Sellers here ask more than the in-game Currency Exchange (about {money(ninjaC, divine)} each there). For currency, the exchange is the better place to buy or sell.</div>
           )}
           <ul className="tw-list">
             {bulk?.offers.map((o, i) => {
