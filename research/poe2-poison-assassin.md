@@ -270,3 +270,11 @@ GROBBS asked whether we could open with a big Darkness ambush and then build Rag
 - +1 Dissimulation, +1 Deceptive Coin (tree notables). +1 per dagger: "+1 to Shade Limit" rolls on daggers only, as an explicit or desecrated mod, max +1 (trade2: 4,373 with +1, 0 with +2). Dual daggers = +2.
 - Max found: 3 + 2 + 2 = 7. Prospero's Due (Power Charges make extra Shades) fills the limit faster but doesn't raise it.
 - Keeping them up: Shades last 6 s unless Eclipse is running or he wears Sorrowshroud (infinite duration).
+
+## 15 Dec (late): Eclipse + Shades + big Darkness vs Rage
+- His idea: stack Darkness and Shade Limit, use the No Mercy coins (10% poison magnitude per Shade each), and get easy Wither from Shade echoes. He's open to Eclipse if the multiplier beats Rage and uptime is high.
+- Per hit during Eclipse: Ambush counts max Darkness (2% more per point: 46 → +92%, 100 → +200%). Up to 7 Shades echo each hit (up to 8 hits per swing if all in range). Coins at 7 Shades: +70% increased each, +140% from both, added to his other "increased poison magnitude", so it's worth less than it sounds. This window clearly beats Rage (PoB: 40 Rage ≈ 2x over no Rage).
+- The catch is uptime. More Darkness barely lengthens Eclipse because the drain doubles every second: 50 → 5.5 s, 100 → 6.3 s, 200 → about 7.1 s. Big Darkness raises damage, not duration. Shades also have to exist first (Shroud every 9 s, Into the Shadows every 8 s, Prospero's Due adds more), and they expire 6 s after Eclipse ends unless he wears Sorrowshroud.
+- So the deciding number is Glory refill time. Map bosses die in about 10 s, so one Eclipse covers half the fight. Long pinnacle fights depend on refills.
+- Wither on the Rage route: Withering Presence (30 Spirit, wishlist) stacks Wither automatically on everything near him, no hits needed. Shadowonehit runs exactly that with Rage.
+- Test "rage-then-eclipse" now also asks for Shades when Eclipse is pressed, seconds until Glory is full again, and peak Wither.

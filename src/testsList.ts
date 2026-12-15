@@ -21,7 +21,7 @@ export const TESTS: TestDef[] = [
       "Record with OBS. Watch whether Rage stays up while Eclipse runs, and how long Eclipse lasts.",
       "Compare with Zekoa on Rage only: 9.5 seconds, 3.5 seconds after Rage hit 40.",
     ],
-    fields: ["Boss", "Time to kill (s)", "Rage when Eclipse pressed", "Eclipse lasted (s)", "Rage while Eclipse ran", "Peak Necrotic stacks"],
+    fields: ["Boss", "Time to kill (s)", "Rage when Eclipse pressed", "Eclipse lasted (s)", "Rage while Eclipse ran", "Shades when Eclipse pressed", "Seconds until Glory full again", "Peak Necrotic stacks", "Peak Wither stacks"],
   },
   {
     id: "rage-check", group: "Rage or Eclipse (poison Assassin)", added: "15 Dec", icon: IRE,
