@@ -53,6 +53,7 @@ pub mod share;
 pub mod themes;
 pub mod tonight;
 pub mod tiers;
+pub mod tiers2;
 pub mod wealth;
 pub mod whispers;
 pub mod trade;

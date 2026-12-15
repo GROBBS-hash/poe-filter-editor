@@ -172,7 +172,54 @@ pub fn has_commented(segs: &[Segment], type_path: &[String], tier: &str) -> bool
     })
 }
 
+/// NeverSink's blocks switched off at this strictness ("#Show # $type->… $tier->…" and its "#\tCondition" lines), read as
+/// blocks (their visibility is the keyword they'd have), so the Tiers page can list them as rows that are off.
+pub fn commented_blocks(segs: &[Segment]) -> Vec<Block> {
+    let mut out = vec![];
+    // Each raw piece's first line in the file: it starts right after the block before it.
+    let mut line_no = 0usize;
+    for s in segs {
+        let raw = match s {
+            Segment::Block(b) => { line_no = b.start_line + 1 + b.lines.len(); continue; }
+            Segment::Raw(raw) => raw,
+        };
+        let mut cur: Option<(usize, String)> = None;
+        let lines: Vec<&str> = raw.split_inclusive('\n').collect();
+        let n = lines.len();
+        for (k, line) in lines.into_iter().enumerate() {
+            let u = line.trim_start().strip_prefix('#');
+            if let Some(u) = u.filter(|u| block_keyword(u).is_some() && u.contains("$tier->")) {
+                if let Some((at, text)) = cur.take() { out.extend(one_block(at, &text)); }
+                cur = Some((line_no + k, format!("{}\n", u.trim_end())));
+                continue;
+            }
+            match (u, cur.as_mut()) {
+                (Some(u), Some((_, text))) if u.starts_with(['\t', ' ']) && !u.trim().is_empty() => { text.push_str(u.trim_end()); text.push('\n'); }
+                _ => if let Some((at, text)) = cur.take() { out.extend(one_block(at, &text)); },
+            }
+        }
+        if let Some((at, text)) = cur.take() { out.extend(one_block(at, &text)); }
+        line_no += n;
+    }
+    out
+}
+
+fn one_block(at: usize, text: &str) -> Option<Block> {
+    parse_filter(text).into_iter().find_map(|s| match s { Segment::Block(mut b) if b.tier.is_some() => { b.start_line = at; Some(b) } _ => None })
+}
+
 pub fn enable_commented(segs: &mut Vec<Segment>, type_path: &[&str]) -> usize {
+    enable_commented_in(segs, type_path, None)
+}
+
+/// Switches on one tier NeverSink ships commented out at this strictness ("#Show # $type->rr $tier->t2_top"), so a
+/// PoE 2 Tiers row that's off at Uber Strict can be ticked back on. Returns whether it was there.
+pub fn enable_commented_tier(segs: &mut Vec<Segment>, type_path: &[String], tier: &str) -> bool {
+    let tp: Vec<&str> = type_path.iter().map(String::as_str).collect();
+    enable_commented_in(segs, &tp, Some(tier)) > 0
+}
+
+fn enable_commented_in(segs: &mut Vec<Segment>, type_path: &[&str], only_tier: Option<&str>) -> usize {
     let mut count = 0;
     let mut i = 0;
     while i < segs.len() {
@@ -183,9 +230,10 @@ pub fn enable_commented(segs: &mut Vec<Segment>, type_path: &[&str]) -> usize {
         for line in raw.split_inclusive('\n') {
             let t = line.trim_start();
             let uncommented = t.strip_prefix('#');
-            let header = uncommented.filter(|u| block_keyword(u).is_some()).map(|u| parse_tag(u.trim_end()).0);
-            if let Some(path) = header {
-                inside = path.iter().map(String::as_str).eq(type_path.iter().copied());
+            let header = uncommented.filter(|u| block_keyword(u).is_some()).map(|u| parse_tag(u.trim_end()));
+            if let Some((path, tier)) = header {
+                inside = path.iter().map(String::as_str).eq(type_path.iter().copied())
+                    && only_tier.map_or(true, |w| tier.as_deref() == Some(w));
                 if inside { out.push_str(uncommented.unwrap()); count += 1; changed = true; continue; }
             } else if inside {
                 // The block's own lines are "#\tCondition": anything else (a blank line, a "#---" note) ends it.

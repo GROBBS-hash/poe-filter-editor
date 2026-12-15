@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import POE2_ART from "./poe2Art.json";
 
 /** Item pictures (name -> URL), loaded once and refreshed when prices update. */
 let cache: Record<string, string> | null = null;
@@ -63,10 +64,18 @@ const JEWEL_ART: Record<string, string> = {
   "Crimson Jewel": "basicstr", "Viridian Jewel": "basicdex", "Cobalt Jewel": "basicint",
 };
 
+/** PoE 2's gear, jewel, flask and charm bases (poe.ninja's PoE 2 lists have no bases): poe2db's copy of the game art,
+ *  from tools/build_poe2_art.mjs (15 Dec 2026). */
+const POE2_CDN = "https://cdn.poe2db.tw/image/Art/2DItems/";
+/** The picture list is PoE 2's (only PoE 2 has these currencies). */
+const isPoe2Icons = (icons: Record<string, string>) => !!(icons["Greater Jeweller's Orb"] || icons["Verisium"]);
+export const poe2Art = (base: string) => (POE2_ART as Record<string, string>)[base] ? POE2_CDN + (POE2_ART as Record<string, string>)[base] + ".webp" : null;
+
 /** A unique's own picture first, then its base type's. */
 export function ItemIcon({ name, base, size = 32 }: { name?: string | null; base?: string | null; size?: number }) {
   const icons = useIcons();
-  const url = (name && icons[name]) || (base && icons[base]) || (base && JEWEL_ART[base] && JEWEL_CDN + JEWEL_ART[base] + ".png")
+  const url = (name && icons[name]) || (base && icons[base]) || (base && isPoe2Icons(icons) && poe2Art(base))
+    || (base && JEWEL_ART[base] && JEWEL_CDN + JEWEL_ART[base] + ".png")
     || (base && magicBase(icons, base)) || (base && partialIcon(icons, base)) || null;
   const [broken, setBroken] = useState(false);
   if (!url || broken) return null;

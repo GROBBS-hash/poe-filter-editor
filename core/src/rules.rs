@@ -632,11 +632,18 @@ pub fn apply_with_extra(segs: &mut Vec<Segment>, rules: &[Rule], extra: &str, nl
     // Changes to NeverSink's tiers, oldest first, so the newest change wins: a filter built on another one
     // (Blasting on Red-Maps) gets its parent's changes first, then its own (24 Nov: showing Tier 5 on Blasting
     // didn't stick because Red-Maps' older "hide Tier 5" was applied after it).
+    let poe2 = crate::tiers2::is_poe2(segs);
     for rule in rules.iter().filter(|r| !r.is_off()) {
         match rule {
             Rule::Override { .. } => {}
             Rule::Tier { type_path, tier, show, actions, min_stack, min_item_tier, conds, .. } => {
                 let mut found = false;
+                // PoE 2 (15 Dec): a row NeverSink switches off at this strictness ("#Show …") that you ticked on the
+                // Tiers page: switch it back on first, so the tick works.
+                if *show == Some(true) && poe2
+                    && !segs.iter().any(|s| matches!(s, Segment::Block(b) if b.type_path == *type_path && b.tier.as_deref() == Some(tier.as_str()))) {
+                    crate::filter::enable_commented_tier(segs, type_path, tier);
+                }
                 for seg in segs.iter_mut() {
                     let Segment::Block(b) = seg else { continue };
                     if b.type_path != *type_path || b.tier.as_deref() != Some(tier.as_str()) { continue; }

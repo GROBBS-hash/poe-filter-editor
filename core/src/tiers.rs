@@ -61,6 +61,10 @@ pub struct Section {
     /// Items here your own edits hide (25 Nov: his tiers were ticked while four edits hid every stack).
     #[serde(default)]
     pub edit_hides: std::collections::BTreeMap<String, EditHide>,
+    /// What the section catches, in one line (PoE 2's sections, 15 Dec: he couldn't tell "Kalandra bases" or
+    /// "pseudo crafts" apart).
+    #[serde(default)]
+    pub about: String,
 }
 
 /// One of your edits hiding an item a tier lists.
@@ -526,10 +530,31 @@ pub fn step_name(key: &str, t: &str) -> String {
     gear_tier_name(key, t).unwrap_or_else(|| if key == "gold" { gold_name(t) } else { tier_name(t) })
 }
 
+/// The same in PoE 1 or PoE 2: PoE 2's filter reuses section names for other things ("exoticbases", "rr").
+pub fn step_name_in(poe2: bool, key: &str, t: &str) -> String {
+    if poe2 && key != "gold" { if let Some(n) = crate::tiers2::step_name2(key, t) { return n; } }
+    step_name(key, t)
+}
+
 /// The Tiers tab's name for a NeverSink section, when it lists it.
 pub fn section_title(type_path: &[String]) -> Option<String> {
     let key = type_path.join("->");
     KNOWN.iter().find(|k| k.0 == key).map(|k| k.2.to_string())
+}
+
+/// The same in PoE 1 or PoE 2.
+pub fn section_title_in(poe2: bool, type_path: &[String]) -> Option<String> {
+    if !poe2 { return section_title(type_path); }
+    known(true, &type_path.join("->")).map(|k| k.2)
+}
+
+/// (group, title, what it catches) of a section the Tiers page lists, and its place in the list.
+fn known(poe2: bool, key: &str) -> Option<(String, String, String, usize)> {
+    if poe2 {
+        crate::tiers2::KNOWN2.iter().position(|k| k.0 == key).map(|i| { let k = crate::tiers2::KNOWN2[i]; (k.1.into(), k.2.into(), k.3.into(), i) })
+    } else {
+        KNOWN.iter().position(|k| k.0 == key).map(|i| (KNOWN[i].1.into(), KNOWN[i].2.into(), String::new(), i))
+    }
 }
 
 pub fn gold_name(t: &str) -> String {
@@ -565,6 +590,7 @@ fn note_of(lines: &[String]) -> String {
 /// Every tier-listed section in a filter: known ones first in a fixed order,
 /// or (when none are known, e.g. PoE 2) any section with 3+ base-listed tiers.
 pub fn sections(segs: &[Segment]) -> Vec<Section> {
+    let poe2 = crate::tiers2::is_poe2(segs);
     let mut found: Vec<Section> = vec![];
     for s in segs {
         let Segment::Block(b) = s else { continue };
@@ -575,16 +601,16 @@ pub fn sections(segs: &[Segment]) -> Vec<Section> {
         let i = match found.iter().position(|x| x.type_path == b.type_path) {
             Some(i) => i,
             None => {
-                let (group, title) = KNOWN.iter().find(|k| k.0 == key).map(|k| (k.1.to_string(), k.2.to_string()))
-                    .unwrap_or_else(|| ("Other".into(), b.type_path.iter().map(|p| tier_name(p)).collect::<Vec<_>>().join(" › ")));
-                found.push(Section { type_path: b.type_path.clone(), title, group, tiers: vec![], shared_bases: false, prices: Default::default(), hide_below: None, edit_hides: Default::default() });
+                let (group, title, about) = known(poe2, &key).map(|k| (k.0, k.1, k.2))
+                    .unwrap_or_else(|| ("Other".into(), b.type_path.iter().map(|p| tier_name(p)).collect::<Vec<_>>().join(" › "), String::new()));
+                found.push(Section { type_path: b.type_path.clone(), title, group, tiers: vec![], shared_bases: false, prices: Default::default(), hide_below: None, edit_hides: Default::default(), about });
                 found.len() - 1
             }
         };
         // The same tier can appear twice (e.g. a campaign copy); keep the first.
         if found[i].tiers.iter().any(|t| t.tier == tier) { continue; }
         found[i].tiers.push(TierRow {
-            name: step_name(&key, &tier),
+            name: step_name_in(poe2, &key, &tier),
             tier, visibility: b.visibility.clone(), style: style_of(&b.lines), bases, note: note_of(&b.lines),
             min_stack: b.lines.iter().find_map(|l| l.trim().strip_prefix("StackSize >=").and_then(|n| n.trim().parse().ok())),
             min_item_tier: b.lines.iter().find_map(|l| l.trim().strip_prefix("UnidentifiedItemTier >=").and_then(|n| n.trim().parse().ok())),
@@ -599,12 +625,12 @@ pub fn sections(segs: &[Segment]) -> Vec<Section> {
     // Every step, with or without an item list (Act 1 gear's boots / quivers / jewellery steps have none).
     // Jewels too (abyss steps pick by item class, not by item, so they'd be missing), and any known section that
     // has steps but no item list.
-    let whole: Vec<&(&str, &str, &str)> = KNOWN.iter()
-        .collect();
-    for (key, group, title) in whole {
+    let whole: Vec<(&str, &str, &str, &str)> = if poe2 { crate::tiers2::KNOWN2.to_vec() }
+        else { KNOWN.iter().map(|k| (k.0, k.1, k.2, "")).collect() };
+    for (key, group, title, about) in whole {
         let path: Vec<String> = key.split("->").map(String::from).collect();
         let Some(mut sec) = section_at(segs, &path) else { continue };
-        sec.group = group.to_string(); sec.title = title.to_string();
+        sec.group = group.to_string(); sec.title = title.to_string(); sec.about = about.to_string();
         // Item lists still allow dragging when no item sits in two rows.
         let mut seen = std::collections::HashSet::new();
         sec.shared_bases = sec.tiers.iter().flat_map(|t| t.bases.iter()).any(|b| !seen.insert(b.clone()));
@@ -615,10 +641,11 @@ pub fn sections(segs: &[Segment]) -> Vec<Section> {
         let kind = s.title.strip_suffix(" flasks").map(str::to_lowercase);
         for t in &mut s.tiers {
             if let (Some(k), [b]) = (&kind, t.bases.as_slice()) { if !b.contains("Flask") { t.name = format!("{b} {k} flask"); continue; } }
+            if poe2 && crate::tiers2::step_name2(&s.type_path.join("->"), &t.tier).is_some() { continue; }
             if let Some(n) = levelling_tier_name(&t.tier) { t.name = n; }
         }
     }
-    let rank = |s: &Section| KNOWN.iter().position(|k| k.0 == s.type_path.join("->")).unwrap_or(usize::MAX);
+    let rank = |s: &Section| known(poe2, &s.type_path.join("->")).map_or(usize::MAX, |k| k.3);
     // Unknown sections only when none are known (e.g. PoE 2's different names).
     let any_known = found.iter().any(|s| rank(s) != usize::MAX);
     found.retain(|s| if any_known { rank(s) != usize::MAX } else { s.tiers.len() >= 3 });
@@ -630,9 +657,16 @@ pub fn sections(segs: &[Segment]) -> Vec<Section> {
 /// aren't tier lists, e.g. "levelling › white & blue › 4-links". Each tier is a row
 /// with its conditions in plain words, so "Modify rule" can open it.
 pub fn section_at(segs: &[Segment], type_path: &[String]) -> Option<Section> {
+    let poe2 = crate::tiers2::is_poe2(segs);
     let mut tiers: Vec<TierRow> = vec![];
-    for s in segs {
-        let Segment::Block(b) = s else { continue };
+    // PoE 2 (15 Dec): rows NeverSink switches off at this strictness too, unticked and marked "Off", so a stricter
+    // filter's page doesn't look like it has only tier 1 (he saw that on Rare gear by base at Uber Strict).
+    let off = if poe2 { crate::filter::commented_blocks(segs) } else { vec![] };
+    let mut blocks: Vec<(&crate::filter::Block, bool)> = segs.iter().filter_map(|s| match s { Segment::Block(b) => Some((b, false)), _ => None }).collect();
+    blocks.extend(off.iter().map(|b| (b, true)));
+    // In NeverSink's order: a switched-off row sits where it is in his file.
+    blocks.sort_by_key(|(b, _)| b.start_line);
+    for (b, is_off) in blocks {
         if b.type_path != type_path { continue; }
         let Some(tier) = b.tier.clone() else { continue };
         if tiers.iter().any(|t| t.tier == tier) { continue; }
@@ -640,7 +674,7 @@ pub fn section_at(segs: &[Segment], type_path: &[String]) -> Option<Section> {
         let base_note = note_of(&b.lines);
         if !base_note.is_empty() { note.push(base_note); }
         tiers.push(TierRow {
-            name: step_name(&type_path.join("->"), &tier), tier, visibility: b.visibility.clone(), style: style_of(&b.lines),
+            name: step_name_in(poe2, &type_path.join("->"), &tier), tier, visibility: if is_off { "Off".into() } else { b.visibility.clone() }, style: style_of(&b.lines),
             bases: b.base_types(), note: note.join(", "),
             min_stack: b.lines.iter().find_map(|l| l.trim().strip_prefix("StackSize >=").and_then(|n| n.trim().parse().ok())),
             min_item_tier: b.lines.iter().find_map(|l| l.trim().strip_prefix("UnidentifiedItemTier >=").and_then(|n| n.trim().parse().ok())),
@@ -648,8 +682,9 @@ pub fn section_at(segs: &[Segment], type_path: &[String]) -> Option<Section> {
         });
     }
     if tiers.is_empty() { return None; }
-    let title = section_title(type_path).unwrap_or_else(|| type_path.iter().map(|p| plain_part(p)).collect::<Vec<_>>().join(" › "));
-    Some(Section { type_path: type_path.to_vec(), title, group: "Opened rule".into(), tiers, shared_bases: true, prices: Default::default(), hide_below: None, edit_hides: Default::default() })
+    let title = section_title_in(poe2, type_path).unwrap_or_else(|| type_path.iter().map(|p| plain_part(p)).collect::<Vec<_>>().join(" › "));
+    let about = if poe2 { known(true, &type_path.join("->")).map(|k| k.2).unwrap_or_default() } else { String::new() };
+    Some(Section { type_path: type_path.to_vec(), title, group: "Opened rule".into(), tiers, shared_bases: true, prices: Default::default(), hide_below: None, edit_hides: Default::default(), about })
 }
 
 /// NeverSink's short section names in plain words.
@@ -906,7 +941,7 @@ fn waystone_tiers(segs: &[Segment]) -> MapTiers {
     let special_rows: Vec<TierRow> = all.into_iter().filter(|r| r.tier.starts_with("enchanted") || r.tier.starts_with("corrupted8")).collect();
     let special = if special_rows.is_empty() { vec![] } else {
         vec![Section { type_path: base.clone(), title: "Enchanted and many-mod corrupted waystones".into(), group: "Maps".into(), tiers: special_rows,
-            shared_bases: false, prices: Default::default(), hide_below: None, edit_hides: Default::default() }]
+            shared_bases: false, prices: Default::default(), hide_below: None, edit_hides: Default::default(), about: String::new() }]
     };
     let extras = [
         border_extra(segs, &base, "upgrade", "Upgrade borders", "A red border on waystones above the tier you're running now, so upgrades stand out.",

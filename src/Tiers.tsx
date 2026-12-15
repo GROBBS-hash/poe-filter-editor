@@ -5,7 +5,7 @@ import { Tip } from "./Help";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { ProfileInfo } from "./types";
 import StyleEditor, { CurrentStyle, CustomStyle, LookButton, Preview, fromCurrent } from "./StyleEditor";
-import { ItemIcon, useIcons } from "./icons";
+import { ItemIcon, poe2Art, useIcons } from "./icons";
 import MapTiers, { MapSection } from "./MapTiers";
 import Threads from "./Threads";
 import StepConds, { Cond, Menu } from "./StepConds";
@@ -85,13 +85,31 @@ const SECTION_ICON: Record<string, { item?: string; url?: string; badge?: string
   "Cluster jewels (cheap)": { item: "Small Cluster Jewel" }, "Special jewels": { item: "Timeless Jewel" }, "Jewels while levelling": { item: "Crimson Jewel" },
 };
 
+/** PoE 2's sections (15 Dec 2026): its own items, since PoE 1's (Cobalt Jewel, Veiled Exalted Orb) don't exist there. */
+const SECTION_ICON2: Record<string, { item?: string; url?: string; badge?: string }> = {
+  "Currency": { item: "Chaos Orb" }, "Gold": SECTION_ICON["Gold"], "Omens": { item: "Omen of Chance" }, "Catalysts": { item: "Adaptive Catalyst" },
+  "Essences": { item: "Essence of Enhancement" }, "Breach and Simulacrum splinters": { item: "Breach Splinter" }, "Fragments": { item: "Breachstone" },
+  "Keys and logbooks": { item: "Twilight Reliquary Key" }, "Runes, soul cores and idols": { item: "Atziri's Soul Core of Vitality" },
+  "Uncut gems": { item: "Uncut Skill Gem (Level 17)" }, "Special gems": { item: "Gemcutter's Prism" }, "Other gems": { item: "Gemcutter's Prism" },
+  "Uniques": { item: "Utility Belt" }, "Rare gear by item tier": { item: "Adherent Cuffs" }, "Magic gear by item tier": { item: "Akoyan Spear" },
+  "Rare and special bases": { item: "Biostatic Ring" }, "Extra quality or sockets": { item: "Artificer's Orb" }, "Twice-corrupted gear": { item: "Architect's Orb" },
+  "Identified gear with a top mod": { item: "Scroll of Wisdom" }, "Rare gear by base": { item: "Regal Orb" },
+  "Rare rings, amulets and belts (item level 82+)": { item: "Amethyst Ring" }, "Rare rings, amulets and belts": { item: "Prismatic Ring" },
+  "Rare gear: extra borders": { item: "Regal Orb" }, "Rares to salvage (quality or sockets)": { item: "Armourer's Scrap" },
+  "White bases worth money": { item: "Exalted Orb" }, "White and magic bases by base": { item: "Orb of Transmutation" }, "Top wands": { item: "Withered Wand" },
+  "White and magic rings, amulets and belts": { item: "Gold Ring" }, "Bases to chance": { item: "Orb of Chance" },
+  "White and magic items to salvage": { item: "Armourer's Scrap" }, "Flasks": { item: "Ultimate Life Flask" }, "Charms": { item: "Golden Charm" },
+  "Jewels": { item: "Emerald" }, "Relics (Trial of the Sekhemas)": { item: "Amphora Relic" }, "Campaign currency": { item: "Orb of Augmentation" },
+  "Trial keys (Barya and Ultimatum)": { item: "Djinn Barya" }, "Charms while levelling": { item: "Amethyst Charm" },
+};
+
 /** A menu entry's picture (fixed size, so names line up even when there's no picture). */
-function SectionIcon({ title, first }: { title: string; first?: string }) {
-  const pick = SECTION_ICON[title];
+function SectionIcon({ title, first, poe2 }: { title: string; first?: string; poe2?: boolean }) {
+  const pick = poe2 ? SECTION_ICON2[title] ?? (first ? undefined : SECTION_ICON[title]) : SECTION_ICON[title];
   const [broken, setBroken] = useState(false);
   const icons = useIcons();
   // The chosen item has no picture (league items poe.ninja leaves out): the section's first item instead.
-  const base = pick?.item && (icons[pick.item] || /Jewel$/.test(pick.item)) ? pick.item : first ?? pick?.item ?? null;
+  const base = pick?.item && (icons[pick.item] || /Jewel$/.test(pick.item) || (poe2 && poe2Art(pick.item))) ? pick.item : first ?? pick?.item ?? null;
   return (
     <span className="tiers-ico">
       {pick?.url && !broken ? <img src={pick.url} alt="" width={22} height={22} onError={() => setBroken(true)} />
@@ -151,7 +169,7 @@ function StackBox({ value, onSave, label = "stacks of", title = "Smallest stack 
     </span>
   );
 }
-type Section = { type_path: string[]; title: string; group: string; tiers: TierRow[]; shared_bases?: boolean;
+type Section = { type_path: string[]; title: string; group: string; tiers: TierRow[]; shared_bases?: boolean; about?: string;
   prices?: Record<string, number>; hide_below?: number | null;
   /** Items listed here that your own edits hide, and from what stack size they show anyway (null = never). */
   edit_hides?: Record<string, EditHide> };
@@ -378,7 +396,7 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
             {open && list.map((s) => {
               const k = s.type_path.join(">");
               return <button key={k + (s === extra ? "*" : "")} className={`tiers-sec ${sel === k ? "on" : ""}`} onClick={() => { setSel(k); setEditing(null); pageTop(); }}>
-                <SectionIcon title={s.title} first={s.tiers.find((t) => t.bases.length)?.bases[0]} />{s.title}</button>;
+                <SectionIcon title={s.title} poe2={poe2} first={s.tiers.find((t) => t.bases.length)?.bases[0]} />{s.title}</button>;
             })}
           </div>
           );
@@ -410,18 +428,19 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
             )}
             {section.group === "Jewels" && section.title === "Jewels" && (
               <>
-                <CorruptedJewels onDone={(p, m) => done(p, m)} />
-                <JewelModsCard onDone={(p, m) => done(p, m)} />
+                <CorruptedJewels poe2={poe2} onDone={(p, m) => done(p, m)} />
+                {/* Its mod list is PoE 1's jewel mods. */}
+                {!poe2 && <JewelModsCard onDone={(p, m) => done(p, m)} />}
               </>
             )}
             {section.group === "Gear" && !isExtra && (
               <div className="note">An item takes the <b>first step it fits</b>, from the top. <b>Click a condition</b> (gold edge) to change it,
-                e.g. "item level 86+" on crafting bases, or <b>+ Add a condition</b>: item tier, number of mods, corrupted, quality, links…
+                e.g. "item level {poe2 ? "82" : "86"}+" on crafting bases, or <b>+ Add a condition</b>: item tier, number of mods, corrupted, quality, {poe2 ? "sockets" : "links"}…
                 Your changes survive NeverSink updates.</div>
             )}
             {section.group === "Jewels" && (
               <div className="note">A jewel takes the <b>first step it fits</b>, from the top. <b>Click a condition</b> (gold edge) to change
-                it, e.g. raise “item level 84+” to 86+, or <b>+ Add a condition</b> such as corrupted, a corruption mod, or how many mods.
+                it{poe2 ? "" : <>, e.g. raise “item level 84+” to 86+,</>} or <b>+ Add a condition</b> such as corrupted, a corruption mod, or how many mods.
                 Jewels that fit no step stay hidden. Your changes survive NeverSink updates.</div>
             )}
             {section.group === "Before maps" && (
@@ -432,6 +451,11 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
               <b> Click the label</b> to change how the whole tier looks. <b>Drag</b> an item onto another tier to move it there
               (e.g. drag Chaos Orb up a tier). <b>+ Add item</b> puts any item in a tier, e.g. add a currency to “Stacks of 6+” to give its stacks that look while single drops keep their normal one. <b>Copy/Paste</b> gives one tier another tier's look. <b>Reset</b> puts a tier back
               to NeverSink's. Your changes survive NeverSink updates and strictness changes.</Tip></h2>
+            {section.about && <p className="tiers-about">{section.about}</p>}
+            {section.tiers.some((t) => t.visibility === "Off") && (
+              <div className="note">Rows marked <b>Off</b> are switched off by NeverSink at this strictness, so nothing they catch shows.
+                <b> Tick</b> one to switch it on in this filter.</div>
+            )}
             {!isExtra && section.tiers.some((t) => /^t2(D|$)/.test(t.tier)) && !section.tiers.some((t) => /^t1(D|$)/.test(t.tier)) && (
               <div className="note">No tier 1 here: NeverSink keeps that tier empty at the moment, because nothing in this group is
                 worth that much. <b>Tier 2</b> is the best one. To make an item stand out more, restyle Tier 2 or give the item its own look from Find.</div>
@@ -459,7 +483,7 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
               // Gold: headings between the maps rows, the campaign rows and the rest.
               const goldHead = (k: string) => /lvl/.test(k) ? "While levelling" : GOLD_SIZE[k] ? "In maps" : "All other gold";
               const head = isGold && (ti === 0 || goldHead(section.tiers[ti - 1].tier) !== goldHead(key)) ? goldHead(key) : null;
-              const shown = t.visibility !== "Hide";
+              const shown = t.visibility !== "Hide" && t.visibility !== "Off";
               const open = expanded[key];
               const items = open ? t.bases : t.bases.slice(0, SHOW_ITEMS);
               return (
@@ -472,15 +496,16 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
                   <div className="tier-head">
                     <label className="tier-name">
                       <input type="checkbox" checked={shown} onChange={(e) => setTier(t, { show: e.target.checked })} />
-                      <ItemIcon base={t.bases[0] ?? SECTION_ICON[section.title]?.item ?? null} size={26} />
+                      <ItemIcon base={t.bases[0] ?? (poe2 ? SECTION_ICON2 : SECTION_ICON)[section.title]?.item ?? null} size={26} />
                       <span>{t.name}</span>
+                      {t.visibility === "Off" && <span className="tier-off" title="NeverSink switches this row off at this strictness: tick it to switch it on">Off</span>}
                       {t.note && !t.conds && (t.min_stack == null || isExtra) && <span className="muted small">{isExtra ? `Catches: ${t.note}` : t.note}</span>}
                     </label>
                     {t.min_stack != null && <StackBox value={t.min_stack} onSave={(n) => setTier(t, { minStack: n })} />}
-                    {t.min_item_tier != null && <StackBox label="item tier" title="Lowest item tier (shown on the label in 3.30) this row applies to"
+                    {t.min_item_tier != null && <StackBox label="item tier" title={poe2 ? "Lowest item tier (1 to 5, on the label of unidentified gear) this row applies to" : "Lowest item tier (shown on the label in 3.30) this row applies to"}
                       value={t.min_item_tier} onSave={(n) => setTier(t, { minItemTier: n })} />}
                     <LookButton className="tier-look" onClick={() => setEditing(editing === key ? null : key)}>
-                      <Preview s={fromCurrent(t.style, "Currency")} text={t.bases[0] ?? (section.group === "Jewels" ? SECTION_ICON[section.title]?.item : null) ?? t.name} />
+                      <Preview s={fromCurrent(t.style, "Currency")} text={t.bases[0] ?? (section.group === "Jewels" ? (poe2 ? SECTION_ICON2 : SECTION_ICON)[section.title]?.item : null) ?? t.name} />
                     </LookButton>
                     <span className="tier-tools">
                       <button className="link small" title="Copy this tier's look"
@@ -567,14 +592,15 @@ function EditHidesNote({ section, onRemove, onOpen, onShow }: { section: Section
   );
 }
 
-/** The rule "every corrupted rare jewel" (Cobalt, Crimson and Viridian): one switch on the Jewels page, since NeverSink
+/** The rule "every corrupted rare jewel" (Cobalt, Crimson and Viridian; PoE 2's Ruby, Emerald, Sapphire…): one switch on the Jewels page, since NeverSink
  *  hides most rare jewels but corrupted ones can be worth a lot (21 Nov). */
 const CJ_ITEM = { item_class: "Jewels", rarity: "Rare", name: null, base_type: "", item_level: null, stack_size: null, quality: null,
   sockets: null, map_tier: null, corrupted: true, mirrored: false, unidentified: false };
 const CJ_OPTS = { same_rarity: true, max_item_level: null, corrupted: true };
 // "Show them" makes a highlight; changing its look turns it into a "Style:" edit with the same match.
 const CJ_LABELS = ["Highlight: Corrupted Rare every Jewels", "Hide: Corrupted Rare every Jewels", "Style: Corrupted Rare every Jewels"];
-function CorruptedJewels({ onDone }: { onDone: (p: Promise<unknown>, msg: string) => Promise<void> }) {
+function CorruptedJewels({ onDone, poe2 }: { onDone: (p: Promise<unknown>, msg: string) => Promise<void>; poe2?: boolean }) {
+  const jewel = poe2 ? "Emerald" : "Cobalt Jewel";
   const [state, setState] = useState<"shown" | "hidden" | "none">("none");
   const [look, setLook] = useState<CurrentStyle | null>(null);
   const [editing, setEditing] = useState(false);
@@ -598,8 +624,8 @@ function CorruptedJewels({ onDone }: { onDone: (p: Promise<unknown>, msg: string
   })().finally(check), what === "show" ? "Corrupted rare jewels now show, highlighted." : what === "hide" ? "Corrupted rare jewels hidden." : "Corrupted rare jewels back to NeverSink's.");
   return (
     <div className="note cj-card">
-      <span className="with-icon"><ItemIcon base="Cobalt Jewel" size={22} /><b>Corrupted rare jewels</b></span>
-      <span className="muted small">Cobalt, Crimson and Viridian. Corrupted ones can be worth a lot.</span>
+      <span className="with-icon"><ItemIcon base={jewel} size={22} /><b>Corrupted rare jewels</b></span>
+      <span className="muted small">{poe2 ? "Ruby, Emerald, Sapphire, Diamond and Time-Lost jewels." : "Cobalt, Crimson and Viridian."} Corrupted ones can be worth a lot.</span>
       <span className="cj-btns">
         <button className={state === "shown" ? "primary" : ""} onClick={() => act("show")}>{state === "shown" ? "✓ Shown" : "Show them"}</button>
         <button className={state === "hidden" ? "primary" : ""} onClick={() => act("hide")}>{state === "hidden" ? "✓ Hidden" : "Hide them"}</button>
@@ -609,13 +635,13 @@ function CorruptedJewels({ onDone }: { onDone: (p: Promise<unknown>, msg: string
         <span className="cj-look">
           <span className="muted small">How they look (click to change):</span>
           <LookButton className="tier-look" onClick={() => setEditing(!editing)}>
-            <Preview s={fromCurrent(look, "Rare")} text="Cobalt Jewel" />
+            <Preview s={fromCurrent(look, "Rare")} text={jewel} />
           </LookButton>
         </span>
       )}
       {editing && look && (
         <div className="qm tier-edit cj-edit">
-          <StyleEditor start={fromCurrent(look, "Rare")} label="Cobalt Jewel" onCancel={() => setEditing(false)} onSave={restyle} />
+          <StyleEditor start={fromCurrent(look, "Rare")} label={jewel} onCancel={() => setEditing(false)} onSave={restyle} />
         </div>
       )}
     </div>

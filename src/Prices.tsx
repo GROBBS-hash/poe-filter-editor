@@ -206,7 +206,8 @@ export default function Prices({ profile }: { profile: ProfileInfo }) {
         </div>
       ))}
 
-      <BasesCard profileId={profile.id} onSaved={keepBases} />
+      {/* poe.ninja lists no PoE 2 bases, and it speaks of chaos and influence (15 Dec 2026). */}
+      {page.game === "Poe1" && <BasesCard profileId={profile.id} onSaved={keepBases} />}
 
       {page.game === "Poe1" && s.dust && (
         <DustCard profileId={profile.id} dust={s.dust} onLook={(t) => setStyling({ g: -1, t })}

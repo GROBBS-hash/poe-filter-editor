@@ -75,7 +75,7 @@ fn only_base(b: &Block) -> Option<String> {
     (names.len() == 1).then(|| names[0].to_string())
 }
 
-fn source_of(b: &Block) -> Source {
+fn source_of(b: &Block, poe2: bool) -> Source {
     let label = b.header.trim_end().split_once(" # ").map(|(_, l)| l.trim().to_string()).unwrap_or_default();
     if b.type_path.is_empty() {
         let kind = if label.starts_with("Preset: ") { "preset" }
@@ -88,8 +88,8 @@ fn source_of(b: &Block) -> Source {
     }
     Source {
         kind: "neversink".into(),
-        section: crate::tiers::section_title(&b.type_path),
-        tier_name: b.tier.as_deref().map(|t| crate::tiers::step_name(&b.type_path.join("->"), t)),
+        section: crate::tiers::section_title_in(poe2, &b.type_path),
+        tier_name: b.tier.as_deref().map(|t| crate::tiers::step_name_in(poe2, &b.type_path.join("->"), t)),
         conds: crate::conds::conds_of(&b.lines).into_iter().filter(|c| c.key != "Class" && c.key != "HasExplicitMod").map(|c| c.words).collect(),
         type_path: b.type_path.clone(),
         tier: b.tier.clone(),
@@ -420,7 +420,7 @@ pub fn evaluate(segs: &[Segment], c: &Ctx) -> Verdict {
                 if !cont {
                     let (decided_by, by_user_edit) = describe(b);
                     let reason = if by_user_edit || b.type_path.is_empty() { decided_by.clone() } else { crate::explain::explain(b) };
-                    return Verdict { visibility: b.visibility.clone(), style, decided_by, by_user_edit, reason, uncertain, source: source_of(b) };
+                    return Verdict { visibility: b.visibility.clone(), style, decided_by, by_user_edit, reason, uncertain, source: source_of(b, crate::tiers2::is_poe2(segs)) };
                 }
             }
         }
