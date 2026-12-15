@@ -155,6 +155,8 @@ mockIPC((cmd, args) => {
   if (cmd === "game_mode") return previewGame;
   if (cmd === "guides_get") return previewGuides;
   if (cmd === "guides_save") return null;
+  if (cmd === "tests_get") return { state: {}, own: [] };
+  if (cmd === "tests_save") return null;
   // Best gains first (made-up numbers: the real ones come from Path of Building for PoE 2).
   if (cmd === "pob2_found") return true;
   if (cmd === "gain_listings") return [1.2, 0.4, 2.6].map((div, i) => ({ text: "Rarity: RARE", name: `Sample item ${i + 1}`, amount: Math.round(div * 139), currency: "exalted", div, mods: [] }));
