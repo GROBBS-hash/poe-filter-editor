@@ -41,6 +41,7 @@ pub fn ninja_category(poe2: bool, cat: &str) -> String {
         (true, "Delirium") => Some("liquid-emotions"),
         (true, "Breach") => Some("breach-catalyst"),
         (true, "Expedition") => Some("expedition"),
+        (true, "Verisium") => Some("verisium"),
         (_, "Currency") => Some("currency"),
         _ => None,
     };

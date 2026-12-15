@@ -34,7 +34,7 @@ POE1_STASH = ["UniqueWeapon", "UniqueArmour", "UniqueAccessory", "UniqueFlask", 
               "UniqueRelic", "Incubator", "Invitation", "Memory", "Vial", "Corpse", "Wombgift",
               "Map", "BlightedMap", "BlightRavagedMap", "Beast", "SkillGem"]
 POE2_EXCHANGE = ["Currency", "Fragments", "Abyss", "UncutGems", "LineageSupportGems", "Essences", "SoulCores",
-                 "Idols", "Runes", "Ritual", "Expedition", "Delirium", "Breach"]
+                 "Idols", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium"]
 POE2_STASH = ["UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms", "UniqueJewels"]
 
 debug = {}

@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import { CurrencyIcon, ItemIcon } from "./icons";
+import { inSmall, smallUnit, useSmall } from "./money";
 
 type Priced = { name: string; value: number | null; count: number; me: boolean };
 type Related = { own: number | null; made_from: Priced | null; makes: Priced | null; group: Priced[]; set: boolean; drops: Priced[] };
@@ -8,13 +9,15 @@ type Related = { own: number | null; made_from: Priced | null; makes: Priced | n
 function Money({ v, divine }: { v: number | null; divine?: number | null }) {
   if (v == null) return <span className="muted">—</span>;
   if (divine && v >= divine) return <>{+(v / divine).toFixed(1)}<CurrencyIcon id="divine" /></>;
-  return <>{v >= 10 ? Math.round(v) : +v.toFixed(v < 1 ? 2 : 1)}<CurrencyIcon id="chaos" /></>;
+  // Chaos in PoE 1, exalted in PoE 2 (the values come in chaos either way).
+  const sm = smallUnit(), n = inSmall(v);
+  return <>{n >= 10 ? Math.round(n).toLocaleString() : +n.toFixed(n < 1 ? 2 : 1)}<CurrencyIcon id={sm.id} /></>;
 }
 
 function Row({ p, divine, label }: { p: Priced; divine?: number | null; label?: string }) {
   const v = p.value;
   return (
-    <li className={(p.me ? "me " : "") + (v != null && v >= 100 ? "hi" : v != null && v >= 20 ? "mid" : "")}>
+    <li className={(p.me ? "me " : "") + (v == null ? "" : v >= (divine ? divine / 2 : 100) ? "hi" : v >= (divine ? divine / 10 : 20) ? "mid" : "")}>
       <ItemIcon name={p.name} size={22} />
       <span className="bu-name">{label ?? p.name}</span>
       <span className="bu-price"><Money v={v} divine={divine} /></span>
@@ -25,6 +28,7 @@ function Row({ p, divine, label }: { p: Priced; divine?: number | null; label?: 
 /** Awakened-style "related items": for a fragment, invitation or boss key, the rest of its set (or the parts it's
  *  made from) with the total, and what the boss drops, most valuable first. Prices from poe.ninja. */
 export default function RelatedItems({ name, divine, onData }: { name: string; divine?: number | null; onData?: (has: boolean) => void }) {
+  useSmall();
   const [r, setR] = useState<Related | null>(null);
   const [all, setAll] = useState(false);
   useEffect(() => {

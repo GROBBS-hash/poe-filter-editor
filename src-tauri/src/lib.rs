@@ -3710,13 +3710,20 @@ fn base_uniques(state: State<AppState>, base: String) -> Vec<(String, f64)> {
     prices.get(&game).map(|f| { let k = chaos_per_unit(f); filter_core::prices::uniques_on_base(f, &base).into_iter().map(|(n, v)| (n, v * k)).collect() }).unwrap_or_default()
 }
 
-/// Awakened-style "related items" for the Ctrl+D window: a fragment's set or parts, and the boss's drops, with prices.
+/// Awakened-style "related items" for the Ctrl+D window: a fragment's set or parts, and the boss's drops, with prices
+/// (PoE 2: the rest of its family, e.g. the other omens).
 #[tauri::command]
 fn related_items(state: State<AppState>, name: String) -> Option<filter_core::related::Related> {
     let game = active_game(&state);
     let prices = state.prices.lock().unwrap();
-    if game != Game::Poe1 { return None } // the data is PoE 1 only
-    filter_core::related::related(prices.get(&game)?, &name)
+    let f = prices.get(&game)?;
+    // Money is counted in chaos in the front end (PoE 2's price file is in exalted).
+    let k = filter_core::prices::chaos_per_unit(f);
+    let mut r = filter_core::related::related(f, &name)?;
+    let to_c = |v: &mut Option<f64>| { if let Some(x) = v.as_mut() { *x *= k } };
+    to_c(&mut r.own);
+    for p in r.group.iter_mut().chain(r.drops.iter_mut()).chain(r.made_from.iter_mut()).chain(r.makes.iter_mut()) { to_c(&mut p.value) }
+    Some(r)
 }
 
 /// Crafting page: base names for the search box.

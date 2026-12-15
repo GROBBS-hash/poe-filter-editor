@@ -60,6 +60,7 @@ const FAMILY_CATS: &[&str] = &["Thread", "DeliriumOrb", "Fossil", "Resonator", "
 
 /// The other items of the same kind, dearest first (at most 12, always including this one), or None.
 fn family(file: &PriceFile, name: &str) -> Option<Vec<Priced>> {
+    if file.game == "poe2" { return family2(file, name); }
     let me = file.items.iter().find(|i| i.name == name)?;
     // Families told apart by name (they share a poe.ninja category with unrelated currency): "… Catalyst",
     // "Maven's Chisel of …".
@@ -71,6 +72,11 @@ fn family(file: &PriceFile, name: &str) -> Option<Vec<Priced>> {
     let named = by_name(name);
     let same = |i: &crate::prices::PriceItem| match named { Some(f) => f(&i.name), None => i.cat == me.cat };
     if named.is_none() && !FAMILY_CATS.contains(&me.cat.as_str()) { return None; }
+    dearest(file, name, |i| same(i))
+}
+
+/// Every priced item that `same` picks, dearest first (at most 12, always including `name`), or None for one alone.
+fn dearest(file: &PriceFile, name: &str, same: impl Fn(&crate::prices::PriceItem) -> bool) -> Option<Vec<Priced>> {
     let mut all: Vec<Priced> = Vec::new();
     for i in file.items.iter().filter(|i| same(i)) {
         if !all.iter().any(|p| p.name == i.name) { all.push(priced(file, &i.name, 1, i.name == name)); }
@@ -83,6 +89,49 @@ fn family(file: &PriceFile, name: &str) -> Option<Vec<Priced>> {
         all = top;
     }
     (all.len() > 1).then_some(all)
+}
+
+/// A name without its tier word: "Greater Exalted Orb" -> "Exalted Orb", "Perfect Glacial Rune" -> "Glacial Rune".
+fn untiered(n: &str) -> &str {
+    ["Lesser ", "Greater ", "Perfect "].iter().find_map(|t| n.strip_prefix(t)).unwrap_or(n)
+}
+
+/// PoE 2's families (poe.ninja's exchange categories, 15 Dec 2026): omens, abyssal bones, liquid emotions,
+/// catalysts, soul cores, idols, runes, essences, verisium, lineage gems, expedition flux; fragments and currency
+/// only where the names say they're one kind (the Fates, the Reliquary Keys, Greater/Perfect of the same orb…).
+fn family2(file: &PriceFile, name: &str) -> Option<Vec<Priced>> {
+    let me = file.items.iter().find(|i| i.name == name)?;
+    let cat = me.cat.clone();
+    let last = |n: &str| n.rsplit(' ').next().unwrap_or("").to_string();
+    let level = |n: &str| n.split(" (Level").next().unwrap_or(n).to_string();
+    match cat.as_str() {
+        "Ritual" | "Abyss" | "Delirium" | "SoulCores" | "Idols" | "Essences" | "Verisium" | "LineageSupportGems" | "Expedition" =>
+            dearest(file, name, |i| i.cat == cat),
+        "Breach" if name.ends_with(" Catalyst") => dearest(file, name, |i| i.cat == cat && i.name.ends_with(" Catalyst")),
+        "Runes" => {
+            // Warding runes, Ancient runes and the plain tiered runes are three kinds; the named ones go with all runes.
+            let kind = ["Warding Rune ", "Ancient Rune "].into_iter().find(|k| name.starts_with(k));
+            if let Some(k) = kind { dearest(file, name, |i| i.cat == cat && i.name.starts_with(k)) }
+            else if name.ends_with(" Rune") { dearest(file, name, |i| i.cat == cat && i.name.ends_with(" Rune")) }
+            else { dearest(file, name, |i| i.cat == cat) }
+        }
+        // "Uncut Skill Gem (Level 19)": the other levels of the same gem.
+        "UncutGems" => { let l = level(name); dearest(file, name, |i| i.cat == cat && level(&i.name) == l) }
+        // The Fates, the Crisis Fragments, the Reliquary Keys, Sevira's Signets, the Origin pieces.
+        "Fragments" => {
+            let key = if name.contains("Reliquary Key") { "Reliquary Key".to_string() }
+                else if name.starts_with("Origin ") { "Origin ".to_string() } else if name.starts_with("Sevira's ") { "Sevira's ".to_string() } else { last(name) };
+            dearest(file, name, |i| i.cat == cat && (if key.ends_with(' ') { i.name.starts_with(&key) } else if key == "Reliquary Key" { i.name.contains(&key) } else { last(&i.name) == key }))
+        }
+        "Currency" => {
+            if name.ends_with(" Orb of Sacrifice") { return dearest(file, name, |i| i.cat == cat && i.name.ends_with(" Orb of Sacrifice")) }
+            if name.starts_with("Vaal ") && name.ends_with(" Infuser") { return dearest(file, name, |i| i.cat == cat && i.name.starts_with("Vaal ") && i.name.ends_with(" Infuser")) }
+            // Greater and Perfect of the same orb (Exalted, Chaos, Regal, Jeweller's, Transmutation, Augmentation).
+            let u = untiered(name).to_string();
+            dearest(file, name, |i| i.cat == cat && untiered(&i.name) == u)
+        }
+        _ => None,
+    }
 }
 
 /// A group whose names share a word ("… Oil", "… Crystallised Lifeforce") is one kind of item; one that mixes
@@ -98,6 +147,11 @@ fn one_kind(names: &[String]) -> bool {
 pub fn related(file: &PriceFile, name: &str) -> Option<Related> {
     let d = data();
     let mut r = Related { own: price(file, name), ..Default::default() };
+    // PoE 2: only the families (the set, recipe and drop lists are PoE 1's).
+    if file.game == "poe2" {
+        r.group = family(file, name)?;
+        return Some(r);
+    }
     // Threads, fossils, catalysts…: the others of the same kind, and nothing else.
     if let Some(f) = family(file, name) {
         r.group = f;
@@ -201,5 +255,30 @@ mod tests {
         // Maven's chisels: the other chisels, not every other currency.
         let c = related(&f, "Maven's Chisel of Avarice").unwrap();
         assert_eq!(c.group.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Maven's Chisel of Avarice", "Maven's Chisel of Threads"]);
+    }
+
+    #[test]
+    fn poe2_families() {
+        let it = |name: &str, cat: &str, value: f64| PriceItem { name: name.into(), base: name.into(), cat: cat.into(), value, variant: None, listings: Some(10), trend: None, change: None, volume: None };
+        let mut f = file();
+        f.game = "poe2".into();
+        f.unit = "exalted".into();
+        f.items = vec![it("Omen of Greater Exaltation", "Ritual", 7.85), it("Omen of Light", "Ritual", 900.0), it("Omen of Chance", "Ritual", 2.0),
+            it("Exalted Orb", "Currency", 1.0), it("Greater Exalted Orb", "Currency", 30.0), it("Perfect Exalted Orb", "Currency", 400.0),
+            it("Chaos Orb", "Currency", 90.0), it("Divine Orb", "Currency", 130.0),
+            it("Breachstone", "Breach", 50.0), it("Xoph's Catalyst", "Breach", 3.0), it("Refined Xoph's Catalyst", "Breach", 20.0),
+            it("Cowardly Fate", "Fragments", 5.0), it("Deadly Fate", "Fragments", 8.0), it("Simulacrum", "Fragments", 40.0),
+            it("Uncut Skill Gem (Level 19)", "UncutGems", 60.0), it("Uncut Skill Gem (Level 20)", "UncutGems", 200.0), it("Uncut Spirit Gem (Level 19)", "UncutGems", 10.0)];
+        let names = |n: &str| related(&f, n).map(|r| r.group.iter().map(|p| p.name.clone()).collect::<Vec<_>>());
+        assert_eq!(names("Omen of Greater Exaltation").unwrap(), ["Omen of Light", "Omen of Greater Exaltation", "Omen of Chance"]);
+        assert!(related(&f, "Omen of Chance").unwrap().group.iter().any(|p| p.me && p.name == "Omen of Chance"));
+        assert_eq!(names("Exalted Orb").unwrap(), ["Perfect Exalted Orb", "Greater Exalted Orb", "Exalted Orb"]);
+        assert_eq!(names("Divine Orb"), None);
+        assert_eq!(names("Xoph's Catalyst").unwrap(), ["Refined Xoph's Catalyst", "Xoph's Catalyst"]);
+        assert_eq!(names("Breachstone"), None);
+        assert_eq!(names("Deadly Fate").unwrap(), ["Deadly Fate", "Cowardly Fate"]);
+        assert_eq!(names("Uncut Skill Gem (Level 19)").unwrap(), ["Uncut Skill Gem (Level 20)", "Uncut Skill Gem (Level 19)"]);
+        // PoE 1's boss sets don't leak into PoE 2.
+        assert_eq!(names("Simulacrum"), None);
     }
 }
