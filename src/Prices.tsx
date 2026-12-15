@@ -6,12 +6,14 @@ import { ProfileInfo } from "./types";
 import BasesCard from "./Bases";
 import DustCard, { DustSettings } from "./Dust";
 import StyleEditor, { CustomStyle, LookButton, Preview } from "./StyleEditor";
+import { ItemIcon } from "./icons";
 
 type Group = "Uniques" | "DivinationCards" | "Currency" | "Other";
-type Tier = { min: number; style: CustomStyle };
-type GroupSettings = { group: Group; enabled: boolean; tiers: Tier[]; hide_below?: number | null };
+type Tier = { min: number; style: CustomStyle; divines?: number | null };
+type GroupSettings = { group: Group; enabled: boolean; tiers: Tier[]; hide_below?: number | null; whole_stack?: boolean };
 type Settings = { enabled: boolean; groups: GroupSettings[]; bases_min?: number | null; bases_influenced?: boolean; dust?: DustSettings };
-type Page = { settings: Settings; game?: string; info?: { league: string; updated: string; unit: string; count: number } | null };
+type Page = { settings: Settings; game?: string; info?: { league: string; updated: string; unit: string; count: number; divine?: number | null } | null;
+  ladder?: Tier[]; examples?: [string, number, number][] };
 
 const TITLES: Record<Group, string> = {
   Uniques: "Uniques",
@@ -22,9 +24,17 @@ const TITLES: Record<Group, string> = {
 const HINTS: Record<Group, string> = {
   Uniques: "Uniques sharing a base use the most valuable one, so nothing good is ever hidden.",
   DivinationCards: "Priced per card.",
-  Currency: "Scarabs, essences, oils, omens, fragments and more. Priced per single item.",
+  Currency: "Currency, fragments, essences, oils, omens and more.",
   Other: "",
 };
+// Stack sizes a whole-stack rule can ask for (same as STACK_STEPS in core/src/prices.rs).
+const STEPS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25, 30, 40, 50, 70, 100];
+const stackNeeded = (line: number, each: number) => {
+  if (each <= 0) return null;
+  const need = Math.max(1, Math.ceil(line / each - 1e-9));
+  return need <= 1 ? 1 : STEPS.find((x) => x >= need) ?? null;
+};
+const num = (v: number) => v >= 100 ? Math.round(v).toLocaleString() : String(Math.round(v * 100) / 100);
 const short = (unit: string) => ({ chaos: "c", exalted: "ex", divine: "div" } as Record<string, string>)[unit] ?? unit;
 
 export default function Prices({ profile }: { profile: ProfileInfo }) {
@@ -51,6 +61,8 @@ export default function Prices({ profile }: { profile: ProfileInfo }) {
   if (!s || !page) return <div className="card">{msg || "Loading prices…"}</div>;
   const unit = page.info?.unit ?? "chaos";
   const u = short(unit);
+  const divine = page.info?.divine ?? null;
+  const worth = (t: Tier) => t.divines != null ? (divine ? t.divines * divine : Infinity) : t.min;
 
   const change = (fn: (x: Settings) => void) => {
     const copy: Settings = JSON.parse(JSON.stringify(s));
@@ -94,7 +106,7 @@ export default function Prices({ profile }: { profile: ProfileInfo }) {
     const tier = s.groups[styling.g].tiers[styling.t];
     return (
       <div className="card prices-style">
-        <h2>{TITLES[s.groups[styling.g].group]}: look for tier {styling.t + 1} ({tier.min}{u}+)</h2>
+        <h2>{TITLES[s.groups[styling.g].group]}: look for tier {styling.t + 1} ({tier.divines != null ? `${tier.divines} Divine` : `${tier.min}${u}`}+)</h2>
         <div className="qm">
           <StyleEditor start={tier.style} label="Example item"
             onCancel={() => setStyling(null)}
@@ -137,13 +149,19 @@ export default function Prices({ profile }: { profile: ProfileInfo }) {
           {g.enabled && s.enabled && (
             <>
               <ul className="tiers">
-                {[...g.tiers.map((t, ti) => ({ t, ti }))].sort((a, b) => b.t.min - a.t.min).map(({ t, ti }, rank) => (
+                {[...g.tiers.map((t, ti) => ({ t, ti }))].sort((a, b) => worth(b.t) - worth(a.t)).map(({ t, ti }, rank) => (
                   <li key={ti}>
                     <span className="tier-name">Tier {rank + 1}</span>
                     <span className="muted small">worth</span>
-                    <input type="number" min={0} step="any" value={t.min}
-                      onChange={(e) => change((x) => { x.groups[gi].tiers[ti].min = Math.max(0, +e.target.value || 0); })} />
-                    <span className="muted small">{u} or more</span>
+                    <input type="number" min={0} step="any" value={t.divines ?? t.min}
+                      onChange={(e) => change((x) => { const v = Math.max(0, +e.target.value || 0); const y = x.groups[gi].tiers[ti]; if (y.divines != null) y.divines = v; else y.min = v; })} />
+                    <select className="tier-unit" value={t.divines != null ? "div" : "unit"} title="Chaos/exalted, or Divine Orbs (follows the Divine's price)"
+                      onChange={(e) => change((x) => { const y = x.groups[gi].tiers[ti];
+                        if (e.target.value === "div") { y.divines = divine ? Math.max(0.01, Math.round((y.min / divine) * 100) / 100) : 1; }
+                        else { y.min = divine && y.divines != null ? Math.round(y.divines * divine) : y.min; y.divines = null; } })}>
+                      <option value="unit">{u}</option><option value="div">Divine</option>
+                    </select>
+                    <span className="muted small tier-more">or more{t.divines != null && divine ? ` (now ${num(t.divines * divine)}${u})` : ""}</span>
                     <span className="tier-preview"><LookButton onClick={() => setStyling({ g: gi, t: ti })}><Preview s={t.style} text="Example" /></LookButton></span>
                     <button className="link" onClick={() => setStyling({ g: gi, t: ti })}>Change look</button>
                     <button className="link" title="Remove this tier" onClick={() => change((x) => { x.groups[gi].tiers.splice(ti, 1); })}>✕</button>
@@ -154,6 +172,22 @@ export default function Prices({ profile }: { profile: ProfileInfo }) {
                 const low = Math.min(...x.groups[gi].tiers.map((t) => t.min), 10);
                 x.groups[gi].tiers.push({ min: Math.max(1, Math.round(low / 2)), style: JSON.parse(JSON.stringify(x.groups[gi].tiers.at(-1)?.style ?? g.tiers[0]?.style)) });
               })} disabled={g.tiers.length === 0}>Add a tier</button>
+
+              {(g.group === "Currency" || g.group === "Other") && (
+                <label className="check hide-below">
+                  <input type="checkbox" checked={!!g.whole_stack} onChange={(e) => change((x) => { x.groups[gi].whole_stack = e.target.checked; })} />
+                  <span>Count the <b>whole stack</b>: 30 Alchemy count at what all 30 are worth, so a big stack goes up a tier</span>
+                </label>
+              )}
+              {g.group === "Currency" && page.ladder && (
+                <p className="muted small">
+                  <button className="link" onClick={() => change((x) => { x.groups[gi].tiers = JSON.parse(JSON.stringify(page.ladder)); x.groups[gi].whole_stack = true; })}>
+                    Use the six-step ladder</button> (10 Divines, 1 Divine, 50, 20, 5, 1{u}: size, colour, beam and sound climb together)
+                </p>
+              )}
+              {g.group === "Currency" && g.whole_stack && (page.examples?.length ?? 0) > 0 && (
+                <StackExamples tiers={g.tiers} examples={page.examples!} worth={worth} u={u} />
+              )}
 
               {g.group !== "Currency" && (
                 <label className="check hide-below">
@@ -182,5 +216,26 @@ export default function Prices({ profile }: { profile: ProfileInfo }) {
         <button className="primary" disabled={!dirty} onClick={save}>{dirty ? "Save & rebuild filter" : "Saved"}</button>
       </div>
     </>
+  );
+}
+
+/** "On the ground today": example stacks at today's prices, each shown in the tier its whole stack reaches. */
+function StackExamples({ tiers, examples, worth, u }: { tiers: Tier[]; examples: [string, number, number][]; worth: (t: Tier) => number; u: string }) {
+  const sorted = [...tiers].sort((a, b) => worth(b) - worth(a));
+  return (
+    <div className="stack-examples">
+      <div className="muted small">On the ground at today's prices:</div>
+      {examples.map(([name, n, each], i) => {
+        const rank = sorted.findIndex((t) => { const need = stackNeeded(worth(t), each); return need != null && n >= need; });
+        const t = rank >= 0 ? sorted[rank] : null;
+        return (
+          <div key={i} className="stack-ex">
+            <ItemIcon base={name} size={28} />
+            {t ? <Preview s={t.style} text={`${n > 1 ? `${n} × ` : ""}${name}`} /> : <span className="se-preview stack-ns">{`${n > 1 ? `${n} × ` : ""}${name}`}</span>}
+            <span className="small">worth <b>{num(n * each)}{u}</b> → {t ? <b>Tier {rank + 1}</b> : <i className="muted">NeverSink's own look</i>}</span>
+          </div>
+        );
+      })}
+    </div>
   );
 }

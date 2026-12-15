@@ -120,6 +120,18 @@ pub struct Tier {
     /// Worth at least this much (in the price file's unit).
     pub min: f64,
     pub style: CustomStyle,
+    /// Worth at least this many Divine Orbs instead (follows the Divine's live price; the ladder's top two steps).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub divines: Option<f64>,
+}
+impl Tier {
+    /// The worth line in the file's unit today.
+    pub fn worth(&self, file: &PriceFile) -> f64 {
+        match self.divines {
+            Some(d) => price_of(file, None, "Divine Orb", "Currency").filter(|v| *v > 0.0).map_or(f64::INFINITY, |v| d * v),
+            None => self.min,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -134,6 +146,10 @@ pub struct GroupSettings {
     /// Cards: only ones with at least this many sold recently count (None = THIN_SOLD, 0 = all of them).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_sold: Option<f64>,
+    /// A stack counts at its total worth (15 Dec: "30 alchemy worth a chaos should look like a chaos"): each tier also
+    /// catches stacks of cheaper items big enough to reach it.
+    #[serde(default)]
+    pub whole_stack: bool,
 }
 impl GroupSettings {
     pub fn really_sells(&self) -> f64 { self.min_sold.unwrap_or(THIN_SOLD) }
@@ -186,26 +202,53 @@ fn look(size: u32, text: [u8; 4], border: [u8; 4], bg: [u8; 4], beam: &str, icon
     }
 }
 
+/// The six-step value ladder (15 Dec, he picked design C from mockups/currency-stack-tiers.html): 10 Divines, 1 Divine,
+/// then 50 / 20 / 5 / 1 in the file's unit (chaos in PoE 1, exalted in PoE 2). Size, colour, beam and sound all climb together.
+pub fn ladder() -> Vec<Tier> {
+    let snd = |id: &str, volume: u32| Sound::Builtin { id: id.into(), volume };
+    let step = |min: f64, divines: Option<f64>, style: CustomStyle| Tier { min, style, divines };
+    vec![
+        step(10.0, Some(10.0), look(45, [255, 255, 255, 255], [255, 255, 255, 255], [140, 40, 200, 255], "Purple", (0, "Purple", "Star"), snd("6", 300))),
+        step(1.0, Some(1.0), look(45, [255, 0, 0, 255], [255, 0, 0, 255], [255, 255, 255, 255], "Red", (0, "Red", "Star"), snd("6", 300))),
+        step(50.0, None, look(44, [255, 255, 255, 255], [255, 255, 255, 255], [240, 90, 35, 255], "Orange", (0, "Orange", "Diamond"), snd("1", 300))),
+        step(20.0, None, look(42, [0, 0, 0, 255], [0, 0, 0, 255], [255, 210, 60, 255], "Yellow", (1, "Yellow", "Circle"), snd("2", 250))),
+        step(5.0, None, look(39, [255, 255, 255, 255], [255, 255, 255, 255], [50, 50, 50, 255], "White", (2, "White", "Circle"), snd("3", 200))),
+        step(1.0, None, CustomStyle { font_size: 36, text: [230, 230, 230, 255], border: Some([120, 120, 120, 255]), background: [20, 20, 20, 240],
+            beam: None, minimap: Some(Minimap { size: 2, colour: "Grey".into(), shape: "Circle".into() }), sound: snd("4", 150), label_hidden: false }),
+    ]
+}
+
+/// Example stacks for the Price tiers page's "on the ground today" strip: (name, stack size, worth of one).
+pub fn stack_examples(file: &PriceFile) -> Vec<(String, u32, f64)> {
+    let list: &[(&str, u32)] = if file.unit == "chaos" {
+        &[("Divine Orb", 1), ("Orb of Annulment", 4), ("Chromatic Orb", 12), ("Chaos Orb", 5), ("Orb of Alchemy", 30), ("Orb of Transmutation", 40), ("Chaos Orb", 1), ("Orb of Alchemy", 3)]
+    } else {
+        &[("Divine Orb", 1), ("Greater Exalted Orb", 13), ("Chaos Orb", 3), ("Orb of Alchemy", 4), ("Exalted Orb", 6), ("Chaos Orb", 1), ("Regal Orb", 8), ("Orb of Transmutation", 5)]
+    };
+    list.iter().filter_map(|(n, k)| price_of(file, None, n, "Currency").filter(|v| *v > 0.0).map(|v| (n.to_string(), *k, v))).collect()
+}
+
 /// Sensible starting tiers: big and loud for the best, calmer further down.
 pub fn default_settings(unit: &str) -> PriceSettings {
     let (t1, t2, t3) = if unit == "chaos" { (100.0, 20.0, 5.0) } else { (500.0, 100.0, 20.0) };
     let tiers = |sound1: &str| vec![
         Tier { min: t1, style: look(45, [255, 0, 0, 255], [255, 0, 0, 255], [255, 255, 255, 255], "Red", (0, "Red", "Star"),
-            Sound::Builtin { id: sound1.into(), volume: 300 }) },
+            Sound::Builtin { id: sound1.into(), volume: 300 }), divines: None },
         Tier { min: t2, style: look(42, [0, 0, 0, 255], [0, 0, 0, 255], [255, 210, 60, 255], "Yellow", (1, "Yellow", "Diamond"),
-            Sound::Builtin { id: "2".into(), volume: 250 }) },
+            Sound::Builtin { id: "2".into(), volume: 250 }), divines: None },
         Tier { min: t3, style: look(38, [255, 255, 255, 255], [255, 255, 255, 255], [40, 40, 40, 240], "White", (2, "White", "Circle"),
-            Sound::Default) },
+            Sound::Default), divines: None },
     ];
     PriceSettings {
         enabled: false,
         groups: Group::ALL.iter().map(|g| GroupSettings {
             group: *g,
             enabled: matches!(g, Group::Uniques | Group::DivinationCards),
-            // Tier 1 always gets NeverSink's tier 1 sound: the classic Divine Orb drop.
-            tiers: tiers("6"),
+            // Tier 1 always gets NeverSink's tier 1 sound: the classic Divine Orb drop. Currency: the six-step ladder.
+            tiers: if *g == Group::Currency { ladder() } else { tiers("6") },
             hide_below: None,
             min_sold: None,
+            whole_stack: *g == Group::Currency,
         }).collect(),
         section_hide: BTreeMap::new(),
         section_stack: BTreeMap::new(),
@@ -312,6 +355,19 @@ fn card_stacks(file: &PriceFile, limit: f64, min_sold: f64) -> BTreeMap<String, 
     m
 }
 
+/// Stack sizes a whole-stack rule can ask for: every size up to 20 (13 Greater Exalted worth a Divine must count as one),
+/// then the stack it takes is rounded up to one of these, so each tier needs only so many rules. Past the last, no stack
+/// drops that big.
+const STACK_STEPS: [u32; 25] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25, 30, 40, 50, 70, 100];
+
+/// How big a stack of an item worth `each` it takes to be worth `line` (rounded up to a STACK_STEPS size), if any.
+pub fn stack_needed(line: f64, each: f64) -> Option<u32> {
+    if each <= 0.0 { return None; }
+    let need = (line / each - 1e-9).ceil().max(1.0);
+    if need <= 1.0 { return Some(1); }
+    STACK_STEPS.iter().copied().find(|s| *s as f64 >= need)
+}
+
 fn base_list(names: &[&String]) -> String {
     names.iter().map(|n| format!("\"{}\"", n.replace('"', ""))).collect::<Vec<_>>().join(" ")
 }
@@ -334,7 +390,8 @@ pub fn price_blocks(settings: &PriceSettings, file: &PriceFile, nl: &str) -> Str
         let tiers_on = settings.enabled && g.enabled;
         if !tiers_on && g.hide_below.is_none() { continue; }
         let values = values_by_base_at(file, g.group, g.really_sells());
-        let mut tiers = g.tiers.clone();
+        // Each tier with its worth line today (the ladder's Divine steps follow the Divine's price), highest first.
+        let mut tiers: Vec<Tier> = g.tiers.iter().map(|t| Tier { min: t.worth(file), ..t.clone() }).filter(|t| t.min.is_finite()).collect();
         tiers.sort_by(|a, b| b.min.partial_cmp(&a.min).unwrap_or(std::cmp::Ordering::Equal));
         // Uniques: a base where one unique is worth a lot and another next to nothing (often a boss-only drop
         // next to a common one) goes no higher than tier 2, so it doesn't play the top tier's sound every time.
@@ -345,13 +402,26 @@ pub fn price_blocks(settings: &PriceSettings, file: &PriceFile, nl: &str) -> Str
             Some(if i == 0 && mixed && tiers.len() > 1 { 1 } else { i })
         };
         for (i, t) in tiers.iter().enumerate().filter(|_| tiers_on) {
-            let names: Vec<&String> = values.iter().filter(|(k, v)| tier_of(k, **v) == Some(i)).map(|(k, _)| k).collect();
-            if names.is_empty() { continue; }
-            out.push_str(&format!("Show # Price tier {}: {} worth {}{u}+{nl}", i + 1, g.group.title(), t.min));
-            for c in g.group.conditions() { out.push_str(&format!("    {c}{nl}")); }
-            out.push_str(&format!("    BaseType == {}{nl}", base_list(&names)));
-            for a in style_actions(&t.style) { out.push_str(&format!("    {a}{nl}")); }
-            out.push_str(nl);
+            // Whole stacks: (stack size it takes, items); 1 = one is enough.
+            let mut by_stack: BTreeMap<u32, Vec<&String>> = BTreeMap::new();
+            for (k, v) in &values {
+                let own = tier_of(k, *v);
+                if own == Some(i) { by_stack.entry(1).or_default().push(k); }
+                else if g.whole_stack && *v > 0.0 && own.is_none_or(|o| o > i) {
+                    if let Some(need) = stack_needed(t.min, *v).filter(|n| *n > 1) { by_stack.entry(need).or_default().push(k); }
+                }
+            }
+            let worth = if t.min >= 100.0 { format!("{}", t.min.round()) } else { format!("{}", (t.min * 100.0).round() / 100.0) };
+            // Biggest stacks first: same look, so the order only keeps the file easy to read.
+            for (need, names) in by_stack.into_iter().rev() {
+                if need > 1 { out.push_str(&format!("Show # Price tier {}: {} worth {worth}{u}+ (stacks of {need}+){nl}", i + 1, g.group.title())); }
+                else { out.push_str(&format!("Show # Price tier {}: {} worth {worth}{u}+{nl}", i + 1, g.group.title())); }
+                for c in g.group.conditions() { out.push_str(&format!("    {c}{nl}")); }
+                if need > 1 { out.push_str(&format!("    StackSize >= {need}{nl}")); }
+                out.push_str(&format!("    BaseType == {}{nl}", base_list(&names)));
+                for a in style_actions(&t.style) { out.push_str(&format!("    {a}{nl}")); }
+                out.push_str(nl);
+            }
         }
         if let Some(limit) = g.hide_below.filter(|_| g.group != Group::Currency) {
             // Divination cards drop in stacks (Ritual, Harvest...): a stack counts at its total worth, so 3 x 2c
@@ -386,7 +456,7 @@ pub fn card_show_blocks(settings: &PriceSettings, file: &PriceFile, segs: &[crat
     let values = values_by_base_at(file, Group::DivinationCards, g.really_sells());
     let stacks = card_stacks(file, limit, g.really_sells());
     // Worth this much the price tiers already show it.
-    let tiered = (settings.enabled && g.enabled).then(|| g.tiers.iter().map(|t| t.min).fold(f64::INFINITY, f64::min)).unwrap_or(f64::INFINITY);
+    let tiered = (settings.enabled && g.enabled).then(|| g.tiers.iter().map(|t| t.worth(file)).fold(f64::INFINITY, f64::min)).unwrap_or(f64::INFINITY);
     let mut seen = std::collections::BTreeSet::new();
     let mut out = String::new();
     for s in segs {
@@ -671,6 +741,59 @@ mod tests {
     fn apply_with_extra_test(segs: &mut Vec<crate::filter::Segment>, extra: &str) {
         crate::rules::apply_with_extra(segs, &[], extra, "\n");
         *segs = parse_filter(&crate::filter::render_filter(segs));
+    }
+
+    /// 15 Dec, design C: the six-step currency ladder counts the whole stack, and sits above NeverSink's own stack rules.
+    #[test]
+    fn currency_ladder_counts_whole_stacks() {
+        let mut f = file();
+        let it = |name: &str, value: f64| PriceItem { name: name.into(), base: name.into(), cat: "Currency".into(), value, variant: None,
+            listings: Some(10), trend: None, change: None, volume: None };
+        f.items.extend([it("Chaos Orb", 1.0), it("Orb of Alchemy", 0.1), it("Chromatic Orb", 2.5), it("Orb of Transmutation", 0.04), it("Sacred Orb", 13.6)]);
+        f.items.push(PriceItem { cat: "Fragment".into(), ..it("Simulacrum Splinter", 0.5) });
+        let mut s = default_settings("chaos");
+        s.enabled = true;
+        let cur = s.groups.iter_mut().find(|g| g.group == Group::Currency).unwrap();
+        cur.enabled = true;
+        assert!(cur.whole_stack && cur.tiers.len() == 6);
+        let blocks = price_blocks(&s, &f, "\n");
+        // The two Divine steps follow the Divine's price (176c here): 1 Divine = tier 2, 10 = tier 1.
+        assert!(blocks.contains("Show # Price tier 1: Currency & league items worth 1760c+ (stacks of 10+)\n    StackSize >= 10\n    BaseType == \"Divine Orb\""), "{blocks}");
+        assert!(blocks.contains("Show # Price tier 2: Currency & league items worth 176c+\n    BaseType == \"Divine Orb\""), "{blocks}");
+        // 1c step (tier 6): a Chaos at any stack, 10+ Alchemy, 25+ Transmutation (0.04c: 25 rounds up to a step of 25).
+        assert!(blocks.contains("Price tier 6: Currency & league items worth 1c+\n    BaseType == \"Chaos Orb\""), "{blocks}");
+        assert!(blocks.contains("worth 1c+ (stacks of 10+)\n    StackSize >= 10\n    BaseType == \"Orb of Alchemy\""), "{blocks}");
+        assert!(blocks.contains("worth 1c+ (stacks of 25+)\n    StackSize >= 25\n    BaseType == \"Orb of Transmutation\""), "{blocks}");
+        // Fragments stack too.
+        assert!(blocks.contains("worth 5c+ (stacks of 10+)\n    StackSize >= 10\n    BaseType == \"Simulacrum Splinter\""), "{blocks}");
+        // Too big a stack to drop: 10 Divines' worth of Transmutation gets no rule.
+        assert!(!blocks.contains("StackSize >= 44000"));
+        // Each tier's biggest stacks come first, and no rule repeats a size within a tier.
+        let rules = blocks.matches("\nShow ").count() + 1;
+        assert!(rules < 40, "{rules} rules");
+
+        // Through the whole pipeline, above a NeverSink-like stack rule that would show 3+ Alchemy its own way.
+        let ns = "Show # $type->currency->stackedthree $tier->t4\n    StackSize >= 3\n    BaseType == \"Orb of Alchemy\" \"Chromatic Orb\"\n    SetFontSize 30\n\n\
+                  Show # $type->currency $tier->t4chaos\n    BaseType == \"Chaos Orb\" \"Chromatic Orb\" \"Orb of Alchemy\"\n    SetFontSize 31\n";
+        let mut segs = parse_filter(ns);
+        crate::rules::apply_with_extra(&mut segs, &[], &blocks, "\n");
+        let segs = parse_filter(&crate::filter::render_filter(&segs));
+        let size = |name: &str, n: u32| {
+            let clip = format!("Item Class: Stackable Currency\nRarity: Currency\n{name}\n--------\nStack Size: {n}/40\n");
+            status(&segs, &parse_item(&clip).unwrap(), Some(83), false).verdict.style.font_size
+        };
+        assert_eq!(size("Orb of Alchemy", 30), Some(36), "30 Alchemy = 3c: the 1c step");
+        assert_eq!(size("Orb of Alchemy", 3), Some(30), "3 Alchemy = 0.3c: left to NeverSink");
+        assert_eq!(size("Chromatic Orb", 8), Some(42), "8 Chromatic = 20c: the 20c step");
+        assert_eq!(size("Chromatic Orb", 1), Some(36), "1 Chromatic = 2.5c: the 1c step");
+        assert_eq!(size("Chaos Orb", 5), Some(39), "5 Chaos: the 5c step");
+        assert_eq!(size("Chaos Orb", 50), Some(44), "50 Chaos: the 50c step");
+        // Exact stack sizes up to 20: 13 x 13.6c = 176.8c is a Divine's worth (12 isn't).
+        assert_eq!(size("Sacred Orb", 13), Some(45), "13 Sacred = 1 Divine");
+        assert_eq!(size("Sacred Orb", 12), Some(44), "12 Sacred = 163c: the 50c step");
+        assert_eq!(stack_needed(1.0, 0.1), Some(10));
+        assert_eq!(stack_needed(1.0, 0.3), Some(4));
+        assert_eq!(stack_needed(1.0, 0.001), None);
     }
 
     #[test]

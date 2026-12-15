@@ -161,9 +161,9 @@ pub fn default_settings() -> DustSettings {
         minimap: Some(Minimap { size: icon, colour: "Purple".into(), shape: shape.into() }), sound, label_hidden: false,
     };
     DustSettings { enabled: false, tiers: vec![
-        Tier { min: 100_000.0, style: look(45, Some(false), 1, "Star", Sound::Builtin { id: "3".into(), volume: 300 }) },
-        Tier { min: 50_000.0, style: look(42, Some(true), 2, "Star", Sound::Default) },
-        Tier { min: 25_000.0, style: look(38, None, 2, "Circle", Sound::Default) },
+        Tier { min: 100_000.0, style: look(45, Some(false), 1, "Star", Sound::Builtin { id: "3".into(), volume: 300 }), divines: None },
+        Tier { min: 50_000.0, style: look(42, Some(true), 2, "Star", Sound::Default), divines: None },
+        Tier { min: 25_000.0, style: look(38, None, 2, "Circle", Sound::Default), divines: None },
     ] }
 }
 

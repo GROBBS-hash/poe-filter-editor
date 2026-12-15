@@ -240,8 +240,26 @@ mockIPC((cmd, args) => {
   if (cmd === "buy_build_merc") return new Promise((r) => setTimeout(() => r({ total: 75, need: 2, greater: true, skill: "Frost Blades", supports: ["Hypothermia", "Elemental Damage with Attacks"], looked: 40, all_url: "", query: {},
     good: [{ name: "Krastin, the Vain", build: "Combatant", price: "30 div", seller: "a", on_main: 2, main_supports: ["Added Lightning 2", "Faster Attacks 2", "Greater Elemental Damage with Attacks 3", "Greater Hypothermia 3"], others: ["Inspiring Cry", "Herald of Ice", "Static Strike", "Purity of Ice", "Wrath"] },
       { name: "Thrassel, the Azadin Carver", build: "Infamous Combatant", price: "50 div", seller: "b", on_main: 2, main_supports: ["Greater Hypothermia 3", "Greater Added Lightning 3", "Multistrike 2", "Greater Elemental Damage with Attacks 3"], others: ["Inspiring Cry", "Herald of Ice", "Static Strike", "Wrath", "Frostblink"] }] }), 600));
-  if (cmd === "get_price_settings") return { settings: { enabled: false, groups: [{ group: "DivinationCards", enabled: true, tiers: [], hide_below: null }, { group: "Uniques", enabled: true, tiers: [], hide_below: null }],
-    dust: { enabled: true, tiers: [100000, 50000, 25000].map((min, i) => ({ min, style: { font_size: 45 - i * 3, text: [175, 96, 37, 255], border: [175, 96, 37, 255], background: [10, 30, 45, 255], beam: null, minimap: null, sound: { kind: "Default" }, label_hidden: false } })) } }, game: "Poe1", info: { unit: "chaos", league: "Keepers", updated: new Date().toISOString(), count: 18432 } };
+  if (cmd === "get_price_settings") {
+    // The six-step currency ladder (same as prices::ladder) and today's example stacks (15 Dec prices).
+    const lk = (font_size: number, text: number[], border: number[] | null, background: number[], beam: string | null, mm: [number, string, string] | null, id: string, volume: number) =>
+      ({ font_size, text, border, background, beam: beam && { colour: beam, temp: false }, minimap: mm && { size: mm[0], colour: mm[1], shape: mm[2] }, sound: { kind: "Builtin", id, volume }, label_hidden: false });
+    const ladder = [
+      { min: 10, divines: 10, style: lk(45, [255, 255, 255, 255], [255, 255, 255, 255], [140, 40, 200, 255], "Purple", [0, "Purple", "Star"], "6", 300) },
+      { min: 1, divines: 1, style: lk(45, [255, 0, 0, 255], [255, 0, 0, 255], [255, 255, 255, 255], "Red", [0, "Red", "Star"], "6", 300) },
+      { min: 50, style: lk(44, [255, 255, 255, 255], [255, 255, 255, 255], [240, 90, 35, 255], "Orange", [0, "Orange", "Diamond"], "1", 300) },
+      { min: 20, style: lk(42, [0, 0, 0, 255], [0, 0, 0, 255], [255, 210, 60, 255], "Yellow", [1, "Yellow", "Circle"], "2", 250) },
+      { min: 5, style: lk(39, [255, 255, 255, 255], [255, 255, 255, 255], [50, 50, 50, 255], "White", [2, "White", "Circle"], "3", 200) },
+      { min: 1, style: lk(36, [230, 230, 230, 255], [120, 120, 120, 255], [20, 20, 20, 240], null, [2, "Grey", "Circle"], "4", 150) },
+    ];
+    const p2 = location.search.includes("game=poe2");
+    const examples = p2
+      ? [["Divine Orb", 1, 144.8], ["Greater Exalted Orb", 13, 11.72], ["Chaos Orb", 3, 5.45], ["Orb of Alchemy", 4, 1.57], ["Exalted Orb", 6, 1], ["Chaos Orb", 1, 5.45], ["Regal Orb", 8, 0.52], ["Orb of Transmutation", 5, 0.12]]
+      : [["Divine Orb", 1, 253.5], ["Orb of Annulment", 4, 8.14], ["Chromatic Orb", 12, 2.5], ["Chaos Orb", 5, 1], ["Orb of Alchemy", 30, 0.1017], ["Orb of Transmutation", 40, 0.0393], ["Chaos Orb", 1, 1], ["Orb of Alchemy", 3, 0.1017]];
+    return { settings: { enabled: true, groups: [{ group: "Currency", enabled: true, tiers: ladder, hide_below: null, whole_stack: true }, { group: "DivinationCards", enabled: true, tiers: [], hide_below: null }, { group: "Uniques", enabled: true, tiers: [], hide_below: null }],
+    dust: { enabled: true, tiers: [100000, 50000, 25000].map((min, i) => ({ min, style: { font_size: 45 - i * 3, text: [175, 96, 37, 255], border: [175, 96, 37, 255], background: [10, 30, 45, 255], beam: null, minimap: null, sound: { kind: "Default" }, label_hidden: false } })) } },
+    game: p2 ? "Poe2" : "Poe1", info: { unit: p2 ? "exalted" : "chaos", league: p2 ? "Conquerors of Wraeclast" : "Covens", updated: new Date().toISOString(), count: 18432, divine: p2 ? 144.8 : 253.5 }, ladder, examples };
+  }
   if (cmd === "price_count_below") return [Math.round(Math.min(480, (args as { limit: number }).limit * 60)), 512];
   if (cmd === "price_thin_cards") { const min = (args as { minSold: number }).minSold; return ([["Nook's Crown", 15, 0.2], ["The Gambler", 8.65, 13], ["The Pack Leader", 4, 0.2], ["The Lich", 2.95, 3.7], ["The Master Artisan", 1.18, 5.7], ["Immortal Resolve", 3.3, 1], ["The Beast", 3.5, 0.7]] as [string, number, number][]).filter((c) => c[2] < min); }
   if (cmd === "set_price_settings") return [];

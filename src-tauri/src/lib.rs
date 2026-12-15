@@ -3649,10 +3649,14 @@ fn reset_item(app: AppHandle, item: Item, from_screen: bool, apply: bool) -> Res
 struct StatusReply { status: Status, area_level: Option<u32>, game_filter: Option<GameFilter>, stackable: bool }
 
 #[derive(Serialize)]
-struct PriceInfo { league: String, updated: String, unit: String, count: usize }
+struct PriceInfo { league: String, updated: String, unit: String, count: usize, divine: Option<f64> }
 
 #[derive(Serialize)]
-struct PricePage { settings: PriceSettings, info: Option<PriceInfo>, game: Game }
+struct PricePage { settings: PriceSettings, info: Option<PriceInfo>, game: Game,
+    /// The six-step currency ladder, for "Use the six-step ladder".
+    ladder: Vec<filter_core::prices::Tier>,
+    /// (name, stack, worth of one) for the "on the ground today" strip.
+    examples: Vec<(String, u32, f64)> }
 
 /// Tiers page "Hide if worth under": how many of this group's priced items (one per base) are under the line.
 /// Cards that don't count because too few sell: (name, value, sold), dearest first.
@@ -3700,8 +3704,11 @@ fn get_price_settings(state: State<AppState>, id: String) -> Result<PricePage, S
     let unit = file.map(|f| f.unit.clone()).unwrap_or_else(|| if p.game == Game::Poe1 { "chaos".into() } else { "exalted".into() });
     Ok(PricePage {
         settings: p.prices.clone().unwrap_or_else(|| default_settings(&unit)),
-        info: file.map(|f| PriceInfo { league: f.league_name.clone().unwrap_or_else(|| f.league.clone()), updated: f.updated.clone(), unit: f.unit.clone(), count: f.items.len() }),
+        info: file.map(|f| PriceInfo { league: f.league_name.clone().unwrap_or_else(|| f.league.clone()), updated: f.updated.clone(), unit: f.unit.clone(), count: f.items.len(),
+            divine: price_of(f, None, "Divine Orb", "Currency") }),
         game: p.game,
+        ladder: filter_core::prices::ladder(),
+        examples: file.map(filter_core::prices::stack_examples).unwrap_or_default(),
     })
 }
 
