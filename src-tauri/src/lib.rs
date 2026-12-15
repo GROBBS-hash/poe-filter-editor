@@ -3854,6 +3854,7 @@ fn get_price_settings(state: State<AppState>, id: String) -> Result<PricePage, S
         let house = filter_core::prices::house_sounds(&segs, section(g.group));
         if house.is_empty() { continue; }
         if let Some(f) = fresh.groups.iter().find(|x| x.group == g.group) { filter_core::prices::use_house_sounds(&mut g.tiers, &f.tiers, &house); }
+        filter_core::prices::replace_sounds(&mut g.tiers, &filter_core::prices::house_sounds_as_is(&segs, section(g.group)), &house);
         // A ladder still on its first sounds (ticked on before this) counts as fresh too.
         if g.group == filter_core::prices::Group::Currency {
             let first = filter_core::prices::ladder();

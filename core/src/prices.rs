@@ -236,7 +236,44 @@ pub fn house_sounds(segs: &[crate::filter::Segment], section: &str) -> Vec<Sound
         let Some(snd) = b.lines.iter().find_map(|l| sound_of_line(l.trim())) else { continue };
         out.push(snd);
     }
-    if out.iter().any(|s| matches!(s, Sound::Custom { .. })) { out } else { vec![] }
+    if !out.iter().any(|s| matches!(s, Sound::Custom { .. })) { return vec![]; }
+    // A pack filter often keeps the game's voiced drop sounds ("Divine Orb!") on its top tiers (his D2 file does, on
+    // currency s/a/b/c). He wants the pack's sounds there (15 Dec), so each game sound becomes one of the pack's own
+    // sounds, taken from its most important blocks anywhere in the filter (biggest look first), not used twice.
+    let mut pool: Vec<(usize, usize, Sound)> = vec![];
+    for (i, s) in segs.iter().enumerate() {
+        let crate::filter::Segment::Block(b) = s else { continue };
+        if b.visibility != "Show" { continue; }
+        let Some(snd @ Sound::Custom { .. }) = b.lines.iter().find_map(|l| sound_of_line(l.trim())) else { continue };
+        if pool.iter().any(|(_, _, x)| *x == snd) { continue; }
+        let lvl = crate::themes::level_of(&crate::evaluate::style_of(&b.lines)) as usize;
+        pool.push((lvl, i, snd));
+    }
+    pool.sort_by_key(|(l, i, _)| (*l, *i));
+    let had = out.clone();
+    let mut spare = pool.into_iter().map(|(_, _, s)| s).filter(|s| !had.contains(s));
+    for s in out.iter_mut() {
+        if matches!(s, Sound::Builtin { .. }) { if let Some(x) = spare.next() { *s = x; } }
+    }
+    out
+}
+
+/// What `house_sounds` gave before game sounds were swapped for the pack's (0.2.230): tiers still on those count as
+/// untouched too.
+pub fn house_sounds_as_is(segs: &[crate::filter::Segment], section: &str) -> Vec<Sound> {
+    let ranked = |t: &str| matches!(t, "s" | "a" | "b" | "c" | "d" | "e" | "f")
+        || (t.len() >= 2 && t.starts_with('t') && t[1..].chars().all(|c| c.is_ascii_digit()));
+    let mut seen: Vec<String> = vec![];
+    let mut out = vec![];
+    for s in segs {
+        let crate::filter::Segment::Block(b) = s else { continue };
+        if b.visibility != "Show" || b.type_path.len() != 1 || b.type_path[0] != section { continue; }
+        let Some(tier) = b.tier.as_deref().filter(|t| ranked(t)) else { continue };
+        if seen.iter().any(|x| x == tier) { continue; }
+        seen.push(tier.to_string());
+        if let Some(snd) = b.lines.iter().find_map(|l| sound_of_line(l.trim())) { out.push(snd); }
+    }
+    out
 }
 
 fn sound_of_line(l: &str) -> Option<Sound> {
@@ -259,6 +296,17 @@ fn sound_of_line(l: &str) -> Option<Sound> {
 pub fn use_house_sounds(tiers: &mut [Tier], fresh: &[Tier], house: &[Sound]) {
     if house.is_empty() || tiers.len() != fresh.len() { return; }
     if tiers.iter().zip(fresh).any(|(a, b)| a.style.sound != b.style.sound) { return; }
+    use_house_sounds_on(tiers, house);
+}
+
+/// Same, when the tiers' sounds are exactly `was` (what an earlier version put there).
+pub fn replace_sounds(tiers: &mut [Tier], was: &[Sound], house: &[Sound]) {
+    if house.is_empty() || was.len() < tiers.len().min(house.len()) { return; }
+    if tiers.iter().zip(was).any(|(a, b)| a.style.sound != *b) { return; }
+    use_house_sounds_on(tiers, house);
+}
+
+fn use_house_sounds_on(tiers: &mut [Tier], house: &[Sound]) {
     for (t, s) in tiers.iter_mut().zip(house) { t.style.sound = s.clone(); }
 }
 
