@@ -2908,13 +2908,19 @@ fn load_poe2_known(state: &AppState) {
     let dir = state.data_dir.join("neversink").join(game_key(Game::Poe2));
     let mut names = std::collections::HashSet::new();
     let mut classes = std::collections::HashSet::new();
-    for e in std::fs::read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
-        if !e.file_name().to_string_lossy().ends_with(".filter") { continue; }
-        if let Ok(t) = std::fs::read_to_string(e.path()) {
-            let segs = parse_filter(&t);
-            names.extend(known_bases(&segs));
-            classes.extend(filter_core::rules::known_classes(&segs));
-        }
+    let files: Vec<String> = std::fs::read_dir(&dir).into_iter().flatten().filter_map(Result::ok)
+        .filter(|e| e.file_name().to_string_lossy().ends_with(".filter"))
+        .filter_map(|e| std::fs::read_to_string(e.path()).ok()).collect();
+    // Only the newest NeverSink version: a strictness nobody uses isn't kept up to date, and his Uber-Strict copy was
+    // still 0.10.4 (before 1.0), so "Armoured Cap" counted as a name the game has and broke his D2-sounds filter (15 Dec).
+    let ver = |t: &str| -> Vec<u32> {
+        neversink::version_of(t).unwrap_or_default().split('.').map(|p| p.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(0)).collect()
+    };
+    let newest = files.iter().map(|t| ver(t)).max().unwrap_or_default();
+    for t in files.iter().filter(|t| ver(t) == newest) {
+        let segs = parse_filter(t);
+        names.extend(known_bases(&segs));
+        classes.extend(filter_core::rules::known_classes(&segs));
     }
     if !names.is_empty() { filter_core::profiles::set_poe2_known(names); }
     if !classes.is_empty() { filter_core::profiles::set_poe2_classes(classes); }
