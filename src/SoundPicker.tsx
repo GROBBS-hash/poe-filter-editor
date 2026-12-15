@@ -37,6 +37,8 @@ export function SoundButton({ value, onChange, inline = false }: { value: Sound;
     return () => document.removeEventListener("mousedown", away);
   }, [open, inline]);
 
+  // Opened: show the sound this tier has now.
+  useEffect(() => { if (open) box.current?.querySelector(".snd-item.on")?.scrollIntoView({ block: "nearest" }); }, [open, files]);
   const vol = value.kind === "Builtin" || value.kind === "Custom" ? value.volume : 300;
   const same = (s: Sound) => JSON.stringify({ ...s, volume: 0 }) === JSON.stringify({ ...value, volume: 0 });
   const pick = (s: Sound) => { onChange(s); if (s.kind === "Custom") playSound(s.file, vol); };
@@ -54,6 +56,10 @@ export function SoundButton({ value, onChange, inline = false }: { value: Sound;
     <div className="snd-list">
       {item({ kind: "Default" }, "Normal drop sound")}
       {item({ kind: "Off" }, "Silent")}
+      {/* The game's own sounds first: what nearly every filter uses (15 Dec, he asked). */}
+      <div className="snd-head">Game sounds <span className="muted">(only play in game)</span></div>
+      {Array.from({ length: 16 }, (_, i) => item({ kind: "Builtin", id: String(i + 1), volume: vol }, `Game sound ${i + 1}`))}
+      {NAMED.map((n) => item({ kind: "Builtin", id: n, volume: vol }, `Game: ${n.slice(2)}`))}
       {files === null && <div className="snd-head">Loading your sounds…</div>}
       {[...groups].map(([dir, fs]) => (
         <div key={dir}>
@@ -62,9 +68,6 @@ export function SoundButton({ value, onChange, inline = false }: { value: Sound;
         </div>
       ))}
       {files?.length === 0 && <div className="snd-head muted">No sound files yet: put .mp3/.wav/.ogg files in the game's filter folder to hear and pick them here.</div>}
-      <div className="snd-head">Game sounds <span className="muted">(only play in game)</span></div>
-      {Array.from({ length: 16 }, (_, i) => item({ kind: "Builtin", id: String(i + 1), volume: vol }, `Game sound ${i + 1}`))}
-      {NAMED.map((n) => item({ kind: "Builtin", id: n, volume: vol }, `Game: ${n.slice(2)}`))}
     </div>
   );
   const slider = (value.kind === "Builtin" || value.kind === "Custom") && (
