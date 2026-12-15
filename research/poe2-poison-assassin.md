@@ -2,6 +2,19 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): can Shades and Rage go together? (poe2db + PoB)
+- Shade rules (poe2db keyword): Shades don't move or act. **They echo your melee attack only when you Ambush** (attack from Stealth) and they're in range of a target. They last 6 s by default (Skill Effect Duration changes it), the default limit is 3, and they follow your weapon set. Darkness doesn't end Shades. Only Eclipse's "Shades can't expire" ends when Darkness hits 0, and then they go back to the 6 s timer.
+- Why Eclipse gave 37-38 Necrotic: every Eclipse attack counts as an Ambush, so every Shade echoes every Viper Strike (3 Shades = up to 4 sets of poison).
+- Without Eclipse, only the opener (and re-Shrouds) Ambush, so Shades echo once and expire in 6 s. Shroud makes 1 Shade per 9 s, Into The Shadows 1 per hit (8 s cooldown). The "per Shade" coins then average about 1 Shade. **Rage + Shade scaling without Eclipse is weak.** Exception: the unique body armour Sorrowshroud makes Shade duration infinite, and they can't be damaged while you wear no helmet. It costs both slots.
+- Shade passives on the tree: Dissimulation (+1 Shade limit), Deceptive Coin (+1 limit, enemy hits unlucky), Prospero's Due (extra Shades from Power Charges), Veil Beyond Death (Shades are Spectral), Shade Damage (12% increased damage with Shades), Shade Life and Duration small nodes, Substitution, Whispers from the Dark (Haunted near Shades). Infiltrator has Shade nodes too, but that's not his ascendancy.
+- Shade + Rage link: **Craving Slaughter: +15 max Rage if you used a Glory skill (Eclipse) in the last 20 s.** Rage without Darkness: **Rage III support (5 Rage per melee hit, 10% attack speed while below max Rage)**, Rage on Melee Hit small nodes (1 each), Bestial Rage.
+- PoB on his current tree (Viper Strike, Tacati's Ire): no Rage 5,523; 40 Rage 11,026; 40 Rage + coin per-Shade with 3 Shades (2 coins, +60%) 13,284 (+20%); with 5 Shades (+100%) 14,790 (+34%). PoB doesn't model Shade echoes or Eclipse, so the Eclipse setups are under-counted.
+- Three setups:
+  - (A) Rage only (now): 40 Rage, simple, no Glory wait. Zekoa died in 9.5 s. Coins are dead.
+  - (B) Rage + Shade scaling, no Eclipse: Shades echo only the opener and expire. Small gain unless he wears Sorrowshroud. Not worth the points.
+  - (C) Eclipse + Shades + Rage III (no Inner Rage) + Tacati's Ire + Craving Slaughter: in theory, echoes plus coins plus 40-55 Rage. Risks: the Glory wait at the start, and Rage may push Darkness out (shared space unconfirmed), which would end Eclipse early. Needs a test.
+- Test added: "eclipse-rage3" (Tests page, Rage or Eclipse group).
+
 ## 15 Dec (night): Nightmare as a "free" Glory skill after Eclipse (poe2db)
 - Nightmare (dagger attack, level 15: 81 mana, 73% damage, no spirit): 10 Glory per Shade you create, 100 Glory to use. It makes a Shade, then turns all your Shades into invulnerable demons for 15 s. They act on their own and don't copy your skills or deal your damage. Second tab: Shade Whip.
 - Where his Rage setup gets Shades: Shroud (one Shade at your start spot, 9 s cooldown, reset by a kill when not in Stealth) and Into The Shadows (triggered when hit, 8 s cooldown, Cooldown Recovery II on it). Nothing else makes Shades now that the Shade nodes are gone. So 10 Shades = about 10 Shrouds or hits: roughly once a map with kill resets, not once a boss fight.

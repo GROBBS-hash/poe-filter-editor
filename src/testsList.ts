@@ -22,6 +22,18 @@ export const TESTS: TestDef[] = [
     fields: ["Rage seen"],
   },
   {
+    id: "eclipse-rage3", group: "Rage or Eclipse (poison Assassin)", added: "15 Dec", icon: IRE,
+    title: "Eclipse + Shades + Rage III (no Inner Rage): can you have both?",
+    why: "Inner Rage spends your Darkness, and that ends Eclipse. Rage III gives 5 Rage on every melee hit with no Darkness, so Rage can fill while Eclipse keeps running. Your Shades then copy every Viper Strike (that's where your 37-38 Necrotic came from), and the Craving Slaughter passive adds 15 max Rage after you use Eclipse. Unknown: Rage and Darkness may share space, so gaining Rage could push Darkness out and still end Eclipse early.",
+    steps: [
+      "On Viper Strike, swap Inner Rage for Rage III. Keep Tacati's Ire.",
+      "Build Glory and Darkness as you did on the Eclipse setup, then fight a tier 3 or 4 map boss: Eclipse, then Viper Strike and Viper's Bite.",
+      "Watch the Darkness and Rage lines by the mana globe: does Rage climb while Darkness holds? Save the fight with OBS.",
+      "Compare with Zekoa on the Rage setup: 9.5 seconds, full 40 Rage, 14 Necrotic.",
+    ],
+    fields: ["Boss", "Time to kill (s)", "Eclipse lasted (s)", "Rage reached", "Peak Shades", "Peak Necrotic stacks"],
+  },
+  {
     id: "eclipse-full-darkness", group: "Rage or Eclipse (poison Assassin)", added: "15 Dec",
     title: "Cast Eclipse with full Darkness, before the opener",
     why: "In both your boss videos, Darkness was 0 when you cast Eclipse (your opener had just spent it), and Eclipse ends when Darkness runs out. So it probably lasted only 2 or 3 seconds. Cast with full Darkness, it should last much longer. With Inner Rage, every Eclipse hit 'counts as spending all your Darkness', which might mean lots of Rage.",
