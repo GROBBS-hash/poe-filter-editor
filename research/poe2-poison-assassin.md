@@ -2,6 +2,12 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): spare Spirit (he has 40 unreserved)
+- Top players' Spirit gems (poe.ninja PoB, 15 Dec): Herald of Plague (all 4); Blasphemy + Despair (Blakeu, poopygigas); Ghost Dance (Blakeu, poopygigas); Withering Presence (Shadowonehit); Wind Dancer (Steak_puree).
+- Costs (poe2db): Withering Presence 30 (Withers enemies in Presence about every 1.4 s, 6 s duration); Ghost Dance 30 (defence); Blasphemy 60 per curse (Despair -49% chaos res, 47-41% less curse magnitude when auraed); Berserk 30 (53-59% increased Rage effect, but life loss while not losing Rage, needs 103-157 Str).
+- No Spirit gem regenerates Rage. Pick for 40: Withering Presence (constant Wither on bosses, not only on Ambush). At 60+ spare: Blasphemy + Despair instead.
+- His Engulf in Darkness screenshot matches Blakeu_Assa's setup exactly (same supports, Blasphemy + Despair, Ghost Dance). Dropping Blade of Night only makes sense once he has the Komaki dagger mod.
+
 ## 15 Dec (night): daggers: what to craft (top players, Spud, the Reforging Bench)
 - He's happy with his own tree for now. Next question: dagger crafting, big physical damage, the "Engulf in Darkness on hit" mod, melee levels, attack speed, ailment magnitude.
 - Top players' daggers (poe.ninja PoB exports):
