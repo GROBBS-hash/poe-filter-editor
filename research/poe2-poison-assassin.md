@@ -5,7 +5,7 @@ The newest entries go on top. The daily check (a scheduled task) adds here and c
 ## 15 Dec (night): spare Spirit (he has 40 unreserved)
 - Top players' Spirit gems (poe.ninja PoB, 15 Dec): Herald of Plague (all 4); Blasphemy + Despair (Blakeu, poopygigas); Ghost Dance (Blakeu, poopygigas); Withering Presence (Shadowonehit); Wind Dancer (Steak_puree).
 - Costs (poe2db): Withering Presence 30 (Withers enemies in Presence about every 1.4 s, 6 s duration); Ghost Dance 30 (defence); Blasphemy 60 per curse (Despair -49% chaos res, 47-41% less curse magnitude when auraed); Berserk 30 (53-59% increased Rage effect, but life loss while not losing Rage, needs 103-157 Str).
-- No Spirit gem regenerates Rage. Pick for 40: Withering Presence (constant Wither on bosses, not only on Ambush). At 60+ spare: Blasphemy + Despair instead.
+- WRONG at first: I said no Spirit gem regenerates Rage. He showed **Eternal Rage** with Alt+R: Buff, Persistent, 100 Spirit, needs level 58 and 103 Str (he has 47), must be active in both weapon sets, regenerates 3.5 Rage per second (+0.5 from quality). He can't run it yet: 40 spare Spirit and 56 Str short. Pick for 40 stays Withering Presence; at 60+ spare Spirit, Blasphemy + Despair; Eternal Rage only once Spirit reaches 100 spare and Str 103.
 - His Engulf in Darkness screenshot matches Blakeu_Assa's setup exactly (same supports, Blasphemy + Despair, Ghost Dance). Dropping Blade of Night only makes sense once he has the Komaki dagger mod.
 
 ## 15 Dec (night): daggers: what to craft (top players, Spud, the Reforging Bench)
