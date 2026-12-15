@@ -2920,3 +2920,20 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .stack-ex .se-preview { min-width: 230px; max-width: 340px; }
 .stack-ns { color: #aa9e82; background: #000; border: 1px solid #222; }
 .tier-more { min-width: 150px; }
+
+/* Sound picker (15 Dec): a "🔊 sound" button beside Change look; its list plays his files on click. */
+.snd { position: relative; display: inline-block; }
+.snd-btn { white-space: nowrap; max-width: 15em; overflow: hidden; text-overflow: ellipsis; }
+.snd-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; width: 300px; background: #1d2027; border: 1px solid #3a3f4b;
+  border-radius: 8px; box-shadow: 0 8px 28px rgba(0, 0, 0, .55); padding: 6px; }
+.snd-list { max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; }
+.snd-head { font-size: 12px; color: #c9b88a; margin: 8px 6px 3px; }
+.snd-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-radius: 5px;
+  padding: 5px 8px; color: inherit; cursor: pointer; font-size: 13px; }
+.snd-item:hover { background: #2a2f3a; }
+.snd-item.on { background: #3a2f17; outline: 1px solid #c9a24a; }
+.snd-play { width: 1.2em; text-align: center; color: #8fd18f; flex: none; }
+.snd-hint { margin-left: auto; font-size: 11px; opacity: .6; }
+.snd-vol { display: flex; align-items: center; gap: 8px; padding: 8px 6px 2px; border-top: 1px solid #3a3f4b; margin-top: 6px; font-size: 13px; }
+.snd-vol input[type=range] { flex: 1; }
+.se .snd-pop { left: 0; right: auto; }

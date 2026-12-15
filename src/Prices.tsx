@@ -7,6 +7,7 @@ import BasesCard from "./Bases";
 import DustCard, { DustSettings } from "./Dust";
 import StyleEditor, { CustomStyle, LookButton, Preview } from "./StyleEditor";
 import { ItemIcon } from "./icons";
+import { SoundButton } from "./SoundPicker";
 
 type Group = "Uniques" | "DivinationCards" | "Currency" | "Other";
 type Tier = { min: number; style: CustomStyle; divines?: number | null };
@@ -163,6 +164,7 @@ export default function Prices({ profile }: { profile: ProfileInfo }) {
                     </select>
                     <span className="muted small tier-more">or more{t.divines != null && divine ? ` (now ${num(t.divines * divine)}${u})` : ""}</span>
                     <span className="tier-preview"><LookButton onClick={() => setStyling({ g: gi, t: ti })}><Preview s={t.style} text="Example" /></LookButton></span>
+                    <SoundButton value={t.style.sound} onChange={(snd) => change((x) => { x.groups[gi].tiers[ti].style.sound = snd; })} />
                     <button className="link" onClick={() => setStyling({ g: gi, t: ti })}>Change look</button>
                     <button className="link" title="Remove this tier" onClick={() => change((x) => { x.groups[gi].tiers.splice(ti, 1); })}>✕</button>
                   </li>

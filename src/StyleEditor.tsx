@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { SoundButton } from "./SoundPicker";
 
 /** Style as the filter currently shows it (from the status check). */
 export type CurrentStyle = {
@@ -8,7 +8,7 @@ export type CurrentStyle = {
   volume?: number | null; minimap_parts?: [number, string, string] | null; label_hidden?: boolean;
 };
 
-type Sound =
+export type Sound =
   | { kind: "Default" } | { kind: "Off" }
   | { kind: "Builtin"; id: string; volume: number }
   | { kind: "Custom"; file: string; volume: number };
@@ -27,7 +27,6 @@ export const GAME_COLOURS: Record<string, string> = {
   Cyan: "#40f0f0", Grey: "#a0a0a0", Orange: "#ff9020", Pink: "#ff70c0", Purple: "#b050ff",
 };
 const SHAPES = ["Circle", "Diamond", "Hexagon", "Square", "Star", "Triangle", "Cross", "Moon", "Raindrop", "Kite", "Pentagon", "UpsideDownHouse"];
-const NAMED = ["ShAlchemy", "ShBlessed", "ShChaos", "ShDivine", "ShExalted", "ShFusing", "ShGeneral", "ShMirror", "ShRegal", "ShVaal"];
 const RARITY_TEXT: Record<string, number[]> = {
   Normal: [200, 200, 200, 255], Magic: [136, 136, 255, 255], Rare: [255, 255, 119, 255], Unique: [175, 96, 37, 255],
   Gem: [27, 162, 155, 255], Currency: [170, 158, 130, 255],
@@ -126,7 +125,6 @@ export default function StyleEditor({ start, label, onSave, onCancel }: {
   start: CustomStyle; label: string; onSave: (s: CustomStyle) => void; onCancel: () => void;
 }) {
   const [s, setS] = useState<CustomStyle>(start);
-  const [files, setFiles] = useState<string[]>([]);
   const [copied, setCopied] = useState<CustomStyle | null>(copiedLook);
   // Most pages swap their list for this editor, which lost his place: after Save or Cancel the page was back at the
   // top (28 Nov 2026: "everytime i click save look, our previous window jumps back to the top"). Remember where the
@@ -154,29 +152,7 @@ export default function StyleEditor({ start, label, onSave, onCancel }: {
     try { localStorage.setItem(COPIED, JSON.stringify(s)); setCopied(s); setNote("Copied. Open any other look and press Paste."); } catch { /* not kept */ }
   };
   const paste = () => { if (copied) { setS(JSON.parse(JSON.stringify(copied))); setNote("Pasted. Press Save look to keep it."); } };
-  const audio = useRef<HTMLAudioElement | null>(null);
   const set = (patch: Partial<CustomStyle>) => setS((x) => ({ ...x, ...patch }));
-
-  useEffect(() => { invoke<string[]>("list_sounds").then(setFiles).catch(() => setFiles([])); }, []);
-
-  const soundValue =
-    s.sound.kind === "Builtin" ? `b:${s.sound.id}` : s.sound.kind === "Custom" ? `c:${s.sound.file}` : s.sound.kind;
-  const volume = s.sound.kind === "Builtin" || s.sound.kind === "Custom" ? s.sound.volume : 0;
-  const setSound = (v: string) => {
-    const vol = volume || 300;
-    if (v.startsWith("b:")) set({ sound: { kind: "Builtin", id: v.slice(2), volume: vol } });
-    else if (v.startsWith("c:")) set({ sound: { kind: "Custom", file: v.slice(2), volume: vol } });
-    else set({ sound: { kind: v as "Default" | "Off" } });
-  };
-  const preview = async () => {
-    if (s.sound.kind !== "Custom") return;
-    try {
-      audio.current?.pause();
-      audio.current = new Audio(await invoke<string>("sound_data", { file: s.sound.file }));
-      audio.current.volume = Math.min(1, volume / 300);
-      await audio.current.play();
-    } catch { /* file missing or unplayable */ }
-  };
 
   return (
     <div className="se" ref={box}>
@@ -255,30 +231,9 @@ export default function StyleEditor({ start, label, onSave, onCancel }: {
 
       <div className="se-label">Sound</div>
       <div className="se-row">
-        <select className="se-grow" value={soundValue} onChange={(e) => setSound(e.target.value)}>
-          <option value="Default">Normal drop sound</option>
-          <option value="Off">Off (silent)</option>
-          <optgroup label="Game sounds">
-            {Array.from({ length: 16 }, (_, i) => <option key={i} value={`b:${i + 1}`}>Sound {i + 1}</option>)}
-            {NAMED.map((n) => <option key={n} value={`b:${n}`}>{n.slice(2)}</option>)}
-          </optgroup>
-          {files.length > 0 && (
-            <optgroup label="Your sound files">
-              {files.map((f) => <option key={f} value={`c:${f}`}>{f}</option>)}
-            </optgroup>
-          )}
-        </select>
-        {s.sound.kind === "Custom" && <button onClick={preview} title="Play">▶</button>}
+        <SoundButton value={s.sound} onChange={(sound) => set({ sound })} />
       </div>
-      {(s.sound.kind === "Builtin" || s.sound.kind === "Custom") && (
-        <div className="se-row">
-          <span>Volume</span>
-          <input type="range" min={0} max={300} step={10} value={volume}
-            onChange={(e) => set({ sound: { ...(s.sound as { kind: "Builtin"; id: string; volume: number }), volume: +e.target.value } })} />
-          <span className="se-num">{Math.round((volume / 300) * 100)}%</span>
-        </div>
-      )}
-      {s.sound.kind === "Builtin" && <div className="se-hint">Game sounds play in game; they can't be previewed here.</div>}
+      {s.sound.kind === "Builtin" && <div className="se-hint">Game sounds play in game; they can't be played here.</div>}
 
       <div className="se-copy">
         <button onClick={copy} title="Remember this look so you can paste it onto another tier, rule or theme">Copy this look</button>

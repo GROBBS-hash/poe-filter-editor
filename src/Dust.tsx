@@ -4,6 +4,7 @@ import { ItemIcon } from "./icons";
 import { friendly } from "./errors";
 import { CustomStyle, LookButton, Preview } from "./StyleEditor";
 import type { Item } from "./types";
+import { SoundButton } from "./SoundPicker";
 import "./bases.css";
 
 export type DustTier = { min: number; style: CustomStyle };
@@ -51,6 +52,7 @@ export default function DustCard({ profileId, dust, onChange, onLook }: {
               onChange={(e) => set((d) => { d.tiers[ti].min = Math.max(0, Math.round(+e.target.value || 0)); })} />
             <span className="muted small">dust or more</span>
             <span className="tier-preview"><LookButton onClick={() => onLook(ti)}><Preview s={t.style} text="Example" /></LookButton></span>
+            <SoundButton value={t.style.sound} onChange={(snd) => set((d) => { d.tiers[ti].style.sound = snd; })} />
             <button className="link" onClick={() => onLook(ti)}>Change look</button>
             <button className="link" title="Remove this tier" onClick={() => set((d) => { d.tiers.splice(ti, 1); })}>✕</button>
           </li>

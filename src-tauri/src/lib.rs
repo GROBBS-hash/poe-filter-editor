@@ -3319,24 +3319,35 @@ fn start_game_watcher(app: AppHandle) {
     });
 }
 
-/// Sound files you've put in the game's filter folder (usable as drop sounds).
+/// Sound files you've put in the game's filter folder (usable as drop sounds), and one folder down (15 Dec: his PoE 2
+/// folder keeps ~40 in OnlineFilters\), those as "OnlineFilters/amulet.wav": the game takes paths from the filter folder.
 #[tauri::command]
 fn list_sounds(state: State<AppState>) -> Vec<String> {
     let dir = filter_dir(active_game(&state));
-    let mut v: Vec<String> = std::fs::read_dir(dir).into_iter().flatten().filter_map(Result::ok)
-        .map(|e| e.file_name().to_string_lossy().to_string())
-        .filter(|n| { let l = n.to_lowercase(); l.ends_with(".wav") || l.ends_with(".mp3") || l.ends_with(".ogg") })
-        .collect();
-    v.sort_by_key(|n| n.to_lowercase());
+    let is_sound = |n: &str| { let l = n.to_lowercase(); l.ends_with(".wav") || l.ends_with(".mp3") || l.ends_with(".ogg") };
+    let mut v = vec![];
+    for e in std::fs::read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
+        let name = e.file_name().to_string_lossy().to_string();
+        if e.path().is_dir() {
+            for s in std::fs::read_dir(e.path()).into_iter().flatten().filter_map(Result::ok) {
+                let n = s.file_name().to_string_lossy().to_string();
+                if is_sound(&n) { v.push(format!("{name}/{n}")); }
+            }
+        } else if is_sound(&name) { v.push(name); }
+    }
+    // Loose files first, then each folder's.
+    v.sort_by_key(|n| (n.contains('/'), n.to_lowercase()));
     v
 }
 
-/// A sound file as a data URL so the pop-up can preview it.
+/// A sound file (in the filter folder or one folder down) as a data URL so the app can play it.
 #[tauri::command]
 fn sound_data(state: State<AppState>, file: String) -> Result<String, String> {
     use base64::Engine;
-    let name = std::path::Path::new(&file).file_name().ok_or("Bad file name")?;
-    let bytes = std::fs::read(filter_dir(active_game(&state)).join(name)).map_err(err)?;
+    let parts: Vec<&str> = file.split(['/', '\\']).collect();
+    if parts.len() > 2 || parts.iter().any(|p| p.is_empty() || *p == "." || *p == ".." || p.contains(':')) { return Err("Bad file name".into()); }
+    let path = parts.iter().fold(filter_dir(active_game(&state)), |d, p| d.join(p));
+    let bytes = std::fs::read(path).map_err(err)?;
     let mime = if file.to_lowercase().ends_with(".mp3") { "audio/mpeg" } else if file.to_lowercase().ends_with(".ogg") { "audio/ogg" } else { "audio/wav" };
     Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
 }

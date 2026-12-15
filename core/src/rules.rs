@@ -171,7 +171,10 @@ pub fn quick_rule(item: &Item, action: Action, colour_name: Option<&str>, opts: 
     // An empty base means "every item of this type" (e.g. every Two Hand Maces).
     // Gold has no item class in the filter language (13 Dec, PoE 2: "No item classes found exactly matching Gold"):
     // NeverSink matches it by name alone.
-    let mut conditions = if item.item_class == "Gold" { vec![] } else { vec![format!("Class == \"{}\"", item.item_class)] };
+    // An unknown class (15 Dec, PoE 2 Greater Essence of Grounding) would write `Class == ""`, which also fails the
+    // whole filter: the name alone is enough then.
+    let cls = item.item_class.trim();
+    let mut conditions = if cls == "Gold" || (cls.is_empty() && !item.base_type.is_empty()) { vec![] } else { vec![format!("Class == \"{}\"", item.item_class)] };
     if !item.base_type.is_empty() {
         conditions.push(format!("BaseType == \"{}\"", item.base_type));
     }
@@ -589,9 +592,12 @@ fn rarity_matches(b: &Block, rarity: &str) -> bool {
 /// Edits saved before 13 Dec say `Class == "Gold"`, which the game rejects (the whole filter fails to load): gold is
 /// matched by name instead.
 fn game_safe(conditions: &[String]) -> Vec<String> {
-    let gold = |c: &String| c.trim() == "Class == \"Gold\"";
-    if !conditions.iter().any(gold) { return conditions.to_vec(); }
+    // `Class == ""` (an item whose class wasn't known, 15 Dec) fails the whole filter too: dropped when a name is there.
     let named = conditions.iter().any(|c| c.trim_start().starts_with("BaseType"));
+    let blank = |c: &String| { let t = c.trim(); t == "Class == \"\"" || t == "Class \"\"" };
+    let conditions: Vec<String> = conditions.iter().filter(|c| !(named && blank(c))).cloned().collect();
+    let gold = |c: &String| c.trim() == "Class == \"Gold\"";
+    if !conditions.iter().any(gold) { return conditions; }
     conditions.iter().filter_map(|c| if gold(c) { (!named).then(|| "BaseType == \"Gold\"".to_string()) } else { Some(c.clone()) }).collect()
 }
 
@@ -875,6 +881,17 @@ mod tests {
         apply(&mut s2, &old, "\n");
         let out = crate::filter::render_filter(&s2);
         assert!(!out.contains("Class") && out.contains("BaseType == \"Gold\""));
+        // A blank class (15 Dec, his Greater Essence of Grounding sound edit) is left out too.
+        let blank = vec![Rule::Override { label: "Style: Normal Greater Essence of Grounding".into(), show: true,
+            conditions: vec!["Class == \"\"".into(), "BaseType == \"Greater Essence of Grounding\"".into(), "Rarity = Normal".into()],
+            actions: vec!["SetFontSize 36".into()], off: false, look: None }];
+        let mut s3 = parse_filter("Show\n    BaseType == \"Gold\"\n");
+        apply(&mut s3, &blank, "\n");
+        let out = crate::filter::render_filter(&s3);
+        assert!(!out.contains("Class") && out.contains("BaseType == \"Greater Essence of Grounding\""), "{out}");
+        let no_class = crate::item::Item { item_class: String::new(), base_type: "Greater Essence of Grounding".into(), ..gold.clone() };
+        let Rule::Override { conditions, .. } = quick_rule(&no_class, Action::Highlight, None, &MatchOpts::default()) else { panic!() };
+        assert!(!conditions.iter().any(|c| c.starts_with("Class")), "{conditions:?}");
         let segs = parse_filter(&crate::filter::render_filter(&segs));
         let at = |n: u32| status(&segs, &crate::item::Item { stack_size: Some(n), ..gold.clone() }, Some(70), false).verdict;
         assert_eq!(at(200).visibility, "Hide");
