@@ -2,6 +2,17 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): first boss video (Manassa, the Serpent Queen, current Eclipse setup)
+- His OBS video `Videos/2026-12-15 16-03-19.mp4` (35 s, 4K 60 fps). Read with ffmpeg crops of the boss bar and his buff bar.
+- Boss bar up at 5 s, dead at 31.5 s: about 26 s, with about 4 s where she was away (24-28 s).
+- Necrotic stacks (yellow-green figure debuff): 2 at 14 s, 6 at 16 s, 19 at 18 s, 30 at 19 s, **38 peak at 21 s**, 36 at 22 s; 3-7 after she came back.
+- The green part of the boss bar (poison still to come) covered nearly all her remaining life by 21-22 s. The poison had already done enough; the rest of the fight was waiting for it to tick. **Faster poison (Tacati's Ire with Rage) shortens exactly that wait.**
+- His Darkness-style buff counter: 12 at 13 s, 29 at 16 s, 48 at 19-20 s, then 41, 28, 4 and gone by 28 s, which looks like Eclipse draining it. Icon not yet confirmed by him.
+- Opener: a red claw debuff went 6 to 29 at 10-12 s (probably impales from Ethereal Knives), gone by 19 s.
+- **No Rage at any point**, which matches PoB.
+- Unidentified boss debuffs: "-15%" (red), "50%" (purple), and an orange/green one counting 2, 5, 14, 12. He should hover them once while paused to name them.
+- Written into tests.json (rage-check, eclipse-vs-ire).
+
 ## 15 Dec (night): his character in Path of Building 2
 - PoB 2 updated (beta 14 Dec, 1.0 tree). His build saved as `Documents/Path of Building (PoE2)/Builds/1.0/dagger poison.xml`. Level 68 Shadow/Assassin.
 - Gem links: Viper Strike + Escalating Poison, Ancestral Call II, Deadly Poison II, Swift Affliction II. Viper's Bite + Swift Affliction II, Deadly Poison II, Brutality II, Close Combat II. Plus Eclipse, Shroud (Conceal, Beguiling Shades), Ethereal Knives (Impale), Blade Vortex, Blade of Night, Herald of Plague, Into the Shadows.
