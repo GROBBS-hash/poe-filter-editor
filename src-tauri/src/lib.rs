@@ -3862,13 +3862,20 @@ fn get_price_settings(state: State<AppState>, id: String) -> Result<PricePage, S
             filter_core::prices::use_house_sounds(&mut ladder, &first, &house);
         }
     }
+    // The game's voiced drop sounds in this filter's edits become its pack's sounds (his D2 copy, 15 Dec).
+    let pool = filter_core::prices::pack_pool(&segs);
+    let mut rules = p.rules.clone();
+    let voiced = filter_core::prices::swap_voiced(&mut rules, &pool) > 0;
     // Saved tiers that just took the filter's sounds: save them, so the filter plays them too.
-    let changed = p.prices.is_some() && serde_json::to_string(&p.prices).ok() != serde_json::to_string(&Some(&settings)).ok();
+    let changed = voiced || p.prices.is_some() && serde_json::to_string(&p.prices).ok() != serde_json::to_string(&Some(&settings)).ok();
     let (game, info, examples) = (p.game, file.map(|f| PriceInfo { league: f.league_name.clone().unwrap_or_else(|| f.league.clone()), updated: f.updated.clone(), unit: f.unit.clone(), count: f.items.len(),
             divine: price_of(f, None, "Divine Orb", "Currency") }), file.map(filter_core::prices::stack_examples).unwrap_or_default());
     drop(prices);
     if changed {
-        if let Some(p) = store.profiles.get_mut(&id) { p.prices = Some(settings.clone()); }
+        if let Some(p) = store.profiles.get_mut(&id) {
+            if p.prices.is_some() { p.prices = Some(settings.clone()); }
+            if voiced { p.rules = rules; }
+        }
         let _ = save_and_build(&state, &store, &id);
     }
     Ok(PricePage { settings, info, game, ladder, examples })
@@ -4057,11 +4064,13 @@ fn set_base(state: State<AppState>, id: String, strictness: Option<u8>, file_pat
     let what = match level { Some(l) => format!("Built on NeverSink {}", neversink::STRICTNESS_NAMES[l as usize]), None => format!("Built on {base_file}") };
     remember(&state, &store, &id, &what);
     // From your own file onto NeverSink (13 Dec, his "Red maps - d2 sounds"): the file's sounds become edits.
-    let sounds = match (&old_file, level) {
+    let mut sounds = match (&old_file, level) {
         (Some(old), Some(_)) => std::fs::read_to_string(&base_file).ok()
             .map(|new| filter_core::carry::sounds(&parse_filter(old), &parse_filter(&new))),
         _ => None,
     }.unwrap_or_default();
+    // A sound pack's voiced game sounds ("Regal Orb!") come across as the pack's own sounds (15 Dec).
+    if let Some(old) = &old_file { filter_core::prices::swap_voiced(&mut sounds.rules, &filter_core::prices::pack_pool(&parse_filter(old))); }
     let p = store.profiles.get_mut(&id).ok_or("Profile not found")?;
     p.base_file = base_file;
     p.strictness = level;

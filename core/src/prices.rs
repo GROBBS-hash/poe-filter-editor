@@ -240,22 +240,58 @@ pub fn house_sounds(segs: &[crate::filter::Segment], section: &str) -> Vec<Sound
     // A pack filter often keeps the game's voiced drop sounds ("Divine Orb!") on its top tiers (his D2 file does, on
     // currency s/a/b/c). He wants the pack's sounds there (15 Dec), so each game sound becomes one of the pack's own
     // sounds, taken from its most important blocks anywhere in the filter (biggest look first), not used twice.
+    let mut spare = pack_pool(segs).into_iter();
+    for s in out.iter_mut() {
+        if matches!(s, Sound::Builtin { .. }) { if let Some(x) = spare.next() { *s = x; } }
+    }
+    out
+}
+
+/// A pack filter's own sounds, most important first (biggest look anywhere in the filter), leaving out the ones its
+/// currency tiers already play. Empty when the filter has no sound files.
+pub fn pack_pool(segs: &[crate::filter::Segment]) -> Vec<Sound> {
+    let had = house_sounds_as_is(segs, "currency");
     let mut pool: Vec<(usize, usize, Sound)> = vec![];
     for (i, s) in segs.iter().enumerate() {
         let crate::filter::Segment::Block(b) = s else { continue };
         if b.visibility != "Show" { continue; }
         let Some(snd @ Sound::Custom { .. }) = b.lines.iter().find_map(|l| sound_of_line(l.trim())) else { continue };
-        if pool.iter().any(|(_, _, x)| *x == snd) { continue; }
+        if pool.iter().any(|(_, _, x)| *x == snd) || had.contains(&snd) { continue; }
         let lvl = crate::themes::level_of(&crate::evaluate::style_of(&b.lines)) as usize;
         pool.push((lvl, i, snd));
     }
     pool.sort_by_key(|(l, i, _)| (*l, *i));
-    let had = out.clone();
-    let mut spare = pool.into_iter().map(|(_, _, s)| s).filter(|s| !had.contains(s));
-    for s in out.iter_mut() {
-        if matches!(s, Sound::Builtin { .. }) { if let Some(x) = spare.next() { *s = x; } }
+    pool.into_iter().map(|(_, _, s)| s).collect()
+}
+
+/// The game's voiced drop sounds ("Regal Orb!") in your edits become the pack's own sounds, by worth (15 Dec: his D2
+/// file kept them on Mirror, Divine, Vaal, Regal, Alchemy and currency s..c, and he wants D2 sounds throughout). Uses
+/// the same order as the price tiers, so Divine's tier and the top price tier play the same sound. Returns how many
+/// changed.
+pub fn swap_voiced(rules: &mut [crate::rules::Rule], pool: &[Sound]) -> usize {
+    if pool.is_empty() { return 0; }
+    let rank = |id: &str| match id {
+        "ShMirror" | "ShDivine" => 0, "ShGeneral" => 1, "ShChaos" => 2, "ShExalted" => 3, "ShVaal" => 4,
+        "ShRegal" => 5, "ShAlchemy" => 6, "ShFusing" => 7, "ShBlessed" => 8, _ => 9,
+    };
+    let mut n = 0;
+    for r in rules.iter_mut() {
+        let acts = match r {
+            crate::rules::Rule::Override { actions, .. } => actions,
+            crate::rules::Rule::Tier { actions: Some(a), .. } => a,
+            _ => continue,
+        };
+        for l in acts.iter_mut() {
+            let mut w = l.split_whitespace();
+            let (Some(k), Some(id)) = (w.next(), w.next()) else { continue };
+            if !matches!(k, "PlayAlertSound" | "PlayAlertSoundPositional") || !id.starts_with("Sh") { continue; }
+            let vol = w.next().unwrap_or("300").to_string();
+            let Some(Sound::Custom { file, .. }) = pool.get(rank(id)).or(pool.last()) else { continue };
+            *l = format!("CustomAlertSound \"{file}\" {vol}");
+            n += 1;
+        }
     }
-    out
+    n
 }
 
 /// What `house_sounds` gave before game sounds were swapped for the pack's (0.2.230): tiers still on those count as
@@ -1062,5 +1098,6 @@ mod house_real {
         let Ok(f) = std::env::var("F") else { return };
         let segs = crate::filter::parse_filter(&std::fs::read_to_string(f).unwrap());
         for s in ["currency", "uniques", "divination"] { println!("{s}: {:?}", super::house_sounds(&segs, s)); }
+        println!("pool: {:?}", super::pack_pool(&segs).iter().take(10).collect::<Vec<_>>());
     }
 }
