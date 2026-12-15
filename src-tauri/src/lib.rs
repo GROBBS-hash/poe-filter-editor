@@ -117,6 +117,8 @@ fn start_hotkey_focus_watcher(app: AppHandle) {
                 continue;
             }
             key_log(&app, "keys on (game in front)");
+            #[cfg(windows)]
+            key_hook::refresh();
         } else {
             let _ = app.global_shortcut().unregister_all();
         }
@@ -4291,6 +4293,14 @@ pub fn run() {
                 .with_handler(move |app, sc, ev| {
                     if ev.state() != ShortcutState::Pressed {
                         return;
+                    }
+                    // The keyboard hook should have eaten this key with the game in front; if it reached the
+                    // shortcut plugin, the game saw it too (15 Dec: Ctrl+D walked him in a Ritual window). Note it
+                    // and put the hook back.
+                    #[cfg(windows)]
+                    if game_in_front() {
+                        key_log(app, &format!("the hook missed {sc}: the game saw it too, hook put back"));
+                        key_hook::refresh();
                     }
                     fire_hotkey(app, sc.id());
                 })
