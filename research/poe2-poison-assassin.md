@@ -2,6 +2,14 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): Whirling Blades vs Ethereal Knives (his question, via the price-check session)
+- Whirling Blades (gem level 15): 20 projectiles (+1 per Darkness spent when Ambushing; 35% more when dual wielding), 71% attack damage, +0.6 s attack time, 200% more Impale magnitude, Impales on hit.
+- Ethereal Knives (PoB data): 100% more Impale magnitude. **Used from Stealth it doesn't break Stealth.** Its spectral knives deal no damage but inflict "powerful Spectral Impales".
+- **Keep Ethereal Knives as the opener.** It leaves him in Stealth, so the next Viper Strike is still an Ambush: it spends his Darkness, which Inner Rage turns into Rage, and it triggers Virulent Bursts. Whirling Blades hits, which breaks Stealth, so Viper Strike would lose the Ambush and the Rage. Whirling Blades would spend the Darkness itself (more knives) instead.
+- Does impale feed poison? Probably yes: in PoE 2 an Impale adds physical damage to the next Hit that removes it, and poison is worked out from the Hit's physical and chaos damage. So a Viper Strike that removes impales poisons harder. That's why guides open with Ethereal Knives impales. Moderate confidence.
+- PoB can't measure this. Its impale maths is the old PoE 1 model (stacks counted on the impaling skill's own damage), not feeding poison, and it doesn't model Spectral Impales or Ambush.
+- Possible later test: Whirling Blades as a clear skill on weapon set 2. Not as the boss opener.
+
 ## 15 Dec (night): correction from the Darkness/Rage readout
 - GROBBS pointed out that Rage and Darkness share one display. The HUD text by the mana globe reads "Darkness x/30" and "Rage y/30". The "41-48" buff I called Darkness is something else (maybe Glory or Shroud).
 - **Video 2 (Inner Rage + Ire), second by second:** Darkness 10 / Rage 0 (1-3 s). Opener: Darkness 0 / Rage 10 (4-5 s). Rage 20 (6-10 s). Then he was underground: Rage 15, 10, 5, 0 (11-14 s), the 5-a-second loss. **Inner Rage works**: each Darkness spent becomes Rage. Peak 20 of 30, which means Tacati's Ire gave about 40% faster poison for about 6 s.
