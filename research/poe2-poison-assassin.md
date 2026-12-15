@@ -321,3 +321,26 @@ GROBBS asked whether we could open with a big Darkness ambush and then build Rag
 - Viper Strike gems: Damage as Extra Chaos, Close Combat, Swift Affliction, Ancestral Call, Bursting Plague. Viper's Bite: Ancestral Call, Impale (for Festering Wounds), Bursting Plague, Deadly Poison II, Swift Affliction.
 - Jewel "Against the Darkness": 4% damage as extra per notable in radius. Set 2: poison and impale nodes.
 - Added to the plan as a "Map clear" phase: Cospri's Will, Original Sin (with the Despair warning), clear gems, splash coin, Pustule chain, Whispers + Echoing Cry.
+
+## 16 Dec (later): what actually gives high Eclipse uptime
+- poe2db Eclipse hidden stat: "generates 100% of Darkness gained as Glory". So **1 Darkness gained = 1 Glory**, and 100 is needed.
+- **Dark Fortune 1.0.0B fix:** its 3 Darkness a second now builds Glory (before the fix it didn't). That alone is about 33 s per refill. Grim Bargain (+3 a second after a crit) makes it about 17 s.
+- **Gear mods that feed Glory or Darkness** (trade2, 16 Dec, Conquerors of Wraeclast):
+  - **Meginord's Girdle** (unique belt, level 40, about 1-2 ex, about 8,700 listed): "Skills which require Glory generate 10-12 Glory every second if you have used a Life Flask Recently". Also +37-46 Str, cold res, 100% increased flask charges gained, 50% increased used, and Rage on flask end only with 200 Str. **This is the uptime engine.**
+  - Increased Glory generation on helmets: 64-76%, seen on Paragon Greathelm, Champion Helm and Divine Crown (Strength bases). It may not roll on his helmet type.
+  - "Skills which require Glory generate 5 Glory every 2 s": Fury of the King, a talisman (two-handed), so not usable.
+  - "Generate 1-2 Glory on kill": weapons and talismans.
+  - "75% chance to retain 40% Glory": maces.
+  - "Gain 1 Darkness on Hit with Chaos Skills": amulets only, 21 listed at 65-79 divines. Too expensive.
+- **Uptime maths:**
+  - Belt 10-12 + Dark Fortune 3 = 13-15 Glory a second, so 100 Glory in about 7-8 s. A cast lasts about 5.5-6.5 s. That's **about 45% uptime** with no other help.
+  - Glorious Carnage kills and Blade of Night remnants push it higher.
+  - A 70% Glory-generation helmet would make it about 22-25 a second, so 4-4.5 s to refill.
+- **Unknowns to test:**
+  - Does Glory build while Eclipse is running? Darkness gain is 80% less then, but the belt's Glory isn't Darkness.
+  - Does a recast at 0 Darkness still get its 3 free seconds? His mid-fight press near 0 Darkness worked and hit hard, which suggests yes.
+  - If both are true, he can recast as soon as it ends: near-perma Eclipse.
+- **Fit with Rage:** no. They share space, so the Eclipse route drops Inner Rage and Tacati's Ire.
+- **Fit with Shades:** good. Shade durations pause while Eclipse runs, so at high uptime the Shades stay. Coins at 7 Shades give +70% each, and Shades echo every hit (easy Wither). Cospri's Will + Withering Presence also keep Wither up between Eclipses.
+- **Flask upkeep:** "Recently" means 4 s, so he drinks a life flask every 3-4 s. The belt's charge gain helps; check flask charge sustain in the test.
+- Added to the plan (Map clear phase, marked Eclipse route only) and to the Pure Eclipse test steps and fields. The Reddit post isn't needed for this, but if he pastes it I'll check it for anything new.

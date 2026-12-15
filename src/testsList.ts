@@ -13,16 +13,18 @@ export const TESTS: TestDef[] = [
   {
     id: "pure-eclipse", group: "Rage or Eclipse (poison Assassin)", added: "16 Dec", icon: IRE,
     title: "Pure Eclipse: no Rage, Shades and Darkness instead",
-    why: "Rage and Darkness share one space (poe2db: gaining one pushes the other out), so it's Rage OR Eclipse, not both. 352 poison Assassins on the ladder run Eclipse. Eclipse itself can't run forever: the drain doubles every second, so one press lasts about 5½ seconds at 50 Darkness and about 6¼ at 100. 'Perma Eclipse' means refilling Glory fast and pressing it again. They do it with Glorious Carnage on Eclipse (Glory on every kill, so maps feel endless) and Darkness gain: Grim Bargain (3 a second after a crit), Dark Fortune (3 a second), Blade of Night remnants (3 each) and Conceal. MasterT's trick (16 Dec video): the Winter's Bite dagger freezes a full-life boss and impales it 5 times a hit, and every impale on an Engulfed enemy gives 1 Darkness, so Glory fills almost at once at the start of a fight. Winter's Bite only deals cold damage, so it can't poison: for you it would only be a Glory filler on weapon set 2. What decides it is how long a boss fight goes between Eclipses.",
+    why: "Rage and Darkness share one space (poe2db: gaining one pushes the other out), so it's Rage OR Eclipse, not both. 352 poison Assassins on the ladder run Eclipse. Eclipse itself can't run forever: the drain doubles every second, so one press lasts about 5½ seconds at 50 Darkness and about 6¼ at 100. 'Perma Eclipse' means refilling Glory fast and pressing it again. They do it with Glorious Carnage on Eclipse (Glory on every kill, so maps feel endless) and Darkness gain: Grim Bargain (3 a second after a crit), Dark Fortune (3 a second), Blade of Night remnants (3 each) and Conceal. MasterT's trick (16 Dec video): the Winter's Bite dagger freezes a full-life boss and impales it 5 times a hit, and every impale on an Engulfed enemy gives 1 Darkness, so Glory fills almost at once at the start of a fight. Winter's Bite only deals cold damage, so it can't poison: for you it would only be a Glory filler on weapon set 2. What decides it is how long a boss fight goes between Eclipses. The big find (16 Dec): Meginord's Girdle makes Glory refill in about 7 seconds instead of 17-33.",
     steps: [
       "Take Inner Rage off Viper Strike (Tacati's Ire does nothing without Rage, so swap it for Deadly Poison II or Swift Affliction II).",
       "Put Glorious Carnage on Eclipse and Conceal on Shroud. Keep Blade of Night.",
+      "Wear Meginord's Girdle (about 1 exalt) and drink a life flask every 3-4 seconds: while you've used one in the last 4 seconds, it fills Glory 10-12 a second. With Dark Fortune (3 a second) that's about 7 seconds to full Glory, against about 6 seconds of Eclipse.",
+      "Try pressing Eclipse again the moment it ends, even with 0 Darkness: if it still runs its 3 free seconds, it can chain almost nonstop.",
       "Before the boss: make Shades (Shroud, Into the Shadows) so they're up when you press Eclipse.",
       "Press Eclipse the moment Glory is full and hit with Viper Strike. Press it again every time Glory refills.",
       "Record with OBS. Count how many seconds Eclipse is on and off across the whole fight.",
       "Compare with Zekoa on Rage only: 9.5 seconds.",
     ],
-    fields: ["Boss", "Time to kill (s)", "Seconds to first Eclipse", "Eclipse lasted (s)", "Seconds until Glory full again", "Eclipse presses in the fight", "Peak Shades", "Peak Necrotic stacks", "Peak Wither stacks"],
+    fields: ["Boss", "Time to kill (s)", "Seconds to first Eclipse", "Eclipse lasted (s)", "Seconds until Glory full again", "Eclipse presses in the fight", "Belt on? (Meginord's)", "Recast at 0 Darkness worked?", "Peak Shades", "Peak Necrotic stacks", "Peak Wither stacks"],
   },
   {
     id: "rage-then-eclipse", group: "Rage or Eclipse (poison Assassin)", added: "15 Dec", icon: IRE,

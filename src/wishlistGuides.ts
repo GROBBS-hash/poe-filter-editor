@@ -1834,6 +1834,10 @@ const RAGE_ASSASSIN: Guide = {
     { id: "clear", title: "Map clear", sub: "DarthMicrotransaction's poison Assassin (video, 16 Dec): tier 15s, Arbiter and Kulemak down",
       note: "Viper Strike and Viper's Bite kill bosses but clear slowly. His fix is lots of explosions and splash. Pick the cheap ones first.",
       groups: [{ items: [
+        { id: "meginord", icon: "Meginord's Girdle", name: "Meginord's Girdle (belt): the perma-Eclipse engine, if you go Eclipse", kind: "unique", cost: "~1-2 ex", div: 0.01,
+          what: "Skills that need Glory (Eclipse) generate 10-12 Glory a second while you've used a life flask in the last 4 seconds. Eclipse needs 100. With Dark Fortune that's about 7 seconds to refill, and an Eclipse lasts about 6, so you're in Eclipse about half the time or more. Also +Strength, cold res, 100% more flask charges gained.",
+          warn: "Only for the Eclipse route (do the Pure Eclipse test first). Its Rage line needs 200 Strength, so ignore that.",
+          buy: [{ label: "Meginord's Girdle", q: { name: "Meginord's Girdle" } }] },
         { id: "cospri", icon: "Cospri's Will", name: "Cospri's Will (body armour): Wither never runs out", kind: "unique", cost: "~1 chaos", div: 0.01,
           what: "Withered you inflict lasts forever, and curses too (they also hit Hexproof enemies). With Withering Presence the Wither just keeps stacking: 10 stacks = 50% more damage over time taken, poison included. Doesn't give Withering Presence itself, so keep the gem. Evasion/ES and chaos res.",
           buy: [{ label: "Cospri's Will", q: { name: "Cospri's Will" } }] },
