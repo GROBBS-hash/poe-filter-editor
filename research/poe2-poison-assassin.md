@@ -2,6 +2,15 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): second boss video (Gorian, the Moving Earth, tier 3; Inner Rage + Tacati's Ire on Viper Strike)
+- Video `Videos/2026-12-15 16-21-39.mp4` (18 s). Boss bar up at 2 s, dead at about 16.5 s, so about 14.5 s. He cast Eclipse at about 8 s and the boss went underground.
+- Necrotic stacks: 6 at 4 s, 8, 16 peak at 7 s, then 12, 10, 4, 7, 14, 11. Fewer than Manassa (38), but a different, faster fight.
+- Counter above the boss bar (possibly damage dealt): 870k at the kill, vs 817k at 22 s on Manassa. If it is damage dealt, it is about 60k per second here vs about 48k on Manassa. Unconfirmed.
+- **No Rage anywhere**: no Rage buff, and nothing by the life globe. So Tacati's Ire did nothing in this fight.
+- Why, probably: his Darkness-style counter (green-bordered blade/shade buff) sat at 41-46 from 6 s to the kill and never dropped. Inner Rage gives Rage only when Darkness is consumed (an Ambush), so it had nothing to convert. In video 1 the same counter drained 48 to 4 (20-26 s), which looks like Eclipse.
+- The moon-with-figures buff appeared when he cast Eclipse (8-10 s here, 16-18 s in video 1) and was gone 2-3 s later. That might be the Eclipse cast or an Ambush window. Unconfirmed.
+- Verdict so far: **not a fair Rage test yet.** First find out how he actually gets Rage in game (Darkness must be spent by an Ambush: attack out of Stealth/Conceal, or during Eclipse).
+
 ## 15 Dec (night): Shade coins count for Eclipse
 - GROBBS has corrupted Prospero's Coins "No Mercy": 10% increased Magnitude of Poison you inflict per Shade you have, and 15% increased Withered Magnitude. His point: these are nearly useless without Shade scaling and very good with it.
 - In the first video he had only 1 or 2 Shades (the Beguiling Shades counter), so about +10-20% poison magnitude from each coin.
