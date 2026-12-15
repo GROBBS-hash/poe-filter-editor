@@ -27,6 +27,7 @@ mod price_search_app;
 mod pob_worker;
 mod gains_app;
 mod tests_app;
+mod runeshape_app;
 
 use filter_core::{
     evaluate::{status_with_fallback, Status},
@@ -4337,7 +4338,7 @@ pub fn run() {
             .with_state_flags(tauri_plugin_window_state::StateFlags::SIZE | tauri_plugin_window_state::StateFlags::POSITION
                 | tauri_plugin_window_state::StateFlags::MAXIMIZED)
             // "main" too since 10 Dec: win_place keeps it with Windows' own placement (the plugin lost its screen).
-            .with_denylist(&["main", "overlay", "build", "trade", "trades", "earnings", "atlas", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "poechallenges", "merc", "stashbox", "choice", "altar", "pricesearch"]).build())
+            .with_denylist(&["main", "overlay", "build", "trade", "trades", "earnings", "atlas", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "poechallenges", "merc", "stashbox", "choice", "altar", "runeshape", "pricesearch"]).build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, sc, ev| {

@@ -2886,3 +2886,16 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .eb-beam { position: absolute; left: 50%; top: 0; bottom: 30px; width: 6px; margin-left: -3px; border-radius: 3px; filter: blur(2px); opacity: .8; }
 .eb-save { margin-top: 12px; }
 @media (max-width: 1100px) { .eb { flex-direction: column; } .eb-side { position: static; width: 100%; } .eb-defs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* PoE 2 Runeshape Combinations prices over the game (Runeshape.tsx, 15 Dec 2026) */
+.rs-panel { position: fixed; inset: 0; pointer-events: none; font-family: "Fontin SmallCaps", "Palatino Linotype", serif; }
+.rs-tag { position: absolute; left: 4px; transform: translateY(-50%); display: inline-flex; align-items: center; gap: .3em;
+  padding: .12em .5em .12em .3em; border-radius: .5em; background: rgba(14, 12, 9, .88); border: 1px solid rgba(255, 255, 255, .14);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .55); white-space: nowrap; line-height: 1.15; color: #e6e1d6; }
+.rs-tag img { width: calc(var(--rs-h) * 1.25); height: calc(var(--rs-h) * 1.25); object-fit: contain; filter: drop-shadow(0 1px 2px #000); }
+.rs-tag b { font-weight: 700; letter-spacing: .01em; }
+.rs-tag.low b { color: #9a958b; } .rs-tag.meh b { color: #f0a050; } .rs-tag.ok b { color: #f2d36b; } .rs-tag.good b { color: #6fe08a; }
+.rs-tag.range b { color: #e0a8ff; } .rs-tag.none b { color: #77736b; }
+.rs-tag.best { border: 2px solid #f2c45a; background: rgba(48, 36, 10, .94); box-shadow: 0 0 10px rgba(242, 196, 90, .55), 0 2px 6px rgba(0, 0, 0, .6); }
+.rs-star { color: #f7cf5f; text-shadow: 0 0 6px rgba(247, 207, 95, .8); }
+.rs-thin { color: #ff6b5a; font-size: .85em; }

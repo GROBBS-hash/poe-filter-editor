@@ -20,6 +20,7 @@ import PriceSearch from "./PriceSearch";
 import { emit } from "@tauri-apps/api/event";
 import powerSample from "./preview-power.json";
 import poe2Bases from "../core/data/poe2_bases.json";
+import { RuneshapeWindow, type RunePanel } from "./Runeshape";
 
 // ?page=guide opens My build (no "build" in the address: that opens the overlay); &scroll scrolls to the guide (and a guide layout) straight away: for full-size screenshots from headless Edge.
 { const q = new URLSearchParams(location.search); const t = q.get("page"); if (t) setTimeout(() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: t === "guide" ? "build" : t })), 400); if (q.has("scroll")) setTimeout(() => { document.querySelector(".gd-head")?.scrollIntoView({ block: "start" }); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; }, 2500); }
@@ -523,4 +524,18 @@ if (buildWin) document.body.classList.add("overlay");
 if (atlasWindow) document.body.classList.add("overlay");
 const PLAY_WINS: Record<string, () => React.ReactElement> = { level: LevelWindow, tracker: TrackerWindow, searches: SearchesWindow, sheet: SheetWindow, notes: NotesWindow, splits: SplitsWindow, challenges: ChallengesWindow, merc: MercWindow, choice: ChoiceWindow, pricesearch: PriceSearch };
 function PlayPreview() { const W = PLAY_WINS[playWin ?? ""] ?? SheetWindow; if (playWin === "choice") setTimeout(() => emit("choice-read", choiceView), 300); const [w, h] = ({ level: [380, 440], tracker: [280, 360], searches: (localStorage.getItem("f10.tab") === "make" ? [1120, 860] : [320, 380]), sheet: [900, 600], notes: [360, 420], splits: [250, 350], challenges: [300, 460], merc: [380, 600], choice: [380, 480], pricesearch: [860, 520] } as Record<string, number[]>)[playWin ?? ""] ?? [900, 600]; return <div style={{ width: w, height: h, position: "relative", transform: "translateZ(0)" }}><style>{`.bo,.ps{height:${h}px !important}`}</style><W /></div>; }
-createRoot(document.getElementById("root")!).render(location.search.includes("guidetree") ? <GuideTreeWindow /> : playWin ? <PlayPreview /> : atlasWindow ? <AtlasOverlay /> : buildWin ? <BuildOverlay /> : <App />);
+// ?runeshape: the Runeshape prices over his 15 Dec screenshot (mockups/runeshape-shot.png, kept out of git), placed
+// the way runeshape_app::show places the window at 4K (u = 2160).
+function RunePreview() {
+  const ic = (f: string) => `https://assets.poe.ninja/poe2/items/stackablecurrency/${f}.webp`;
+  const rows: [string, number, number | null, string, boolean?, boolean?][] = [["1x Swift Alloy", 328, 2.04, "pureverisium"], ["2x Chaos Orb", 423, 10.68, "currencyrerollrare", false, true],
+    ["3x Orb of Alchemy", 518, 4.73, "currencyupgradetorare"], ["3x Exalted Orb", 613, 3, "currencyaddmodtorare"], ["1x Orb of Alchemy", 708, 1.58, "currencyupgradetorare"],
+    ["1x Chaos Orb", 803, 5.34, "currencyrerollrare"], ["2x Exalted Orb", 898, 2, "currencyaddmodtorare"], ["1x Runic Alloy", 993, 2.23, "scrapverisium", true],
+    ["1x Regal Orb", 1088, 0.52, "currencyupgrademagictorare"], ["1x Exalted Orb", 1183, 1, "currencyaddmodtorare"]];
+  const u = 2160, top = 328 - 0.02 * u;
+  const panel: RunePanel = { divine: 147, rows: rows.map(([text, y, value, f, thin, best]) => ({ text, y: y + 18 - top, h: 0.016 * u, value, high: null, thin: !!thin, best: !!best, icon: ic(f) })) };
+  return <div style={{ width: 1700, height: 1400, position: "relative", transform: "scale(.55)", transformOrigin: "0 0", background: "url(/mockups/runeshape-shot.png)" }}>
+    <div style={{ position: "absolute", left: 1073 + 0.025 * u, top, width: 0.17 * u, height: 1256 - top, transform: "translateZ(0)" }}><RuneshapeWindow start={panel} /></div>
+  </div>;
+}
+createRoot(document.getElementById("root")!).render(location.search.includes("runeshape") ? <RunePreview /> : location.search.includes("guidetree") ? <GuideTreeWindow /> : playWin ? <PlayPreview /> : atlasWindow ? <AtlasOverlay /> : buildWin ? <BuildOverlay /> : <App />);

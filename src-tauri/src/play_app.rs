@@ -898,6 +898,7 @@ pub fn start_watchers(app: AppHandle) {
     start_level_watch(app.clone());
     start_pause_watch(app.clone());
     start_altar_watch(app.clone());
+    crate::runeshape_app::start(app.clone());
     start_loot_worker(app);
 }
 
@@ -1018,6 +1019,9 @@ fn out_of_pictures(w: &tauri::WebviewWindow, on: bool) {
 }
 #[cfg(not(windows))]
 fn out_of_pictures(_w: &tauri::WebviewWindow, _on: bool) {}
+
+/// A window over the game that screen reads should never see (the Runeshape prices).
+pub(crate) fn keep_out_of_pictures(w: &tauri::WebviewWindow) { out_of_pictures(w, true); }
 
 /// Back from under a panel (closed, switched off, or he pressed its key).
 fn panel_back(app: &AppHandle) -> bool {

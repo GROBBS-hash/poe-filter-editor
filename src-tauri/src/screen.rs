@@ -400,7 +400,7 @@ fn boost_with(raw: &[u8], sample: &[u8], power: f32) -> Vec<u8> {
 }
 
 #[cfg(windows)]
-mod imp {
+pub(crate) mod imp {
     use super::{boost, boost_with, bright_colour, colour_in, dist_to, grey, keyed, nearest_under, pick_label, pieces, row_label, tooltip_lines, Bx, ScreenRead, TooltipLines};
     use windows::{
         Graphics::Imaging::{BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap},
