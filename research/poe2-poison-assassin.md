@@ -2,6 +2,15 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): tree plan for the Rage setup (measured in PoB 2, his level 68 tree)
+- Why: "Our build" in My build listed Bloodstalker (copied from the Mobalytics guide's gems) and still had Eclipse; he said his tree was scuffed, short on attack speed, with Shade nodes he no longer needs.
+- Baseline: Viper Strike, Inner Rage + Tacati's Ire, 40 Rage: 11,026 poison/s, 1.73 attacks/s, 1,188 life.
+- Take back (11 points, 0 loss in PoB): Shade Life, Shade Duration, Ambush Damage x4 clusters, Mystic Stance, Blighted Blade. Ambush only boosts the opener (PoB doesn't model it). Kept A Debt to Darkness and the +2 Darkness node, which keep Darkness at 46 to fill 40 Rage.
+- Take: Honed Blade (+18%, 2 pts), Chakra of Thought (+11% speed, more EHP, 6 pts), Stylebender (+13%, 3 pts).
+- Weapon set 1: out go Frantic Reach (its -20% accuracy cost 4%), Attack Area x2, Lasting Anguish (no effect); in come Assassinate and a 2-point Critical Damage. Set 2's attack speed nodes can't be moved to set 1 (no path in set 1 mode). The impale extraction nodes were kept: PoB shows 0, but it doesn't model impales.
+- Result: **19,015 poison/s (+72%), 2.04 attacks/s (+18%), 1,228 life, EHP +12%**, same points (71 main, 20 + 20 weapon set).
+- Saved as "Rage setup" in his own build (guides.json); "Your tree now" is now his real tree and gems from PoB. ownGuide.ts no longer copies Bloodstalker or Eclipse.
+
 ## 15 Dec (night): fourth video (Zekoa, the Headcrusher): the Rage setup works
 - Video `Videos/2026-12-15 18-06-14.mp4` (17 s). No Eclipse. Inner Rage + Tacati's Ire on Viper Strike, 40 max Rage coin. He opened with Blade of Night (Engulfed in Darkness debuff on the boss, since bosses spot you at once), then Stealth, Ethereal Knives, then Viper Strike, Viper's Bite, Viper Strike, Viper's Bite.
 - Readout: Darkness 10 (0-8 s), 20 (9 s), **46 (10 s)**, then at 11 s **Darkness 0, Rage 40/40**. Rage held 40 to the kill, then 37, 32 afterwards (dropping).

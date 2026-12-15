@@ -6,6 +6,7 @@ import { emptyTree } from "./ownTree";
 
 export const isOwn = (g: Guide | null | undefined) => g?.source === "own";
 export const RAGE_URL = "own:rage-poison-assassin";
+const DROPPED = ["Bloodstalker", "Eclipse"];
 
 const P2ART = "https://web.poecdn.com/gen/image/";
 const ICON = {
@@ -43,11 +44,12 @@ export function makeRageGuide(base: Guide | undefined): Guide {
   const copy = (t: GuideTree | null) => (t ? JSON.parse(JSON.stringify(t)) as GuideTree : emptyTree());
   const by = base?.author || "the guide you followed";
   const rageGems = [
-    gem("Viper Strike", ["Inner Rage", "Deadly Poison II", "Swift Affliction II", "Brutality II", "Escalating Poison"]),
-    gem("Viper's Bite", ["Tacati's Ire", "Corrosion", "Deadly Poison II", "Brutality II", "Swift Affliction II"]),
+    gem("Viper Strike", ["Inner Rage", "Tacati's Ire", "Escalating Poison", "Deadly Poison II", "Swift Affliction II"]),
+    gem("Viper's Bite", ["Corrosion", "Deadly Poison II", "Brutality II", "Swift Affliction II"]),
     gem("Shroud", ["Conceal", "Rapid Attacks I", "Magnified Area II"]),
     gem("Ethereal Knives", ["Brutality II", "Deliberation", "Ricochet II"], 2),
-    ...lastGems.filter((g) => !["Viper Strike", "Viper's Bite", "Shroud", "Ethereal Knives"].includes(g.skill)),
+    // Not Bloodstalker (an ascendancy point he isn't taking) or Eclipse (dropped 15 Dec: Inner Rage spends its Darkness).
+    ...lastGems.filter((g) => !["Viper Strike", "Viper's Bite", "Shroud", "Ethereal Knives", ...DROPPED].includes(g.skill)),
   ];
   return {
     source: "own", url: RAGE_URL, title: "Rage poison Assassin (ours)", author: "You", updated: new Date().toISOString(), game: "Poe2",
@@ -57,16 +59,16 @@ export function makeRageGuide(base: Guide | undefined): Guide {
       said("Blakeu", "the top Rage Assassin on the ladder (level 94, about 291k poison DPS). The gem links come from his character."),
       said("Spud the King", "5 poisons become 10 Necrotic with Escalating Poison and Viper's Bite; Ethereal Knives from Stealth on weapon set 2 for impales."),
       said("Uncovering", "two Prospero's Coins with max Rage; tried Tacati's Ire on Viper Strike with Rage III instead (try both in Path of Building)."),
-      said("You", "keep Eclipse until it's tested against Rage (same boss, time to kill), no Lethal Venom. The gear is in the Wishlist: Rage poison Assassin."),
+      said("You", "Eclipse dropped 15 Dec (Inner Rage spends the Darkness Eclipse needs); no Shade scaling, no Lethal Venom, no Bloodstalker. The gear is in the Wishlist: Rage poison Assassin."),
     ] }],
     stages: [
-      stage("Your tree now", null, null, copy(lastTree), lastGems.map((g) => ({ ...g })), [
+      stage("Your tree now", null, null, copy(lastTree), lastGems.filter((g) => g.skill !== "Bloodstalker").map((g) => ({ ...g })), [
         head("Make this match your character"),
         said("Start", `this is a copy of ${by}'s last tree, the one you were following. Press Edit tree to fix it, or Start from a Path of Building code (poe.ninja, your character, Path of Building export).`),
       ]),
       stage("Rage setup", null, null, copy(lastTree), rageGems, [
         head("What changes"),
-        said("You", "take back the Shade and Darkness points, then head for the Rage notables. Press Edit tree and click them: the shortest way there is taken."),
+        said("You", "take back the Shade and Ambush points (keep the max Darkness ones: 46 Darkness fills 40 Rage), then Honed Blade, Chakra of Thought (attack speed) and Stylebender. Press Edit tree and click them: the shortest way there is taken."),
         said("Plan", "Fast Acting Toxins (12% faster ailments), Prolonged Fury, Battle Trance (+8 max Rage), Unforgiving (+4), Anger Management (+15). They're far (14 to 24 points), so the route shows how many points each one costs."),
         said("Blakeu", "Viper Strike with Inner Rage, Viper's Bite with Tacati's Ire and Corrosion."),
         said("Spud the King", "Ethereal Knives on weapon set 2, from Stealth, with impale points on set 2."),
