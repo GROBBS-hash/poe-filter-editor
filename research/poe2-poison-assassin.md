@@ -2,6 +2,11 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): building Darkness before Eclipse
+- GROBBS: re-Shrouding doesn't stack Darkness. When Stealth breaks you lose the Darkness, so you can't Shroud twice for 20.
+- Video 1 readout, half-second steps: Darkness 19 (8.5-9.5 s), 16 (10 s), 25 (10.5), 36 (11), 46 (11.5-12), then 0 (12.5, the Viper Strike ambush). So about +10 every half second while he stayed in Stealth throwing Ethereal Knives (which doesn't break Stealth). Source of the +10s unconfirmed; ask him what he pressed.
+- Plan: inside one Stealth, Shroud, then Ethereal Knives from Stealth to build, cast Eclipse while Darkness is high, and only then Viper Strike. Unknown: whether casting Eclipse breaks Stealth.
+
 ## 15 Dec (night): Whirling Blades vs Ethereal Knives (his question, via the price-check session)
 - Whirling Blades (gem level 15): 20 projectiles (+1 per Darkness spent when Ambushing; 35% more when dual wielding), 71% attack damage, +0.6 s attack time, 200% more Impale magnitude, Impales on hit.
 - Ethereal Knives (PoB data): 100% more Impale magnitude. **Used from Stealth it doesn't break Stealth.** Its spectral knives deal no damage but inflict "powerful Spectral Impales".

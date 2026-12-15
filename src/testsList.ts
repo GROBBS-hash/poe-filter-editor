@@ -26,8 +26,9 @@ export const TESTS: TestDef[] = [
     title: "Cast Eclipse with full Darkness, before the opener",
     why: "In both your boss videos, Darkness was 0 when you cast Eclipse (your opener had just spent it), and Eclipse ends when Darkness runs out. So it probably lasted only 2 or 3 seconds. Cast with full Darkness, it should last much longer. With Inner Rage, every Eclipse hit 'counts as spending all your Darkness', which might mean lots of Rage.",
     steps: [
-      "Before the boss, build Darkness until the readout by your mana globe says Darkness 30/30 or more.",
-      "Cast Eclipse first, then do your opener and rotation.",
+      "Darkness goes when your Stealth breaks, so build it and cast Eclipse inside one Stealth.",
+      "Shroud in, then throw Ethereal Knives from Stealth. On Manassa your Darkness went 16, 25, 36, 46 in 1.5 seconds doing this.",
+      "Still in Stealth with high Darkness, cast Eclipse, then Viper Strike and the rotation.",
       "Watch the Darkness and Rage lines by the mana globe. Save the fight with OBS.",
     ],
     fields: ["Setup", "Boss", "Eclipse lasted (s)", "Rage reached", "Peak Necrotic stacks", "Time to kill (s)"],
