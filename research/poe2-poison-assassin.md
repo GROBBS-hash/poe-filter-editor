@@ -2,6 +2,14 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): can Eclipse be permanent? (guides + poe2db + patch notes)
+- He likes Shade scaling and asked whether anyone has permanent Eclipse; if so, it would beat Rage.
+- **One cast can't last long. That's maths, not a nerf.** poe2db Eclipse (level 14): 3 s free, then drains 7.9 Darkness/s, doubling every second; 80% less Darkness gained while active. The total drained after t extra seconds is about 11.4 x (2^t - 1): 50 Darkness lasts about 5.5 s, 100 Darkness about 6.3 s. Doubling your Darkness adds under 1 s. Quality adds +2 s grace (and a 25% chance to keep 40% Glory). Darkness regen while active is cut by 80% (Dark Fortune's 3/s becomes 0.6/s, nothing against the drain).
+- No Eclipse nerf in the 1.0 patch notes or hotfixes (Exiles Base changelog). Game8's "after the launch nerfs, Eclipse lasts about 4 s" (Lazy Exile build, 14 Dec) is the same maths.
+- **"Perma Eclipse" in guides means recasting fast**, not one long cast. SiahZ (Mobalytics, 15 Dec) and ConquestCapped (12 Dec) refill Glory with Grim Bargain (Darkness on crit; needs crit, which he doesn't have), Blade of Night / Engulf remnants, Dark Fortune (Assassin, 3 Darkness/s, so passive Glory) and Glorious Carnage (Glory on kills). That's fast in maps (kills), slow on bosses. SiahZ comments: "my Eclipse burst can only take down 1/4 of boss health" (T2), and one player keeps it constant only after the 4th ascendancy.
+- Lazy Exile's version gives up on perma: build Glory in Stealth with Ethereal Knives, pop Eclipse, dump Shadow Assault into the 4 s window, repeat.
+- Verdict: on bosses, Eclipse is a 5-6 s burst every Glory refill; Rage is always on. Stay Rage. For the Shade fantasy without Eclipse: Sorrowshroud (infinite Shade duration, no helmet) plus Whispers from the Dark (Haunted near Shades), but Shades still echo only Ambush hits.
+
 ## 15 Dec (night): spare Spirit (he has 40 unreserved)
 - Top players' Spirit gems (poe.ninja PoB, 15 Dec): Herald of Plague (all 4); Blasphemy + Despair (Blakeu, poopygigas); Ghost Dance (Blakeu, poopygigas); Withering Presence (Shadowonehit); Wind Dancer (Steak_puree).
 - Costs (poe2db): Withering Presence 30 (Withers enemies in Presence about every 1.4 s, 6 s duration); Ghost Dance 30 (defence); Blasphemy 60 per curse (Despair -49% chaos res, 47-41% less curse magnitude when auraed); Berserk 30 (53-59% increased Rage effect, but life loss while not losing Rage, needs 103-157 Str).
