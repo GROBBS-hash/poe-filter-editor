@@ -3836,19 +3836,41 @@ fn stash_price_list(state: State<AppState>, cat: String) -> Result<(Vec<(String,
 /// The Prices screen: this filter's tier settings and the latest price data.
 #[tauri::command]
 fn get_price_settings(state: State<AppState>, id: String) -> Result<PricePage, String> {
-    let store = state.store.lock().unwrap();
+    let mut store = state.store.lock().unwrap();
     let p = store.profiles.get(&id).ok_or("Profile not found")?;
     let prices = state.prices.lock().unwrap();
     let file = prices.get(&p.game);
     let unit = file.map(|f| f.unit.clone()).unwrap_or_else(|| if p.game == Game::Poe1 { "chaos".into() } else { "exalted".into() });
-    Ok(PricePage {
-        settings: p.prices.clone().unwrap_or_else(|| default_settings(&unit)),
-        info: file.map(|f| PriceInfo { league: f.league_name.clone().unwrap_or_else(|| f.league.clone()), updated: f.updated.clone(), unit: f.unit.clone(), count: f.items.len(),
-            divine: price_of(f, None, "Divine Orb", "Currency") }),
-        game: p.game,
-        ladder: filter_core::prices::ladder(),
-        examples: file.map(filter_core::prices::stack_examples).unwrap_or_default(),
-    })
+    // Price tiers start with the sounds this filter already uses (his D2 sounds), until he changes them (15 Dec).
+    let segs = std::fs::read_to_string(filter_dir(p.game).join(&p.output_file)).map(|t| parse_filter(&t)).unwrap_or_default();
+    let fresh = default_settings(&unit);
+    let mut settings = p.prices.clone().unwrap_or_else(|| fresh.clone());
+    let section = |g: filter_core::prices::Group| match g {
+        filter_core::prices::Group::Currency => "currency", filter_core::prices::Group::Uniques => "uniques",
+        filter_core::prices::Group::DivinationCards => "divination", _ => "",
+    };
+    let mut ladder = filter_core::prices::ladder();
+    for g in settings.groups.iter_mut() {
+        let house = filter_core::prices::house_sounds(&segs, section(g.group));
+        if house.is_empty() { continue; }
+        if let Some(f) = fresh.groups.iter().find(|x| x.group == g.group) { filter_core::prices::use_house_sounds(&mut g.tiers, &f.tiers, &house); }
+        // A ladder still on its first sounds (ticked on before this) counts as fresh too.
+        if g.group == filter_core::prices::Group::Currency {
+            let first = filter_core::prices::ladder();
+            filter_core::prices::use_house_sounds(&mut g.tiers, &first, &house);
+            filter_core::prices::use_house_sounds(&mut ladder, &first, &house);
+        }
+    }
+    // Saved tiers that just took the filter's sounds: save them, so the filter plays them too.
+    let changed = p.prices.is_some() && serde_json::to_string(&p.prices).ok() != serde_json::to_string(&Some(&settings)).ok();
+    let (game, info, examples) = (p.game, file.map(|f| PriceInfo { league: f.league_name.clone().unwrap_or_else(|| f.league.clone()), updated: f.updated.clone(), unit: f.unit.clone(), count: f.items.len(),
+            divine: price_of(f, None, "Divine Orb", "Currency") }), file.map(filter_core::prices::stack_examples).unwrap_or_default());
+    drop(prices);
+    if changed {
+        if let Some(p) = store.profiles.get_mut(&id) { p.prices = Some(settings.clone()); }
+        let _ = save_and_build(&state, &store, &id);
+    }
+    Ok(PricePage { settings, info, game, ladder, examples })
 }
 
 #[tauri::command]

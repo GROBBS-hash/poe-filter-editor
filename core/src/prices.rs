@@ -218,6 +218,50 @@ pub fn ladder() -> Vec<Tier> {
     ]
 }
 
+/// The sounds a filter gives a section's ranked tiers, best first (15 Dec: his Diablo 2 filter, moved onto NeverSink, has
+/// D2 sounds on currency s/a/b/c/d/e and uniques t1/t2/t3, and price tiers should start with those, not the game's).
+/// Ranked tiers are NeverSink's letter tiers (s, a, b...) and numbered ones (t1, t2...). Empty unless at least one is a
+/// sound file of your own: a filter with NeverSink's own sounds keeps the price tiers' usual ones.
+pub fn house_sounds(segs: &[crate::filter::Segment], section: &str) -> Vec<Sound> {
+    let ranked = |t: &str| matches!(t, "s" | "a" | "b" | "c" | "d" | "e" | "f")
+        || (t.len() >= 2 && t.starts_with('t') && t[1..].chars().all(|c| c.is_ascii_digit()));
+    let mut seen: Vec<String> = vec![];
+    let mut out = vec![];
+    for s in segs {
+        let crate::filter::Segment::Block(b) = s else { continue };
+        if b.visibility != "Show" || b.type_path.len() != 1 || b.type_path[0] != section { continue; }
+        let Some(tier) = b.tier.as_deref().filter(|t| ranked(t)) else { continue };
+        if seen.iter().any(|x| x == tier) { continue; }
+        seen.push(tier.to_string());
+        let Some(snd) = b.lines.iter().find_map(|l| sound_of_line(l.trim())) else { continue };
+        out.push(snd);
+    }
+    if out.iter().any(|s| matches!(s, Sound::Custom { .. })) { out } else { vec![] }
+}
+
+fn sound_of_line(l: &str) -> Option<Sound> {
+    let mut w = l.split_whitespace();
+    let key = w.next()?;
+    let vol = |x: Option<&str>| x.and_then(|v| v.parse().ok()).unwrap_or(300u32);
+    match key {
+        "PlayAlertSound" | "PlayAlertSoundPositional" => { let id = w.next()?.to_string(); Some(Sound::Builtin { id, volume: vol(w.next()) }) }
+        "CustomAlertSound" | "CustomAlertSoundOptional" => {
+            let mut q = l.split('"');
+            let file = q.nth(1)?.to_string();
+            Some(Sound::Custom { file, volume: vol(q.next().and_then(|r| r.split_whitespace().next())) })
+        }
+        _ => None,
+    }
+}
+
+/// Puts a filter's own sounds on tiers that still have the sounds they started with (`fresh`): tier n gets the n-th.
+/// A tier whose sound you changed keeps yours.
+pub fn use_house_sounds(tiers: &mut [Tier], fresh: &[Tier], house: &[Sound]) {
+    if house.is_empty() || tiers.len() != fresh.len() { return; }
+    if tiers.iter().zip(fresh).any(|(a, b)| a.style.sound != b.style.sound) { return; }
+    for (t, s) in tiers.iter_mut().zip(house) { t.style.sound = s.clone(); }
+}
+
 /// Example stacks for the Price tiers page's "on the ground today" strip: (name, stack size, worth of one).
 pub fn stack_examples(file: &PriceFile) -> Vec<(String, u32, f64)> {
     let list: &[(&str, u32)] = if file.unit == "chaos" {
@@ -922,5 +966,17 @@ mod trend_tests {
         assert_eq!((t.points.len(), t.change), (7, -60.9));
         assert!(trend_of(&f, None, "Chaos Orb", "Currency").is_none(), "no line in the file: nothing shown");
         assert!(trend_of(&f, None, "Arcane Surge Support", "Gem").is_none(), "gems are kept at their cheapest version");
+    }
+}
+
+#[cfg(test)]
+mod house_real {
+    /// `F=<built filter> cargo test -p filter-core --lib house_real -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn his_d2_copy() {
+        let Ok(f) = std::env::var("F") else { return };
+        let segs = crate::filter::parse_filter(&std::fs::read_to_string(f).unwrap());
+        for s in ["currency", "uniques", "divination"] { println!("{s}: {:?}", super::house_sounds(&segs, s)); }
     }
 }
