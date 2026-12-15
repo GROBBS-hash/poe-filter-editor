@@ -60,3 +60,4 @@ GROBBS asked whether we could open with a big Darkness ambush and then build Rag
 - Eclipse guides (Lazy Exile, SiahZ "Perma Eclipse") build Darkness via Grim Bargain, Blade of Night and Dark Fortune. I found no guide doing Eclipse plus Rage. The ladder was not reachable.
 - Decision: keep Eclipse for now. Test Tacati's Ire on Viper's Bite without Inner Rage first. Fair test: same tanky boss, 3 runs each, one gem changed; note time to kill, peak stacks and how long Eclipse stays up. Whichever kills faster wins.
 - Wishlist: "Drop Eclipse" became "Keep Eclipse for now: test it against Rage first"; Inner Rage is marked test after.
+- His tie-break rule: if both kill bosses about as fast, pick the one with better map clear and quality of life (movement speed, attack speed, poison spreading as mobs die). He guesses Rage clears better because faster poisons make mobs die and spread poison sooner (his guess, untested).

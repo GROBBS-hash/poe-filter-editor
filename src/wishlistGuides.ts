@@ -1757,7 +1757,7 @@ const RAGE_ASSASSIN: Guide = {
           buy: [{ label: "Escalating Poison", q: { type: "Escalating Poison" } }] },
         { id: "drop-eclipse", icon: "", name: "**Keep Eclipse for now: test it against Rage first**", kind: "normal", md: true, cost: "free", div: 0,
           what: "15 Dec research: Eclipse runs on Darkness and makes every hit an Ambush, so each Viper Strike sets off more Virulent Bursts and more Necrotic stacks (you saw 30+ in seconds). Rage pushes Darkness out, so Inner Rage could cut Eclipse short. First try Tacati's Ire on Viper's Bite WITHOUT Inner Rage and check Eclipse lasts as long as before.",
-          warn: "Fair test: the same tanky boss, 3 runs each way, change one gem at a time. Note time to kill, peak Necrotic stacks and how long Eclipse stays up. Whichever kills faster wins." },
+          warn: "Fair test: the same tanky boss, 3 runs each way, change one gem at a time. Note time to kill, peak Necrotic stacks and how long Eclipse stays up. Whichever kills faster wins. If they're close, pick the one that clears maps faster and feels better (movement and attack speed, poison spreading through packs)." },
         { id: "no-venom", icon: "", name: "**Don't take Lethal Venom**", kind: "normal", md: true, cost: "free", div: 0,
           what: "Its 30% faster poison looks great, but it stops more than one normal poison on a target, which breaks Spud's 5 → 10 Necrotic stacking." },
         { id: "tree", icon: "", name: "**Rage and poison-speed notables:** Battle Trance (+8 max Rage), Unforgiving (+4, Rage lasts longer), Prolonged Fury (Rage lasts longer), Fast Acting Toxins (12% faster)", kind: "normal", md: true, cost: "respec", div: 0,
