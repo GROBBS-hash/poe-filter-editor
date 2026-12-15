@@ -13,13 +13,24 @@ export const TESTS: TestDef[] = [
   {
     id: "rage-check", group: "Rage or Eclipse (poison Assassin)", added: "15 Dec", icon: IRE,
     title: "First: do you get any Rage at all right now?",
-    why: "Path of Building (your own character, 15 Dec) says nothing in your build gives Rage. Tacati's Ire only speeds poison per Rage, so on its own it would do nothing. Inner Rage is what makes the Rage.",
+    why: "Rage shows as text by your mana globe, under Darkness ('Rage x/30'). Path of Building (your own character, 15 Dec) says nothing in your build gives Rage. Tacati's Ire only speeds poison per Rage, so on its own it would do nothing. Inner Rage is what makes the Rage.",
     steps: [
       "Fight a pack or a boss for 10 seconds your normal way.",
       "Look for a Rage number or bar near your life globe.",
       "If it stays at 0, skip the Tacati's Ire-only test: go straight to the next one.",
     ],
     fields: ["Rage seen"],
+  },
+  {
+    id: "eclipse-full-darkness", group: "Rage or Eclipse (poison Assassin)", added: "15 Dec",
+    title: "Cast Eclipse with full Darkness, before the opener",
+    why: "In both your boss videos, Darkness was 0 when you cast Eclipse (your opener had just spent it), and Eclipse ends when Darkness runs out. So it probably lasted only 2 or 3 seconds. Cast with full Darkness, it should last much longer. With Inner Rage, every Eclipse hit 'counts as spending all your Darkness', which might mean lots of Rage.",
+    steps: [
+      "Before the boss, build Darkness until the readout by your mana globe says Darkness 30/30 or more.",
+      "Cast Eclipse first, then do your opener and rotation.",
+      "Watch the Darkness and Rage lines by the mana globe. Save the fight with OBS.",
+    ],
+    fields: ["Setup", "Boss", "Eclipse lasted (s)", "Rage reached", "Peak Necrotic stacks", "Time to kill (s)"],
   },
   {
     id: "eclipse-vs-ire", group: "Rage or Eclipse (poison Assassin)", added: "15 Dec", icon: IRE,

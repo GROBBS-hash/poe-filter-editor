@@ -2,11 +2,19 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): correction from the Darkness/Rage readout
+- GROBBS pointed out that Rage and Darkness share one display. The HUD text by the mana globe reads "Darkness x/30" and "Rage y/30". The "41-48" buff I called Darkness is something else (maybe Glory or Shroud).
+- **Video 2 (Inner Rage + Ire), second by second:** Darkness 10 / Rage 0 (1-3 s). Opener: Darkness 0 / Rage 10 (4-5 s). Rage 20 (6-10 s). Then he was underground: Rage 15, 10, 5, 0 (11-14 s), the 5-a-second loss. **Inner Rage works**: each Darkness spent becomes Rage. Peak 20 of 30, which means Tacati's Ire gave about 40% faster poison for about 6 s.
+- **Video 1 (Eclipse, no Inner Rage):** Darkness 0, then 16 (10 s), then 46/30 (12 s, over the cap, the known display bug). Opener at 13 s spent it all. Darkness stayed 0 to the end (2 at 19 s).
+- **Big finding: in both fights Darkness was 0 when Eclipse was cast** (16 s in video 1, 8 s in video 2). Eclipse ends when Darkness runs out, so it probably lasted only the 2-3 s the moon icon showed. The 30+ Necrotic stacks came from the Viper Strike/Bite rotation and the opener, not from a long Eclipse. As played, Eclipse adds little.
+- Next test: build Darkness to full, cast Eclipse BEFORE spending it, then attack. Watch whether Darkness holds and, with Inner Rage, whether each hit gives Rage (Eclipse hits "count as expending maximum Darkness").
+- Decision unchanged until that test, but Eclipse needs a different rotation to be worth its slot.
+
 ## 15 Dec (night): second boss video (Gorian, the Moving Earth, tier 3; Inner Rage + Tacati's Ire on Viper Strike)
 - Video `Videos/2026-12-15 16-21-39.mp4` (18 s). Boss bar up at 2 s, dead at about 16.5 s, so about 14.5 s. He cast Eclipse at about 8 s and the boss went underground.
 - Necrotic stacks: 6 at 4 s, 8, 16 peak at 7 s, then 12, 10, 4, 7, 14, 11. Fewer than Manassa (38), but a different, faster fight.
 - Counter above the boss bar (possibly damage dealt): 870k at the kill, vs 817k at 22 s on Manassa. If it is damage dealt, it is about 60k per second here vs about 48k on Manassa. Unconfirmed.
-- **No Rage anywhere**: no Rage buff, and nothing by the life globe. So Tacati's Ire did nothing in this fight.
+- (Wrong, see the correction above:) no Rage seen in the buffs. Rage is shown as text by the mana globe.
 - Why, probably: his Darkness-style counter (green-bordered blade/shade buff) sat at 41-46 from 6 s to the kill and never dropped. Inner Rage gives Rage only when Darkness is consumed (an Ambush), so it had nothing to convert. In video 1 the same counter drained 48 to 4 (20-26 s), which looks like Eclipse.
 - The moon-with-figures buff appeared when he cast Eclipse (8-10 s here, 16-18 s in video 1) and was gone 2-3 s later. That might be the Eclipse cast or an Ambush window. Unconfirmed.
 - Verdict so far: **not a fair Rage test yet.** First find out how he actually gets Rage in game (Darkness must be spent by an Ambush: attack out of Stealth/Conceal, or during Eclipse).
