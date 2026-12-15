@@ -1,5 +1,6 @@
 // The app (core logic lives in ../core; both are rebuilt by `tauri dev`).
 mod screen;
+mod game_sounds;
 mod trade_api;
 mod wealth_app;
 mod poe2_listed;
@@ -3340,6 +3341,20 @@ fn list_sounds(state: State<AppState>) -> Vec<String> {
     v
 }
 
+/// One of the game's own drop sounds ("6", "ShDivine") as a data URL, unpacked from his game install the first time
+/// (game_sounds.rs, 15 Dec). Runs off the main thread: the first time reads the game's archive.
+#[tauri::command]
+async fn game_sound(state: State<'_, AppState>, id: String) -> Result<String, String> {
+    use base64::Engine;
+    if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric()) { return Err("Bad sound name".into()); }
+    let poe2 = active_game(&state) == Game::Poe2;
+    let data = state.store_path.parent().map(|p| p.to_path_buf()).ok_or("No data folder")?;
+    let bytes = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<u8>, String> {
+        let dir = game_sounds::ensure(&data, poe2)?;
+        std::fs::read(dir.join(format!("{id}.ogg"))).map_err(|_| "The game has no such sound".to_string())
+    }).await.map_err(|e| e.to_string())??;
+    Ok(format!("data:audio/ogg;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
 /// A sound file (in the filter folder or one folder down) as a data URL so the app can play it.
 #[tauri::command]
 fn sound_data(state: State<AppState>, file: String) -> Result<String, String> {
@@ -4490,6 +4505,7 @@ pub fn run() {
             reload_filter,
             list_sounds,
             sound_data,
+            game_sound,
             undo_last,
             carry_look,
             delete_rule,

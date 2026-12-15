@@ -233,7 +233,6 @@ export default function StyleEditor({ start, label, onSave, onCancel }: {
       <div className="se-row">
         <SoundButton value={s.sound} onChange={(sound) => set({ sound })} />
       </div>
-      {s.sound.kind === "Builtin" && <div className="se-hint">Game sounds play in game; they can't be played here.</div>}
 
       <div className="se-copy">
         <button onClick={copy} title="Remember this look so you can paste it onto another tier, rule or theme">Copy this look</button>

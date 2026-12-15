@@ -13,11 +13,11 @@ export function soundName(s: Sound): string {
 }
 
 let audio: HTMLAudioElement | null = null;
-/** Plays one of his sound files in the app (game sounds live inside the game and can't be played here). */
-export async function playSound(file: string, volume = 300) {
+/** Plays a sound in the app: one of his files, or the game's own (unpacked from his install the first time). */
+export async function playSound(file: string, volume = 300, game = false) {
   try {
     audio?.pause();
-    audio = new Audio(await invoke<string>("sound_data", { file }));
+    audio = new Audio(await invoke<string>(game ? "game_sound" : "sound_data", game ? { id: file } : { file }));
     audio.volume = Math.min(1, volume / 300);
     await audio.play();
   } catch { /* file missing or unplayable */ }
@@ -41,10 +41,10 @@ export function SoundButton({ value, onChange, inline = false }: { value: Sound;
   useEffect(() => { if (open) box.current?.querySelector(".snd-item.on")?.scrollIntoView({ block: "nearest" }); }, [open, files]);
   const vol = value.kind === "Builtin" || value.kind === "Custom" ? value.volume : 300;
   const same = (s: Sound) => JSON.stringify({ ...s, volume: 0 }) === JSON.stringify({ ...value, volume: 0 });
-  const pick = (s: Sound) => { onChange(s); if (s.kind === "Custom") playSound(s.file, vol); };
+  const pick = (s: Sound) => { onChange(s); if (s.kind === "Custom") playSound(s.file, vol); else if (s.kind === "Builtin") playSound(s.id, vol, true); };
   const item = (s: Sound, label: string, hint?: string) => (
     <button key={label} className={`snd-item ${same(s) ? "on" : ""}`} onClick={() => pick(s)} title={hint}>
-      <span className="snd-play">{s.kind === "Custom" ? "▶" : s.kind === "Off" ? "✕" : "♪"}</span>{label}
+      <span className="snd-play">{s.kind === "Custom" || s.kind === "Builtin" ? "▶" : s.kind === "Off" ? "✕" : "♪"}</span>{label}
       {hint && <span className="snd-hint">{hint}</span>}
     </button>
   );
@@ -57,7 +57,7 @@ export function SoundButton({ value, onChange, inline = false }: { value: Sound;
       {item({ kind: "Default" }, "Normal drop sound")}
       {item({ kind: "Off" }, "Silent")}
       {/* The game's own sounds first: what nearly every filter uses (15 Dec, he asked). */}
-      <div className="snd-head">Game sounds <span className="muted">(only play in game)</span></div>
+      <div className="snd-head">Game sounds <span className="muted">(click to hear)</span></div>
       {Array.from({ length: 16 }, (_, i) => item({ kind: "Builtin", id: String(i + 1), volume: vol }, `Game sound ${i + 1}`))}
       {NAMED.map((n) => item({ kind: "Builtin", id: n, volume: vol }, `Game: ${n.slice(2)}`))}
       {files === null && <div className="snd-head">Loading your sounds…</div>}
@@ -75,9 +75,9 @@ export function SoundButton({ value, onChange, inline = false }: { value: Sound;
       <span>Volume</span>
       <input type="range" min={0} max={300} step={10} value={vol}
         onChange={(e) => onChange({ ...(value as { kind: "Custom"; file: string; volume: number }), volume: +e.target.value })}
-        onMouseUp={() => value.kind === "Custom" && playSound(value.file, vol)} />
+        onMouseUp={() => value.kind === "Custom" ? playSound(value.file, vol) : value.kind === "Builtin" && playSound(value.id, vol, true)} />
       <span className="se-num">{Math.round((vol / 300) * 100)}%</span>
-      {value.kind === "Custom" && <button className="link" onClick={() => playSound(value.file, vol)}>▶ Play</button>}
+      {(value.kind === "Custom" || value.kind === "Builtin") && <button className="link" onClick={() => value.kind === "Custom" ? playSound(value.file, vol) : playSound(value.id, vol, true)}>▶ Play</button>}
     </div>
   );
   if (inline) return <div className="snd inline">{list}{slider}</div>;
