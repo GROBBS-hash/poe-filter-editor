@@ -112,7 +112,8 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
   if (data.tiers.length === 0) return <div className="card"><h2>{data.poe2 ? "Waystones" : "Maps"}</h2><div className="empty">This filter has no {data.poe2 ? "waystone" : "map"} tier rules.</div></div>;
 
   const MAPS = data.base ?? MAPS_PATH;
-  const shown = (r: Row) => r.visibility !== "Hide";
+  // "Off": a rule this strictness switches off (commented out), so the catch-all below hides those waystones (15 Dec).
+  const shown = (r: Row) => r.visibility !== "Hide" && r.visibility !== "Off";
   // The lowest tier from which every tier up is shown.
   let from = 17;
   for (let i = data.tiers.length - 1; i >= 0 && shown(data.tiers[i]); i--) from = data.tiers[i].map_tier;

@@ -1197,3 +1197,18 @@ mod tests {
         assert_eq!((large.name.as_str(), large.min_stack), ("Large piles", Some(800)));
     }
 }
+
+#[cfg(test)]
+mod waystone_off {
+    /// His Uber D2 filter on 15 Dec: Uber switches tiers 1–13 off by commenting them out, then hides the rest.
+    #[test]
+    fn switched_off_tiers_are_off() {
+        let text = "Show # $type->waystones $tier->waystone_t14 !x\n\tWaystoneTier 14\n\tClass == \"Waystones\"\n\n\
+#Show # %DS3 $type->waystones $tier->waystone_t13 !x\n#\tWaystoneTier 13\n#\tClass == \"Waystones\"\n\n\
+Hide # $type->waystones $tier->exhide !x\n\tWaystoneTier <= 15\n\tClass == \"Waystones\"\n";
+        let segs = crate::filter::parse_filter(text);
+        let m = super::map_tiers(&segs);
+        let v: Vec<(u32, &str)> = m.tiers.iter().map(|t| (t.map_tier, t.row.visibility.as_str())).collect();
+        assert_eq!(v, [(13, "Off"), (14, "Show")]);
+    }
+}
