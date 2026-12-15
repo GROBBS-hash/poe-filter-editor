@@ -2,6 +2,13 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): new coin, +10 maximum Rage (cap 40)
+- He has a Prospero's Coin with +10 maximum Rage, so his cap is 40.
+- PoB (his character, Tacati's Ire on Viper Strike): poison per second 5,523 with no Rage, 9,544 at 30 Rage, **11,026 at 40 Rage (+15.5% over 30)**.
+- Holding 10 Darkness instead gives +20% on one Ambush hit only, then it becomes Rage anyway. So aim for 40 Rage.
+- Getting there: Inner Rage gives Rage 1:1 for Darkness spent, so an opener needs about 40 Darkness spent (he reached 46 before), or two ambushes.
+- Keeping it: Rage drops 5 a second if you haven't gained Rage (or been Hit) in the last 4 s (PoB tooltip; seen in video 2 while the boss was underground). On long fights, gain Darkness and Ambush again every few seconds (Shroud with Conceal, then Viper Strike) to top it up.
+
 ## 15 Dec (night): keep Darkness? (his question: 40 Rage vs 10 Darkness + 30 Rage)
 - Darkness isn't a rival to Rage here. It's Inner Rage's fuel: the Ambush spends it (2% more damage per point on that one hit) and Inner Rage turns every point into Rage right after. Without Darkness, Inner Rage makes no Rage (no other Rage source in his build per PoB).
 - Value per point: Rage gives 1% more attack damage + 2% faster poison (Tacati's Ire), for as long as you keep hitting. Darkness gives 2% more damage on one hit, then becomes Rage.
