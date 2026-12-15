@@ -624,12 +624,29 @@ fn game_filter(app: &AppHandle) -> Option<GameFilter> {
     let store = state.store.lock().unwrap();
     let p = store.active.as_ref().and_then(|id| store.profiles.get(id))?;
     let cfg = match p.game { Game::Poe1 => "production_Config.ini", Game::Poe2 => "poe2_production_Config.ini" };
-    let selected = std::fs::read_to_string(filter_dir(p.game).join(cfg)).ok().and_then(|t| selected_filter(&t));
+    let ini = filter_dir(p.game).join(cfg);
+    let mut selected = std::fs::read_to_string(&ini).ok().and_then(|t| selected_filter(&t));
     let expected = p.output_file.clone();
     let strip = |s: &str| s.trim_end_matches(".filter").to_lowercase();
-    let matches = selected.as_deref().map(|s| strip(s) == strip(&expected)).unwrap_or(true);
+    // The game saves its settings file only now and then, not on every filter change (15 Dec: it still said Early Maps
+    // from 9:07 PM while he had Red Maps, made at 9:36, picked in the game's options). So: a switch by F4 newer than the
+    // file wins, and a file older than this filter can't know it was picked: no warning then.
+    let saved = std::fs::metadata(&ini).and_then(|m| m.modified()).ok();
+    if let (Some(saved), Some((name, at))) = (saved, LAST_SWITCH.lock().unwrap().clone()) {
+        if at > saved { selected = Some(format!("{name}.filter")); }
+    }
+    // When this filter was made: its oldest backup ("<id>.<secs>.filter", one is saved on the first build). The file's own
+    // date can't say: every rebuild replaces it.
+    let made = std::fs::read_dir(filter_dir(p.game).join("LiveEditorBackups")).into_iter().flatten().filter_map(Result::ok)
+        .filter_map(|e| e.file_name().to_string_lossy().strip_prefix(&format!("{}.", p.id))?.strip_suffix(".filter")?.parse::<u64>().ok())
+        .min().map(|s| std::time::UNIX_EPOCH + Duration::from_secs(s));
+    let unknown = matches!((saved, made), (Some(s), Some(m)) if s < m);
+    let matches = unknown || selected.as_deref().map(|s| strip(s) == strip(&expected)).unwrap_or(true);
     Some(GameFilter { selected, expected, matches })
 }
+
+/// The filter F4 last told the game to load ("/itemfilter <name>"), and when.
+static LAST_SWITCH: std::sync::Mutex<Option<(String, std::time::SystemTime)>> = std::sync::Mutex::new(None);
 
 /// The filter the game is actually using (with your edits), and the clean base.
 fn active_filters(app: &AppHandle) -> Option<(Vec<Segment>, Vec<Segment>)> {
@@ -1964,7 +1981,9 @@ fn reload_in_game(app: &AppHandle, wait_for_focus_ms: u64) -> Result<(), String>
             return Err(format!("No {} filter yet: set one up in the editor first", if game == Game::Poe2 { "PoE 2" } else { "PoE 1" }));
         }
     }
-    type_in_chat(&format!("/itemfilter {name}"), wait_for_focus_ms)
+    type_in_chat(&format!("/itemfilter {name}"), wait_for_focus_ms)?;
+    *LAST_SWITCH.lock().unwrap() = Some((name, std::time::SystemTime::now()));
+    Ok(())
 }
 
 /// Types one line into the game's chat and sends it (one command per key or button
