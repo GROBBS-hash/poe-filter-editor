@@ -2,6 +2,30 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 16 Dec (daily check): ladder, guides, patches
+**Ladder (poe.ninja, 16 Dec: https://poe.ninja/poe2/builds/conquerorsofwraeclast?class=Assassin&skills=Viper+Strike)**
+- 7,219 Assassins; 2,543 on Viper Strike (35%, down from 2,762 / 38%). Viper's Bite 32%. Lethal Venom down to 5% of Viper Strike users (was 8%). (Inference: poison Assassin is cooling off a little.)
+- Viper Strike supports: Deadly Poison II 81%, Swift Affliction II 63%, Escalating Poison 62%, Brutality II 44%, Close Combat II 33%, Bursting Plague 27%, Ancestral Call II 19%, Corrosion 12%, Heavy Swing 10%.
+- Top 5 by level: Merathos (96, Engulf + Ambush Corrupted Blood daggers), Blakeu_Assa (95, still Inner Rage on Viper Strike, Tacati's Ire on Viper's Bite, Engulf on the off-hand), FadeVoidShroud (95, Eclipse, no dagger triggers), Goatgame (95, Engulf), Shadowonehit (94, highest at 593k: Tacati's Ire on Viper Strike, Rage III on Shroud, Toxic Pustule + Impaling Blade daggers, 2x Soul Core of Tacati, Original Sin). TTVUNCOVERINGREAL 334k and Steak_puree 319k still Tacati's Ire.
+- **Dagger triggers rising in the top 36: Toxic Pustule 11 (was 6), Engulf in Darkness 14 (was 10).** Four players have one of each. **Supports** the plan's "fractured Engulf or Pustule" step.
+- Tacati's Ire in 13 of the top 36 (was 10 with Inner Rage counted together); Inner Rage in 3, all with Tacati's Ire. Overall 12% each. Rage III 5%, Eternal Rage 2%. Tzamoto's Soul Core of Ferocity on 2 (Shadow_On_Wall, UKCitizen). Ngamahu's Chosen 3%, Bristleboar 0. **Supports** the Rage core; Bristleboar still unproven.
+- Nobody in the top 36 shows a "+Maximum Rage" item mod. (Inference: poe.ninja may not show coins; his own coin test stands.)
+- Soul Core of Tacati in 10 of 36 (14 counted on 15 Dec; likely a different set of players).
+- Also common in the top 36: Ancestral Call II 22, Whispers of the Damned 19, Eclipse 13, Ryslatha's Coil 8, Original Sin 7, Heavy Swing 5.
+
+**Guides (14-16 Dec)**
+- No new Rage / Tacati's Ire poison Assassin guide. Nothing new from Spud, Uncovering or Blakeu_Assa (Spud's Mobalytics guide still dated 14 Dec). YouTube transcripts couldn't be read this run.
+- Barczi POE2 Viper Strike Assassin, written up by Game8 (15 Dec, https://game8.co/games/Path-of-Exile-2/archives/651103): Cospri's Will build, no Rage. **Adds** small points: Deliberation on Ethereal Knives stops the backflip; Cinquedea base pulls an extra impale per hit; Necrosectomy and Festering Wounds link the two weapon sets; Courtesan Mannan's Rune of Cruelty in gloves for poison magnitude; boss order Shroud, knives from Stealth, Viper Strike ambush, Viper's Bite, Viper Strike.
+- Scorpius "Infinite Eclipse" (Mobalytics, updated 16 Dec, https://mobalytics.gg/poe-2/builds/scorpius-shadow-league-starter): Eclipse, not for him. Notes impales cap at 20 in 1.0 and pulling them out of a poisoned enemy strengthens its poison, which is why knives then Viper Strike works. **Supports** weapon set 2.
+- GAMES.GG and Ninth Sky Games (12 Dec): Escalating Poison + Corrosion on Viper Strike, Snakebite gloves +1 poison limit. Nothing that changes the plan.
+
+**Patches (now at https://pathofexile2.com/community/patch-notes; the old pathofexile.com forums are locked)**
+- 1.0.0b Hotfix (~15 Dec, /community/post/8957), Hotfix 2 (~15-16 Dec, /post/9380), Hotfix 3 (16 Dec, /post/10735): nothing for poison, Rage, Darkness, daggers or Assassin. Hotfix 2 fixes weapon set III passives being lost (not relevant to him).
+- **Correction to the 15 Dec entry:** Atsak's Sight has NOT changed yet. 1.0.0b only removed a skill it granted by mistake; the crit poison to ambush poison change is "in a future patch". (Not in his wishlist.)
+- Still not fixed: Shroud's hits can't kill or apply ailments (since 12 Dec), and the max Darkness display bug. Unconfirmed player report: Grim Bargain Darkness from crits still doesn't build Glory.
+
+**Verdict:** plan holds. No patch touched it, and no trusted creator changed setup. Wishlist not changed.
+
 ## 15 Dec (night): can Eclipse be permanent? (guides + poe2db + patch notes)
 - He likes Shade scaling and asked whether anyone has permanent Eclipse; if so, it would beat Rage.
 - **One cast can't last long. That's maths, not a nerf.** poe2db Eclipse (level 14): 3 s free, then drains 7.9 Darkness/s, doubling every second; 80% less Darkness gained while active. The total drained after t extra seconds is about 11.4 x (2^t - 1): 50 Darkness lasts about 5.5 s, 100 Darkness about 6.3 s. Doubling your Darkness adds under 1 s. Quality adds +2 s grace (and a 25% chance to keep 40% Glory). Darkness regen while active is cut by 80% (Dark Fortune's 3/s becomes 0.6/s, nothing against the drain).
