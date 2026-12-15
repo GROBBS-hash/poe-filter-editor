@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { bestMatch, filled, fromBytes, preload, type Candidate } from "./iconMatch";
 
 export type RuneRow = { y: number; h: number; text: string; value: number | null; high: number | null; thin: boolean; best: boolean; icon: string | null };
 export type RunePanel = { rows: RuneRow[]; divine: number | null };
@@ -34,4 +35,58 @@ export function RuneshapeWindow({ start }: { start?: RunePanel }) {
       </div>
     );
   })}</div>;
+}
+
+export type SpoilCell = { row: number; col: number; px: number[]; count: number | null };
+export type SpoilsView = { cells: SpoilCell[]; pitch: number; size: number; cands: Candidate[]; divine: number | null };
+type Priced = { row: number; col: number; name: string; tiers: boolean; count: number | null; value: number; best: boolean; sure: boolean };
+
+/** PoE 2 War Spoils ("Take 1 item", 15 Dec): each stack recognised by its picture and priced, the most worth framed
+ *  in gold with a star. Greater/Perfect orbs share the plain orb's picture: priced as the plain one, marked "+".
+ *  The window sits exactly over the grid, never takes clicks and never shows in screen reads. */
+export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
+  const [v, setV] = useState<SpoilsView | null>(start ?? null);
+  const [priced, setPriced] = useState<Priced[]>([]);
+  useEffect(() => {
+    const un = listen<SpoilsView>("warspoils-cells", (e) => setV(e.payload));
+    return () => { un.then((f) => f()); };
+  }, []);
+  useEffect(() => {
+    if (!v) return;
+    let gone = false;
+    preload(v.cands);
+    (async () => {
+      const value = new Map(v.cands.map((c) => [c.name, c.value]));
+      const out: Priced[] = [];
+      for (const c of v.cells) {
+        const f = fromBytes(c.px);
+        if (!filled(f)) continue;
+        const m = await bestMatch(f, v.cands);
+        if (!m) continue;
+        // Same picture: the cheapest (the plain orb) is what it most likely is.
+        const name = m.names.reduce((a, b) => ((value.get(a) ?? 0) <= (value.get(b) ?? 0) ? a : b));
+        out.push({ row: c.row, col: c.col, name, tiers: m.names.length > 1, count: c.count, value: (value.get(name) ?? 0) * (c.count ?? 1), best: false, sure: m.d < 0.03 || m.margin > 0.02 });
+      }
+      // Counts the reader missed: the most common count read (War Spoils stacks are usually all the same size).
+      const seen = out.map((p) => p.count).filter((n): n is number => n != null);
+      const usual = seen.sort((a, b) => seen.filter((x) => x === b).length - seen.filter((x) => x === a).length)[0];
+      for (const p of out) if (p.count == null && usual) { p.count = usual; p.value *= usual; }
+      const top = out.reduce<Priced | null>((a, b) => (!a || b.value > a.value ? b : a), null);
+      if (top && out.length > 1) top.best = true;
+      if (!gone) setPriced(out);
+    })();
+    return () => { gone = true; };
+  }, [v]);
+  if (!v) return null;
+  const font = Math.max(11, Math.round(v.size * 0.2));
+  return <div className="ws-grid">{priced.map((p) => (
+    <div key={`${p.row}-${p.col}`} className={`ws-cell ${p.best ? "best" : ""}`}
+      style={{ left: p.col * v.pitch, top: p.row * v.pitch, width: v.size, height: v.size }} title={p.name}>
+      {p.best && <span className="ws-star" style={{ fontSize: font * 1.4 }}>★</span>}
+      <span className={`ws-price ${tier(p.value)}`} style={{ fontSize: font }}>
+        {worth(p.value, v.divine)}{p.tiers && <sup title="Greater and Perfect look the same: hover it to check">+</sup>}{!p.sure && "?"}
+        {p.count == null && <small className="ws-each"> each</small>}
+      </span>
+    </div>
+  ))}</div>;
 }

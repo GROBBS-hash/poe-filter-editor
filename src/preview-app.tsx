@@ -20,7 +20,8 @@ import PriceSearch from "./PriceSearch";
 import { emit } from "@tauri-apps/api/event";
 import powerSample from "./preview-power.json";
 import poe2Bases from "../core/data/poe2_bases.json";
-import { RuneshapeWindow, type RunePanel } from "./Runeshape";
+import { RuneshapeWindow, WarSpoilsWindow, type RunePanel, type SpoilsView } from "./Runeshape";
+import { useEffect as useEffectWs, useState as useStateWs } from "react";
 
 // ?page=guide opens My build (no "build" in the address: that opens the overlay); &scroll scrolls to the guide (and a guide layout) straight away: for full-size screenshots from headless Edge.
 { const q = new URLSearchParams(location.search); const t = q.get("page"); if (t) setTimeout(() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: t === "guide" ? "build" : t })), 400); if (q.has("scroll")) setTimeout(() => { document.querySelector(".gd-head")?.scrollIntoView({ block: "start" }); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; }, 2500); }
@@ -524,6 +525,30 @@ if (buildWin) document.body.classList.add("overlay");
 if (atlasWindow) document.body.classList.add("overlay");
 const PLAY_WINS: Record<string, () => React.ReactElement> = { level: LevelWindow, tracker: TrackerWindow, searches: SearchesWindow, sheet: SheetWindow, notes: NotesWindow, splits: SplitsWindow, challenges: ChallengesWindow, merc: MercWindow, choice: ChoiceWindow, pricesearch: PriceSearch };
 function PlayPreview() { const W = PLAY_WINS[playWin ?? ""] ?? SheetWindow; if (playWin === "choice") setTimeout(() => emit("choice-read", choiceView), 300); const [w, h] = ({ level: [380, 440], tracker: [280, 360], searches: (localStorage.getItem("f10.tab") === "make" ? [1120, 860] : [320, 380]), sheet: [900, 600], notes: [360, 420], splits: [250, 350], challenges: [300, 460], merc: [380, 600], choice: [380, 480], pricesearch: [860, 520] } as Record<string, number[]>)[playWin ?? ""] ?? [900, 600]; return <div style={{ width: w, height: h, position: "relative", transform: "translateZ(0)" }}><style>{`.bo,.ps{height:${h}px !important}`}</style><W /></div>; }
+// ?warspoils: the War Spoils prices over his 15 Dec screenshot (mockups/warspoils-shot.png, kept out of git): the cells
+// cut out here the way runeshape_app::start_spoils does (grid at 33,97 in that picture, 103 px cells every 106.3 px).
+function SpoilsPreview() {
+  const [v, setV] = useStateWs<SpoilsView | null>(null);
+  useEffectWs(() => { (async () => {
+    const base = "https://raw.githubusercontent.com/GROBBS-hash/poe-filter-editor/prices/";
+    const [prices, icons] = await Promise.all([fetch(base + "poe2.json").then((r) => r.json()), fetch(base + "poe2_icons.json").then((r) => r.json())]);
+    const CATS = ["Currency", "Fragments", "Essences", "SoulCores", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Abyss", "Idols"];
+    const cands = (prices.items as { name: string; cat: string; value: number; variant?: string }[]).filter((i) => CATS.includes(i.cat) && !i.variant && icons[i.name]).map((i) => ({ name: i.name, icon: icons[i.name], value: i.value }));
+    const img = new Image(); img.src = "/mockups/warspoils-shot.png"; await img.decode();
+    const c = document.createElement("canvas"); c.width = 20; c.height = 20; const ctx = c.getContext("2d", { willReadFrequently: true })!;
+    const cells = [];
+    for (let row = 0; row < 5; row++) for (let col = 0; col < 8; col++) {
+      ctx.drawImage(img, 33 + col * 106.3, 97 + row * 106.3, 103, 103, 0, 0, 20, 20);
+      const d = ctx.getImageData(0, 0, 20, 20).data; const px: number[] = [];
+      for (let i = 0; i < 400; i++) px.push(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+      cells.push({ row, col, px, count: null });
+    }
+    setV({ cells, pitch: 106.3, size: 103, cands, divine: prices.items.find((i: { name: string }) => i.name === "Divine Orb")?.value ?? null });
+  })(); }, []);
+  return <div style={{ width: 940, height: 640, position: "relative", background: "url(/mockups/warspoils-shot.png)" }}>
+    {v && <div style={{ position: "absolute", left: 33, top: 97, width: 106.3 * 8, height: 106.3 * 5, transform: "translateZ(0)" }}><WarSpoilsWindow start={v} /></div>}
+  </div>;
+}
 // ?runeshape: the Runeshape prices over his 15 Dec screenshot (mockups/runeshape-shot.png, kept out of git), placed
 // the way runeshape_app::show places the window at 4K (u = 2160).
 function RunePreview() {
@@ -538,4 +563,4 @@ function RunePreview() {
     <div style={{ position: "absolute", left: 1073 + 0.025 * u, top, width: 0.17 * u, height: 1256 - top, transform: "translateZ(0)" }}><RuneshapeWindow start={panel} /></div>
   </div>;
 }
-createRoot(document.getElementById("root")!).render(location.search.includes("runeshape") ? <RunePreview /> : location.search.includes("guidetree") ? <GuideTreeWindow /> : playWin ? <PlayPreview /> : atlasWindow ? <AtlasOverlay /> : buildWin ? <BuildOverlay /> : <App />);
+createRoot(document.getElementById("root")!).render(location.search.includes("warspoils") ? <SpoilsPreview /> : location.search.includes("runeshape") ? <RunePreview /> : location.search.includes("guidetree") ? <GuideTreeWindow /> : playWin ? <PlayPreview /> : atlasWindow ? <AtlasOverlay /> : buildWin ? <BuildOverlay /> : <App />);
