@@ -357,3 +357,18 @@ Short video. Checked on poe2db:
 - Ghost Dance (30 Spirit): Ghost Shroud every 11.7-10.1 s, max 3; when hit, one is used to recover ES based on Evasion; then regen 2% of Evasion as ES a second.
 - His Unholy Might trick (two Skeletal Clerics + Death's Hand sceptre, 30% of damage as extra chaos for 10 s when minions revive) needs the sceptre in hand: not for dual daggers. Skipped.
 Added: "Tanky" phase in the Rage poison Assassin plan, and test "stealth-es".
+
+## 16 Dec: Spud the King "You're Clearing WRONG on Shadow" (youtu.be/o0DDfr9t0Kc)
+- Play: don't chase packs; run past, let them bunch, then hit. Herald of Plague spreads poisons when poisoned enemies die (each poison spread within 1.6-1.8 m).
+- Whispers of the Damned is his main clear skill (warcry, 6 s cooldown, links enemies: 25% of chaos damage taken shared; doesn't break Stealth). Supports: Echoing Cry (poe2db: echoes 2 more times, area grows, 40% less damage, needs 10 m of movement), Magnified Area, Raging Cry (Rage per 5 Power of enemies), optional Corrupting Cry, his pick Reprieve (40% slow, 1 s).
+- Viper Strike: Brutality, Deadly Poison, Swift Affliction, Heft, and **Heavy Swing instead of Ancestral Call** (Heavy Swing 35% more melee phys, 10% less attack speed). Ancestral copies at 50% make weak poisons; off-hand poison 33k -> 42k. Contradicts DarthMicrotransaction; test "heavy-swing" added.
+- Shroud / Into the Shadows: Cooldown Recovery, Conceal, Volatile Shades (shades explode on death), a corpse-consuming support for life/mana (fixes mana).
+- Bloodstalker (ascendancy skill, 9 s cooldown): Stealth + Shade, kills on the marked Prey fire a chaining dagger through Deathtouched enemies. Clear only.
+- Prospero's coin "explode corpses on warcry" option (fun with Echoing Cry); he keeps levels + ailment magnitude coins.
+- Viper's Bite only on rares. Pulls impales with a knife skill now and then for 32% vs 16% increased damage.
+
+## 16 Dec: CaptainLance9 "How to craft levelling & mid-budget daggers" (youtu.be/DI97aD13I-U)
+Currencies checked on poe2db / trade static: Crimson Copper = Upgrading Forgemark (upgrade a chosen mod's tier at the Reforging Bench); Crimson Iron = Forgemark in place of a chosen mod (rerolls it); Sanguine Iron = Greater Forgemark; Gnawed Jawbone = desecrate, max item level 64; Greater Essence of Abrasion = magic to rare + adds 16-24 to 28-42 phys (needs level 48); Omen of Dextral Necromancy = next desecration suffix only; Omen of the Blackblooded (Kurgal). Prices (poe.ninja, ex): Greater Abrasion 3.5, Gnawed Jawbone 5, Dextral 20, Blackblooded 5.5, Greater Exaltation 8, Perfect Exalt 148 (div = 145), Perfect Aug 18, Iron Rune 11.
+- Cheap craft: magic ilvl 33-35 dagger (Copper max ilvl 35; Vicious % phys at ilvl 33) -> Greater Abrasion -> exalts to 5 mods -> Gnawed Jawbone -> Copper on good mods, Iron on bad, leave one prefix unmarked -> Reforging Bench (all fractured, essence flat phys becomes T2 and the level 48 requirement goes) -> chaos the open prefix for % phys; old desecrated mods become Conqueror-tagged, so Jawbones work again -> whetstones + Iron Rune. Result ~100-190 phys, 2 aps, level 33.
+- Mid craft (~5 div): level 72+ base with T3+ % phys (any base; Honed fastest, Spectral Kris Darkness, Plate Piercer armour break) -> Perfect Aug -> Greater Abrasion -> Dextral + Blackblooded + Jawbone (Kurgal +1 Shade Limit did NOT come up on weapons for him) -> Greater Exaltation + Perfect Exalt -> Bloodvial (Bloodmark suffix, 1 in 4: Engulf in Darkness, Ambush Corrupted Blood, Impaling Blade, Toxic Pustule) + Sanguine Iron, all in one bench trip -> whetstones + rune.
+Added: "Dagger crafting" phase (both recipes as picture steps) and Spud's tips in Map clear; Forgemark pictures in poe2Art.json.

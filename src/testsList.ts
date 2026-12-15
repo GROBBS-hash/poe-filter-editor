@@ -27,6 +27,17 @@ export const TESTS: TestDef[] = [
     fields: ["Boss", "Time to kill (s)", "Seconds to first Eclipse", "Eclipse lasted (s)", "Seconds until Glory full again", "Eclipse presses in the fight", "Belt on? (Meginord's)", "Recast at 0 Darkness worked?", "Peak Shades", "Peak Necrotic stacks", "Peak Wither stacks"],
   },
   {
+    id: "heavy-swing", group: "Rage or Eclipse (poison Assassin)", added: "16 Dec", icon: IRE,
+    title: "Heavy Swing or Ancestral Call on Viper Strike?",
+    why: "Spud the King (16 Dec): Ancestral Call's copies hit at half power, so their poisons are weak and bosses die slower. Heavy Swing (35% more physical, 10% slower attacks) took his off-hand poison from 33k to 42k. DarthMicrotransaction calls Ancestral Call a must for clearing. Check both on your character.",
+    steps: [
+      "Viper Strike with Ancestral Call: hover the skill and note the poison damage, then kill the same map boss and time it.",
+      "Swap Ancestral Call for Heavy Swing: note the poison damage again and kill the same kind of boss.",
+      "Do a few maps with each and note which clears more comfortably.",
+    ],
+    fields: ["Poison damage with Ancestral Call", "Poison damage with Heavy Swing", "Boss kill (s) Ancestral Call", "Boss kill (s) Heavy Swing", "Which clears better?"],
+  },
+  {
     id: "stealth-es", group: "Rage or Eclipse (poison Assassin)", added: "16 Dec",
     title: "Tanky: Energy Shield refills straight after a hit (Stealth trick)",
     why: "UncoveringExile (16 Dec video): Teachings of the Brotherhood takes 1 second off the Energy Shield wait every time you enter Stealth. Energy Shield normally waits 4 seconds after a hit before refilling. Into the Shadows puts you in Stealth when you're hit, and Shroud does it on every press, so the wait drops to almost nothing. In his video the Energy Shield starts refilling the instant he's hit. It only helps if you have a decent amount of Energy Shield.",
