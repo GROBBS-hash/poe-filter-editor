@@ -2,6 +2,14 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): top Viper Strike Assassins' weapon sets (poe.ninja PoB exports)
+- Read from the poe.ninja PoB codes (decoded in the browser): Blakeu_Assa (94, 266k; only 8 points per set listed), poopygigas (92, 365k; 24/24), Shadowonehit (92, 484k; 23/23), Steak_puree (93, 324k; 23/23).
+- **Weapon set 1 = their poison set** (Viper Strike side): Building Toxins 4/4, Low Tolerance 4/4, Poison Damage smalls 3-4/4, Faster Poison smalls 3/4, Leeching Toxins 3/4, Crippling Toxins 3/4, Escalating Toxins 2/4, Festering Wounds 2/4, Honed Blade 2/4, Pure Chaos 2/4, Surpassing impale extraction 2/4. **So that's where Building Toxins goes: on weapon set 1, not the main tree.**
+- **Weapon set 2 = impales from Ethereal Knives**: Max Impales x2 and Vivisection 4/4; Necrosectomy, Torturer's Thrill, Impale Magnitude, Skill Speed, Flow State 3/4; Tenfold Attacks and Attack Speed 2/4; Physical Damage smalls, Projectile Damage smalls, Kite Runner, Staggering Palm, Surpassing Extraction 2/4; Sharpened Storm, Stylebender, Shuriken 1/4. They do put plain Physical/Projectile damage there (bigger knife hits = bigger impales), but **nobody takes Damage vs Blinded, Crit vs Blinded, Distracted Target or Agile Succession**.
+- His set 2 now: Distracted Target, Damage vs Blinded, Crit vs Blinded x2, Attack Damage, Agile Succession and two small Attack Speeds are the ones nobody else takes. Everything else in his set 2 matches theirs.
+- Their Viper Strike links: Escalating Poison + Deadly Poison II + Swift Affliction II, then Tacati's Ire (Shadowonehit, Steak_puree), Inner Rage (Blakeu), Corrosion, Excision, Close Combat II or Brutality II. Ethereal Knives: Ricochet II, Deliberation, Retreat III, Impale, Brutality II, Fork/Longshot/Heft.
+- Correction to the earlier set 2 advice: knife damage isn't worthless. The top players add plain Physical and Projectile damage there, but not the Blinded/Ambush kind.
+
 ## 15 Dec (night): can Shades and Rage go together? (poe2db + PoB)
 - Shade rules (poe2db keyword): Shades don't move or act. **They echo your melee attack only when you Ambush** (attack from Stealth) and they're in range of a target. They last 6 s by default (Skill Effect Duration changes it), the default limit is 3, and they follow your weapon set. Darkness doesn't end Shades. Only Eclipse's "Shades can't expire" ends when Darkness hits 0, and then they go back to the 6 s timer.
 - Why Eclipse gave 37-38 Necrotic: every Eclipse attack counts as an Ambush, so every Shade echoes every Viper Strike (3 Shades = up to 4 sets of poison).
