@@ -2,6 +2,13 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): Rage setup tree rebuilt in the top players' layout (PoB, his level 68 tree, 24 weapon set points each)
+- Main (70 of 71): take back Ambush Damage x4 and Mystic Stance; take Escalating Toxins. Keep Blighted Blade, Shade Life/Duration and the Darkness nodes.
+- Set 1 (22 of 24, poison): Low Tolerance, Crippling Toxins, Festering Wounds, Building Toxins, Honed Blade, Lasting Anguish, Surpassing extraction x3, Shuriken, Faster Poison, Poison Damage. Out: Frantic Reach, Attack Area x2, Blinding Strike, Attack Damage x2. With Escalating Toxins on the main tree, Building Toxins costs only 4 set 1 points.
+- Set 2 (23 of 24, impales): Vivisection, Max Impales x2, Necrosectomy, Torturer's Thrill, Impale Magnitude x2, Flow State, Skill Speed, Tenfold Attacks, Sharpened Storm, Physical Damage, Armour Break and Physical, Projectile Damage, Dagger Speed, Attack Damage and Speed, Attack Speed.
+- PoB: **17,866 poison/s (+62% on 11,026)**, before the Necrotic duration gain, Wither and impales. No attack speed gain on set 1; Chakra of Thought is in the next points.
+- Next points: Whispers from the Dark, Chakra of Thought, Instilled Venom, Lasting Toxins.
+
 ## 15 Dec (night): top Viper Strike Assassins' weapon sets (poe.ninja PoB exports)
 - Read from the poe.ninja PoB codes (decoded in the browser): Blakeu_Assa (94, 266k; only 8 points per set listed), poopygigas (92, 365k; 24/24), Shadowonehit (92, 484k; 23/23), Steak_puree (93, 324k; 23/23).
 - **Weapon set 1 = their poison set** (Viper Strike side): Building Toxins 4/4, Low Tolerance 4/4, Poison Damage smalls 3-4/4, Faster Poison smalls 3/4, Leeching Toxins 3/4, Crippling Toxins 3/4, Escalating Toxins 2/4, Festering Wounds 2/4, Honed Blade 2/4, Pure Chaos 2/4, Surpassing impale extraction 2/4. **So that's where Building Toxins goes: on weapon set 1, not the main tree.**
