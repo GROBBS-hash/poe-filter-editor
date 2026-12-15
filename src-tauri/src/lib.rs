@@ -4208,6 +4208,41 @@ fn apply_level_preset(state: State<AppState>, options: Option<LevelOptions>, sty
     save_and_build(&state, &store, &pid)
 }
 
+#[derive(serde::Serialize)]
+struct BasePicksState {
+    game: Game,
+    bases: &'static [filter_core::base_picks::Base],
+    current: Option<filter_core::base_picks::BasePicks>,
+}
+
+/// PoE 2 endgame bases picker (Presets page): every armour and weapon base, and your picks if they're on.
+#[tauri::command]
+fn list_base_picks(state: State<AppState>) -> BasePicksState {
+    use filter_core::base_picks::{poe2_bases, PREFIX};
+    let store = state.store.lock().unwrap();
+    let p = store.active.as_ref().and_then(|id| store.profiles.get(id));
+    let game = p.map(|p| p.game).unwrap_or(filter_core::profiles::Game::Poe1);
+    let on = p.map(|p| p.rules.iter().any(|r| rule_label(r).starts_with(PREFIX))).unwrap_or(false);
+    BasePicksState { game, bases: poe2_bases(), current: if on { p.and_then(|p| p.base_picks.clone()) } else { None } }
+}
+
+/// Saves your endgame bases (None turns them off). Replaces any earlier picks.
+#[tauri::command]
+fn apply_base_picks(state: State<AppState>, picks: Option<filter_core::base_picks::BasePicks>, style: CustomStyle) -> Result<Vec<String>, String> {
+    use filter_core::base_picks::{rules, PREFIX};
+    let mut store = state.store.lock().unwrap();
+    let pid = store.active.clone().ok_or("Set up a profile first")?;
+    let game = store.profiles.get(&pid).ok_or("Profile not found")?.game;
+    let new = match &picks { Some(o) => rules(game, o, &style), None => vec![] };
+    if picks.is_some() && new.is_empty() { return Err("Tick at least one base".into()); }
+    remember(&state, &store, &pid, if picks.is_some() { "Endgame bases" } else { "Endgame bases off" });
+    let p = store.profiles.get_mut(&pid).ok_or("Profile not found")?;
+    p.rules.retain(|r| !rule_label(r).starts_with(PREFIX));
+    p.rules.extend(new);
+    p.base_picks = picks;
+    save_and_build(&state, &store, &pid)
+}
+
 #[tauri::command]
 fn set_batch_mode(app: AppHandle, on: bool) {
     if on {
@@ -4506,6 +4541,8 @@ pub fn run() {
             set_tier,
             set_tier_conds,
             apply_level_preset,
+            list_base_picks,
+            apply_base_picks,
             ask,
             get_history,
             get_icons, apply_to_tier, price_search_app::price_search, price_search_app::price_search_hide,

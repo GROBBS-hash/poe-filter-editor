@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import ItemPanel from "./ItemPanel";
 import LevelSetup from "./LevelSetup";
+import BasePicks from "./BasePicks";
 import { ItemIcon } from "./icons";
 import { CustomStyle, GAME_COLOURS } from "./StyleEditor";
 import { Item } from "./types";
@@ -165,6 +166,7 @@ export default function Find({ onChange, view = "find", pick, ask, openSearch }:
       </>}
       {view === "presets" && <>
       <LevelSetup onDone={done} />
+      <BasePicks onDone={done} />
 
       <div className="card">
         <h2>Switching build?</h2>

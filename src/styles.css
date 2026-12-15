@@ -2837,3 +2837,52 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 /* A white chance base: the going rate, and how many ask far more (14 Dec). */
 .bu-market { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(175,96,37,0.3); font-size: 13px; line-height: 1.4; display: grid; gap: 4px; }
 .bu-market .cur-icon { width: 17px; height: 17px; vertical-align: -4px; }
+
+/* Presets › Endgame bases (PoE 2, BasePicks.tsx; design A, 15 Dec 2026) */
+.eb { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; }
+.eb-main { flex: 1.9; min-width: 0; margin-bottom: 0; display: block; }
+.eb-side { flex: 1; min-width: 290px; position: sticky; top: 8px; margin-bottom: 0; display: block; }
+.eb-defs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.eb-def { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 10px; text-align: center; }
+.eb-def img, .eb-noimg { width: 44px; height: 64px; object-fit: contain; margin-bottom: 2px; }
+.eb-def b { font-weight: 600; font-size: 13px; }
+.eb-def .small { font-size: 11px; line-height: 1.25; }
+.eb-def.on { background: var(--gold-bg); border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.eb-count { position: absolute; top: 6px; right: 6px; background: var(--gold); color: #1b1608; border-radius: 9px; font-size: 11px; padding: 0 6px; font-weight: 600; }
+.eb-dots { display: flex; gap: 3px; height: 9px; }
+.eb-dots i { width: 9px; height: 9px; border-radius: 50%; }
+.eb-slots { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 10px; }
+.eb-slot { display: flex; align-items: center; gap: 6px; padding: 4px 12px 4px 6px; border-radius: 8px; }
+.eb-slot img { width: 26px; height: 26px; object-fit: contain; }
+.eb-slot em { font-style: normal; color: var(--gold); font-size: 12px; font-weight: 600; }
+.eb-slot.on { background: var(--gold-bg); border-color: var(--gold); }
+.eb-table { width: 100%; border-collapse: collapse; }
+.eb-table th { font-weight: normal; color: var(--muted); font-size: 12px; text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.eb-table td { padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.eb-table tbody tr { cursor: pointer; }
+.eb-table tbody tr:hover td { background: var(--raised); }
+.eb-table tr.on td { background: #23211b; }
+.eb-ic img { width: 34px; height: 46px; object-fit: contain; display: block; }
+.eb-name { font-weight: 600; }
+.eb-best { margin-left: 8px; background: #3d2f12; color: #f1cf7a; border: 1px solid #8a6a26; border-radius: 5px; font-size: 11px; padding: 1px 6px; font-weight: normal; white-space: nowrap; }
+.eb-imp { color: #9fb4ee; font-size: 12px; max-width: 260px; }
+.eb-bar-cell { white-space: nowrap; }
+.eb-bar { display: inline-block; vertical-align: middle; width: 90px; height: 6px; border-radius: 3px; background: var(--line); position: relative; overflow: hidden; margin-right: 6px; }
+.eb-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+.eb-tick { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--line-2); display: inline-block; vertical-align: middle; position: relative; }
+.eb-tick.on { background: var(--gold); border-color: var(--gold); }
+.eb-tick.on::after { content: "✓"; position: absolute; left: 3px; top: -2px; font-size: 13px; color: #1b1608; font-weight: 700; }
+.eb-foot { margin-top: 8px; }
+.eb-field { display: flex; align-items: center; gap: 8px; margin: 8px 0; color: var(--text-2); }
+.eb-num { width: 64px; padding: 4px 6px; }
+.eb-why { margin: 4px 0 14px; }
+.eb-looks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+.eb-look { border-radius: 7px; padding: 6px 4px; font-family: "Fontin SmallCaps", "Palatino Linotype", serif; font-size: 13px; }
+.eb-look.on { outline: 2px solid var(--gold); outline-offset: 1px; }
+.eb-ground { position: relative; width: 100%; min-height: 130px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: radial-gradient(ellipse at 50% 40%, #3a3328 0, #1c1914 70%); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 6px; padding: 12px; }
+.eb-ground img { width: 36px; height: 50px; object-fit: contain; z-index: 1; }
+.eb-ground .se-preview { z-index: 1; }
+.eb-beam { position: absolute; left: 50%; top: 0; bottom: 30px; width: 6px; margin-left: -3px; border-radius: 3px; filter: blur(2px); opacity: .8; }
+.eb-save { margin-top: 12px; }
+@media (max-width: 1100px) { .eb { flex-direction: column; } .eb-side { position: static; width: 100%; } .eb-defs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

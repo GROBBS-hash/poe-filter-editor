@@ -33,6 +33,9 @@ pub struct Profile {
     /// Levelling build choices (Presets tab); the rules themselves are in `rules`.
     #[serde(default)]
     pub levelling: Option<crate::search::LevelOptions>,
+    /// PoE 2 endgame bases you picked (Presets page); the rule itself is in `rules`.
+    #[serde(default)]
+    pub base_picks: Option<crate::base_picks::BasePicks>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -192,7 +195,7 @@ impl Store {
         let id = slug(name);
         self.profiles.insert(id.clone(), Profile {
             id: id.clone(), name: name.into(), game, base_file: base_file.into(),
-            output_file: format!("{name}.filter"), parent: None, rules: vec![], prices: None, theme: None, strictness: None, levelling: None,
+            output_file: format!("{name}.filter"), parent: None, rules: vec![], prices: None, theme: None, strictness: None, levelling: None, base_picks: None,
         });
         self.active.get_or_insert(id.clone());
         id

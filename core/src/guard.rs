@@ -341,7 +341,7 @@ Show # $type->currency->stackedsix $tier->t5 !c\n\tStackSize >= 6\n\tBaseType ==
     fn profile(rules: Vec<Rule>) -> Store {
         let mut s = Store::default();
         s.profiles.insert("red".into(), Profile { id: "red".into(), name: "Red-Maps".into(), game: Game::Poe1, base_file: String::new(),
-            output_file: "x.filter".into(), parent: None, rules, prices: None, theme: None, strictness: Some(5), levelling: None });
+            output_file: "x.filter".into(), parent: None, rules, prices: None, theme: None, strictness: Some(5), levelling: None, base_picks: None });
         s
     }
     fn hide(item: &str, extra: &[&str]) -> Rule {

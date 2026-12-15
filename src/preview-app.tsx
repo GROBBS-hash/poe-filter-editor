@@ -19,6 +19,7 @@ import { choiceView, playMock, previewPriceSearch } from "./preview-play";
 import PriceSearch from "./PriceSearch";
 import { emit } from "@tauri-apps/api/event";
 import powerSample from "./preview-power.json";
+import poe2Bases from "../core/data/poe2_bases.json";
 
 // ?page=guide opens My build (no "build" in the address: that opens the overlay); &scroll scrolls to the guide (and a guide layout) straight away: for full-size screenshots from headless Edge.
 { const q = new URLSearchParams(location.search); const t = q.get("page"); if (t) setTimeout(() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: t === "guide" ? "build" : t })), 400); if (q.has("scroll")) setTimeout(() => { document.querySelector(".gd-head")?.scrollIntoView({ block: "start" }); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; }, 2500); }
@@ -288,6 +289,8 @@ mockIPC((cmd, args) => {
       builds: [{ id: "custom", title: "Custom", keep: [], armour: [] }, { id: "claw", title: "Claw & Dagger", keep: ["Claws", "Daggers", "Rune Daggers"], armour: ["ev", "ev_es"] }] };
   }
   if (cmd === "apply_level_preset") return [];
+  if (cmd === "list_base_picks") return { game: location.search.includes("game=poe2") ? "Poe2" : "Poe1", bases: poe2Bases, current: null };
+  if (cmd === "apply_base_picks") return [];
   if (cmd === "rescued_show_too") return "Red-Maps";
   if (cmd === "rescued_hides") return location.search.includes("rescue") ? [
     { profile: "red-maps", filter: "Red-Maps", label: "Hide: Omen of Return", item: "Omen of Return", why: "NeverSink moved it up to tier 2 in his latest update", at: 0,
