@@ -885,6 +885,7 @@ export default function PlayTools({ view = "tools" }: { view?: "tools" | "maps" 
   const [session, setSession] = useState<SessionSummary | null>(null);
   const [keepInMaps, setKeepInMaps] = useState(false);
   const [altarAuto, setAltarAuto] = useState(true);
+  const [runeAuto, setRuneAuto] = useState(true);
   const [prefs, setPrefs] = useState<LootPrefs | null>(null);
   const [divine, setDivine] = useState<number | null>(null);
   const [openRun, setOpenRun] = useState<number | null>(null);
@@ -895,6 +896,7 @@ export default function PlayTools({ view = "tools" }: { view?: "tools" | "maps" 
     invoke<PlayView>("play_view").then((p) => { setSession(p.tracker.session); setPrefs(p.tracker.loot_prefs); setDivine(p.tracker.divine); setStrats(p.tracker.strategies ?? []); }).catch(() => {});
     invoke<boolean>("play_prefs_get").then(setKeepInMaps).catch(() => {});
     invoke<boolean>("altar_auto_get").then(setAltarAuto).catch(() => {});
+    invoke<boolean>("runeshape_auto_get").then(setRuneAuto).catch(() => {});
     invoke<LevelView>("level_view").then(setLv).catch(() => {});
     invoke<SearchView>("searches_get").then((v) => setSearches(v.saved)).catch(() => {});
     invoke<Sheet[]>("sheets_list").then(setSheets).catch(() => {});
@@ -958,6 +960,8 @@ export default function PlayTools({ view = "tools" }: { view?: "tools" | "maps" 
           <span>Hide the levelling, searches, cheat sheet and notes windows while I'm in a map (they come back in town)</span></label>
         <label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={altarAuto} onChange={(e) => { setAltarAuto(e.target.checked); invoke("altar_auto_set", { on: e.target.checked }); }} />
           <span>Mark Eldritch altars by themselves in maps: rest the mouse on an altar and the better option gets a green tick, the other a red cross (no key, no pausing)</span></label>
+        <label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={runeAuto} onChange={(e) => { setRuneAuto(e.target.checked); invoke("runeshape_auto_set", { on: e.target.checked }); }} />
+          <span>PoE 2: show prices beside each Runeshape Combinations row, with a star on the best pick (no key needed)</span></label>
       </div>
       <ChatCommands /></>}
 

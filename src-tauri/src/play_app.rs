@@ -47,6 +47,9 @@ struct PlayStore {
     loot: LootPrefs,
     /// Don't mark Eldritch altars by themselves in maps (Alt+R still works).
     altar_off: bool,
+    /// Don't show prices beside the PoE 2 Runeshape Combinations rows (Game windows page).
+    #[serde(default)]
+    runeshape_off: bool,
     /// The tracker's Track box is off (28 Nov 2026, he's levelling a new character through maps, not running a
     /// strategy): maps are still timed and their loot shown, but they count for no atlas strategy.
     untracked: bool,
@@ -971,6 +974,19 @@ fn show_altar_marks(app: &AppHandle, w: &tauri::WebviewWindow, marks: Vec<filter
     }
     let _ = app;
 }
+
+#[tauri::command]
+pub fn runeshape_auto_get(app: AppHandle) -> bool { with_store(&app, |s| !s.runeshape_off) }
+
+#[tauri::command]
+pub fn runeshape_auto_set(app: AppHandle, on: bool) {
+    with_store(&app, |s| s.runeshape_off = !on);
+    save_store(&app);
+    if !on { if let Some(w) = app.get_webview_window("runeshape") { let _ = w.hide(); } }
+}
+
+/// Runeshape prices switched on (the watcher asks each time round).
+pub(crate) fn runeshape_on(app: &AppHandle) -> bool { with_store(app, |s| !s.runeshape_off) }
 
 #[tauri::command]
 pub fn altar_auto_get(app: AppHandle) -> bool { with_store(&app, |s| !s.altar_off) }

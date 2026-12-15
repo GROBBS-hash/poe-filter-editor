@@ -32,7 +32,7 @@ pub fn start(app: AppHandle) {
             thread::sleep(Duration::from_millis(500));
             let Some(w) = app.get_webview_window("runeshape") else { continue };
             let hide = |w: &tauri::WebviewWindow| { if w.is_visible().unwrap_or(false) { let _ = w.hide(); } };
-            if !IN_POE2.load(Ordering::Relaxed) || !game_in_front() { if shown { hide(&w); shown = false; } continue; }
+            if !IN_POE2.load(Ordering::Relaxed) || !game_in_front() || !play_app::runeshape_on(&app) { if shown { hide(&w); shown = false; } continue; }
             let Some((x, y, _cw, ch)) = game_client_rect() else { continue };
             let u = ch as f32; // PoE's UI scales with the window's height
             // The title strip (cheap): left of the screen, about a ninth of the way down.
