@@ -54,7 +54,8 @@ export function Item({ name, pics }: { name: string; pics: Pics }) {
 
 /** The pieces of a line, with gems and items drawn. */
 export function Parts({ parts, pics }: { parts: Part[]; pics: Pics }) {
-  return <>{parts.map((p, i) => isGem(p.kind) ? <Gem key={i} name={p.t.trim()} support={isSupport(p.kind)} pics={pics} />
+  return <>{parts.map((p, i) => p.kind === "source" ? <b key={i} className="gd-src">{p.t.replace(/:\s*$/, "")}</b>
+    : isGem(p.kind) ? <Gem key={i} name={p.t.trim()} support={isSupport(p.kind)} pics={pics} />
     : p.kind && p.kind !== "link" && /item|weapon|armou?r|belt|ring|amulet|flask|charm|jewel|unique|helmet|boots|gloves|shield|quiver/i.test(p.kind) ? <Item key={i} name={p.t.trim()} pics={pics} />
     : <span key={i}>{p.t}</span>)}</>;
 }

@@ -26,12 +26,15 @@ export type GuideStage = {
 };
 export type GuideReward = { act: string; quest: string; area: string; reward: string; what: string };
 export type Guide = {
-  source: "mobalytics"; url: string; title: string; author: string; updated: string; game: "Poe1" | "Poe2";
+  /** "own": your own build (ownGuide.ts), planned here, never checked on Mobalytics. */
+  source: "mobalytics" | "own"; url: string; title: string; author: string; updated: string; game: "Poe1" | "Poe2";
   cls: string; asc: string; stages: GuideStage[]; notes: { title: string; lines: Line[] }[]; rewards: GuideReward[];
   /** The guide's Path of Building code, when the writer gave one. */
   pob?: string | null;
   /** How the guide was read: bump GUIDE_READ when reading improves, so saved guides are read again once. */
   read?: number;
+  /** Own builds: the players its pieces come from. */
+  sources?: string[];
 };
 /** 2: trees (0.2.180); 3: weapons, which sit per weapon set (11 Dec 2026). */
 export const GUIDE_READ = 3;

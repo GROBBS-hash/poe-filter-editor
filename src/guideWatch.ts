@@ -111,7 +111,7 @@ export async function checkGuide(): Promise<string[]> {
   try {
     const s = await loadGuides();
     const g = s.list.find((x) => x.url === s.active) ?? s.list[0];
-    if (!g) return [];
+    if (!g || g.source === "own") return []; // your own build: nothing to check on Mobalytics
     const r = await invoke<{ url: string; state: unknown }>("webtool_fetch_guide", { url: g.url });
     const found = findDocument(r.state);
     if (!found) throw new Error("the page had no guide in it");

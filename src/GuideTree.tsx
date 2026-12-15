@@ -59,7 +59,7 @@ export async function sendToSolvedExile(g: Guide, stage: number) {
 }
 
 /** The tree itself, with the game's art, and the buttons that take the build elsewhere. */
-export function GuideTreeMap({ g, stage, focus, minHeight = 320, popped }: { g: Guide; stage: number; focus?: TreeFocus; minHeight?: number; popped?: boolean }) {
+export function GuideTreeMap({ g, stage, focus, minHeight = 320, popped, onEdit }: { g: Guide; stage: number; focus?: TreeFocus; minHeight?: number; popped?: boolean; onEdit?: () => void }) {
   const [msg, setMsg] = useState("");
   const st = stageTree(g, stage);
   if (!st) return <p className="muted small">This stage has no passive tree in the guide.</p>;
@@ -75,6 +75,7 @@ export function GuideTreeMap({ g, stage, focus, minHeight = 320, popped }: { g: 
       <div className="gd-tree-head">
         <span className="muted small">{t.nodes.length} points{t.set1.length ? <> · <b className="gd-set s1">I</b> {t.set1.length}</> : null}{t.set2.length ? <> · <b className="gd-set s2">II</b> {t.set2.length}</> : null}{t.asc.length ? ` · ${t.asc.length} ascendancy` : ""}{prev ? ` · ${newCount} new this stage` : ""}</span>
         <span className="grow" />
+        {onEdit && <button className="small primary" title="Plan this stage's tree: click passives, the shortest way is taken" onClick={onEdit}>Edit tree</button>}
         {!popped && <button className="small" title="The tree in a window of its own, for a second screen. It follows the stage you pick." onClick={() => invoke("guide_tree_window").catch(() => {})}>Pop out</button>}
         {!popped && (g.pob || canPob(g)) && <>
           <button className="small primary" title="Copies the whole build (tree, gear, gems) and opens Solved Exile, ready to paste" onClick={toSe}>Send to Solved Exile</button>

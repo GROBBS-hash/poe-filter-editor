@@ -6,6 +6,7 @@ import GuideView, { type GuideStore, addGuideFromPage, emptyStore, loadGuides, s
 import { Tip } from "./Help";
 import { GUIDE_READ } from "./mobaGuide";
 import { checkGuide, watchState, type WatchState } from "./guideWatch";
+import { isOwn, makeRageGuide, RAGE_URL } from "./ownGuide";
 
 type Saved = { id: string; name: string; link: string; class: string; level: number; active: boolean; old?: string | null };
 
@@ -81,10 +82,19 @@ export default function MyBuild() {
   const refreshed = useRef(false);
   useEffect(() => {
     const g = guides.list.find((x) => x.url === (guides.active ?? guides.list[0]?.url));
-    if (!g || refreshed.current || busy || (g.read ?? 0) >= GUIDE_READ) return;
+    if (!g || isOwn(g) || refreshed.current || busy || (g.read ?? 0) >= GUIDE_READ) return;
     refreshed.current = true;
     addGuide(g.url);
   }, [guides]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Our own Rage build (15 Dec 2026): made from the guide showing, so its tree starts where you are.
+  const makeOwn = () => {
+    const have = guides.list.find((x) => x.url === RAGE_URL);
+    if (have) { putGuides({ ...guides, active: RAGE_URL }); return; }
+    const base = guides.list.find((x) => x.url === (guides.active ?? guides.list[0]?.url) && x.game === "Poe2") ?? guides.list.find((x) => x.game === "Poe2");
+    putGuides({ ...guides, list: [makeRageGuide(base), ...guides.list], active: RAGE_URL });
+    setGuideMsg(`Made "Rage poison Assassin (ours)". Its first stage is a copy of ${base ? `${base.author}'s last tree` : "a blank tree"}: press Edit tree to make it match your character.`);
+  };
+  const activeOwn = isOwn(guides.list.find((x) => x.url === (guides.active ?? guides.list[0]?.url)));
   const removeGuide = (url: string) => {
     const list = guides.list.filter((x) => x.url !== url);
     putGuides({ ...guides, list, active: guides.active === url ? (list[0]?.url ?? null) : guides.active });
@@ -101,14 +111,21 @@ export default function MyBuild() {
           ))}
         </div>
       )}
-      {guides.list.length > 0 && watch.change && (
+      {guides.list.some((x) => x.game === "Poe2") && !guides.list.some((x) => x.url === RAGE_URL) && (
+        <div className="note gd-own-offer">
+          <b>Doing your own thing?</b> Make <b>Rage poison Assassin (ours)</b>: one build put together from Blakeu, Spud and Uncovering,
+          with a tree you plan here by clicking passives, and the route to it.{" "}
+          <button className="primary small" onClick={makeOwn}>Make our build</button>
+        </div>
+      )}
+      {guides.list.length > 0 && !activeOwn && watch.change && (
         <div className="note gd-changed">
           <b>The writer updated the guide ({ago(watch.change.at)}).</b> Changed: {watch.change.what.join(" · ")}.
           {watch.change.stages && <> The stages marked <span className="gd-tab-changed">changed</span> say exactly what's different.</>}
           {" "}<button className="link small" onClick={() => { const v = { ...watch, change: null }; localStorage.setItem("guide-watch", JSON.stringify(v)); setWatch(v); }}>OK</button>
         </div>
       )}
-      {guides.list.length > 0 && (
+      {guides.list.length > 0 && !activeOwn && (
         <div className="row gd-watch">
           <button className="primary small" disabled={!!busy} title="Checks Mobalytics for changes now (it also checks by itself every 3 minutes)" onClick={checkNow}>{busy === "guide" ? "Checking…" : "Check for changes"}</button>
           <span className="muted small">Lodestone checks the guide on Mobalytics by itself every 3 minutes while it's open

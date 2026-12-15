@@ -8,6 +8,9 @@ import { Gems, gemSets, LookFor, Notes, picsOf } from "./GuideParts";
 import { GuideAscendancy, GuideNotables, GuideTreeMap, TreeFallbackNote, treeStage, type TreeFocus } from "./GuideTree";
 import GuidePanels, { type Panel } from "./GuidePanels";
 import { watchState, type WatchState } from "./guideWatch";
+import { isOwn } from "./ownGuide";
+import TreePlanner, { RoutePanel } from "./TreePlanner";
+import type { GuideTree as StageTree } from "./mobaGuide";
 import "./guide.css";
 
 /** Saved guides: the guides themselves, the one showing, the stage picked for each, and the rewards you ticked. */
@@ -50,6 +53,8 @@ export default function GuideView({ store, setStore, level, inGame }: { store: G
   const [note, setNote] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [focus, setFocus] = useState<TreeFocus>(null);
+  // Own builds (ownGuide.ts): the stage whose tree is being planned.
+  const [editing, setEditing] = useState<number | null>(null);
   // What the writer last changed (guideWatch.ts), shown on the stage tabs and at the top of a changed stage.
   const [watch, setWatch] = useState<WatchState>(watchState);
   useEffect(() => {
@@ -86,6 +91,20 @@ export default function GuideView({ store, setStore, level, inGame }: { store: G
       flash("Saved: it's in the F10 Searches window");
     } catch (e) { flash(friendly(e)); }
   };
+  const own = isOwn(g) && !inGame;
+  const putGuide = (ng: typeof g) => setStore({ ...store, list: store.list.map((x) => (x.url === g.url ? ng : x)) });
+  const saveTree = (si: number, t: StageTree) => { putGuide({ ...g, updated: new Date().toISOString(), stages: g.stages.map((x, i) => (i === si ? { ...x, tree: t } : x)) }); setEditing(null); };
+  const addStage = () => {
+    const name = window.prompt("Name of the new stage (e.g. \"After 3 divines\")", `Stage ${g.stages.length + 1}`);
+    if (!name?.trim()) return;
+    const last = g.stages[g.stages.length - 1];
+    putGuide({ ...g, stages: [...g.stages, { ...last, title: name.trim(), notes: [], tree: last?.tree ? JSON.parse(JSON.stringify(last.tree)) : null }] });
+    setStage(g.stages.length);
+  };
+  const renameStage = (i: number) => {
+    const name = window.prompt("New name for this stage", g.stages[i].title);
+    if (name?.trim()) putGuide({ ...g, stages: g.stages.map((x, j) => (j === i ? { ...x, title: name.trim() } : x)) });
+  };
   const acts = [...new Set(g.rewards.map((r) => r.act))];
   const pics = picsOf(g.stages);
   const date = g.updated ? new Date(g.updated).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
@@ -94,10 +113,13 @@ export default function GuideView({ store, setStore, level, inGame }: { store: G
     <div className="gd">
       <div className="gd-head">
         <b className="gd-title">{g.title}</b>
-        <span className="gd-chip">Mobalytics · {g.author}{date ? ` · updated ${date}` : ""}</span>
+        {isOwn(g) ? <span className="gd-chip gd-own">Our build{g.sources?.length ? ` · from ${g.sources.join(", ")}` : ""}{date ? ` · changed ${date}` : ""}</span>
+          : <span className="gd-chip">Mobalytics · {g.author}{date ? ` · updated ${date}` : ""}</span>}
         {(g.asc || g.cls) && <span className="gd-chip">{g.asc || g.cls}</span>}
         <span className="grow" />
-        <button className="link small" onClick={() => invoke("open_url", { url: g.url })}>Open the guide</button>
+        {own && <button className="link small" title="Rename the stage showing" onClick={() => renameStage(Math.min(pick, g.stages.length - 1))}>Rename stage</button>}
+        {own && <button className="link small" title="A new stage after the last, starting with its tree (e.g. what to change after your next few divines)" onClick={addStage}>+ Stage</button>}
+        {!isOwn(g) && <button className="link small" onClick={() => invoke("open_url", { url: g.url })}>Open the guide</button>}
       </div>
 
       {g.stages.length > 0 && (
@@ -163,9 +185,18 @@ export default function GuideView({ store, setStore, level, inGame }: { store: G
         // A stage the writer left without a tree shows the last tree before it, with a note saying so.
         const ti = treeStage(g, si);
         const hasTree = ti >= 0;
+        const treeBody = own && editing === si
+          ? <TreePlanner key={si} g={g} stage={si} guides={store.list} onSave={(t) => saveTree(si, t)} onClose={() => setEditing(null)} />
+          : own && !s.tree
+            ? <div className="tp-empty"><p className="muted">No tree planned for <b>{s.title}</b> yet.</p>
+                <button className="primary" onClick={() => setEditing(si)}>Plan this tree</button>
+                <p className="muted small">Start from the stage before, another guide, or a top player's Path of Building code, then click passives to change it.</p></div>
+            : hasTree && <><TreeFallbackNote g={g} stage={si} /><GuideTreeMap g={g} stage={ti} focus={focus} minHeight={160} onEdit={own ? () => setEditing(si) : undefined} /></>;
         const panels: Panel[] = [
-          { id: "tree", title: "Passive tree", body: hasTree && <><TreeFallbackNote g={g} stage={si} /><GuideTreeMap g={g} stage={ti} focus={focus} minHeight={160} /></>, fill: true },
-          { id: "notables", title: "Notables in order", body: hasTree && <><TreeFallbackNote g={g} stage={si} /><GuideNotables g={g} stage={ti} onPick={(id) => setFocus((f) => ({ id, n: (f?.n ?? 0) + 1 }))} /></> },
+          { id: "tree", title: "Passive tree", body: treeBody, fill: true },
+          own
+            ? { id: "notables", title: "Your route: what to take next", body: <RoutePanel g={g} stage={si} done={done} tick={tick} /> }
+            : { id: "notables", title: "Notables in order", body: hasTree && <><TreeFallbackNote g={g} stage={si} /><GuideNotables g={g} stage={ti} onPick={(id) => setFocus((f) => ({ id, n: (f?.n ?? 0) + 1 }))} /></> },
           { id: "gems", title: "Gems", body: s.gems.length > 0 && <Gems gems={s.gems} pics={pics} sets={gemSets(g.stages, si)} /> },
           { id: "gear", title: "Gear", body: gear },
           { id: "search", title: "Search at vendors and in your stash", body: search },
@@ -188,7 +219,9 @@ export default function GuideView({ store, setStore, level, inGame }: { store: G
         </>;
       })()}
 
-      <p className="muted small">From {g.author}'s guide on Mobalytics. Open it there for videos and comments.</p>
+      {isOwn(g)
+        ? <p className="muted small">Your own build: each note says who it came from. The gear to buy is in the Wishlist.</p>
+        : <p className="muted small">From {g.author}'s guide on Mobalytics. Open it there for videos and comments.</p>}
     </div>
   );
 }

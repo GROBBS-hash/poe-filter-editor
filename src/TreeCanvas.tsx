@@ -37,12 +37,14 @@ type View = { x: number; y: number; s: number }; // tree point at the centre, tr
  *  it's very easy to see where we have to go"): your path bright and gold (new this stage green), everything else dim,
  *  the attribute you pick on each attribute passive as a coloured letter, the writer's order numbered, and the names of
  *  the notables you take written on the tree once you zoom in. `focus` flies to a passive (picked in the notables list). */
-export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs, sets, focus, minHeight = 320 }: {
+export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs, sets, focus, minHeight = 320, onPick, onHoverNode, preview }: {
   nodes: number[]; previous?: number[]; cls?: string;
   badges?: Record<string, number>; extra?: Record<string, string>; attrs?: Record<string, Attr>;
   /** Passives that only count with weapon set I or II. */
   sets?: Record<string, 1 | 2>;
   focus?: { id: number; n: number } | null; minHeight?: number;
+  /** Planning (TreePlanner): a click on a passive, the passive under the mouse, and what a click would add (drawn white). */
+  onPick?: (id: string) => void; onHoverNode?: (id: string | null) => void; preview?: string[];
 }) {
   const [tree, setTree] = useState<TreeData | null>(null);
   const [art, setArt] = useState<Sheets | null>(null);
@@ -67,6 +69,7 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
   const before = useMemo(() => new Set((previous ?? []).map(String)), [previous]);
   const added = useMemo(() => new Set([...have].filter((n) => previous && !before.has(n))), [have, before, previous]);
   const removed = useMemo(() => new Set([...before].filter((n) => !have.has(n))), [have, before]);
+  const adding = useMemo(() => new Set(preview ?? []), [preview]);
   const needle = q.trim().toLowerCase();
   const found = useMemo(() => {
     if (!tree || needle.length < 3) return new Set<string>();
@@ -205,6 +208,13 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
       stroke(list, SET_COL[n], Math.max(14, px(3)));
     }
     ctx.globalAlpha = 1;
+    // What a click would add (planning): white, dashed.
+    if (adding.size) {
+      const pl = tree.edges.filter((e) => { const a = String(e[0]), b = String(e[1]); return (adding.has(a) || adding.has(b)) && (adding.has(a) || have.has(a) || tree.nodes[a]?.[2] === 5) && (adding.has(b) || have.has(b) || tree.nodes[b]?.[2] === 5); });
+      ctx.setLineDash([px(6), px(5)]);
+      stroke(pl, "rgba(255,255,255,0.9)", Math.max(14, px(3)));
+      ctx.setLineDash([]);
+    }
 
     // Passives.
     const small = 34 * SIZE / v.s < 5; // too small on screen for pictures: dots
@@ -245,6 +255,7 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
         if (!small && (!only || only === set)) setTags.push([n[0] - R * 0.95, n[1] + R * 0.95, set]);
       }
       if (isNew || gone) { ctx.beginPath(); ctx.arc(n[0], n[1], R + 6, 0, Math.PI * 2); ctx.strokeStyle = isNew ? GREEN : RED; ctx.lineWidth = Math.max(10, px(2)); ctx.stroke(); }
+      if (adding.has(id)) { ctx.beginPath(); ctx.arc(n[0], n[1], R + 14, 0, Math.PI * 2); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = Math.max(10, px(2)); ctx.stroke(); }
       if (found.has(id)) { ctx.beginPath(); ctx.arc(n[0], n[1], R + 26, 0, Math.PI * 2); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = Math.max(12, px(2.5)); ctx.stroke(); }
       ctx.globalAlpha = 1;
       if (only ? set === only : on && (kind === 1 || kind === 2)) labels.push([n[0], n[1] + R + 20, n[3], set ? SET_COL[set] : isNew ? GREEN : GOLD]);
@@ -364,8 +375,14 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
             if (!tree || !view.current) return;
             const id = at(e.clientX, e.clientY);
             setHover(id ? { id, x: e.clientX, y: e.clientY } : null);
+            onHoverNode?.(id);
           }}
-          onMouseUp={() => { drag.current = null; }} onMouseLeave={() => { drag.current = null; setHover(null); }} />
+          style={onPick ? { cursor: hover ? "pointer" : "grab" } : undefined}
+          onMouseUp={(e) => {
+            const g = drag.current; drag.current = null;
+            if (onPick && g && !g.moved && tree && view.current) { const id = at(e.clientX, e.clientY); if (id) onPick(id); }
+          }}
+          onMouseLeave={() => { drag.current = null; setHover(null); onHoverNode?.(null); }} />
       </div>
       {hovered && hover && createPortal(<NodeTip key={hover.id} x={hover.x} y={hover.y} kind={hovered[2]} name={hovered[3]} stats={hovered[4]}
         taken={have.has(hover.id)} set={have.has(hover.id) ? sets?.[hover.id] : undefined}
