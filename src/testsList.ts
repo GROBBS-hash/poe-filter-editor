@@ -11,6 +11,20 @@ const IRE = "https://assets.poe.ninja/poe2/items/supportskillgem/lineagetacati.w
 
 export const TESTS: TestDef[] = [
   {
+    id: "pure-eclipse", group: "Rage or Eclipse (poison Assassin)", added: "16 Dec", icon: IRE,
+    title: "Pure Eclipse: no Rage, Shades and Darkness instead",
+    why: "Rage and Darkness share one space (poe2db: gaining one pushes the other out), so it's Rage OR Eclipse, not both. 352 poison Assassins on the ladder run Eclipse. Eclipse itself can't run forever: the drain doubles every second, so one press lasts about 5½ seconds at 50 Darkness and about 6¼ at 100. 'Perma Eclipse' means refilling Glory fast and pressing it again. They do it with Glorious Carnage on Eclipse (Glory on every kill, so maps feel endless) and Darkness gain: Grim Bargain (3 a second after a crit), Dark Fortune (3 a second), Blade of Night remnants (3 each) and Conceal. MasterT's trick (16 Dec video): the Winter's Bite dagger freezes a full-life boss and impales it 5 times a hit, and every impale on an Engulfed enemy gives 1 Darkness, so Glory fills almost at once at the start of a fight. Winter's Bite only deals cold damage, so it can't poison: for you it would only be a Glory filler on weapon set 2. What decides it is how long a boss fight goes between Eclipses.",
+    steps: [
+      "Take Inner Rage off Viper Strike (Tacati's Ire does nothing without Rage, so swap it for Deadly Poison II or Swift Affliction II).",
+      "Put Glorious Carnage on Eclipse and Conceal on Shroud. Keep Blade of Night.",
+      "Before the boss: make Shades (Shroud, Into the Shadows) so they're up when you press Eclipse.",
+      "Press Eclipse the moment Glory is full and hit with Viper Strike. Press it again every time Glory refills.",
+      "Record with OBS. Count how many seconds Eclipse is on and off across the whole fight.",
+      "Compare with Zekoa on Rage only: 9.5 seconds.",
+    ],
+    fields: ["Boss", "Time to kill (s)", "Seconds to first Eclipse", "Eclipse lasted (s)", "Seconds until Glory full again", "Eclipse presses in the fight", "Peak Shades", "Peak Necrotic stacks", "Peak Wither stacks"],
+  },
+  {
     id: "rage-then-eclipse", group: "Rage or Eclipse (poison Assassin)", added: "15 Dec", icon: IRE,
     title: "Rage first, then Eclipse as a burst",
     why: "You pressed Eclipse halfway through a Rage fight and the damage jumped. Eclipse makes every hit count as spending your MAXIMUM Darkness, even when you have none left, and it always gets 3 free seconds before it starts draining. So after the opener (Darkness 0, Rage full), Eclipse should still give about 3 seconds where every hit is an Ambush with the full Darkness bonus (about 2% more per point), Blighted Blade's Wither and Shade copies, on top of your Rage. If that holds, the plan is Rage all the time plus Eclipse whenever Glory is full.",

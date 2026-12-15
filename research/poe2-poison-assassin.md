@@ -278,3 +278,30 @@ GROBBS asked whether we could open with a big Darkness ambush and then build Rag
 - So the deciding number is Glory refill time. Map bosses die in about 10 s, so one Eclipse covers half the fight. Long pinnacle fights depend on refills.
 - Wither on the Rage route: Withering Presence (30 Spirit, wishlist) stacks Wither automatically on everything near him, no hits needed. Shadowonehit runs exactly that with Rage.
 - Test "rage-then-eclipse" now also asks for Shades when Eclipse is pressed, seconds until Glory is full again, and peak Wither.
+
+## 16 Dec: perma Eclipse research (asked by GROBBS via the parent session)
+- He disagrees that uptime is the catch ("people have crazy high Eclipse uptime with new spirit gems"). He's open to dropping Rage for Shades + Darkness + Eclipse.
+- **Rage and Darkness share one space** (poe2db Darkness keyword: gaining Darkness while you have Rage costs you Rage if there isn't room for both, and the reverse). So it's one or the other. The Rage-then-Eclipse test still holds for the burst idea, but a full Eclipse build means no Inner Rage.
+- **MasterT video** (youtube sOlZT8PQ5Jo, 13 Dec, "We're so back", transcript read):
+  - Built around the unique **Winter's Bite** (Glass Shank, level 1): adds 8-10 to 15-18 cold damage, no physical. Its hits impale Frozen enemies 5 times; it freezes on Opening Blows (near full life); 40-50% less freeze duration.
+  - **Engulfed in Darkness** (poe2db): impaling an Engulfed enemy gives 1 Darkness, up to 50 a second. Blade of Night Engulfs, and an Immobilised (that includes Frozen) Engulfed enemy explodes into a remnant worth 3 Darkness. He says that's about 8 Darkness per hit, against 3 per hit for the old Grim Bargain.
+  - Boss routine: make Shades with Shadow Assault, Shroud and hit, Shroud again and hit, then Eclipse is full "instantly from zero". Then hold Shadow Assault. Herald of Ice for clearing. Mana cost is very high. Works on any ascendancy.
+  - The freeze only works while the boss is near full life, so it's a fast start, not a refill for the rest of the fight.
+  - **For us:** Winter's Bite deals only cold, and poison comes from physical and chaos damage, so it can't be a poison weapon. At most it's a Glory filler on weapon set 2. Untested: Shades follow the active weapon set.
+- **poe.ninja, Conquerors of Wraeclast, 16 Dec:**
+  - 2,882 Assassins run Eclipse. Most play physical Shadow Assault: Shadow Assault 85%, Blade of Night 94%, Shroud 92%, Glorious Carnage 93%, Grim Bargain 62%, Dark Fortune 40%, Prospero's Blade 86%, Viper Strike 12%. No unique dagger shows above 5% (rare daggers 99%), so Winter's Bite is not the ladder norm.
+  - 2,762 Viper Strike Assassins; 13% (352) run Eclipse. Those 352: Glorious Carnage 91%, Blade of Night 61-62%, Grim Bargain 45%, Dark Fortune 38%, Withering Presence 13%, Herald of Plague 38%, Deadly Poison II 75%, Escalating Poison 59%, Rapid Attacks II 74%. No Inner Rage or Tacati's Ire in their top supports.
+  - Among Viper Strike Assassins overall, Withering Presence is at 26%.
+- **Gems:**
+  - **Grim Bargain** (1.0.0, 60 Spirit): regenerates 3 Darkness a second if you crit recently; skills that consume Darkness count 10-22% more.
+  - **Dark Fortune** (Assassin): 3 Darkness a second.
+  - **Glorious Carnage** support: the supported skill generates Glory when you kill an enemy (amount hidden). This is the map "perma" engine.
+- **Uptime maths:**
+  - One press still lasts only about 5.5-7 s (the drain doubles every second).
+  - Regen of 6 a second (Grim Bargain + Dark Fortune) can't keep up with the drain, which starts at 7.9 a second and doubles. Eclipse also gives 80% less Darkness gained.
+  - So "perma" means refilling Glory quickly: kills in maps (Glorious Carnage), and Darkness gain on bosses.
+  - The Glory-per-Darkness rate isn't on poe2db, so boss uptime has to be measured. New test "pure-eclipse" records time to first Eclipse, how long it lasts, refill seconds and presses per fight.
+- **Plan:**
+  - The "Drop Eclipse" card is now marked as being re-checked. Don't sell Eclipse.
+  - Decide from the Pure Eclipse test against Rage-only Zekoa (9.5 s).
+  - Not yet researched: SiahZ's Mobalytics perma guide in 1.0 form and Lazy Exile. The Reddit post needs a paste from him.

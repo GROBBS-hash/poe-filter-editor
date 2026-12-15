@@ -1757,9 +1757,10 @@ const RAGE_ASSASSIN: Guide = {
         { id: "escalating", icon: "", art: RAGE_ART.escalating, name: "Escalating Poison on Viper Strike", kind: "gem", cost: "~1 chaos", div: 0.04,
           what: "More poisons on the target before Viper's Bite turns them Necrotic (Spud: 5 poisons become 10 Necrotic).",
           buy: [{ label: "Escalating Poison", q: { type: "Escalating Poison" } }] },
-        { id: "drop-eclipse", icon: "", name: "**Drop Eclipse (decided 15 Dec)**", kind: "normal", md: true, cost: "free", div: 0,
+        { id: "drop-eclipse", icon: "", name: "**Drop Eclipse (decided 15 Dec, being re-checked 16 Dec: see the \"Pure Eclipse\" test)**", kind: "normal", md: true, cost: "free", div: 0,
           what: "Tested in game, 15 Dec: Inner Rage turned 46 Darkness into 30 Rage in one second, and Eclipse ended because it runs on Darkness. The poe.ninja ladder agrees: 341 Assassins run Eclipse with Viper Strike and none of them use Inner Rage. You also often lacked the Glory to start Eclipse at the start of a fight. Rage needs no waiting, so take Eclipse out.",
-          warn: "Your 'No Mercy' coins (10% poison magnitude per Shade) lose most of their value without Eclipse. Swap them for Rage or extra-poison coins when you can." },
+          warn: "Your 'No Mercy' coins (10% poison magnitude per Shade) lose most of their value without Eclipse. Swap them for Rage or extra-poison coins when you can.",
+          rolls: ["Re-check (16 Dec): 352 poison Assassins on the ladder run Eclipse with Viper Strike. They keep it going with Glorious Carnage on Eclipse (Glory on kill), Grim Bargain (60 Spirit, 3 Darkness/s after a crit), Dark Fortune (3 Darkness/s), Blade of Night remnants (3 Darkness each) and Conceal on Shroud. Rage and Darkness fight for the same space, so it's one or the other: don't sell the Eclipse gem until the Pure Eclipse test is done."] },
 
         { id: "no-venom", icon: "", name: "**Don't take Lethal Venom**", kind: "normal", md: true, cost: "free", div: 0,
           what: "Its 30% faster poison looks great, but it stops more than one normal poison on a target, which breaks Spud's 5 → 10 Necrotic stacking." },
