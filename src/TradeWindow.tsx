@@ -457,9 +457,9 @@ function PriceHero({ res, bulk, busy, err, divine, ninja, ninjaNote, waiting, st
     <div className={`tw-hero ${main == null ? "empty" : ""} ${low ? "low" : ""}`}>
       {main != null && big != null && many ? (
         <div className="tw-tiles2" title={source || undefined}>
-          <div className="tw-tile2 hi"><div className="tw-tile2-lab">YOUR {stack!.toLocaleString()}</div><div className="tw-tile2-val">{amount(big)}</div>
+          <div className="tw-tile2 hi"><div className="tw-tile2-lab">ALL {stack!.toLocaleString()} YOU HAVE</div><div className="tw-tile2-val">{amount(big)}</div>
             {divine && big < divine && big / divine >= 0.01 && <div className="tw-tile2-sub">= <Price n={big / divine} cur="divine" /></div>}</div>
-          <div className="tw-tile2"><div className="tw-tile2-lab">EACH</div><div className="tw-tile2-val">{amount(main)}</div></div>
+          <div className="tw-tile2"><div className="tw-tile2-lab">EACH ONE</div><div className="tw-tile2-val">{amount(main)}</div></div>
         </div>
       ) : main != null && big != null ? (() => {
         // 14 Dec, his pick (mock-up B): what it's listed at, then the same in exalted (PoE 1: chaos) and in divines,
@@ -483,11 +483,30 @@ function PriceHero({ res, bulk, busy, err, divine, ninja, ninjaNote, waiting, st
         <div className="tw-hero-main"><span className="tw-hero-label">
           {busy ? <><Spinner /> Checking the trade site…</> : res && res.total === 0 ? "None listed like this: untick a stat or two" : res ? `${res.total} listed, none priced` : err ? "No trade price" : waiting ?? "No price yet"}</span></div>
       )}
-      {perDiv != null && name && (
-        <div className="tw-perdiv">{perDiv >= 1
-          ? <><b>{perDiv >= 10 ? Math.round(perDiv).toLocaleString() : +perDiv.toFixed(1)}</b> {name} = 1 <CurrencyIcon id="divine" /></>
-          : <>1 {name} = <b>{+(1 / perDiv).toFixed(1)}</b> <CurrencyIcon id="divine" /></>}</div>
-      )}
+      {perDiv != null && name && main != null && divine && (() => {
+        // 15 Dec (PoE 2, he asked): a currency against each main currency, not just divines ("1 Chaos Orb = 5.3 ex ·
+        // 27 Chaos Orb = 1 div"), and which rate it is: poe.ninja's (real exchange trades) next to the cheapest seller's.
+        const units = (sm.id === "exalted" ? ["exalted", "chaos", "divine"] : ["chaos", "divine"])
+          .filter((u) => name !== ({ exalted: "Exalted Orb", chaos: "Chaos Orb", divine: "Divine Orb" } as Record<string, string>)[u]);
+        const unitC = (u: string) => (u === "divine" ? divine : u === "exalted" ? 1 / sm.per : 1);
+        const num = (v: number) => (v >= 100 ? Math.round(v).toLocaleString() : v >= 10 ? +v.toFixed(1) : +v.toFixed(v < 1 ? 3 : 2));
+        const ratio = (each: number, u: string) => {
+          const v = each / unitC(u);
+          return v >= 1 ? <>1 {name} = <b>{num(v)}</b> <CurrencyIcon id={u} /></> : <><b>{num(1 / v)}</b> {name} = 1 <CurrencyIcon id={u} /></>;
+        };
+        const o = bulk?.offers[0];
+        const cheapest = o ? toChaos(o.each, o.pay_currency, divine) : null;
+        const far = cheapest != null && Math.abs(cheapest - main) / main > 0.15;
+        return (
+          <div className="tw-perdiv">
+            <div className="tw-perdiv-lab">{bulk?.asking ? "What sellers ask" : "poe.ninja's rate (real trades on the exchange)"}</div>
+            <div className="tw-perdiv-row">{units.map((u, i) => <span key={u}>{i > 0 && <span className="muted"> · </span>}{ratio(main, u)}</span>)}</div>
+            {far && cheapest != null && (
+              <div className="tw-perdiv-row muted small">Cheapest seller: {ratio(cheapest, units.includes("divine") ? "divine" : units[0])}</div>
+            )}
+          </div>
+        );
+      })()}
       {res?.summary && sm.id === "exalted" && divine && (
         // PoE 2: today's rates, so a price in chaos or divines can be read in exalted (poe.ninja).
         <div className="tw-ratestrip" title="Today's rates on poe.ninja">
