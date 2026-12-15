@@ -2,6 +2,12 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): DECISION: drop Eclipse, go Rage
+- GROBBS: "happy to not run Eclipse if that's going to be better for smoothness." Also, Eclipse often lacks the Glory to cast at the start of a fight, so you wait. Rage needs no waiting.
+- Reasons: Inner Rage ends Eclipse (video 3), nobody on the ladder pairs them, and in video 1 Eclipse was cast at 0 Darkness anyway.
+- Wishlist: "Drop Eclipse (decided 15 Dec)". Inner Rage no longer carries a test-after warning. The No Mercy Shade coins become swap candidates.
+- Still to check: a clean Rage boss run (Rage up early, how much it drains during boss phases), and what to put in Eclipse's freed slot.
+
 ## 15 Dec (night): does anyone run Eclipse and Inner Rage together? (poe.ninja, live)
 - Read in the built-in browser, Conquerors of Wraeclast, class Assassin.
 - Viper Strike Assassins: 2,785. Of those, Viper's Bite 81%, Ethereal Knives 64%, **Eclipse 12%**. Viper Strike's top 12 links: Deadly Poison II 78%, Escalating Poison 63%, Swift Affliction II 61%, Brutality II 41%, Close Combat II 31%, Bursting Plague 23%, Excision 19%, Corrosion 14%, Heft 13%, Ancestral Call II 13%, Heavy Swing 9%, Chaos Attunement 6%. **Inner Rage isn't in the top 12 (so under 6%).**
