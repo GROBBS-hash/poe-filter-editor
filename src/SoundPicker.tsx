@@ -30,8 +30,14 @@ export function SoundButton({ value, onChange, inline = false }: { value: Sound;
   const [open, setOpen] = useState(inline);
   const [files, setFiles] = useState<string[] | null>(null);
   const [err, setErr] = useState("");
+  const [sets, setSets] = useState<{ name: string; files: string[] }[]>([]);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (open && !files) invoke<string[]>("list_sounds").then(setFiles).catch(() => setFiles([])); }, [open, files]);
+  useEffect(() => {
+    if (open && !files) {
+      invoke<string[]>("list_sounds").then(setFiles).catch(() => setFiles([]));
+      invoke<{ name: string; files: string[] }[]>("sound_sets").then(setSets).catch(() => setSets([]));
+    }
+  }, [open, files]);
   useEffect(() => {
     if (!open || inline) return;
     const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
@@ -42,7 +48,9 @@ export function SoundButton({ value, onChange, inline = false }: { value: Sound;
   // Opened: show the sound this tier has now.
   useEffect(() => { if (open) box.current?.querySelector(".snd-item.on")?.scrollIntoView({ block: "nearest" }); }, [open, files]);
   const vol = value.kind === "Builtin" || value.kind === "Custom" ? value.volume : 300;
-  const same = (s: Sound) => JSON.stringify({ ...s, volume: 0 }) === JSON.stringify({ ...value, volume: 0 });
+  // A file counts as the same wherever it sits ("identify.wav" is copied up from OnlineFilters/ when a filter uses it).
+  const base = (s: Sound) => s.kind === "Custom" ? { ...s, file: s.file.replace(/^.*[\\/]/, "").toLowerCase(), volume: 0 } : { ...s, volume: 0 };
+  const same = (s: Sound) => JSON.stringify(base(s)) === JSON.stringify(base(value));
   const pick = async (s: Sound) => {
     onChange(s);
     setErr("");
@@ -55,9 +63,11 @@ export function SoundButton({ value, onChange, inline = false }: { value: Sound;
       {hint && <span className="snd-hint">{hint}</span>}
     </button>
   );
-  // Files grouped by folder: loose ones first.
+  // Sound packs (the files a downloaded filter like the Diablo 2 one uses) get their own heading; the rest by folder.
+  const nameOf = (f: string) => f.replace(/^.*\//, "").toLowerCase();
+  const inSet = new Set(sets.flatMap((x) => x.files.map(nameOf)));
   const groups = new Map<string, string[]>();
-  for (const f of files ?? []) { const d = f.includes("/") ? f.split("/")[0] : ""; groups.set(d, [...(groups.get(d) ?? []), f]); }
+  for (const f of (files ?? []).filter((x) => !inSet.has(nameOf(x)))) { const d = f.includes("/") ? f.split("/")[0] : ""; groups.set(d, [...(groups.get(d) ?? []), f]); }
 
   const list = (
     <div className="snd-list">
@@ -68,10 +78,16 @@ export function SoundButton({ value, onChange, inline = false }: { value: Sound;
       <div className="snd-head">Game sounds <span className="muted">(click to hear)</span></div>
       {Array.from({ length: 16 }, (_, i) => item({ kind: "Builtin", id: String(i + 1), volume: vol }, `Game sound ${i + 1}`))}
       {NAMED.map((n) => item({ kind: "Builtin", id: n, volume: vol }, `Game: ${n.slice(2)}`))}
+      {sets.map((x) => (
+        <div key={x.name}>
+          <div className="snd-head">{x.name} <span className="muted">(click to hear)</span></div>
+          {x.files.map((f) => item({ kind: "Custom", file: f, volume: vol }, f.replace(/^.*\//, "").replace(/\.(wav|mp3|ogg)$/i, "")))}
+        </div>
+      ))}
       {files === null && <div className="snd-head">Loading your sounds…</div>}
       {[...groups].map(([dir, fs]) => (
         <div key={dir}>
-          <div className="snd-head">{dir ? `Your sounds: ${dir}` : "Your sounds"} <span className="muted">(click to hear)</span></div>
+          <div className="snd-head">{dir ? `Other sounds: ${dir}` : sets.length ? "Other sounds" : "Your sounds"} <span className="muted">(click to hear)</span></div>
           {fs.map((f) => item({ kind: "Custom", file: f, volume: vol }, f.replace(/^.*\//, "").replace(/\.(wav|mp3|ogg)$/i, "")))}
         </div>
       ))}

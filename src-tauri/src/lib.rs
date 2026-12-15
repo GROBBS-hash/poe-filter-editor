@@ -2950,7 +2950,36 @@ fn save_and_build(state: &AppState, store: &Store, id: &str) -> Result<Vec<Strin
     let game = store.profiles.get(id).ok_or("Profile not found")?.game;
     if game == Game::Poe2 { load_poe2_known(state); }
     let prices = state.prices.lock().unwrap();
-    build_with_prices(store, id, &filter_dir(game), prices.get(&game)).map_err(err)
+    let w = build_with_prices(store, id, &filter_dir(game), prices.get(&game)).map_err(err)?;
+    if let Some(p) = store.profiles.get(id) { bring_sound_files(&filter_dir(game), &p.output_file); }
+    Ok(w)
+}
+
+/// Every sound file a built filter names, put next to it (15 Dec): his Diablo 2 filter names "identify.wav" etc. but
+/// the files sit in OnlineFilters\ (where the game keeps online filters), and the sound picker offers files one folder
+/// down ("OnlineFilters/amulet.wav"). A missing file is copied up from the folder below, and a path into a folder becomes
+/// the plain name, so the game finds them whatever it does with folders.
+fn bring_sound_files(dir: &Path, output: &str) {
+    let path = dir.join(output);
+    let Ok(text) = std::fs::read_to_string(&path) else { return };
+    let mut out = text.clone();
+    let mut seen = std::collections::HashSet::new();
+    for line in text.lines() {
+        let t = line.trim_start();
+        if !t.starts_with("CustomAlertSound") { continue; }
+        let Some(p) = t.split('"').nth(1) else { continue };
+        if !seen.insert(p.to_string()) { continue; }
+        let name = p.rsplit(['/', '\\']).next().unwrap_or(p);
+        if name.is_empty() || name.contains("..") { continue; }
+        if !dir.join(name).is_file() {
+            let from = if p != name && !p.contains("..") && !p.contains(':') { Some(dir.join(p)).filter(|f| f.is_file()) } else { None }
+                .or_else(|| std::fs::read_dir(dir).into_iter().flatten().filter_map(Result::ok)
+                    .map(|e| e.path().join(name)).find(|f| f.is_file()));
+            if let Some(f) = from { let _ = std::fs::copy(f, dir.join(name)); }
+        }
+        if p != name && dir.join(name).is_file() { out = out.replace(&format!("\"{p}\""), &format!("\"{name}\"")); }
+    }
+    if out != text { let _ = std::fs::write(&path, out); }
 }
 
 /// A filter file found in the game's folder (for first-time setup).
@@ -3380,6 +3409,56 @@ async fn game_sound(state: State<'_, AppState>, id: String) -> Result<String, St
     }).await.map_err(|e| e.to_string())??;
     Ok(format!("data:audio/ogg;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
 }
+/// Sound packs: the sound files each filter in the game's folder (or one down, e.g. OnlineFilters) uses, so the picker can
+/// offer "Diablo 2 sounds" as a category of its own (15 Dec, he wants his D2 sounds kept and easy to pick). Files are
+/// given as `list_sounds` gives them; a pack whose files aren't on this PC is left out.
+#[derive(Serialize)]
+struct SoundSet { name: String, files: Vec<String> }
+
+#[tauri::command]
+fn sound_sets(state: State<AppState>) -> Vec<SoundSet> {
+    let dir = filter_dir(active_game(&state));
+    let ours: Vec<String> = state.store.lock().unwrap().profiles.values().map(|p| p.output_file.to_lowercase()).collect();
+    let mut filters = vec![];
+    for e in std::fs::read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
+        let p = e.path();
+        if p.is_dir() {
+            if e.file_name().to_string_lossy().eq_ignore_ascii_case("LiveEditorBackups") { continue; }
+            for s in std::fs::read_dir(&p).into_iter().flatten().filter_map(Result::ok) {
+                if s.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("filter")) { filters.push((s.path(), e.file_name().to_string_lossy().to_string())); }
+            }
+        } else if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("filter"))
+            && !ours.contains(&e.file_name().to_string_lossy().to_lowercase()) {
+            filters.push((p, String::new()));
+        }
+    }
+    let mut sets: Vec<SoundSet> = vec![];
+    for (path, sub) in filters {
+        let Ok(text) = std::fs::read_to_string(&path) else { continue };
+        let mut files: Vec<String> = vec![];
+        for l in text.lines() {
+            let t = l.trim_start();
+            if !t.starts_with("CustomAlertSound") { continue; }
+            let Some(f) = t.split('"').nth(1) else { continue };
+            let name = f.rsplit(['/', '\\']).next().unwrap_or(f).to_string();
+            // Where the file really is: beside that filter, else in the main folder.
+            let found = if !sub.is_empty() && dir.join(&sub).join(&name).is_file() { Some(format!("{sub}/{name}")) }
+                else if dir.join(&name).is_file() { Some(name) } else { None };
+            if let Some(x) = found { if !files.contains(&x) { files.push(x); } }
+        }
+        if files.len() < 3 { continue; }
+        files.sort_by_key(|f| f.to_lowercase());
+        let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let low = stem.to_lowercase().replace([' ', '-', '_'], "");
+        let name = if low.contains("diablo2") || low.contains("d2sound") { "Diablo 2 sounds".to_string() } else { format!("Sounds from {stem}") };
+        match sets.iter_mut().find(|s| s.name == name) {
+            Some(s) => for f in files { if !s.files.contains(&f) { s.files.push(f); } },
+            None => sets.push(SoundSet { name, files }),
+        }
+    }
+    sets
+}
+
 /// A sound file (in the filter folder or one folder down) as a data URL so the app can play it.
 #[tauri::command]
 fn sound_data(state: State<AppState>, file: String) -> Result<String, String> {
@@ -4531,6 +4610,7 @@ pub fn run() {
             list_sounds,
             sound_data,
             game_sound,
+            sound_sets,
             undo_last,
             carry_look,
             delete_rule,

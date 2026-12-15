@@ -213,6 +213,33 @@ fn with_sound(b: &Block, sound: &[String]) -> Vec<String> {
     a
 }
 
+/// A tier the new filter hasn't got, by the items it names: one item edit per NeverSink block those items are in now,
+/// with that block's look and your sound. False when none of its items show in the new filter.
+fn by_items(b: &Block, new: &[Segment], mine: &[String], r: &mut SoundCarry) -> bool {
+    let names = b.base_types();
+    if names.is_empty() { return false; }
+    // First block that shows each item (the game uses the first match).
+    let mut groups: Vec<(&Block, Vec<String>)> = Vec::new();
+    for n in &names {
+        let Some(nb) = blocks(new).find(|x| x.base_types().contains(n)) else { continue };
+        if nb.visibility == "Hide" { continue; }
+        match groups.iter_mut().find(|(g, _)| std::ptr::eq(*g, nb)) {
+            Some((_, v)) => v.push(n.clone()),
+            None => groups.push((nb, vec![n.clone()])),
+        }
+    }
+    if groups.is_empty() { return false; }
+    for (nb, items) in groups {
+        if sound_lines(nb) == mine { continue; }
+        let label = if items.len() > 2 { format!("{}, {}…", items[0], items[1]) } else { items.join(", ") };
+        let list = items.iter().map(|n| format!("\"{n}\"")).collect::<Vec<_>>().join(" ");
+        r.rules.push(Rule::Override { label: format!("Sound: {label}"), show: true, conditions: vec![format!("BaseType == {list}")],
+            actions: with_sound(nb, mine), off: false, look: None });
+        r.kept += 1;
+    }
+    true
+}
+
 /// Moving a filter from your own file (e.g. a FilterBlade download with a sound pack, like his "Diablo 2" one) onto
 /// NeverSink's kept-up-to-date filter (13 Dec): every sound your file gave that NeverSink's doesn't becomes an edit, so
 /// the filter keeps sounding the same. Colours stay NeverSink's. A tier your file shares with NeverSink's gets your
@@ -231,9 +258,25 @@ pub fn sounds(old: &[Segment], new: &[Segment]) -> SoundCarry {
                 done.push((b.type_path.clone(), tier.to_string()));
                 let Some(nb) = find(new, &b.type_path, tier) else {
                     // Switched off by NeverSink at this strictness: nothing drops there, so nothing to say.
-                    if !crate::filter::has_commented(new, &b.type_path, tier) {
-                        r.skipped.push(format!("{}: {} (that tier isn't in NeverSink's new filter)", tier_label(&b.type_path, tier), mine.join(", ")));
+                    if crate::filter::has_commented(new, &b.type_path, tier) { continue; }
+                    // NeverSink 1.0 split or moved tiers (15 Dec, his D2 file on 0.52): a tier split in parts
+                    // ("enchanted" → enchanted1, enchanted2, enchanted34) gets the sound on each part; a tier that
+                    // names its items (runes t2, cores a: 1.0 put runes and cores together by worth) gets it on those
+                    // items, wherever NeverSink has them now.
+                    let parts: Vec<&Block> = blocks(new).filter(|x| x.type_path == b.type_path && x.visibility == "Show"
+                        && x.tier.as_deref().is_some_and(|t| t.len() > tier.len() && t.starts_with(tier))).collect();
+                    if !parts.is_empty() && parts.len() <= MAX_SPREAD {
+                        for p in parts {
+                            if sound_lines(p) == mine { continue; }
+                            done.push((p.type_path.clone(), p.tier.clone().unwrap_or_default()));
+                            r.rules.push(Rule::Tier { type_path: p.type_path.clone(), tier: p.tier.clone().unwrap_or_default(), show: None,
+                                actions: Some(with_sound(p, &mine)), min_stack: None, min_item_tier: None, conds: None, off: false, look: None });
+                            r.kept += 1;
+                        }
+                        continue;
                     }
+                    if by_items(b, new, &mine, &mut r) { continue; }
+                    r.skipped.push(format!("{}: {} (that tier isn't in NeverSink's new filter)", tier_label(&b.type_path, tier), mine.join(", ")));
                     continue;
                 };
                 if sound_lines(nb) == mine { continue; }
@@ -338,5 +381,20 @@ Show # $type->currency $tier->t2\n\tBaseType == \"Chaos Orb\"\n\tPlayAlertSound 
             && !a.iter().any(|l| l.starts_with("PlayAlertSound"))));
         assert!(matches!(&r.rules[1], Rule::Override { conditions, actions, .. }
             if conditions.len() == 2 && actions.contains(&"PlayAlertSound ShMirror 300".to_string())));
+    }
+}
+
+#[cfg(test)]
+mod real_sounds {
+    /// `OLD=<d2 filter> NEW=<NeverSink file> cargo test -p filter-core --lib carry::real_sounds -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn his_d2() {
+        let (Ok(o), Ok(n)) = (std::env::var("OLD"), std::env::var("NEW")) else { return };
+        let old = crate::filter::parse_filter(&std::fs::read_to_string(o).unwrap());
+        let new = crate::filter::parse_filter(&std::fs::read_to_string(n).unwrap());
+        let r = super::sounds(&old, &new);
+        println!("kept {} skipped {}", r.kept, r.skipped.len());
+        for s in r.skipped.iter().take(40) { println!("  skip {s}"); }
     }
 }

@@ -369,7 +369,8 @@ mockIPC((cmd, args) => {
   if (cmd === "pob_rename") { const a = args as { id: string; name: string }; pobList = pobList.map((b) => b.id === a.id ? { ...b, name: a.name } : b); return null; }
   if (cmd === "pob_remove") { const id = (args as { id: string }).id; pobList = pobList.filter((b) => b.id !== id); return null; }
   if (cmd === "build_tree_opt") return [true, "P"];
-  if (cmd === "list_sounds") return ["Take it boy.mp3", "OnlineFilters/amulet.wav", "OnlineFilters/gold.wav", "OnlineFilters/levelup.wav"];
+  if (cmd === "sound_sets") return [{ name: "Diablo 2 sounds", files: ["OnlineFilters/charm.wav", "OnlineFilters/identify.wav", "OnlineFilters/rare.wav"] }];
+  if (cmd === "list_sounds") return ["Take it boy.mp3", "OnlineFilters/amulet.wav", "OnlineFilters/charm.wav", "OnlineFilters/identify.wav", "OnlineFilters/rare.wav", "OnlineFilters/levelup.wav"];
   // Crafting page: public/_craft_pool.json / _craft_ways.json when present (cargo run --example craftof with CRAFT_JSON=public).
   if (cmd === "craft_bases") return ["Eternal Burgonet", "Hubris Circlet", "Vaal Regalia", "Unset Ring", "Paladin Boots"];
   if (cmd === "craft_pool") return fetch("/_craft_pool.json").then((r) => r.ok ? r.json() : null).catch(() => null);
