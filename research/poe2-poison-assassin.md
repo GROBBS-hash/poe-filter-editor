@@ -2,6 +2,13 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): does anyone run Eclipse and Inner Rage together? (poe.ninja, live)
+- Read in the built-in browser, Conquerors of Wraeclast, class Assassin.
+- Viper Strike Assassins: 2,785. Of those, Viper's Bite 81%, Ethereal Knives 64%, **Eclipse 12%**. Viper Strike's top 12 links: Deadly Poison II 78%, Escalating Poison 63%, Swift Affliction II 61%, Brutality II 41%, Close Combat II 31%, Bursting Plague 23%, Excision 19%, Corrosion 14%, Heft 13%, Ancestral Call II 13%, Heavy Swing 9%, Chaos Attunement 6%. **Inner Rage isn't in the top 12 (so under 6%).**
+- Eclipse + Viper Strike Assassins: 341. Viper Strike links are the same kind of list, and **Inner Rage isn't there (under 10%)**. Eclipse is linked with Glorious Carnage 92%, Rapid Casting II 72%, Reprieve 56%, Efficiency II 55%. Darkness builders: Into the Shadows 52%, Grim Bargain 46%, Dark Fortune 37%, Cloak of Darkness 23%.
+- Conclusion: nobody visible runs both. Eclipse players build Darkness (Grim Bargain, Dark Fortune) and keep it. Rage players (Blakeu etc.) skip Eclipse. This matches his in-game result that Inner Rage ends Eclipse.
+- For the Eclipse setup he is missing **Glorious Carnage** on Eclipse (92% of Eclipse + Viper Strike players) and a Darkness source like Grim Bargain.
+
 ## 15 Dec (night): third video (Yaota, the Loathsome): Inner Rage kills Eclipse
 - Video `Videos/2026-12-15 17-11-12.mp4` (39 s). Inner Rage + Tacati's Ire on Viper Strike. He tried to build Darkness first, then Eclipse.
 - Darkness readout: 10 from 2 s (one Shroud with Conceal), **stuck at 10 to 26 s while throwing Ethereal Knives in Stealth**, so EK doesn't build Darkness. Then 20 (27 s), 46 (28-33 s, mid-fight, source unknown; Manassa also topped out at exactly 46). Then **33 to 34 s: Darkness 46 became 0 and Rage 0 became 30.**
