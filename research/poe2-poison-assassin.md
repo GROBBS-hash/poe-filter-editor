@@ -28,6 +28,8 @@ The newest entries go on top. The daily check (a scheduled task) adds here and c
 - Take: Honed Blade (+18%, 2 pts), Chakra of Thought (+11% speed, more EHP, 6 pts), Stylebender (+13%, 3 pts).
 - Weapon set 1: out go Frantic Reach (its -20% accuracy cost 4%), Attack Area x2, Lasting Anguish (no effect); in come Assassinate and a 2-point Critical Damage. Set 2's attack speed nodes can't be moved to set 1 (no path in set 1 mode). The impale extraction nodes were kept: PoB shows 0, but it doesn't model impales.
 - Result: **19,015 poison/s (+72%), 2.04 attacks/s (+18%), 1,228 life, EHP +12%**, same points (71 main, 20 + 20 weapon set).
+- **Correction (GROBBS, same night): keep Blighted Blade.** It Withers on Ambush hits (50%, 4 s), and Wither makes the boss take more damage over time, which includes poison. PoB doesn't model Ambush, so it showed 0, and I wrongly cut it. On Zekoa, two new boss debuffs (a purple "10%" and an orange stack count reaching 10) appeared right after the opener and lasted to the kill, 3.5 s later. With Rage only the opener (and re-Shroud hits) Ambush, so Wither lasts about 4 s per Ambush; with Eclipse every hit Ambushes. Lesson: never cut Ambush or Wither nodes on PoB numbers alone.
+- Corrected plan: same take-backs minus Blighted Blade (10 points); take Honed Blade, Chakra of Thought and a 2-point Critical Damage (60362) instead of Stylebender. Same weapon set 1 swap. PoB: **18,779 poison/s (+70%), 2.04 attacks/s (+18%)**, 71 points, before Wither. Saved to "Rage setup".
 - Saved as "Rage setup" in his own build (guides.json); "Your tree now" is now his real tree and gems from PoB. ownGuide.ts no longer copies Bloodstalker or Eclipse.
 
 ## 15 Dec (night): fourth video (Zekoa, the Headcrusher): the Rage setup works
