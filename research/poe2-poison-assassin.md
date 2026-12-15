@@ -305,3 +305,19 @@ GROBBS asked whether we could open with a big Darkness ambush and then build Rag
   - The "Drop Eclipse" card is now marked as being re-checked. Don't sell Eclipse.
   - Decide from the Pure Eclipse test against Rage-only Zekoa (9.5 s).
   - SiahZ (Mobalytics perma guide) and Lazy Exile (Game8, "4 s burst window") were read on 15 Dec (see the perma Eclipse entry above). Same engine: Grim Bargain crits, Blade of Night remnants, Dark Fortune, Glorious Carnage. The Reddit post still needs a paste from him.
+
+## 16 Dec: DarthMicrotransaction poison Assassin (clear ideas)
+- Video: youtube 7sMSTtVCqJg, "This Build SAVED My Shadow.. DAGGER Poison Is Great" (transcript read). He's in tier 15s with Arbiter and Kulemak down. Squishy, low budget. Guide: mobalytics.gg/poe-2/profile/darthmicrotransaction/builds/shadow-leveling.
+- Core: Viper Strike + Viper's Bite (Necrotic stacking). Don't take Lethal Venom. Reaper's Touch. He's "not using Eclipse much".
+- Clear kit:
+  - Ancestral Call II and Bursting Plague on both Viper Strike and Viper's Bite.
+  - Coin with "Strikes deal Splash Damage".
+  - AoE nodes.
+  - Toxic Pustule dagger mod (Bloodvial of Komaki) plus Magnified Area, Accelerated Growth and Bursting Plague. It chains pack to pack.
+  - Whispers of the Damned with Echoing Cry (links about 25% of chaos damage).
+  - Herald of Plague, Grim Bargain.
+- Original Sin ring (about 36 chaos on trade2, 16 Dec): 100% elemental converted to chaos, +chaos res, and "Chaos Resistance of Enemies in your Presence is 0". He uses tri-elemental daggers. Despair becomes useless with it.
+- Cospri's Will (about 1 chaos, 1,710 listed): Withered and curses have infinite duration, curses hit Hexproof, 150-200% evasion and ES, 23-29% chaos res. It does NOT grant Withering Presence; he runs the gem. He says Wither is 5% more damage over time taken per stack, 10 stacks = 50%.
+- Viper Strike gems: Damage as Extra Chaos, Close Combat, Swift Affliction, Ancestral Call, Bursting Plague. Viper's Bite: Ancestral Call, Impale (for Festering Wounds), Bursting Plague, Deadly Poison II, Swift Affliction.
+- Jewel "Against the Darkness": 4% damage as extra per notable in radius. Set 2: poison and impale nodes.
+- Added to the plan as a "Map clear" phase: Cospri's Will, Original Sin (with the Despair warning), clear gems, splash coin, Pustule chain, Whispers + Echoing Cry.
