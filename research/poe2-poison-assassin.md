@@ -34,3 +34,18 @@ The newest entries go on top. The daily check (a scheduled task) adds here and c
 - No changes to Rage, Tacati's Ire, Inner Rage or Escalating Poison.
 
 **Wishlist:** updated with Corrosion, weapon set 2, the clear dagger mods, and a note that Bristleboar is untested. Released in 0.2.213.
+
+## 15 Dec (evening): Darkness and Rage together?
+GROBBS asked whether we could open with a big Darkness ambush and then build Rage, instead of going pure Rage.
+- Rules (poe2db Darkness/Rage/Inner Rage/Tacati's Ire, metabot glossary):
+  - Ambushing attacks spend all your Darkness, for 2% more damage per point.
+  - Gaining one of Darkness or Rage pushes the other out "if there isn't space for both". No source defines the space; a shared 30 bar is a guess.
+  - Inner Rage gives Rage equal to the Darkness you spend. Tacati's Ire is 2% faster per Rage.
+- So the ambush then Rage sequence is what Inner Rage does. One ambush with about 30 Darkness gives about 30 Rage, roughly 60% faster poison.
+- Darkness above your Rage cap helps only the opening hit.
+- Constant Darkness gain (Dark Fortune ticking, re-Concealing) pushes Rage back out.
+- Top players: Blakeu_Assa and Shadowonehit both run Inner Rage, which means they spend Darkness to make Rage. Their Darkness nodes are unconfirmed (poe.ninja refuses fetches).
+- Verdict, moderate confidence: mostly Rage with a small Darkness setup to feed it.
+  - Keep Shroud and Conceal; a cheap +5 max Darkness on the path is fine.
+  - Skip Dark Fortune, stacking "of the Eclipse", and the Eclipse/Shade nodes.
+- To test in game: sit at full Rage, then Conceal. Does the Rage drop?
