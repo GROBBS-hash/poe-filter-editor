@@ -2,6 +2,13 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): fourth video (Zekoa, the Headcrusher): the Rage setup works
+- Video `Videos/2026-12-15 18-06-14.mp4` (17 s). No Eclipse. Inner Rage + Tacati's Ire on Viper Strike, 40 max Rage coin. He opened with Blade of Night (Engulfed in Darkness debuff on the boss, since bosses spot you at once), then Stealth, Ethereal Knives, then Viper Strike, Viper's Bite, Viper Strike, Viper's Bite.
+- Readout: Darkness 10 (0-8 s), 20 (9 s), **46 (10 s)**, then at 11 s **Darkness 0, Rage 40/40**. Rage held 40 to the kill, then 37, 32 afterwards (dropping).
+- Boss bar up at 5 s, dead at about 14.5 s: **9.5 s total, 3.5 s after Rage hit 40.** Necrotic stacks 4, 8, 14 peak, 12. Counter about 600k at the kill. 29 impales from the Ethereal Knives at 10 s.
+- Darkness topped out at exactly 46 in three separate fights (Manassa, Yaota, Zekoa), so 46 is probably the real cap (the display says 30, a known bug). 46 is more than enough to fill 40 Rage in one hit.
+- Blade of Night opener: the Darkness jump to 46 came right after it. That's consistent with Engulfed in Darkness helping, but unproven. It also adds an explosion when the debuff is consumed. Keep it.
+
 ## 15 Dec (night): new coin, +10 maximum Rage (cap 40)
 - He has a Prospero's Coin with +10 maximum Rage, so his cap is 40.
 - PoB (his character, Tacati's Ire on Viper Strike): poison per second 5,523 with no Rage, 9,544 at 30 Rage, **11,026 at 40 Rage (+15.5% over 30)**.
