@@ -2,6 +2,25 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): his character in Path of Building 2
+- PoB 2 updated (beta 14 Dec, 1.0 tree). His build saved as `Documents/Path of Building (PoE2)/Builds/1.0/dagger poison.xml`. Level 68 Shadow/Assassin.
+- Gem links: Viper Strike + Escalating Poison, Ancestral Call II, Deadly Poison II, Swift Affliction II. Viper's Bite + Swift Affliction II, Deadly Poison II, Brutality II, Close Combat II. Plus Eclipse, Shroud (Conceal, Beguiling Shades), Ethereal Knives (Impale), Blade Vortex, Blade of Night, Herald of Plague, Into the Shadows.
+- Run headless through his PoB (scratch script, a copy of the worker with Viper Strike and Viper's Bite as main skill):
+
+| Setup | Viper Strike poison/s | Viper's Bite poison/s |
+|---|---|---|
+| Now | 5,523 | 0 |
+| Now + 30 Rage (1% more attack damage each) | 7,174 | 0 |
+| Tacati's Ire on Viper's Bite, 0 or 30 Rage | same as without it | 0 |
+| Tacati's Ire on Viper Strike, 15 Rage | 7,459 | 0 |
+| Tacati's Ire on Viper Strike, 30 Rage | 9,544 (+73%) | 0 |
+
+- **Finding 1: no Rage source.** PoB says nothing in his build lets him gain Rage. Tacati's Ire alone does nothing, so the planned test "Ire on Bite without Inner Rage" would show nothing. Inner Rage (or Rage gear) has to come with it.
+- **Finding 2: Ire on Viper's Bite does nothing in PoB.** The Bite applies no poison of its own there (poison chance 0). PoB doesn't model the Bite turning poisons Necrotic, the serpent, Eclipse's every-hit Ambush, or Inner Rage (the gem has no maths in PoB). In game the Bite's supports might reach the poisons it transforms (its quality is "poison effect"). Blakeu runs Ire on the Bite, so test both.
+- Normal poison limit on Viper Strike: 2 stacks (with Escalating Poison). Supports the "more poisons before the Bite" test.
+- Tests page: added "Do you get any Rage at all?"; the Eclipse test is now "Eclipse as now vs Eclipse + Inner Rage and Tacati's Ire on Viper Strike"; then "Ire on Bite or on Strike?".
+- Watching fights: he'll record with OBS (replay buffer); ffmpeg is installed (winget Gyan.FFmpeg), so frames can be pulled from the videos.
+
 ## 15 Dec 2026 (first check, done by hand)
 
 **Ladder (poe.ninja, top 100 Assassins, 15 Dec)**

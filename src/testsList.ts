@@ -11,28 +11,39 @@ const IRE = "https://assets.poe.ninja/poe2/items/supportskillgem/lineagetacati.w
 
 export const TESTS: TestDef[] = [
   {
+    id: "rage-check", group: "Rage or Eclipse (poison Assassin)", added: "15 Dec", icon: IRE,
+    title: "First: do you get any Rage at all right now?",
+    why: "Path of Building (your own character, 15 Dec) says nothing in your build gives Rage. Tacati's Ire only speeds poison per Rage, so on its own it would do nothing. Inner Rage is what makes the Rage.",
+    steps: [
+      "Fight a pack or a boss for 10 seconds your normal way.",
+      "Look for a Rage number or bar near your life globe.",
+      "If it stays at 0, skip the Tacati's Ire-only test: go straight to the next one.",
+    ],
+    fields: ["Rage seen"],
+  },
+  {
     id: "eclipse-vs-ire", group: "Rage or Eclipse (poison Assassin)", added: "15 Dec", icon: IRE,
-    title: "Eclipse as now vs Eclipse + Tacati's Ire (no Inner Rage)",
-    why: "Tacati's Ire makes poison 2% faster per Rage. Without Inner Rage it shouldn't eat the Darkness Eclipse runs on. Does it make bosses die faster?",
+    title: "Eclipse as now vs Eclipse + Inner Rage and Tacati's Ire",
+    why: "Inner Rage turns spent Darkness into Rage, and Tacati's Ire turns Rage into faster poison. Path of Building says 30 Rage with Tacati's Ire on Viper Strike gives about 73% more poison damage per second (5,500 to 9,500). But Rage pushes Darkness out, so Eclipse might end sooner. Only the game can tell.",
     steps: [
       "Pick one tanky boss you can repeat (same map, same map mods).",
       "Do 3 runs your normal way: opener, Ethereal Knives, Viper Strike, Viper's Bite, then Eclipse and the rotation.",
-      "Put Tacati's Ire on Viper's Bite (nothing else changed) and do 3 more runs.",
-      "Record the fights if you can, so you can pause and read the numbers.",
+      "Put Inner Rage and Tacati's Ire on Viper Strike (take out Ancestral Call II and Swift Affliction II), then do 3 more runs.",
+      "Save each fight with OBS (replay buffer) so Claude can go through it frame by frame.",
     ],
-    fields: ["Setup", "Time to kill (s)", "Peak Necrotic stacks", "Eclipse lasted (s)"],
+    fields: ["Setup", "Time to kill (s)", "Peak Necrotic stacks", "Eclipse lasted (s)", "Rage reached"],
   },
   {
     id: "inner-rage", group: "Rage or Eclipse (poison Assassin)", added: "15 Dec", icon: INNER,
-    title: "Then add Inner Rage on Viper Strike",
-    why: "Inner Rage turns spent Darkness into Rage, but Rage pushes Darkness out, which could end Eclipse early. Or, since Eclipse hits count as spending all your Darkness, it might give lots of Rage. Only a test tells.",
-    steps: ["Same boss as the test above.", "Add Inner Rage to Viper Strike and do 3 runs.", "Watch the Rage and Darkness bars: does Eclipse end sooner?"],
-    fields: ["Time to kill (s)", "Peak Necrotic stacks", "Eclipse lasted (s)", "Rage reached"],
+    title: "Tacati's Ire on Viper's Bite or on Viper Strike?",
+    why: "Top players put it on Viper's Bite. But in Path of Building, Viper's Bite makes no poison of its own, so the Ire there does nothing. On Viper Strike it does. In game, the Bite's supports might still reach the poisons it turns Necrotic. Only a test tells.",
+    steps: ["Same boss as above, Inner Rage on Viper Strike both times.", "3 runs with Tacati's Ire on Viper Strike, 3 runs with it on Viper's Bite.", "Save the fights with OBS."],
+    fields: ["Ire on", "Time to kill (s)", "Peak Necrotic stacks", "Eclipse lasted (s)"],
   },
   {
     id: "poison-count", group: "Rage or Eclipse (poison Assassin)", added: "15 Dec",
     title: "More poisons before Viper's Bite = more Necrotic stacks?",
-    why: "Your idea: Necrotic poison has no stack limit, but Viper's Bite only converts the normal poisons on the target, and those have a limit. So raising how many normal poisons can sit on a target (Escalating Poison, the +1 poison coin) could be the biggest multiplier.",
+    why: "Your idea: Necrotic poison has no stack limit, but Viper's Bite only converts the normal poisons on the target, and those have a limit. So raising how many normal poisons can sit on a target (Escalating Poison, the +1 poison coin) could be the biggest multiplier. Path of Building says your Viper Strike can keep only 2 normal poisons on a target right now (with Escalating Poison).",
     steps: [
       "Same boss. Before each Viper's Bite, note how many normal poisons the target shows.",
       "Note the Necrotic stacks right after the Bite.",
