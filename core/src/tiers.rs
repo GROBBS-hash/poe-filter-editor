@@ -527,7 +527,40 @@ fn mods_step_name(t: &str) -> String {
 
 /// A step's name in its section: gear sections have their own words, the rest `tier_name`.
 pub fn step_name(key: &str, t: &str) -> String {
-    gear_tier_name(key, t).unwrap_or_else(|| if key == "gold" { gold_name(t) } else { tier_name(t) })
+    gear_tier_name(key, t).or_else(|| shared_rule_name(key, t))
+        // Levelling rules opened from "Modify rule" too, not only in the main list (15 Dec: "Largerares", "R03").
+        .or_else(|| if key.contains("leveling") { levelling_tier_name(t) } else { None })
+        .unwrap_or_else(|| if key == "gold" { gold_name(t) } else { tier_name(t) })
+}
+
+/// NeverSink's rules that aren't tier lists but open from "Modify rule" (hide layers, quest items, decorators), PoE 1
+/// and PoE 2, checked against his filters (15 Dec: he saw "Outdatedlevelflaska", "Regulargeardecorator").
+fn shared_rule_name(key: &str, t: &str) -> Option<String> {
+    let s = |x: &str| Some(x.to_string());
+    match key {
+        "hidelayer" => {
+            if let Some(n) = t.strip_prefix("rrihide") { return Some(format!("Hide old low-level rare armour in high maps (step {n})")); }
+            if let Some(l) = t.strip_prefix("outdatedlevelflask").and_then(|l| l.chars().next()) {
+                return Some(format!("Hide outgrown life and mana flasks (step {})", l as u32 - 'a' as u32 + 1));
+            }
+            s(match t {
+                "corruptedrares" => "Hide unidentified corrupted rares with no corruption mod", "mirroredrares" => "Hide unidentified mirrored rares",
+                "normalmagicendgame" => "Hide other white and magic gear in maps", "raresendgame" => "Hide other rares in maps",
+                "final" => "Hide any other gear left", _ => return None,
+            })
+        }
+        "questlikeexception" => s(match t { "questitems" => "Quest items", "questheist" => "Heist quest contracts", "questlike" => "Bronze, Silver and Gold Keys", _ => return None }),
+        "artifact" | "artefact->misc" if t == "fishingrod" => s("Fishing rods"),
+        "endgame->normalcraft->decorator" => s(match t {
+            "regulargeardecorator" => "Every white and magic item in maps (the base look)", "normal80" => "Item level 80+", "normal82" => "Item level 82+",
+            "qualitydecorator1" => "10%+ quality", "qualitydecorator2" => "Some quality", "normaldecoratorjwlry" => "Rings and amulets",
+            "magicdecoratorremover" => "Magic items: no extra look", "normaldecoratorremover" => "White items: no extra look", _ => return None,
+        }),
+        "exotic->fractured" if t == "exoticmodfracture" => s("Fractured, with a Delve or veiled mod"),
+        "waystones" => t.strip_prefix("decomap").and_then(|r| r.strip_suffix("overleveled"))
+            .map(|n| format!("Border group {n}: waystones below your level")),
+        _ => None,
+    }
 }
 
 /// The same in PoE 1 or PoE 2: PoE 2's filter reuses section names for other things ("exoticbases", "rr").

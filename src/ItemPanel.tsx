@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Item, RARITY_COLOUR, itemSub, itemTitle } from "./types";
 import { LookChips, looksChanged, useLooks } from "./Looks";
 import StyleEditor, { CurrentStyle, CustomStyle, GAME_COLOURS, LookButton, fromCurrent } from "./StyleEditor";
+import { SoundButton } from "./SoundPicker";
 import { JewelMod, JewelRule, jewelModList, readJewelRule, saveJewelRule } from "./jewelMods";
 import { ItemIcon } from "./icons";
 import { mapItemIcon } from "./mapIcons";
@@ -490,6 +491,8 @@ export default function ItemPanel({ start, inGame, replacing: replacingProp, onC
                 fontSize: Math.max(11, Math.min(22, (st?.font_size ?? 32) / 2.2)),
               }}>{item.base_type}</span></LookButton>
             )}
+            {/* 15 Dec: change only the sound, in one click (pick, hear, saved), like Price tiers. */}
+            {shown(v.visibility) && !st?.label_hidden && <SoundButton value={current().sound} onChange={(snd) => saveStyle({ ...current(), sound: snd })} />}
           </div>
           {(() => {
             // Plain words, no filter jargon: what it does as chips, and one button to change it.

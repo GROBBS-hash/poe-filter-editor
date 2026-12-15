@@ -2943,3 +2943,7 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .tiers-about { margin: -4px 0 12px; color: var(--text-2); max-width: 72ch; line-height: 1.45; }
 .tier-off { flex: none; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted);
   border: 1px solid var(--line-2); border-radius: 4px; padding: 0 5px; }
+/* A hover tip that stays on screen (HoverTip.tsx). */
+.hover-tip { position: fixed; z-index: 1000; max-width: min(320px, calc(100vw - 16px)); padding: 6px 9px; border-radius: 6px; font-size: 12px;
+  line-height: 1.4; color: var(--text); background: #14171d; border: 1px solid var(--line-2); box-shadow: 0 6px 18px rgba(0,0,0,.45);
+  pointer-events: none; white-space: normal; }

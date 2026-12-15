@@ -5,6 +5,7 @@ import { Tip } from "./Help";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { ProfileInfo } from "./types";
 import StyleEditor, { CurrentStyle, CustomStyle, LookButton, Preview, fromCurrent } from "./StyleEditor";
+import { SoundButton } from "./SoundPicker";
 import { ItemIcon, poe2Art, useIcons } from "./icons";
 import MapTiers, { MapSection } from "./MapTiers";
 import Threads from "./Threads";
@@ -329,12 +330,13 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
   // that size the same look, so gold reads as one scheme.
   const goldSame = (t: TierRow) => section?.type_path.join(">") === "gold" && GOLD_SIZE[t.tier]
     ? section.tiers.filter((x) => x.tier !== t.tier && GOLD_SIZE[x.tier] === GOLD_SIZE[t.tier] && /lvl/.test(x.tier) && !/lvl/.test(t.tier)) : [];
-  const styleTier = (t: TierRow, style: CustomStyle) => {
+  const styleTier = (t: TierRow, style: CustomStyle, what = "restyled") => {
     const also = goldSame(t);
-    if (!also.length) return setTier(t, { style });
+    if (!also.length) return what === "restyled" ? setTier(t, { style })
+      : done(invoke("set_tier", { id: profile.id, typePath: section!.type_path, tier: t.tier, show: null, style, minStack: null, minItemTier: null, reset: false }), `${t.name}: ${what}.`);
     const one = (x: TierRow) => invoke("set_tier", { id: profile.id, typePath: section!.type_path, tier: x.tier, show: null, style, minStack: null, minItemTier: null, reset: false });
     done([t, ...also].reduce<Promise<unknown>>((p, x) => p.then(() => one(x)), Promise.resolve()),
-      `${t.name} restyled, and the ${also.length} campaign row${also.length > 1 ? "s" : ""} of that size with it.`);
+      `${t.name} ${what}, and the ${also.length} campaign row${also.length > 1 ? "s" : ""} of that size with it.`);
   };
   const setConds = (t: TierRow, set: Record<string, string>, undo: string[], m: string) =>
     done(invoke("set_tier_conds", { id: profile.id, typePath: section!.type_path, tier: t.tier, set, undo }), `${t.name}: ${m}`);
@@ -507,6 +509,9 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
                     <LookButton className="tier-look" onClick={() => setEditing(editing === key ? null : key)}>
                       <Preview s={fromCurrent(t.style, "Currency")} text={t.bases[0] ?? (section.group === "Jewels" ? (poe2 ? SECTION_ICON2 : SECTION_ICON)[section.title]?.item : null) ?? t.name} />
                     </LookButton>
+                    {/* 15 Dec: a sound button on every row, like Price tiers (pick one, hear it, saved). */}
+                    <SoundButton value={fromCurrent(t.style, "Currency").sound}
+                      onChange={(snd) => styleTier(t, { ...fromCurrent(t.style, "Currency"), sound: snd }, "new sound")} />
                     <span className="tier-tools">
                       <button className="link small" title="Copy this tier's look"
                         onClick={() => { setCopied({ style: fromCurrent(t.style, "Currency"), from: t.name }); setMsg(`Copied the look of ${t.name}. Use Paste on another tier.`); }}>Copy</button>
@@ -637,6 +642,7 @@ function CorruptedJewels({ onDone, poe2 }: { onDone: (p: Promise<unknown>, msg: 
           <LookButton className="tier-look" onClick={() => setEditing(!editing)}>
             <Preview s={fromCurrent(look, "Rare")} text={jewel} />
           </LookButton>
+          <SoundButton value={fromCurrent(look, "Rare").sound} onChange={(snd) => restyle({ ...fromCurrent(look, "Rare"), sound: snd })} />
         </span>
       )}
       {editing && look && (
@@ -707,6 +713,8 @@ function JewelModsCard({ onDone }: { onDone: (p: Promise<unknown>, msg: string) 
           <LookButton className="tier-look" onClick={() => setEditing(!editing)}>
             <Preview s={fromCurrent(rule.look, "Rare")} text="Cobalt Jewel" />
           </LookButton>
+          <SoundButton value={fromCurrent(rule.look, "Rare").sound}
+            onChange={(snd) => save(mods, min, "Jewels with my mods: new sound.", { ...fromCurrent(rule.look!, "Rare"), sound: snd })} />
           <button className="link small" onClick={() => save([], 0, "Jewels with my mods removed: jewels back to NeverSink's.")}>Remove all</button>
         </span>
       )}

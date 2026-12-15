@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useHoverTip } from "./HoverTip";
 import { SoundButton } from "./SoundPicker";
 
 /** Style as the filter currently shows it (from the status check). */
@@ -71,9 +72,11 @@ export const css = (c?: number[] | null) => (c ? `rgba(${c[0]},${c[1]},${c[2]},$
 /** Every label preview in the app is a button that opens the look editor: an outline on hover and a small "edit look" hint. */
 export function LookButton({ onClick, children, hint = "edit look", title = "Click to change this look (colours, border, size, beam, icon, sound)", className = "" }: {
   onClick: () => void; children: React.ReactNode; hint?: string; title?: string; className?: string }) {
+  // Our own tip, not the Windows one (it ran off the right edge beside the Tiers rows, 15 Dec).
+  const tip = useHoverTip(title);
   return (
-    <button type="button" className={`look-btn ${className}`} title={title} onClick={(e) => { e.stopPropagation(); onClick(); }}>
-      {children}<span className="look-hint">✎ {hint}</span>
+    <button type="button" className={`look-btn ${className}`} aria-label={title} onClick={(e) => { e.stopPropagation(); onClick(); }} {...tip.handlers}>
+      {children}<span className="look-hint">✎ {hint}</span>{tip.node}
     </button>
   );
 }

@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { ItemIcon } from "./icons";
 import { tierMapIcons } from "./mapIcons";
 import { Tip } from "./Help";
-import StyleEditor, { CurrentStyle, LookButton, Preview, fromCurrent } from "./StyleEditor";
+import StyleEditor, { CurrentStyle, LookButton, Preview, fromCurrent, type Sound } from "./StyleEditor";
+import { SoundButton } from "./SoundPicker";
 
 type Row = { tier: string; name: string; visibility: string; style: CurrentStyle; note: string; bases: string[]; min_stack: number | null; min_item_tier?: number | null };
 type MapRow = Row & { map_tier: number; band: string };
@@ -97,6 +98,16 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
     setBusy(false);
   };
 
+  /** A new sound on these rows (15 Dec, a sound button beside every look): each keeps its own colours. */
+  const sound = async (typePath: string[], rows: { tier: string; style: CurrentStyle }[], snd: Sound, m: string) => {
+    setBusy(true);
+    try {
+      for (const r of rows) await invoke("set_tiers", { id: profileId, typePath, tiers: [r.tier], show: null, style: { ...fromCurrent(r.style, "Maps"), sound: snd }, reset: false, clearStyle: false });
+      setMsg(`${m} Press F4 in game.`); onChange(); await load();
+    } catch (e) { setMsg(String(e)); }
+    setBusy(false);
+  };
+
   if (!data) return <div className="card"><h2>Maps</h2><div className="muted">{msg || "Loading NeverSink's map rules…"}</div></div>;
   if (data.tiers.length === 0) return <div className="card"><h2>{data.poe2 ? "Waystones" : "Maps"}</h2><div className="empty">This filter has no {data.poe2 ? "waystone" : "map"} tier rules.</div></div>;
 
@@ -170,6 +181,7 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
               <LookButton className="tier-look" title={`Change the look of every ${word} in this group`} onClick={() => setEditing(editing === b ? null : b)}>
                 <Preview s={fromCurrent(rows[rows.length - 1].style, "Maps")} text={label(rows[rows.length - 1].map_tier)} />
               </LookButton>
+              <SoundButton value={fromCurrent(rows[rows.length - 1].style, "Maps").sound} onChange={(snd) => sound(MAPS, rows, snd, `${name}: new sound.`)} />
               <span className="tier-tools">
                 <button className="link small" disabled={busy} title="Put this band back to NeverSink's"
                   onClick={() => change(MAPS, rows.map((r) => r.tier), { reset: true }, `${name} is back to NeverSink's.`)}>Reset</button>
@@ -250,6 +262,7 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
                 </label>
                 {!bands && <LookButton className="tier-look" title={`Change the look of every rule in ${s.title}`} onClick={() => setEditing(editing === sk ? null : sk)}>
                   <Preview s={fromCurrent(s.tiers[0].style, "Maps")} text={Word} /></LookButton>}
+                {!bands && <SoundButton value={fromCurrent(s.tiers[0].style, "Maps").sound} onChange={(snd) => sound(s.type_path, s.tiers, snd, `${s.title}: new sound.`)} />}
                 <span className="tier-tools">
                   <button className="link small" onClick={() => onOpen(s)}>Open</button>
                 </span>
@@ -271,7 +284,8 @@ export default function MapTiers({ profileId, onChange, onOpen, focus }: { profi
                     <span className="mt-zana-name"><MapPics names={tierMapIcons(s.type_path, r.tier)} size={26} />{r.name}</span>
                     <span className="mt-demo">
                       <span className="mt-demo-one"><LookButton title={`Change the look of ${r.name}`} onClick={() => setEditing(editing === ek ? null : ek)}>
-                        <Preview s={fromCurrent(r.style, "Maps")} text={text} /></LookButton><span className="muted small">{citadel ? "Citadel" : "Originator"}</span></span>
+                        <Preview s={fromCurrent(r.style, "Maps")} text={text} /></LookButton>
+                        <SoundButton value={fromCurrent(r.style, "Maps").sound} onChange={(snd) => sound(s.type_path, [r], snd, `${r.name}: new sound.`)} /><span className="muted small">{citadel ? "Citadel" : "Originator"}</span></span>
                       {plain && <span className="mt-demo-one"><Preview s={fromCurrent(plain.style, "Maps")} text={text} /><span className="muted small">plain map</span></span>}
                     </span>
                     {winNote(`${rk}:${r.tier}`, `rare ${citadel ? "citadel" : "Originator"} maps like these`)}
