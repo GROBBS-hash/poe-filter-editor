@@ -155,6 +155,14 @@ mockIPC((cmd, args) => {
   if (cmd === "game_mode") return previewGame;
   if (cmd === "guides_get") return previewGuides;
   if (cmd === "guides_save") return null;
+  // Best gains first (made-up numbers: the real ones come from Path of Building for PoE 2).
+  if (cmd === "pob2_found") return true;
+  if (cmd === "gain_listings") return [1.2, 0.4, 2.6].map((div, i) => ({ text: "Rarity: RARE", name: `Sample item ${i + 1}`, amount: Math.round(div * 139), currency: "exalted", div, mods: [] }));
+  if (cmd === "pob2_gains") {
+    const n = ((args as { changes: unknown[] }).changes ?? []).length;
+    return { base: { dps: 120000, ehp: 9000, life: 2400, es: 0 }, full: false,
+      changes: Array.from({ length: n }, (_, i) => ({ dps: 120000 * (1 + ((i * 37) % 40) / 100), ehp: 9000 * (1 + ((i * 13) % 9) / 100), life: 2400, es: 0 })) };
+  }
   if (cmd === "stash_price_list") return [[["The Apothecary", 1850, "apot"], ["House of Mirrors", 1200, "e of m"], ["The Doctor", 640, "doct"], ["Unrequited Love", 410, "requi"],
     ["The Fiend", 220, "fien"], ["Brother's Gift", 95, "r's g"], ["The Nurse", 60, "nurs"], ["Seven Years Bad Luck", 31, "n yea"], ["The Enlightened", 18, "nligh"], ["Rain of Chaos", 0.4, "in of"]], "chaos"];
   if (cmd === "searches_get") return { saved: [], made: [{ name: "My build's gems (vendor)", text: '"holy fl|infused ch|controlled d|elemental f|arcane s"' },

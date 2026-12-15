@@ -35,6 +35,10 @@ export type Guide = {
   read?: number;
   /** Own builds: the players its pieces come from. */
   sources?: string[];
+  /** Own builds: your character as a Path of Building code (Best gains first measures on it). */
+  charPob?: { code: string; at: string; title?: string; points?: number };
+  /** Own builds: the last Best gains first list (BestGains.tsx GainResult). */
+  gains?: unknown;
 };
 /** 2: trees (0.2.180); 3: weapons, which sit per weapon set (11 Dec 2026). */
 export const GUIDE_READ = 3;

@@ -1,0 +1,65 @@
+//! Best gains first (15 Dec 2026, he picked option E from mockups/best-gains-first.html): "what do I do next for the
+//! biggest gain for the least time or money". The page (src/BestGains.tsx) makes the list of changes (route steps,
+//! gem links, wishlist gear); here Path of Building for PoE 2 scores them on his character, and the trade site gives
+//! the cheapest listings of a wishlist item to try.
+
+use crate::{trade_api, AppState};
+use filter_core::prices::{chaos_per_unit, price_of};
+use filter_core::profiles::Game;
+use serde::Serialize;
+use serde_json::Value;
+use tauri::{AppHandle, Manager};
+
+/// What each change does to the build (`xml`: his character, PoB for PoE 2's XML). See pob_worker::gains.
+#[tauri::command(async)]
+pub fn pob2_gains(app: AppHandle, xml: String, changes: Value) -> Result<Value, String> {
+    crate::pob_worker::gains(&app.state::<AppState>().data_dir, &xml, &changes)
+}
+
+/// Is Path of Building for PoE 2 installed? (The page says where to get it when not.)
+#[tauri::command]
+pub fn pob2_found() -> bool { crate::pob_worker::find_pob2().is_some() }
+
+#[derive(Serialize)]
+pub struct GainListing {
+    /// The item as Path of Building reads it.
+    text: String,
+    name: String,
+    amount: f64,
+    currency: String,
+    /// Its price in divines, when the currency's value is known.
+    div: Option<f64>,
+    mods: Vec<String>,
+}
+
+/// PoE 2 currency values in chaos (whichever game is showing).
+fn rates_poe2(app: &AppHandle) -> std::collections::HashMap<String, f64> {
+    let state = app.state::<AppState>();
+    let prices = state.prices.lock().unwrap();
+    let f = prices.get(&Game::Poe2);
+    let k = f.map_or(1.0, chaos_per_unit);
+    filter_core::trade::rates(|name| f.and_then(|f| price_of(f, None, name, "Currency")).map(|v| v * k))
+}
+
+/// The cheapest `n` (up to 10) PoE 2 listings for a wishlist item's search, cheapest first, as Path of Building items.
+/// One search and one fetch, through the same rate limits as every trade search.
+#[tauri::command(async)]
+pub fn gain_listings(app: AppHandle, query: Value, league: String, n: Option<usize>) -> Result<Vec<GainListing>, String> {
+    let mut q = query;
+    if q.get("query").is_none() { q = serde_json::json!({ "query": q }); }
+    q["sort"] = serde_json::json!({ "price": "asc" });
+    if q["query"].get("status").is_none() { q["query"]["status"] = serde_json::json!({ "option": "securable" }); }
+    let (id, ids, _) = trade_api::search(true, &league, &q)?;
+    let take: Vec<String> = ids.into_iter().take(n.unwrap_or(5).min(10)).collect();
+    let fetched = trade_api::fetch(true, &take, &id)?;
+    let rates = rates_poe2(&app);
+    let div = rates.get("divine").copied();
+    let found = filter_core::trade::listings(&fetched, &rates);
+    let items = fetched["result"].as_array().cloned().unwrap_or_default();
+    Ok(items.iter().zip(found).filter_map(|(r, l)| {
+        let item = &r["item"];
+        let text = crate::pob_worker::listing_text(item)?;
+        let name = [item["name"].as_str().unwrap_or(""), item["typeLine"].as_str().unwrap_or("")].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" ");
+        Some(GainListing { text, name, amount: l.amount, currency: l.currency.clone(), div: l.chaos.zip(div).map(|(c, d)| c / d), mods: l.mods.clone() })
+    }).collect())
+}

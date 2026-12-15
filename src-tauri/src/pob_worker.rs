@@ -26,12 +26,22 @@ const FILES: [(&str, &str); 4] = [
 pub type Numbers = HashMap<String, f64>;
 
 /// Where Path of Building Community (PoE 1) is installed: its uninstall entry, else the usual folders.
-pub fn find_pob() -> Option<PathBuf> {
+pub fn find_pob() -> Option<PathBuf> { find_named("Path of Building Community") }
+
+/// Where Path of Building Community (PoE 2) is installed (15 Dec 2026, for Best gains first): same places, its own name.
+/// GROBBS has it in D:\POB, which its uninstall entry points to.
+pub fn find_pob2() -> Option<PathBuf> {
+    find_named("Path of Building Community (PoE2)")
+        .or_else(|| [r"D:\POB\Path of Building Community (PoE2)", r"C:\POB\Path of Building Community (PoE2)"].iter().map(PathBuf::from)
+            .find(|p| p.join("lua51.dll").exists() && p.join("Launch.lua").exists()))
+}
+
+fn find_named(name: &str) -> Option<PathBuf> {
     let ok = |p: &Path| p.join("lua51.dll").exists() && p.join("Launch.lua").exists();
     #[cfg(windows)]
     for root in ["HKCU", "HKLM", r"HKLM\Software\WOW6432Node"] {
-        let key = if root.starts_with("HKLM\\") { format!(r"{root}\Microsoft\Windows\CurrentVersion\Uninstall\Path of Building Community") }
-            else { format!(r"{root}\Software\Microsoft\Windows\CurrentVersion\Uninstall\Path of Building Community") };
+        let key = if root.starts_with("HKLM\\") { format!(r"{root}\Microsoft\Windows\CurrentVersion\Uninstall\{name}") }
+            else { format!(r"{root}\Software\Microsoft\Windows\CurrentVersion\Uninstall\{name}") };
         let mut c = Command::new("reg");
         c.args(["query", &key, "/v", "InstallLocation"]);
         std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000); // CREATE_NO_WINDOW
@@ -44,9 +54,9 @@ pub fn find_pob() -> Option<PathBuf> {
         }
     }
     let home = dirs::home_dir().unwrap_or_default();
-    [dirs::data_dir().map(|d| d.join("Path of Building Community")), dirs::data_local_dir().map(|d| d.join(r"Programs\Path of Building Community")),
-        Some(PathBuf::from(r"C:\ProgramData\Path of Building Community")), Some(PathBuf::from(r"C:\Program Files\Path of Building Community")),
-        Some(home.join("Path of Building Community"))]
+    [dirs::data_dir().map(|d| d.join(name)), dirs::data_local_dir().map(|d| d.join("Programs").join(name)),
+        Some(PathBuf::from(r"C:\ProgramData").join(name)), Some(PathBuf::from(r"C:\Program Files").join(name)),
+        Some(home.join(name))]
         .into_iter().flatten().find(|p| ok(p))
 }
 
@@ -106,6 +116,8 @@ struct Worker {
 }
 
 static WORKER: Mutex<Option<Worker>> = Mutex::new(None);
+/// The PoE 2 Path of Building's worker (its own install, its own process).
+static WORKER2: Mutex<Option<Worker>> = Mutex::new(None);
 
 fn hash(s: &str) -> u64 {
     use std::hash::{Hash, Hasher};
@@ -116,13 +128,17 @@ fn hash(s: &str) -> u64 {
 
 fn start(data_dir: &Path) -> Result<Worker, String> {
     let pob = find_pob().ok_or("Path of Building Community isn't installed (pathofbuilding.community)")?;
+    start_in(data_dir, &pob)
+}
+
+fn start_in(data_dir: &Path, pob: &Path) -> Result<Worker, String> {
     let scripts = data_dir.join("pob_worker");
     std::fs::create_dir_all(&scripts).map_err(|e| e.to_string())?;
     for (name, text) in FILES { std::fs::write(scripts.join(name), text).map_err(|e| e.to_string())?; }
     // The editor itself (tests point POB_WORKER_EXE at a built editor: their own exe is the test runner).
     let exe = match std::env::var_os("POB_WORKER_EXE") { Some(p) => PathBuf::from(p), None => std::env::current_exe().map_err(|e| e.to_string())? };
     let mut c = Command::new(exe);
-    c.arg("--pob-worker").arg(&pob).arg(&scripts).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    c.arg("--pob-worker").arg(pob).arg(&scripts).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000); // CREATE_NO_WINDOW
     let mut child = c.spawn().map_err(|e| format!("Couldn't start Path of Building: {e}"))?;
@@ -222,6 +238,8 @@ pub fn listing_text(item: &Value) -> Option<String> {
     out.extend(list("fracturedMods").iter().map(|m| format!("{{fractured}}{m}")));
     out.extend(list("explicitMods"));
     out.extend(list("craftedMods").iter().map(|m| format!("{{crafted}}{m}")));
+    // PoE 2: runes and soul cores socketed in it (Path of Building writes them with {rune}).
+    out.extend(list("runeMods").iter().map(|m| format!("{{rune}}{m}")));
     if item["corrupted"].as_bool() == Some(true) { out.push("Corrupted".into()); }
     // Mod text can hold "[Tag|Shown text]" links; PoB wants the shown text.
     Some(out.into_iter().map(|l| plain(&l)).collect::<Vec<_>>().join("\n"))
@@ -335,4 +353,32 @@ mod tests {
         }
         assert!(each.iter().filter(|r| r.is_ok()).count() >= 4);
     }
+}
+
+/// Best gains first (15 Dec 2026): what each change (passives, an item, another version of the build) does to a PoE 2
+/// build, in the user's own Path of Building for PoE 2. See worker.lua `gains`. A few seconds, longer with many changes.
+pub fn gains(data_dir: &Path, xml: &str, changes: &Value) -> Result<Value, String> {
+    let mut guard = WORKER2.lock().unwrap_or_else(|e| e.into_inner());
+    if guard.as_mut().is_some_and(|w| w.child.try_wait().ok().flatten().is_some()) { *guard = None; }
+    let pob = find_pob2().ok_or("Path of Building for PoE 2 isn't installed (pathofbuilding.community, the PoE 2 one)")?;
+    // An install from before the build's tree (15 Dec: his was 0.24, no 1.0 tree) can't open it: say how to fix that.
+    if let Some(v) = xml.split("treeVersion=\"").nth(1).and_then(|r| r.split('"').next()) {
+        if !pob.join("TreeData").join(v).exists() {
+            return Err(format!("Your Path of Building for PoE 2 is too old for this build's tree ({}). Open Path of Building for PoE 2 and let it update, then try again.", v.replace('_', ".")));
+        }
+    }
+    if guard.is_none() { *guard = Some(start_in(data_dir, &pob)?); }
+    let key = (hash(xml), String::new());
+    let result = (|| {
+        let w = guard.as_mut().unwrap();
+        if w.loaded.as_ref() != Some(&key) {
+            ask(w, &json!({ "cmd": "load", "xml": xml, "stage": "" }), Duration::from_secs(60))?;
+            w.loaded = Some(key.clone());
+        }
+        let v = ask(w, &json!({ "cmd": "gains", "xml": xml, "changes": changes }), Duration::from_secs(600));
+        // A change that loads another version of the build reloads ours at the end; keep the key as is.
+        v
+    })();
+    if result.is_err() { if let Some(mut w) = guard.take() { let _ = w.child.kill(); } }
+    result
 }

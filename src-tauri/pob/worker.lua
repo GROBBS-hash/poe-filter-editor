@@ -97,6 +97,46 @@ function nodePower(depth)
 		nodes = list }
 end
 
+-- Best gains first (15 Dec 2026, PoE 2 own builds): what each change does to the loaded build. A change is
+--   { add = {node ids}, remove = {node ids} }  passives taken / taken back (a route step, a respec)
+--   { slot = "Gloves", item = "Rarity: RARE ..." } an item in a slot (a trade listing)
+--   { xml = "<PathOfBuilding2>..." }           a whole other version of the build (gem links changed)
+-- Answers base and, per change, the new damage / Effective Hit Pool / life / ES, or its error.
+function gains(changes, baseXml)
+	local calc = build.calcsTab:GetMiscCalculator()
+	local first = calc({}, true)
+	local full = (first.FullDPS or 0) > 0
+	local base = full and first or calc({})
+	local function nums(o) return { dps = dps(o, full), ehp = o.TotalEHP or 0, life = o.Life or 0, es = o.EnergyShield or 0 } end
+	local out = { base = nums(base), full = full, changes = {} }
+	local reload = false
+	for i, ch in ipairs(changes or {}) do
+		local good, res = pcall(function()
+			if ch.xml then
+				loadBuildFromXML(ch.xml, "build")
+				reload = true
+				local c2 = build.calcsTab:GetMiscCalculator()
+				return nums(c2({}, full))
+			end
+			if reload then loadBuildFromXML(baseXml, "build") reload = false calc = build.calcsTab:GetMiscCalculator() end
+			if ch.item then
+				local item = new("Item"):Item(ch.item)
+				if not item.base then return { error = "Path of Building doesn't know this item" } end
+				return nums(calc({ repSlotName = ch.slot, repItem = item }, full))
+			end
+			local add, rem, missing = {}, {}, 0
+			for _, id in ipairs(ch.add or {}) do local n = build.spec.nodes[id] if n then add[n] = true else missing = missing + 1 end end
+			for _, id in ipairs(ch.remove or {}) do local n = build.spec.nodes[id] if n then rem[n] = true else missing = missing + 1 end end
+			local r = nums(calc({ addNodes = next(add) and add or nil, removeNodes = next(rem) and rem or nil }, full))
+			r.missing = missing
+			return r
+		end)
+		out.changes[i] = good and res or { error = tostring(res) }
+	end
+	if reload then loadBuildFromXML(baseXml, "build") end
+	return out
+end
+
 reply({ ready = true })
 for line in io.lines() do
 	local ok, err = pcall(function()
@@ -123,6 +163,9 @@ for line in io.lines() do
 		elseif req.cmd == "power" then
 			if not build or not build.calcsTab then error("no build loaded") end
 			reply(nodePower(req.depth or 12))
+		elseif req.cmd == "gains" then
+			if not build or not build.calcsTab then error("no build loaded") end
+			reply(gains(req.changes, req.xml))
 		elseif req.cmd == "ping" then
 			reply({ ok = true })
 		else

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Best gains first: mock-up</title>
+<style>
+  :root { --bg:#0e1015; --card:#171a21; --line:#2a2f3a; --text:#e6e2d8; --muted:#8d8a82; --gold:#e8b44c; --blue:#45d0ff; --pink:#ff5ad1; --green:#4fe05a; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI",sans-serif; padding:24px; }
+  h1 { font-family:Georgia,serif; font-weight:600; margin:0 0 4px; } h2 { font-family:Georgia,serif; font-weight:600; margin:28px 0 8px; }
+  .muted { color:var(--muted); } .small { font-size:12px; }
+  .opt { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin:12px 0 24px; max-width:1100px; }
+  .opt-h { display:flex; align-items:baseline; gap:10px; margin-bottom:10px; } .opt-h b { font-size:18px; color:var(--gold); }
+  .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:10px; background:#1d2129; border-radius:8px; margin-bottom:10px; }
+  .chip { padding:3px 10px; border:1px solid var(--line); border-radius:7px; } .chip.on { border-color:var(--gold); color:var(--gold); background:rgba(232,180,76,.12); }
+  input.num { width:52px; background:#0f1218; color:var(--text); border:1px solid var(--line); border-radius:5px; padding:3px 6px; }
+  .row { display:grid; grid-template-columns:30px 44px 1fr 110px 120px 120px; gap:10px; align-items:center; padding:8px 6px; border-bottom:1px solid var(--line); }
+  .row.head { color:var(--muted); font-size:12px; border-bottom:1px solid #3a4050; }
+  .n { width:24px; height:24px; border-radius:50%; border:2px solid var(--gold); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; }
+  .pic { width:40px; height:40px; border-radius:6px; background:#222833; display:flex; align-items:center; justify-content:center; overflow:hidden; } .pic img { max-width:100%; max-height:100%; }
+  .tree { background:radial-gradient(circle,#3b3320,#1c1a14); color:var(--gold); font-weight:800; }
+  .cost-t { color:var(--blue); } .cost-d { color:var(--gold); } .free { color:var(--green); }
+  .gain { font-weight:700; color:var(--green); } .bar-g { height:6px; border-radius:3px; background:var(--green); margin-top:3px; }
+  .tag { font-size:11px; padding:1px 6px; border-radius:4px; background:#262b36; color:var(--muted); margin-left:6px; }
+  .now { background:rgba(79,224,90,.06); } .later { opacity:.55; }
+  .split { display:grid; grid-template-columns:1fr 1fr; gap:16px; } .col h3 { margin:4px 0 8px; font-size:15px; }
+  .mini { display:grid; grid-template-columns:30px 1fr 90px 80px; gap:8px; align-items:center; padding:6px; border-bottom:1px solid var(--line); }
+  .rec { border-left:3px solid var(--gold); padding:8px 12px; background:rgba(232,180,76,.08); border-radius:6px; max-width:1100px; }
+  .note { font-size:12px; color:var(--muted); margin-top:8px; }
+  .chart { display:flex; gap:4px; align-items:flex-end; height:120px; padding:8px; background:#12151b; border-radius:8px; }
+  .chart div { flex:1; background:linear-gradient(var(--green),#2b7a30); border-radius:3px 3px 0 0; position:relative; }
+  .chart span { position:absolute; bottom:-18px; left:0; right:0; text-align:center; font-size:10px; color:var(--muted); }
+</style></head><body>
+<h1>Best gains first</h1>
+<p class="muted">Your planned build is the goal. This list says what to do next for the biggest gain for the least time or money. The numbers below are made up for the picture; the real ones come from Path of Building (PoE 2) on your character, the same "node power" sums it does itself.</p>
+
+<h2>Option E: one list, gear and passives mixed</h2>
+<div class="opt">
+  <div class="opt-h"><b>E</b><span class="muted">Everything ranked together by "gain for what it costs". You say what you have right now.</span></div>
+  <div class="bar">
+    <span>I have now:</span> <input class="num" value="2"> divines · <input class="num" value="3"> passive points free
+    <span class="muted">·</span> <span>Rank by:</span> <span class="chip on">Damage</span><span class="chip">Toughness</span><span class="chip">Both</span>
+    <span class="muted small" style="margin-left:auto">Path of Building worked this out 2 min ago · <u>Again</u></span>
+  </div>
+  <div class="row head"><span>#</span><span></span><span>What</span><span>Costs</span><span>Poison DPS</span><span>Gain per divine / point</span></div>
+  <div class="row now"><span class="n">1</span><span class="pic"><img src="https://assets.poe.ninja/poe2/items/supportskillgem/lineagetacati.webp"></span><span><b>Tacati's Ire on Viper's Bite</b><span class="tag">gem</span><div class="muted small">Wishlist, Phase 1</div></span><span class="cost-d">~0.02 div</span><span class="gain">+31%</span><span><div class="bar-g" style="width:100%"></div><span class="small free">best value</span></span></div>
+  <div class="row now"><span class="n">2</span><span class="pic tree">3</span><span><b>Respec: Shade points → Fast Acting Toxins</b><span class="tag">tree</span><div class="muted small">Your route, step 1 · takes back 6, adds 6</div></span><span class="cost-t">6 respec, 0 new</span><span class="gain">+12%</span><span><div class="bar-g" style="width:80%"></div></span></div>
+  <div class="row now"><span class="n">3</span><span class="pic"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL1NoYWRvd1Byb3NwZXJvc0NvaW4xIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/aad9af24e0/ShadowProsperosCoin1.png"></span><span><b>2 Prospero's Coins, +8-10 max Rage</b><span class="tag">gear</span></span><span class="cost-d">~0.1 div</span><span class="gain">+9%</span><span><div class="bar-g" style="width:70%"></div></span></div>
+  <div class="row now"><span class="n">4</span><span class="pic"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9EYWdnZXJzL0Jhc2V0eXBlcy9EYWdnZXIwNSIsInciOjEsImgiOjMsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/f2d74e0d5f/Dagger05.png"></span><span><b>Dagger, 300+ pDPS</b><span class="tag">gear</span><div class="muted small">vs your 190 pDPS dagger</div></span><span class="cost-d">~1.5 div</span><span class="gain">+38%</span><span><div class="bar-g" style="width:55%"></div><span class="small muted">fits your 2 div</span></span></div>
+  <div class="row now"><span class="n">5</span><span class="pic tree">9</span><span><b>Prolonged Fury</b><span class="tag">tree</span><div class="muted small">Your route, step 2 · 9 points</div></span><span class="cost-t">9 points</span><span class="gain">+7%</span><span><div class="bar-g" style="width:30%"></div><span class="small muted">3 of 9 points now</span></span></div>
+  <div class="row later"><span class="n">6</span><span class="pic"><img src="https://assets.poe.ninja/poe2/items/soulcore/newsoulcorerage.webp"></span><span><b>Tzamoto's Soul Core of Ferocity</b><span class="tag">gear</span></span><span class="cost-d">~0.8 div</span><span class="gain">+4%</span><span><div class="bar-g" style="width:20%"></div></span></div>
+  <div class="row later"><span class="n">7</span><span class="pic"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL1NoYWRvd1Byb3NwZXJvc0NvaW4xIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/aad9af24e0/ShadowProsperosCoin1.png"></span><span><b>2 coins, 12%+ faster ailments</b><span class="tag">gear</span></span><span class="cost-d">~3 div</span><span class="gain">+15%</span><span><div class="bar-g" style="width:18%"></div><span class="small muted">save up</span></span></div>
+  <p class="note">Green rows you can do now with what you have. Faded rows need more money or points. Tick a row when it's done and the list works it out again from your new character.</p>
+</div>
+
+<h2>Option F: two columns, "money now" and "points now"</h2>
+<div class="opt">
+  <div class="opt-h"><b>F</b><span class="muted">Gear and passives side by side, each ranked on its own, with a "spend it all" line.</span></div>
+  <div class="bar"><span>I have now:</span> <input class="num" value="2"> divines · <input class="num" value="3"> points</div>
+  <div class="split">
+    <div class="col"><h3>With your 2 divines</h3>
+      <div class="mini"><span class="n">1</span><span><b>Tacati's Ire</b></span><span class="cost-d">0.02 div</span><span class="gain">+31%</span></div>
+      <div class="mini"><span class="n">2</span><span><b>2 max Rage coins</b></span><span class="cost-d">0.1 div</span><span class="gain">+9%</span></div>
+      <div class="mini"><span class="n">3</span><span><b>Dagger 300+ pDPS</b></span><span class="cost-d">1.5 div</span><span class="gain">+38%</span></div>
+      <div class="mini later"><span class="n">4</span><span><b>Ferocity core</b></span><span class="cost-d">0.8 div</span><span class="gain">+4%</span></div>
+      <p class="note"><b class="free">Spend your 2 div on 1-3: about +95% poison DPS.</b></p>
+    </div>
+    <div class="col"><h3>With your 3 points (and respecs)</h3>
+      <div class="mini"><span class="n">1</span><span><b>Respec Shade → Fast Acting Toxins</b></span><span class="cost-t">6 respec</span><span class="gain">+12%</span></div>
+      <div class="mini"><span class="n">2</span><span><b>Prolonged Fury (start)</b></span><span class="cost-t">3 of 9</span><span class="gain">later</span></div>
+      <div class="mini later"><span class="n">3</span><span><b>Battle Trance</b></span><span class="cost-t">23 points</span><span class="gain">+10%</span></div>
+      <p class="note">Respec costs gold in game, not points, so a good respec comes first.</p>
+    </div>
+  </div>
+</div>
+
+<h2>Option G: E plus "how strong over time"</h2>
+<div class="opt">
+  <div class="opt-h"><b>G</b><span class="muted">Option E, plus a picture of how your damage grows if you follow the list in order.</span></div>
+  <div class="chart">
+    <div style="height:18%"><span>now</span></div><div style="height:42%"><span>+Ire</span></div><div style="height:50%"><span>respec</span></div>
+    <div style="height:56%"><span>coins</span></div><div style="height:78%"><span>dagger</span></div><div style="height:83%"><span>9 pts</span></div>
+    <div style="height:86%"><span>core</span></div><div style="height:100%"><span>3 div coins</span></div>
+  </div>
+  <p class="note" style="margin-top:24px">Each bar is one step of the list. Here the first four steps cost under 2 divines and give most of the gain.</p>
+</div>
+
+<div class="rec"><b>My pick: E.</b> One list answers "what do I do next with what I have", gear and passives together, with the steps you can afford now in green. G's chart could come later.
+<div class="note">The gains come from Path of Building (PoE 2) on your character: your PoB build plus each upgrade, the same way its node power works. Gear gains use a typical item from the trade site for the price shown.</div></div>
+</body></html>

@@ -10,6 +10,7 @@ import GuidePanels, { type Panel } from "./GuidePanels";
 import { watchState, type WatchState } from "./guideWatch";
 import { isOwn } from "./ownGuide";
 import TreePlanner, { RoutePanel } from "./TreePlanner";
+import BestGains from "./BestGains";
 import type { GuideTree as StageTree } from "./mobaGuide";
 import "./guide.css";
 
@@ -197,6 +198,7 @@ export default function GuideView({ store, setStore, level, inGame }: { store: G
           own
             ? { id: "notables", title: "Your route: what to take next", body: <RoutePanel g={g} stage={si} done={done} tick={tick} /> }
             : { id: "notables", title: "Notables in order", body: hasTree && <><TreeFallbackNote g={g} stage={si} /><GuideNotables g={g} stage={ti} onPick={(id) => setFocus((f) => ({ id, n: (f?.n ?? 0) + 1 }))} /></> },
+          { id: "gains", title: "Best gains first: what to do next", body: own && <BestGains g={g} stage={si} putGuide={putGuide} />, fill: true },
           { id: "gems", title: "Gems", body: s.gems.length > 0 && <Gems gems={s.gems} pics={pics} sets={gemSets(g.stages, si)} /> },
           { id: "gear", title: "Gear", body: gear },
           { id: "search", title: "Search at vendors and in your stash", body: search },

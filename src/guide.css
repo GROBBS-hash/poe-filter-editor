@@ -207,3 +207,23 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .tp-step-n { width: 20px; height: 20px; border-radius: 50%; background: #1b1d22; border: 2px solid #e8b44c; font-size: 0.75em; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .tp-step-pts { min-width: 38px; font-variant-numeric: tabular-nums; color: #bbb; font-size: 0.85em; }
 .tp-step .gd-set { margin-left: 6px; }
+
+/* Best gains first (15 Dec 2026). */
+.bg { display: flex; flex-direction: column; gap: 6px; }
+.bg-char { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.04); }
+.bg-bar-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.05); }
+.bg-num { width: 58px; background: var(--raised, #0f1218); color: inherit; border: 1px solid var(--line-2, #2a2f3a); border-radius: 5px; padding: 2px 6px; }
+.bg-sub { margin-top: 8px; font-weight: 700; color: var(--gold, #e8b44c); }
+.bg-row { display: grid; grid-template-columns: 26px 40px 1fr 96px 140px; gap: 10px; align-items: center; padding: 6px 4px; border-bottom: 1px solid var(--line-2, #2a2f3a); }
+.bg-row.now { background: rgba(79, 224, 90, 0.06); }
+.bg-row.later { opacity: 0.7; }
+.bg-n { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #e8b44c; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11px; }
+.bg-pic { width: 38px; height: 38px; border-radius: 6px; background: #222833; display: flex; align-items: center; justify-content: center; overflow: hidden; font-weight: 800; }
+.bg-pic img { max-width: 100%; max-height: 100%; }
+.bg-pic.tree { background: radial-gradient(circle, #3b3320, #1c1a14); color: #e8b44c; }
+.bg-tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #262b36; color: var(--text-2, #9a978f); margin-left: 6px; }
+.bg-cost-t { color: #45d0ff; font-size: 0.9em; }
+.bg-cost-d { color: #e8b44c; font-size: 0.9em; }
+.bg-gain b.up { color: #4fe05a; }
+.bg-gain b.down { color: #ff5ad1; }
+.bg-bar { height: 5px; border-radius: 3px; background: #4fe05a; margin-top: 3px; }
