@@ -264,3 +264,9 @@ GROBBS asked whether we could open with a big Darkness ambush and then build Rag
 - Decision: keep Eclipse for now. Test Tacati's Ire on Viper's Bite without Inner Rage first. Fair test: same tanky boss, 3 runs each, one gem changed; note time to kill, peak stacks and how long Eclipse stays up. Whichever kills faster wins.
 - Wishlist: "Drop Eclipse" became "Keep Eclipse for now: test it against Rage first"; Inner Rage is marked test after.
 - His tie-break rule: if both kill bosses about as fast, pick the one with better map clear and quality of life (movement speed, attack speed, poison spreading as mobs die). He guesses Rage clears better because faster poisons make mobs die and spread poison sooner (his guess, untested).
+
+## 15 Dec (late): how many Shades can an Assassin have?
+- Default Shade Limit 3 (poe2db Shade keyword).
+- +1 Dissimulation, +1 Deceptive Coin (tree notables). +1 per dagger: "+1 to Shade Limit" rolls on daggers only, as an explicit or desecrated mod, max +1 (trade2: 4,373 with +1, 0 with +2). Dual daggers = +2.
+- Max found: 3 + 2 + 2 = 7. Prospero's Due (Power Charges make extra Shades) fills the limit faster but doesn't raise it.
+- Keeping them up: Shades last 6 s unless Eclipse is running or he wears Sorrowshroud (infinite duration).
