@@ -56,7 +56,8 @@ export default function Profiles({ ov, active, game, onChange, onNew }: { ov: Ov
     } catch (e) { setMsg(String(e)); }
   };
   const del = async (id: string) => {
-    if (!confirm("Delete this profile? Its filter file stays in your game folder.")) return;
+    const p = ov.profiles.find((x) => x.id === id);
+    if (!confirm(`Delete “${p?.name ?? "this filter"}”?\n\nIts filter file is removed from your game folder too (it goes to the Recycle Bin, so you can get it back from there).`)) return;
     await invoke("delete_profile", { id }).catch((e) => setMsg(String(e)));
     onChange();
   };
@@ -83,7 +84,7 @@ export default function Profiles({ ov, active, game, onChange, onNew }: { ov: Ov
               </span>
               <span className="row">
                 <BaseChooser p={p} dir={p.game === "Poe1" ? ov.poe1_dir : ov.poe2_dir} onChange={onChange} onMsg={setMsg} />
-                <button className="link profile-del" title="Delete this filter profile (asks first; the filter file stays in your game folder)" onClick={() => del(p.id)}>Delete</button>
+                <button className="link profile-del" title="Delete this filter profile (asks first; its file in your game folder goes to the Recycle Bin)" onClick={() => del(p.id)}>Delete</button>
               </span>
             </li>
           ))}

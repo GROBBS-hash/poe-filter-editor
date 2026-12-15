@@ -3136,11 +3136,20 @@ fn delete_profile(state: State<AppState>, id: String) -> Result<(), String> {
     if store.profiles.values().any(|p| p.parent.as_deref() == Some(id.as_str())) {
         return Err("Another profile builds on this one. Delete or detach that first.".into());
     }
-    store.profiles.remove(&id);
+    let p = store.profiles.remove(&id).ok_or("Profile not found")?;
     if store.active.as_deref() == Some(id.as_str()) {
         store.active = store.profiles.keys().next().cloned();
     }
-    store.save(&state.store_path).map_err(err)
+    store.save(&state.store_path).map_err(err)?;
+    // Its filter file goes too (15 Dec: "so many filters in there now"), to the Recycle Bin so a mistake can be undone.
+    // Kept when another filter writes the same file, or it's the base file something is built on.
+    let still_used = store.profiles.values().any(|o| o.game == p.game
+        && (o.output_file.eq_ignore_ascii_case(&p.output_file) || o.base_file.eq_ignore_ascii_case(&p.output_file)));
+    let file = filter_dir(p.game).join(&p.output_file);
+    if !still_used && !p.output_file.is_empty() && file.is_file() {
+        trash::delete(&file).map_err(|e| format!("Deleted the filter, but couldn't remove {} from your game folder: {e}", p.output_file))?;
+    }
+    Ok(())
 }
 
 #[derive(Serialize)]
