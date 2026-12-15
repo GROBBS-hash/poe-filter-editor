@@ -2,6 +2,13 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): keep Darkness? (his question: 40 Rage vs 10 Darkness + 30 Rage)
+- Darkness isn't a rival to Rage here. It's Inner Rage's fuel: the Ambush spends it (2% more damage per point on that one hit) and Inner Rage turns every point into Rage right after. Without Darkness, Inner Rage makes no Rage (no other Rage source in his build per PoB).
+- Value per point: Rage gives 1% more attack damage + 2% faster poison (Tacati's Ire), for as long as you keep hitting. Darkness gives 2% more damage on one hit, then becomes Rage.
+- His readout showed "Rage 30/30" and "Darkness x/30". Max Rage is 30 unless gear adds more.
+- Right: the opening hit doesn't get the new Rage, because the Rage comes after the hit that spends the Darkness. It gets the Darkness bonus instead.
+- Real cost: only if gaining Darkness while at full Rage pushes Rage out (shared space). That's the "conceal-rage" test. If it does, don't re-Shroud mid-fight when Rage is full.
+
 ## 15 Dec (night): Shroud and enemy detection range
 - His problem: after Shroud in maps, enemy detection circles are huge. Others seem to have tiny ones.
 - Rules (poe2db Stealth page, 1.0):
