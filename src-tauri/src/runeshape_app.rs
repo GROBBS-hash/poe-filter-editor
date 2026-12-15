@@ -109,6 +109,68 @@ const SPOIL_ROWS: u32 = 5;
 /// Kinds of stackable things War Spoils can hold (price-file groups).
 const SPOIL_CATS: [&str; 12] = ["Currency", "Fragments", "Essences", "SoulCores", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Abyss", "Idols"];
 
+/// Things War Spoils can hold that have no poe.ninja price (15 Dec: three tier 10 waystones were "recognised" as
+/// Weathered Crisis Fragments, x10, and priced as those): waystones and uncut gems, plus anything else in the trade
+/// site's lists the price file lacks. Each picture is downloaded once (web.poecdn.com doesn't let the page read its
+/// pictures) and given as a data URL. A cell that looks most like one of these shows no price.
+fn spoil_unpriced(data_dir: &Path, priced: &std::collections::HashSet<String>) -> Vec<SpoilCand> {
+    static CACHE: Mutex<Option<Vec<SpoilCand>>> = Mutex::new(None);
+    static LOADING: AtomicBool = AtomicBool::new(false);
+    if let Some(v) = CACHE.lock().unwrap().as_ref() { return v.clone(); }
+    // The first time downloads the pictures: done to one side, so the prices don't wait (they're added once ready).
+    if LOADING.swap(true, Ordering::SeqCst) { return vec![]; }
+    let (d, p) = (data_dir.to_path_buf(), priced.clone());
+    thread::spawn(move || { let v = load_unpriced(&d, &p); *CACHE.lock().unwrap() = Some(v); });
+    vec![]
+}
+
+fn load_unpriced(data_dir: &Path, priced: &std::collections::HashSet<String>) -> Vec<SpoilCand> {
+    use base64::Engine;
+    let dir = data_dir.join("spoil_pictures");
+    let _ = std::fs::create_dir_all(&dir);
+    let mut out = vec![];
+    // Precursor Tablets (his three "waystones" were Precursor Tablets): not in the trade site's lists, pictures from poe2db.
+    for n in ["Generic", "Abyss", "Boss", "Breach", "Delirium", "Expedition", "Incursion", "MasteredDomain", "Ritual", "Overseer",
+        "GenericUnique1", "GenericUnique3", "AbyssUnique1", "BreachUnique1", "DeliriumUnique1", "RitualUnique1", "OverseerUnique1", "OverseerUnique2"] {
+        let file = dir.join(format!("tablet-{n}.webp"));
+        if !file.is_file() {
+            let url = format!("https://cdn.poe2db.tw/image/Art/2DItems/Currency/PrecursorTablets/PrecursorTablet{n}.webp");
+            let Ok(resp) = ureq::get(&url).set("User-Agent", crate::trade_api::UA).timeout(Duration::from_secs(10)).call() else { continue };
+            let mut bytes = vec![];
+            if std::io::Read::read_to_end(&mut resp.into_reader(), &mut bytes).is_err() || bytes.is_empty() { continue; }
+            let _ = std::fs::write(&file, &bytes);
+            thread::sleep(Duration::from_millis(100));
+        }
+        let Ok(bytes) = std::fs::read(&file) else { continue };
+        let icon = format!("data:image/webp;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes));
+        out.push(SpoilCand { name: format!("Precursor Tablet ({n})"), icon, value: -1.0 });
+    }
+    let Ok(text) = std::fs::read_to_string(data_dir.join("trade_static_poe2.json")) else { return out };
+    let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else { return out };
+    for g in json["result"].as_array().into_iter().flatten() {
+        let gid = g["id"].as_str().unwrap_or("");
+        for e in g["entries"].as_array().into_iter().flatten() {
+            let (Some(id), Some(name), Some(img)) = (e["id"].as_str(), e["text"].as_str(), e["image"].as_str()) else { continue };
+            if name.is_empty() || priced.contains(name) { continue; }
+            if gid != "Waystones" && gid != "UncutGems" && !SPOIL_CATS.contains(&gid) && gid != "Vaal" && gid != "Forgemarks" { continue; }
+            if !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') { continue; }
+            let file = dir.join(format!("{id}.png"));
+            if !file.is_file() {
+                let url = if img.starts_with("http") { img.to_string() } else { format!("https://web.poecdn.com{img}") };
+                let Ok(resp) = ureq::get(&url).set("User-Agent", crate::trade_api::UA).timeout(Duration::from_secs(10)).call() else { continue };
+                let mut bytes = vec![];
+                if std::io::Read::read_to_end(&mut resp.into_reader(), &mut bytes).is_err() || bytes.is_empty() { continue; }
+                let _ = std::fs::write(&file, &bytes);
+                thread::sleep(Duration::from_millis(100));
+            }
+            let Ok(bytes) = std::fs::read(&file) else { continue };
+            let icon = format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes));
+            out.push(SpoilCand { name: name.to_string(), icon, value: -1.0 });
+        }
+    }
+    out
+}
+
 fn is_spoils_title(t: &str) -> bool {
     let l: String = t.to_lowercase().chars().filter(|c| c.is_alphabetic()).collect();
     l.contains("warspoil")
@@ -178,13 +240,15 @@ fn start_spoils(app: AppHandle) {
             }
             let state = app.state::<AppState>();
             let icons = state.icons.lock().unwrap().get(&Game::Poe2).cloned().unwrap_or_default();
-            let (cands, divine) = {
+            let (mut cands, divine, priced) = {
                 let prices = state.prices.lock().unwrap();
                 let Some(file) = prices.get(&Game::Poe2) else { continue };
                 (file.items.iter().filter(|i| SPOIL_CATS.contains(&i.cat.as_str()) && i.variant.is_none())
                     .filter_map(|i| icons.get(&i.name).map(|ic| SpoilCand { name: i.name.clone(), icon: ic.clone(), value: i.value })).collect::<Vec<_>>(),
-                 file.items.iter().find(|i| i.name == "Divine Orb").map(|i| i.value))
+                 file.items.iter().find(|i| i.name == "Divine Orb").map(|i| i.value),
+                 file.items.iter().map(|i| i.name.clone()).collect::<std::collections::HashSet<_>>())
             };
+            cands.extend(spoil_unpriced(&state.data_dir, &priced));
             win_place::placing();
             let _ = w.set_size(tauri::PhysicalSize::new((pitch * SPOIL_COLS as f32) as u32, (pitch * SPOIL_ROWS as f32) as u32));
             let _ = w.set_position(PhysicalPosition::new(gx as i32, gy as i32));

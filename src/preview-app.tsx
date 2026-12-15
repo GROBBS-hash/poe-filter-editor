@@ -546,6 +546,8 @@ const PLAY_WINS: Record<string, () => React.ReactElement> = { level: LevelWindow
 function PlayPreview() { const W = PLAY_WINS[playWin ?? ""] ?? SheetWindow; if (playWin === "choice") setTimeout(() => emit("choice-read", choiceView), 300); const [w, h] = ({ level: [380, 440], tracker: [280, 360], searches: (localStorage.getItem("f10.tab") === "make" ? [1120, 860] : [320, 380]), sheet: [900, 600], notes: [360, 420], splits: [250, 350], challenges: [300, 460], merc: [380, 600], choice: [380, 480], pricesearch: [860, 520] } as Record<string, number[]>)[playWin ?? ""] ?? [900, 600]; return <div style={{ width: w, height: h, position: "relative", transform: "translateZ(0)" }}><style>{`.bo,.ps{height:${h}px !important}`}</style><W /></div>; }
 // ?warspoils: the War Spoils prices over his 15 Dec screenshot (mockups/warspoils-shot.png, kept out of git): the cells
 // cut out here the way runeshape_app::start_spoils does (grid at 33,97 in that picture, 103 px cells every 106.3 px).
+// ?warspoils=waystones: his 15 Dec chest of three tier 10 waystones (not currency: nothing should be priced).
+const SPOILS_SHOT = `/mockups/warspoils-${new URLSearchParams(location.search).get("warspoils") || "shot"}.png`;
 function SpoilsPreview() {
   const [v, setV] = useStateWs<SpoilsView | null>(null);
   useEffectWs(() => { (async () => {
@@ -553,7 +555,10 @@ function SpoilsPreview() {
     const [prices, icons] = await Promise.all([fetch(base + "poe2.json").then((r) => r.json()), fetch(base + "poe2_icons.json").then((r) => r.json())]);
     const CATS = ["Currency", "Fragments", "Essences", "SoulCores", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Abyss", "Idols"];
     const cands = (prices.items as { name: string; cat: string; value: number; variant?: string }[]).filter((i) => CATS.includes(i.cat) && !i.variant && icons[i.name]).map((i) => ({ name: i.name, icon: icons[i.name], value: i.value }));
-    const img = new Image(); img.src = "/mockups/warspoils-shot.png"; await img.decode();
+    // Unpriced look-alikes, as the app adds them (mockups/spoil/, downloaded from the trade site's list).
+    for (let n = 1; n <= 16; n++) cands.push({ name: `Waystone (Tier ${n})`, icon: `/mockups/spoil/waystone-${n}.png`, value: -1 });
+    for (const n of ["Abyss", "Boss", "Breach", "Delirium", "Expedition", "Generic", "Incursion", "MasteredDomain", "Ritual"]) cands.push({ name: `Tablet ${n}`, icon: `/mockups/spoil/tablet-${n}.webp`, value: -1 });
+    const img = new Image(); img.src = SPOILS_SHOT; await img.decode();
     const c = document.createElement("canvas"); c.width = 20; c.height = 20; const ctx = c.getContext("2d", { willReadFrequently: true })!;
     const cells = [];
     for (let row = 0; row < 5; row++) for (let col = 0; col < 8; col++) {
@@ -564,7 +569,7 @@ function SpoilsPreview() {
     }
     setV({ cells, pitch: 106.3, size: 103, cands, divine: prices.items.find((i: { name: string }) => i.name === "Divine Orb")?.value ?? null });
   })(); }, []);
-  return <div style={{ width: 940, height: 640, position: "relative", background: "url(/mockups/warspoils-shot.png)" }}>
+  return <div style={{ width: 940, height: 640, position: "relative", background: `url(${SPOILS_SHOT})` }}>
     {v && <div style={{ position: "absolute", left: 33, top: 97, width: 106.3 * 8, height: 106.3 * 5, transform: "translateZ(0)" }}><WarSpoilsWindow start={v} /></div>}
   </div>;
 }

@@ -40,6 +40,7 @@ export function RuneshapeWindow({ start }: { start?: RunePanel }) {
 }
 
 export type SpoilCell = { row: number; col: number; px: number[]; count: number | null };
+/** `value` -1: a thing with no price (waystones, uncut gems), so it isn't mistaken for a priced one. */
 export type SpoilsView = { cells: SpoilCell[]; pitch: number; size: number; cands: Candidate[]; divine: number | null };
 type Priced = { row: number; col: number; name: string; tiers: boolean; count: number | null; value: number; best: boolean; sure: boolean };
 
@@ -65,6 +66,8 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
         if (!filled(f)) continue;
         const m = await bestMatch(f, v.cands);
         if (!m) continue;
+        // Looks most like something with no price (a waystone, an uncut gem): no price rather than a wrong one.
+        if (m.names.some((n) => (value.get(n) ?? 0) < 0)) continue;
         // Same picture: the cheapest (the plain orb) is what it most likely is.
         const name = m.names.reduce((a, b) => ((value.get(a) ?? 0) <= (value.get(b) ?? 0) ? a : b));
         out.push({ row: c.row, col: c.col, name, tiers: m.names.length > 1, count: c.count, value: (value.get(name) ?? 0) * (c.count ?? 1), best: false, sure: m.d < 0.03 || m.margin > 0.02 });

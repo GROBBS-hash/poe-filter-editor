@@ -57,11 +57,20 @@ function picture(url: string): Promise<Float32Array | null> {
 }
 
 function distance(cell: Rgb, pic: Float32Array, bg: [number, number, number]): number {
+  // The game draws some items brighter than their stored picture (15 Dec: a Precursor Tablet in War Spoils was far
+  // lighter, and lost to a fragment). The picture's own pixels get the gain that fits the cell best (0.6x to 1.8x).
+  let num = 0, den = 0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (skip(x, y)) continue;
+    const i = y * N + x, a = pic[i * 4 + 3];
+    for (let k = 0; k < 3; k++) { const p = pic[i * 4 + k] * a; num += p * (cell[i * 3 + k] - bg[k] * (1 - a)); den += p * p; }
+  }
+  const g = den > 0 ? Math.min(1.8, Math.max(0.6, num / den)) : 1;
   let s = 0, n = 0;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     if (skip(x, y)) continue;
     const i = y * N + x, a = pic[i * 4 + 3];
-    for (let k = 0; k < 3; k++) s += (cell[i * 3 + k] - (pic[i * 4 + k] * a + bg[k] * (1 - a))) ** 2;
+    for (let k = 0; k < 3; k++) s += (cell[i * 3 + k] - (Math.min(1, pic[i * 4 + k] * g) * a + bg[k] * (1 - a))) ** 2;
     n++;
   }
   return s / n;
