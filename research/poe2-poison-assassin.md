@@ -2,6 +2,12 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): Nightmare as a "free" Glory skill after Eclipse (poe2db)
+- Nightmare (dagger attack, level 15: 81 mana, 73% damage, no spirit): 10 Glory per Shade you create, 100 Glory to use. It makes a Shade, then turns all your Shades into invulnerable demons for 15 s. They act on their own and don't copy your skills or deal your damage. Second tab: Shade Whip.
+- Where his Rage setup gets Shades: Shroud (one Shade at your start spot, 9 s cooldown, reset by a kill when not in Stealth) and Into The Shadows (triggered when hit, 8 s cooldown, Cooldown Recovery II on it). Nothing else makes Shades now that the Shade nodes are gone. So 10 Shades = about 10 Shrouds or hits: roughly once a map with kill resets, not once a boss fight.
+- Cost: the gem slot Eclipse left (free), mana per use, no spirit, no passives. Unknowns: whether Beguiling Shades can sacrifice an invulnerable demon Shade, and whether demons count for "per Shade" coin mods. The No Mercy coins are dead slots on the Rage route either way.
+- Verdict: worth slotting as a map-safety button (invulnerable decoys that pull aggro for 15 s). It isn't a damage skill and isn't for bosses. Don't spend passives or supports on it.
+
 ## 15 Dec (night): tree plan for the Rage setup (measured in PoB 2, his level 68 tree)
 - Why: "Our build" in My build listed Bloodstalker (copied from the Mobalytics guide's gems) and still had Eclipse; he said his tree was scuffed, short on attack speed, with Shade nodes he no longer needs.
 - Baseline: Viper Strike, Inner Rage + Tacati's Ire, 40 Rage: 11,026 poison/s, 1.73 attacks/s, 1,188 life.
