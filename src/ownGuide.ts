@@ -57,7 +57,7 @@ export function makeRageGuide(base: Guide | undefined): Guide {
       said("Blakeu", "the top Rage Assassin on the ladder (level 94, about 291k poison DPS). The gem links come from his character."),
       said("Spud the King", "5 poisons become 10 Necrotic with Escalating Poison and Viper's Bite; Ethereal Knives from Stealth on weapon set 2 for impales."),
       said("Uncovering", "two Prospero's Coins with max Rage; tried Tacati's Ire on Viper Strike with Rage III instead (try both in Path of Building)."),
-      said("You", "drop Eclipse and the Shade points, no Lethal Venom. The gear is in the Wishlist: Rage poison Assassin."),
+      said("You", "keep Eclipse until it's tested against Rage (same boss, time to kill), no Lethal Venom. The gear is in the Wishlist: Rage poison Assassin."),
     ] }],
     stages: [
       stage("Your tree now", null, null, copy(lastTree), lastGems.map((g) => ({ ...g })), [

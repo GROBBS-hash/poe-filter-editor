@@ -49,3 +49,14 @@ GROBBS asked whether we could open with a big Darkness ambush and then build Rag
   - Keep Shroud and Conceal; a cheap +5 max Darkness on the path is fine.
   - Skip Dark Fortune, stacking "of the Eclipse", and the Eclipse/Shade nodes.
 - To test in game: sit at full Rage, then Conceal. Does the Rage drop?
+
+## 15 Dec (late): Eclipse and Shade vs Rage
+- GROBBS in game: an opener in Stealth, Ethereal Knives, Viper Strike and Viper's Bite, then Eclipse and the rotation gave 30+ Necrotic stacks in a few seconds.
+- poe2db:
+  - Eclipse is a buff skill. It builds Glory from Darkness gained. While active, every attack counts as from Stealth (an Ambush) and as expending maximum Darkness. Shades don't expire, you gain 80% less Darkness, and it ends when Darkness runs out.
+  - Necrotic poison has no stack limit.
+  - Ambushing Viper Strike makes the next 3 to 6 melee hits trigger Virulent Burst, so Eclipse means more poisons and more stacks.
+- Conflict: Rage pushes Darkness out, so Inner Rage could cut Eclipse short. Unverified upside: Eclipse hits "count as expending max Darkness", which might mean full Rage from Inner Rage on every hit.
+- Eclipse guides (Lazy Exile, SiahZ "Perma Eclipse") build Darkness via Grim Bargain, Blade of Night and Dark Fortune. I found no guide doing Eclipse plus Rage. The ladder was not reachable.
+- Decision: keep Eclipse for now. Test Tacati's Ire on Viper's Bite without Inner Rage first. Fair test: same tanky boss, 3 runs each, one gem changed; note time to kill, peak stacks and how long Eclipse stays up. Whichever kills faster wins.
+- Wishlist: "Drop Eclipse" became "Keep Eclipse for now: test it against Rage first"; Inner Rage is marked test after.
