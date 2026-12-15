@@ -11,6 +11,19 @@ const IRE = "https://assets.poe.ninja/poe2/items/supportskillgem/lineagetacati.w
 
 export const TESTS: TestDef[] = [
   {
+    id: "rage-then-eclipse", group: "Rage or Eclipse (poison Assassin)", added: "15 Dec", icon: IRE,
+    title: "Rage first, then Eclipse as a burst",
+    why: "You pressed Eclipse halfway through a Rage fight and the damage jumped. Eclipse makes every hit count as spending your MAXIMUM Darkness, even when you have none left, and it always gets 3 free seconds before it starts draining. So after the opener (Darkness 0, Rage full), Eclipse should still give about 3 seconds where every hit is an Ambush with the full Darkness bonus (about 2% more per point), Blighted Blade's Wither and Shade copies, on top of your Rage. If that holds, the plan is Rage all the time plus Eclipse whenever Glory is full.",
+    steps: [
+      "Keep your Rage setup as it is (Inner Rage + Tacati's Ire on Viper Strike).",
+      "On a map boss, do your normal opener first and get Rage to full.",
+      "As soon as the Glory for Eclipse is full, press Eclipse, then keep hitting Viper Strike and Viper's Bite.",
+      "Record with OBS. Watch whether Rage stays up while Eclipse runs, and how long Eclipse lasts.",
+      "Compare with Zekoa on Rage only: 9.5 seconds, 3.5 seconds after Rage hit 40.",
+    ],
+    fields: ["Boss", "Time to kill (s)", "Rage when Eclipse pressed", "Eclipse lasted (s)", "Rage while Eclipse ran", "Peak Necrotic stacks"],
+  },
+  {
     id: "rage-check", group: "Rage or Eclipse (poison Assassin)", added: "15 Dec", icon: IRE,
     title: "First: do you get any Rage at all right now?",
     why: "Rage shows as text by your mana globe, under Darkness ('Rage x/30'). Path of Building (your own character, 15 Dec) says nothing in your build gives Rage. Tacati's Ire only speeds poison per Rage, so on its own it would do nothing. Inner Rage is what makes the Rage.",
