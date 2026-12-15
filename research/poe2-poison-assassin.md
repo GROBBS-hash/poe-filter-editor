@@ -304,4 +304,4 @@ GROBBS asked whether we could open with a big Darkness ambush and then build Rag
 - **Plan:**
   - The "Drop Eclipse" card is now marked as being re-checked. Don't sell Eclipse.
   - Decide from the Pure Eclipse test against Rage-only Zekoa (9.5 s).
-  - Not yet researched: SiahZ's Mobalytics perma guide in 1.0 form and Lazy Exile. The Reddit post needs a paste from him.
+  - SiahZ (Mobalytics perma guide) and Lazy Exile (Game8, "4 s burst window") were read on 15 Dec (see the perma Eclipse entry above). Same engine: Grim Bargain crits, Blade of Night remnants, Dark Fortune, Glorious Carnage. The Reddit post still needs a paste from him.
