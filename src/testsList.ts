@@ -27,6 +27,20 @@ export const TESTS: TestDef[] = [
     fields: ["Boss", "Time to kill (s)", "Seconds to first Eclipse", "Eclipse lasted (s)", "Seconds until Glory full again", "Eclipse presses in the fight", "Belt on? (Meginord's)", "Recast at 0 Darkness worked?", "Peak Shades", "Peak Necrotic stacks", "Peak Wither stacks"],
   },
   {
+    id: "stealth-es", group: "Rage or Eclipse (poison Assassin)", added: "16 Dec",
+    title: "Tanky: Energy Shield refills straight after a hit (Stealth trick)",
+    why: "UncoveringExile (16 Dec video): Teachings of the Brotherhood takes 1 second off the Energy Shield wait every time you enter Stealth. Energy Shield normally waits 4 seconds after a hit before refilling. Into the Shadows puts you in Stealth when you're hit, and Shroud does it on every press, so the wait drops to almost nothing. In his video the Energy Shield starts refilling the instant he's hit. It only helps if you have a decent amount of Energy Shield.",
+    steps: [
+      "On the tree, take Oath of the Brotherhood, then Teachings of the Brotherhood in the hidden group it opens.",
+      "Make sure you have Into the Shadows (Assassin ascendancy) and Shroud with two uses. Set Shroud to gem level 1 to save mana.",
+      "Optional: Ghost Dance (30 Spirit) for instant Energy Shield back when you're hit.",
+      "In a map, let a pack hit you. Watch the blue bar: does it start refilling straight away, or wait?",
+      "Then press Shroud right after a hit and watch again.",
+      "Note your Energy Shield and life numbers, and whether you feel tankier on a tier 15 boss.",
+    ],
+    fields: ["Max Energy Shield", "Max life", "Refills straight after a hit? (yes/no)", "With Shroud pressed? (yes/no)", "Mana problems gone with level 1 Shroud? (yes/no)", "Deaths in 5 maps before", "Deaths in 5 maps after"],
+  },
+  {
     id: "rage-then-eclipse", group: "Rage or Eclipse (poison Assassin)", added: "15 Dec", icon: IRE,
     title: "Rage first, then Eclipse as a burst",
     why: "You pressed Eclipse halfway through a Rage fight and the damage jumped. Eclipse makes every hit count as spending your MAXIMUM Darkness, even when you have none left, and it always gets 3 free seconds before it starts draining. So after the opener (Darkness 0, Rage full), Eclipse should still give about 3 seconds where every hit is an Ambush with the full Darkness bonus (about 2% more per point), Blighted Blade's Wither and Shade copies, on top of your Rage. If that holds, the plan is Rage all the time plus Eclipse whenever Glory is full.",

@@ -344,3 +344,16 @@ GROBBS asked whether we could open with a big Darkness ambush and then build Rag
 - **Fit with Shades:** good. Shade durations pause while Eclipse runs, so at high uptime the Shades stay. Coins at 7 Shades give +70% each, and Shades echo every hit (easy Wither). Cospri's Will + Withering Presence also keep Wither up between Eclipses.
 - **Flask upkeep:** "Recently" means 4 s, so he drinks a life flask every 3-4 s. The belt's charge gain helps; check flask charge sustain in the test.
 - Added to the plan (Map clear phase, marked Eclipse route only) and to the Pure Eclipse test steps and fields. The Reddit post isn't needed for this, but if he pastes it I'll check it for anything new.
+
+## 16 Dec: UncoveringExile "Infinity Energy Shield on Assassin" (youtu.be/iVaQvLrqGIE)
+Short video. Checked on poe2db:
+- Teachings of the Brotherhood (notable, hidden group behind Oath of the Brotherhood): -1 second to Energy Shield Recharge Delay when you enter Stealth; 40% increased mana regen in Stealth.
+- Oath of the Brotherhood (anointable): collect all Remnants in your Presence when Stealth breaks; remnants 20% increased effect. Good for the Eclipse route (more Darkness from Dark Fortune / Blade of Night remnants, so more Glory).
+- Base ES recharge delay is 4 s (12.5% a second refill after that). His delay was about 3.2 s.
+- Into the Shadows (Assassin ascendancy): triggered when Hit, 8 s cooldown, enter Stealth + make a Shade + dull enemy senses. Same node: Deflected hits don't break Stealth; Deflect all hits while in Stealth.
+- Shroud: enters Stealth each use; a kill resets it when it has no uses and you're not in Stealth. He runs twice as many uses and puts Shroud on weapon set 2.
+- Result in the video: ES starts recharging the instant he's hit, even without Ghost Dance. Only matters with a real ES pool.
+- Mana tip: keep Shroud at gem level 1 (12 mana vs up to 81).
+- Ghost Dance (30 Spirit): Ghost Shroud every 11.7-10.1 s, max 3; when hit, one is used to recover ES based on Evasion; then regen 2% of Evasion as ES a second.
+- His Unholy Might trick (two Skeletal Clerics + Death's Hand sceptre, 30% of damage as extra chaos for 10 s when minions revive) needs the sceptre in hand: not for dual daggers. Skipped.
+Added: "Tanky" phase in the Rage poison Assassin plan, and test "stealth-es".
