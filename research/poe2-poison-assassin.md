@@ -7,12 +7,13 @@ The newest entries go on top. The daily check (a scheduled task) adds here and c
 - Rules (poe2db Stealth page, 1.0):
   - **Blinding an enemy dramatically reduces its Detection Range.** This is the main lever.
   - Shroud: you dash and enter Stealth, leaving a Shade at your **previous** spot. Targets near the Shade are Blinded, and Unique monsters in a much larger radius. So Shrouding INTO a pack blinds nothing at your destination. Shroud from inside or next to the pack.
-  - Bloodstalker: enter Stealth, one nearby enemy becomes your Prey, and all others are Deathtouched, which reduces their detection range. 34% of Viper Strike Assassins and 49% of Eclipse + Viper Strike ones run it (poe.ninja, 15 Dec). **A candidate for Eclipse's freed slot.**
+  - Bloodstalker: enter Stealth, one nearby enemy becomes your Prey, and all others are Deathtouched, which reduces their detection range. **It's an Assassin ascendancy skill, and he isn't taking it** (he corrected me; it was a bad suggestion). Not an option for him.
   - Into the Shadows (Assassin, triggered when Hit): Stealth, plus enemies around you detect you as if Blinded.
   - High Alert enemies (after being disturbed): 30% increased Detection Range, and **Unique monsters can't be Blinded while on High Alert.**
   - Sprinting gets you detected immediately.
   - Haunted debuff: 20% reduced Stealth detection range.
   - Beguiling Shades (he has it on Shroud and Into the Shadows): when you're about to be detected, sacrifices the nearest Shade for 1 s of detection immunity. It can happen multiple times.
+- Other non-ascendancy Blind: "chance to Blind Enemies on Hit with Attacks" gear mod (12-38%); Surprise Attack support (Blind on Hit vs full-life targets; spectral Ethereal Knives don't Hit, so not on the opener). Unsight needs a Mark skill.
 - Scaling: Blinding Potency (he has it on Shroud) gives increased Blind effect. Tree: Pocket Sand (50% increased Blind Effect), Disorientation (25%), Frantic Swings (20%), small Blind Effect nodes (10-20%), Unsight (enemies near enemies you Mark are Blinded), Commandments of Silence (up to 30% per Darkness spent). He has taken: Reduced Enemy Detection Range (Assassin small, 15% within 10 m) and Blinding Strike (10%). **Unconfirmed: whether more Blind effect makes detection smaller, or only makes Blind's other effects stronger.** Test in game.
 
 ## 15 Dec (night): DECISION: drop Eclipse, go Rage

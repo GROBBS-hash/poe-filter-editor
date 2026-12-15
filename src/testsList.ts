@@ -85,7 +85,6 @@ export const TESTS: TestDef[] = [
       "Walk up next to a pack (don't sprint: sprinting gets you spotted straight away).",
       "Shroud from right beside or inside the pack, dashing out. Look at the circle size.",
       "Now Shroud from far away INTO a similar pack. Compare the circles.",
-      "If you try Bloodstalker in Eclipse's old slot: does it shrink the circles of everyone except your Prey?",
     ],
     fields: ["How you Shrouded", "Circles (small/medium/big)", "Spotted?"],
   },
