@@ -167,7 +167,9 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
         if !key.trim().is_empty() { wanted.push((key.as_str(), HotAction::Play(label))); }
     }
     if !s.key_wiki.trim().is_empty() { wanted.push((s.key_wiki.as_str(), HotAction::Wiki)); }
-    if !s.key_read.trim().is_empty() && !poe2 { wanted.push((s.key_read.as_str(), HotAction::Read)); }
+    // PoE 2 has no choice reader yet: there the key saves a picture of the game for Claude (15 Dec; his keyboard
+    // has no Print Screen, and Windows+Shift+S walks him with WASD, closing the Expedition remnant window).
+    if !s.key_read.trim().is_empty() { wanted.push((s.key_read.as_str(), HotAction::Read)); }
     if !s.key_find.trim().is_empty() { wanted.push((s.key_find.as_str(), HotAction::Find)); }
     if !s.key_editor.trim().is_empty() { wanted.push((s.key_editor.as_str(), HotAction::Editor)); }
     let mut parsed = Vec::new();
@@ -264,7 +266,8 @@ fn fire_hotkey(app: &AppHandle, id: u32) {
     } else if action == Some(HotAction::Find) {
         price_search_app::toggle(app);
     } else if action == Some(HotAction::Read) {
-        play_app::read_choice(app.clone());
+        if poe1_only_off(app) { let app = app.clone(); thread::spawn(move || snap_game(&app)); }
+        else { play_app::read_choice(app.clone()); }
     } else if action == Some(HotAction::Build) {
         toggle_build_window(app);
     } else if action == Some(HotAction::Batch) {
@@ -733,6 +736,18 @@ fn place_near_cursor(w: &tauri::WebviewWindow, gap: i32) {
 }
 
 /// The game's drawing area on screen (x, y, width, height), in physical pixels.
+/// PoE 2's read key (Alt+R): a picture of the whole game window, with the text Windows read in it, saved to
+/// ReaderSnapshots so Claude can see a window that can't be copied (the Expedition remnant's reward list). The game
+/// keeps focus and nothing is pressed.
+fn snap_game(app: &AppHandle) {
+    let Some((x, y, w, h)) = game_client_rect() else { return };
+    let Ok(g) = screen::grab_and_read(x, y, w, h) else { return };
+    let lines = g.lines.iter().map(|(t, b)| format!("{t}  [{:.0},{:.0} {:.0}x{:.0}]", b[0], b[1], b[2], b[3])).collect();
+    let read = screen::ScreenRead { text: String::new(), colours: None, snapshot: Some((g.px, g.w, g.h, g.mouse.0, g.mouse.1, lines)) };
+    let saved = screen::save_snapshot(&filter_dir(Game::Poe2).join("ReaderSnapshots"), &read, "Alt+R: picture of the game for Claude");
+    key_log(app, &format!("game picture saved: {}", saved.map(|p| p.display().to_string()).unwrap_or_else(|| "failed".into())));
+}
+
 #[cfg(windows)]
 fn game_client_rect() -> Option<(i32, i32, i32, i32)> {
     use windows::core::{w, PCWSTR};
