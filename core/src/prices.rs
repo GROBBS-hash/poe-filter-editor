@@ -295,15 +295,26 @@ fn sound_of_line(l: &str) -> Option<Sound> {
 /// A tier whose sound you changed keeps yours.
 pub fn use_house_sounds(tiers: &mut [Tier], fresh: &[Tier], house: &[Sound]) {
     if house.is_empty() || tiers.len() != fresh.len() { return; }
-    if tiers.iter().zip(fresh).any(|(a, b)| a.style.sound != b.style.sound) { return; }
+    if tiers.iter().zip(fresh).any(|(a, b)| !same_sound(&a.style.sound, &b.style.sound)) { return; }
     use_house_sounds_on(tiers, house);
 }
 
 /// Same, when the tiers' sounds are exactly `was` (what an earlier version put there).
 pub fn replace_sounds(tiers: &mut [Tier], was: &[Sound], house: &[Sound]) {
     if house.is_empty() || was.len() < tiers.len().min(house.len()) { return; }
-    if tiers.iter().zip(was).any(|(a, b)| a.style.sound != *b) { return; }
+    if tiers.iter().zip(was).any(|(a, b)| !same_sound(&a.style.sound, b)) { return; }
     use_house_sounds_on(tiers, house);
+}
+
+/// The same sound, wherever its file sits: the sound picker saves "OnlineFilters/malus.wav" where the filter has
+/// "malus.wav" (his D2 tiers kept the game's voices on 15 Dec because of that), and the volume doesn't count.
+fn same_sound(a: &Sound, b: &Sound) -> bool {
+    let name = |f: &str| f.rsplit(['/', '\\']).next().unwrap_or(f).to_ascii_lowercase();
+    match (a, b) {
+        (Sound::Builtin { id: x, .. }, Sound::Builtin { id: y, .. }) => x == y,
+        (Sound::Custom { file: x, .. }, Sound::Custom { file: y, .. }) => name(x) == name(y),
+        _ => a == b,
+    }
 }
 
 fn use_house_sounds_on(tiers: &mut [Tier], house: &[Sound]) {
@@ -1014,6 +1025,31 @@ mod trend_tests {
         assert_eq!((t.points.len(), t.change), (7, -60.9));
         assert!(trend_of(&f, None, "Chaos Orb", "Currency").is_none(), "no line in the file: nothing shown");
         assert!(trend_of(&f, None, "Arcane Surge Support", "Gem").is_none(), "gems are kept at their cheapest version");
+    }
+}
+
+#[cfg(test)]
+mod same_sound_tests {
+    use super::*;
+    #[test]
+    fn folder_and_volume_dont_count() {
+        let c = |f: &str, v| Sound::Custom { file: f.into(), volume: v };
+        let g = |id: &str, v| Sound::Builtin { id: id.into(), volume: v };
+        // His Uber D2 currency tiers on 15 Dec: saved with the folder, filter without.
+        let mut tiers = ladder();
+        let saved = [g("ShDivine", 258), g("ShGeneral", 300), g("ShChaos", 300), g("ShExalted", 300), c("OnlineFilters/gemupgrade.wav", 300), c("OnlineFilters/malus.wav", 300)];
+        for (t, s) in tiers.iter_mut().zip(&saved) { t.style.sound = s.clone(); }
+        let was = [g("ShDivine", 258), g("ShGeneral", 300), g("ShChaos", 300), g("ShExalted", 300), c("gemupgrade.wav", 300), c("malus.wav", 300)];
+        let house = [c("baals-laugh.mp3", 300), c("reversevampire.wav", 300), c("fanaticism.wav", 300), c("belt.wav", 300), c("gemupgrade.wav", 300), c("malus.wav", 300)];
+        replace_sounds(&mut tiers, &was, &house);
+        assert_eq!(tiers[0].style.sound, house[0]);
+        assert_eq!(tiers[3].style.sound, house[3]);
+        // A tier he changed himself stays his.
+        let mut tiers = ladder();
+        for (t, s) in tiers.iter_mut().zip(&saved) { t.style.sound = s.clone(); }
+        tiers[1].style.sound = g("ShMirror", 300);
+        replace_sounds(&mut tiers, &was, &house);
+        assert_eq!(tiers[0].style.sound, saved[0]);
     }
 }
 
