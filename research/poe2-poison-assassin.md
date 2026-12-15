@@ -2,6 +2,13 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): Shade coins count for Eclipse
+- GROBBS has corrupted Prospero's Coins "No Mercy": 10% increased Magnitude of Poison you inflict per Shade you have, and 15% increased Withered Magnitude. His point: these are nearly useless without Shade scaling and very good with it.
+- In the first video he had only 1 or 2 Shades (the Beguiling Shades counter), so about +10-20% poison magnitude from each coin.
+- Eclipse stops Shades expiring, so the Eclipse route can stack Shades and these coins grow with it. The Rage route drops Shade nodes, so the coins become dead slots there. **Count this as a point for Eclipse** when comparing time to kill, and weigh what the coin slots would hold in the Rage route (the +1 poison and Rage coins).
+- Test fields now include peak Shades.
+- His second test is on a different tier 3 map boss (he can't repeat Manassa), so its time to kill isn't a strict comparison. Use peak stacks, Rage reached and Eclipse length; repeat on one boss later for the final call.
+
 ## 15 Dec (night): first boss video (Manassa, the Serpent Queen, current Eclipse setup)
 - His OBS video `Videos/2026-12-15 16-03-19.mp4` (35 s, 4K 60 fps). Read with ffmpeg crops of the boss bar and his buff bar.
 - Boss bar up at 5 s, dead at 31.5 s: about 26 s, with about 4 s where she was away (24-28 s).

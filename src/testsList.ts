@@ -31,7 +31,7 @@ export const TESTS: TestDef[] = [
       "Put Inner Rage and Tacati's Ire on Viper Strike (take out Ancestral Call II and Swift Affliction II), then do 3 more runs.",
       "Save each fight with OBS (replay buffer) so Claude can go through it frame by frame.",
     ],
-    fields: ["Setup", "Time to kill (s)", "Peak Necrotic stacks", "Eclipse lasted (s)", "Rage reached"],
+    fields: ["Setup", "Boss", "Time to kill (s)", "Peak Necrotic stacks", "Eclipse lasted (s)", "Rage reached", "Peak Shades"],
   },
   {
     id: "inner-rage", group: "Rage or Eclipse (poison Assassin)", added: "15 Dec", icon: INNER,
