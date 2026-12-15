@@ -23,11 +23,13 @@ export function RuneshapeWindow({ start }: { start?: RunePanel }) {
     return () => { un.then((f) => f()); };
   }, []);
   if (!p) return null;
+  // The game sends screen pixels; the page counts in Windows-scaled pixels (his 4K screen is at 150%).
+  const k = 1 / (window.devicePixelRatio || 1);
   return <div className="rs-panel">{p.rows.map((r, i) => {
-    const size = Math.round(r.h * 1.05);
+    const size = Math.round(r.h * 1.05 * k);
     return (
       <div key={i} className={`rs-tag ${r.value == null ? "none" : r.high != null ? "range" : tier(r.value)} ${r.best ? "best" : ""}`}
-        style={{ top: r.y, fontSize: size, ["--rs-h" as string]: `${size}px` }} title={r.text}>
+        style={{ top: r.y * k, fontSize: size, ["--rs-h" as string]: `${size}px` }} title={r.text}>
         {r.best && <span className="rs-star" aria-label="Best pick">★</span>}
         {r.icon && <img src={r.icon} alt="" />}
         <b>{r.value == null ? "?" : r.high != null ? `${worth(r.value, p.divine)} – ${worth(r.high, p.divine)}` : worth(r.value, p.divine)}</b>
@@ -78,10 +80,12 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
     return () => { gone = true; };
   }, [v]);
   if (!v) return null;
-  const font = Math.max(11, Math.round(v.size * 0.2));
+  // Screen pixels in, Windows-scaled pixels on the page (150% on his 4K screen).
+  const k = 1 / (window.devicePixelRatio || 1);
+  const font = Math.max(11, Math.round(v.size * k * 0.2));
   return <div className="ws-grid">{priced.map((p) => (
     <div key={`${p.row}-${p.col}`} className={`ws-cell ${p.best ? "best" : ""}`}
-      style={{ left: p.col * v.pitch, top: p.row * v.pitch, width: v.size, height: v.size }} title={p.name}>
+      style={{ left: p.col * v.pitch * k, top: p.row * v.pitch * k, width: v.size * k, height: v.size * k }} title={p.name}>
       {p.best && <span className="ws-star" style={{ fontSize: font * 1.4 }}>★</span>}
       <span className={`ws-price ${tier(p.value)}`} style={{ fontSize: font }}>
         {worth(p.value, v.divine)}{p.tiers && <sup title="Greater and Perfect look the same: hover it to check">+</sup>}{!p.sure && "?"}
