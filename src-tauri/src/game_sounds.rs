@@ -2,8 +2,8 @@
 //! (15 Dec 2026: he clicked "Game sound 6" and heard nothing). Nothing is shipped or downloaded: the first time one is
 //! played, they're unpacked from his own game install into the app's data folder (`game_sounds\poe1|poe2`).
 //!
-//! Where they are (found 15 Dec on his PoE 2 install): the FMOD sound bank `FMOD/Desktop/ItemFilter.bank`, stored
-//! plainly (not in a compressed bundle) inside `Content.ggpk`, or loose in the install folder on Steam. The bank holds
+//! Where they are (found 15 Dec on his PoE 2 installs): the FMOD sound bank `FMOD/Desktop/Four_ItemFilter.bank`, loose
+//! in his Steam install, or `ItemFilter.bank` stored plainly (not in a compressed bundle) inside his standalone `Content.ggpk`. The bank holds
 //! an FSB5 file of 44 Vorbis sounds: AlertSound_01..16, SH22Divine/Exalted/Chaos/…, plus ItemFilter_n and Loop_n.
 
 use std::fs::File;
@@ -120,11 +120,15 @@ pub fn ensure(data_dir: &Path, poe2: bool) -> Result<PathBuf, String> {
     let log = filter_core::area::find_log(poe2, &[]).ok_or(format!("Couldn't find where {game} is installed"))?;
     let install = log.parent().and_then(|p| p.parent()).ok_or("Couldn't find the game's folder")?;
     let ggpk = install.join("Content.ggpk");
-    let bank = if ggpk.is_file() {
-        ggpk_file(&ggpk, &["FMOD", "Desktop", "ItemFilter.bank"]).map_err(|e| e.to_string())?
-    } else {
-        std::fs::read(install.join("FMOD").join("Desktop").join("ItemFilter.bank")).ok()
-    }.ok_or("Couldn't find the drop sounds in the game's files")?;
+    // PoE 2 calls it Four_ItemFilter.bank (loose in his Steam install, 15 Dec); his standalone PoE 2 had ItemFilter.bank
+    // inside Content.ggpk. Same 44 sounds. Loose first, then inside Content.ggpk.
+    let mut bank = None;
+    for name in ["Four_ItemFilter.bank", "ItemFilter.bank"] {
+        bank = std::fs::read(install.join("FMOD").join("Desktop").join(name)).ok();
+        if bank.is_none() && ggpk.is_file() { bank = ggpk_file(&ggpk, &["FMOD", "Desktop", name]).ok().flatten(); }
+        if bank.is_some() { break; }
+    }
+    let bank = bank.ok_or("Couldn't find the drop sounds in the game's files")?;
     let n = unpack(&bank, &dir)?;
     if n == 0 { return Err("The game's sound bank had no drop sounds".into()); }
     Ok(dir)
@@ -153,5 +157,18 @@ mod tests {
         println!("{n} sounds in {}", dir.display());
         assert!(n >= 26, "{n}");
         assert!(dir.join("1.ogg").is_file() && dir.join("16.ogg").is_file() && dir.join("ShDivine.ogg").is_file());
+    }
+}
+
+#[cfg(test)]
+mod ensure_tests {
+    /// `cargo test -p poe-filter-editor game_sounds::ensure_tests -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn both_games() {
+        for poe2 in [true, false] {
+            let d = std::env::temp_dir().join(format!("poe_gs_ensure_{poe2}"));
+            println!("poe2={poe2}: log {:?} -> {:?}", filter_core::area::find_log(poe2, &[]), super::ensure(&d, poe2));
+        }
     }
 }

@@ -14,13 +14,14 @@ export function soundName(s: Sound): string {
 
 let audio: HTMLAudioElement | null = null;
 /** Plays a sound in the app: one of his files, or the game's own (unpacked from his install the first time). */
-export async function playSound(file: string, volume = 300, game = false) {
+export async function playSound(file: string, volume = 300, game = false): Promise<string | null> {
   try {
     audio?.pause();
     audio = new Audio(await invoke<string>(game ? "game_sound" : "sound_data", game ? { id: file } : { file }));
     audio.volume = Math.min(1, volume / 300);
     await audio.play();
-  } catch { /* file missing or unplayable */ }
+    return null;
+  } catch (e) { return String(e); }
 }
 
 /** A "🔊 sound" button that opens a list: click a sound to hear it and pick it (15 Dec, he wanted to set each price
@@ -28,6 +29,7 @@ export async function playSound(file: string, volume = 300, game = false) {
 export function SoundButton({ value, onChange, inline = false }: { value: Sound; onChange: (s: Sound) => void; inline?: boolean }) {
   const [open, setOpen] = useState(inline);
   const [files, setFiles] = useState<string[] | null>(null);
+  const [err, setErr] = useState("");
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (open && !files) invoke<string[]>("list_sounds").then(setFiles).catch(() => setFiles([])); }, [open, files]);
   useEffect(() => {
@@ -41,7 +43,12 @@ export function SoundButton({ value, onChange, inline = false }: { value: Sound;
   useEffect(() => { if (open) box.current?.querySelector(".snd-item.on")?.scrollIntoView({ block: "nearest" }); }, [open, files]);
   const vol = value.kind === "Builtin" || value.kind === "Custom" ? value.volume : 300;
   const same = (s: Sound) => JSON.stringify({ ...s, volume: 0 }) === JSON.stringify({ ...value, volume: 0 });
-  const pick = (s: Sound) => { onChange(s); if (s.kind === "Custom") playSound(s.file, vol); else if (s.kind === "Builtin") playSound(s.id, vol, true); };
+  const pick = async (s: Sound) => {
+    onChange(s);
+    setErr("");
+    const e = s.kind === "Custom" ? await playSound(s.file, vol) : s.kind === "Builtin" ? await playSound(s.id, vol, true) : null;
+    if (e) setErr(`Couldn't play it: ${e.replace(/^Error: /, "")}`);
+  };
   const item = (s: Sound, label: string, hint?: string) => (
     <button key={label} className={`snd-item ${same(s) ? "on" : ""}`} onClick={() => pick(s)} title={hint}>
       <span className="snd-play">{s.kind === "Custom" || s.kind === "Builtin" ? "▶" : s.kind === "Off" ? "✕" : "♪"}</span>{label}
@@ -54,6 +61,7 @@ export function SoundButton({ value, onChange, inline = false }: { value: Sound;
 
   const list = (
     <div className="snd-list">
+      {err && <div className="snd-err">{err}</div>}
       {item({ kind: "Default" }, "Normal drop sound")}
       {item({ kind: "Off" }, "Silent")}
       {/* The game's own sounds first: what nearly every filter uses (15 Dec, he asked). */}
