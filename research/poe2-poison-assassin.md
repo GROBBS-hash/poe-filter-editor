@@ -2,6 +2,14 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 15 Dec (night): third video (Yaota, the Loathsome): Inner Rage kills Eclipse
+- Video `Videos/2026-12-15 17-11-12.mp4` (39 s). Inner Rage + Tacati's Ire on Viper Strike. He tried to build Darkness first, then Eclipse.
+- Darkness readout: 10 from 2 s (one Shroud with Conceal), **stuck at 10 to 26 s while throwing Ethereal Knives in Stealth**, so EK doesn't build Darkness. Then 20 (27 s), 46 (28-33 s, mid-fight, source unknown; Manassa also topped out at exactly 46). Then **33 to 34 s: Darkness 46 became 0 and Rage 0 became 30.**
+- **Confirmed: Inner Rage and Eclipse cancel each other.** Spending Darkness fills Rage (capped at 30), and Darkness goes to 0, so Eclipse ends. With Inner Rage on, Eclipse can't run.
+- Boss: bar up at 19 s, dead at 36.5 s (17.5 s). The first 5 s was the Ethereal Knives impale opener (29 impales) with no poison yet. Necrotic peak only 7. After Rage hit 30 at 34 s, the remaining life went in about 2.5 s.
+- Next: compare two clean setups. (A) Eclipse: no Inner Rage, so Tacati's Ire does nothing; a better support goes there. Shade coins count here. (B) Rage: Inner Rage + Tacati's Ire, no Eclipse.
+- Open questions: what gave the jump to 46 Darkness mid-fight, and is 46 the real cap (the display says 30)?
+
 ## 15 Dec (night): building Darkness before Eclipse
 - GROBBS: re-Shrouding doesn't stack Darkness. When Stealth breaks you lose the Darkness, so you can't Shroud twice for 20.
 - Video 1 readout, half-second steps: Darkness 19 (8.5-9.5 s), 16 (10 s), 25 (10.5), 36 (11), 46 (11.5-12), then 0 (12.5, the Viper Strike ambush). So about +10 every half second while he stayed in Stealth throwing Ethereal Knives (which doesn't break Stealth). Source of the +10s unconfirmed; ask him what he pressed.
