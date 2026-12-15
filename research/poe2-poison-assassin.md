@@ -1,0 +1,36 @@
+# PoE 2 poison dagger Assassin: daily tech log
+
+The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
+
+## 15 Dec 2026 (first check, done by hand)
+
+**Ladder (poe.ninja, top 100 Assassins, 15 Dec)**
+- Of 6,978 Assassins, 38% use Viper Strike.
+- 10 of the 36 top Viper Strike builds use Tacati's Ire or Inner Rage. The strongest builds (FadeVoidShroud, Goatgame) use neither.
+- Lethal Venom: 8% of Viper Strike users.
+- No one in the top 100 wears Bristleboar.
+- Ngamahu's Chosen is only on bow Assassins.
+- The fractured dagger mod "Trigger Engulf in Darkness on Hit with Chaos Skills" is on 10 of the 36 builds; "Trigger Toxic Pustule" is on 6.
+- 14 builds use a Soul Core of Tacati.
+- Blakeu_Assa (level 94, 291k): Viper Strike + Inner Rage/Escalating; Viper's Bite + Tacati's Ire/Corrosion. **Supports the plan.**
+- TTVUNCOVERINGREAL (260k): Tacati's Ire + Rage III on Viper Strike. **Adds:** try Tacati's Ire on either skill.
+
+**Guides and videos**
+- Spud the King (Mobalytics, updated 14 Dec): use the same daggers on both weapon sets. Set 2 is Ethereal Knives from Stealth with impale nodes, then Festering Wounds. Skip Lethal Venom. **Adds weapon set 2.**
+- DarthMicrotransaction (YouTube 7sMSTtVCqJg, 14 Dec): map clear with Ancestral Call and Bursting Plague, the splash coin, Blood of Kamicai (Toxic Pustules), and Original Sin.
+- Moxsy (YouTube ERlVCNQegeY, about 9 Dec): theory of "instant poison" using Fast Rot timeless jewels with Lethal Venom. High budget, and untested.
+- guides-factory (14 Dec): Darkness and Rage share space, so it advises against Dark Fortune with Rage. **Supports the plan.**
+
+**Patches (pathofexile2.com, through 1.0.0b Hotfix)**
+- Hotfix 4 (12 Dec): Shroud temporarily can't kill or apply ailments.
+- Hotfix 7 (13 Dec): higher-tier Prospero's Coin mods can roll again.
+- 1.0.0b (14 Dec):
+  - Death's Dagger now triggers on damage-over-time kills.
+  - Darkness from Dark Fortune now builds Glory for Eclipse.
+  - Viper's Bite now costs mana.
+  - Festering Wounds lasts 8 s (was 4).
+  - Atsak's Sight's crit poison line will change to ambush poison.
+- Known bug: the maximum Darkness shown is too low. You can actually go past it. A fix is promised.
+- No changes to Rage, Tacati's Ire, Inner Rage or Escalating Poison.
+
+**Wishlist:** updated with Corrosion, weapon set 2, the clear dagger mods, and a note that Bristleboar is untested. Released in 0.2.213.
