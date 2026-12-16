@@ -439,3 +439,12 @@ Infiltrator impale build (Whirling Blades stacks impales on set 1, Viper Strike 
 - Mana: Blood Price (Fierce Greathelm, Blood Magic, +180-220 life, attacks gain phys equal to 15-20% of life cost; needs 73 Str; poe.ninja 5 div, 16 Dec). Otherwise leech, Clarity, mana cost nodes.
 - SSF dagger: gamble unidentified daggers at a vendor, Augment, Greater Essence of Abrasion, socket + Greater Iron Rune, Whetstones to 20%, then Exalts. 3 same-base daggers combine into one at the bench.
 - Gear: ailment magnitude on weapons, 30% move speed boots, charms against freeze/stun/slow.
+
+## 17 Dec: Ky "Poison Blade Vortex Pathfinder" (p9WM7maHHlo), can Assassin copy it?
+- Loop: Blade Vortex (poe2db) channels to extract impales into orbiting blades; blades extracted from poisoned targets poison on hit with 500% more magnitude. Viper's Bite turns all regular poison on the target Necrotic and refreshes it (poe2db), so Necrotic stacks build on bosses (Ky ~130).
+- Auto-impale: Ravenous Swarm + Impale (also poisons, starts loop), Blasphemy + Repulsion (costs Runic Ward) + Spell Cascade + Impale, minion projectiles + Impale + Chain II + Multishot II. Remnants of Kalguur for Ward.
+- BV: Excision, Durability II (+3 hits), Deadly Poison II, Tacati's Ire, Magnified Area II. Viper's Bite (set 2): Rage III, Impale, Rapid Attacks II, Deadly Poison II.
+- Cinquedea (lvl 61): "Extracts up to 1 additional Impales on Hit"; BV blades +100% damage per extra impale. NeverSink default tiers it D (hidden).
+- Rune of Acclimation (gloves): 3% life + 1% mana gain on hit. Defiance of Destiny amulet. Shavronne's Satchel belt.
+- Pathfinder picks: Overwhelming Toxicity (double poison limit, 50% less duration), Relentless Pursuit (unaffected by slows), Running Assault (40% less move penalty from skills), Enduring Elixirs (life flask not removed at full life). Only Overwhelming Toxicity really matters for damage (Necrotic per Viper's Bite = regular poisons on target = poison limit). Assassin can match a limit of 4 with the +1 tree node, poison coin and Escalating Poison on BV.
+- poe.ninja 17 Dec: 114 Assassins use Blade Vortex; with it Viper Strike 72%, Viper's Bite 67%, Ethereal Knives 56%, Whirling Blades 51%; BV links Durability II 68%, Excision 55%, Rapid Attacks II 42%, Mag Area II 37%; Jagged Edge 59%, Blasphemy 11%, Ravenous Swarm 4%.

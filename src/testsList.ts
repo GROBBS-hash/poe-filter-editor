@@ -38,6 +38,19 @@ export const TESTS: TestDef[] = [
     fields: ["Poison damage with Ancestral Call", "Poison damage with Heavy Swing", "Boss kill (s) Ancestral Call", "Boss kill (s) Heavy Swing", "Which clears better?"],
   },
   {
+    id: "blade-vortex", group: "Rage or Eclipse (poison Assassin)", added: "17 Dec", icon: IRE,
+    title: "Try the Blade Vortex version (Ky's Pathfinder idea)",
+    why: "Ky's poison Blade Vortex: blades pulled out of poisoned enemies poison with 500% more magnitude, and Viper's Bite turns all the poisons Necrotic so they stack on bosses. It's all gems, so it works on Assassin. 114 Assassins on the ladder already use Blade Vortex. Try it before you respec for good.",
+    steps: [
+      "Note your current boss kill time and poison damage with Viper Strike first.",
+      "Put Blade Vortex on set 1 with Excision, Durability II, Deadly Poison II, Tacati's Ire and Escalating Poison (Ky uses Magnified Area II, but he has Pathfinder's double poison limit and you don't).",
+      "Put Viper's Bite on set 2. Use Ethereal Knives to impale (or Ravenous Swarm + Impale so you don't need to press it).",
+      "In a map, poison one enemy, then channel Blade Vortex near impaled enemies: the blades should start poisoning on their own.",
+      "On a map boss, hold Viper's Bite and watch the Necrotic poison count. Time the kill.",
+    ],
+    fields: ["Boss kill (s) Viper Strike", "Boss kill (s) Blade Vortex", "Most Necrotic poisons seen", "Mana OK?", "Which feels better to play?"],
+  },
+  {
     id: "stealth-es", group: "Rage or Eclipse (poison Assassin)", added: "16 Dec",
     title: "Tanky: Energy Shield refills straight after a hit (Stealth trick)",
     why: "UncoveringExile (16 Dec video): Teachings of the Brotherhood takes 1 second off the Energy Shield wait every time you enter Stealth. Energy Shield normally waits 4 seconds after a hit before refilling. Into the Shadows puts you in Stealth when you're hit, and Shroud does it on every press, so the wait drops to almost nothing. In his video the Energy Shield starts refilling the instant he's hit. It only helps if you have a decent amount of Energy Shield.",
