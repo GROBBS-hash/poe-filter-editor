@@ -2,7 +2,15 @@ import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { bestMatch, filled, fromBytes, preload, type Candidate } from "./iconMatch";
 
-export type RuneRow = { y: number; h: number; text: string; value: number | null; high: number | null; thin: boolean; best: boolean; icon: string | null };
+/** `gem`: a "Skill: …" / "Support: …" row, priced from the trade site (16 Dec); `pending`: still asking it. */
+export type RuneRow = { y: number; h: number; text: string; value: number | null; high: number | null; thin: boolean; best: boolean; icon: string | null; gem?: boolean; pending?: boolean };
+
+/** What hovering a pill would say (the window lets clicks through, so it's for the preview and the record). */
+function rowTip(r: RuneRow): string {
+  if (r.pending) return `${r.text}: asking the trade site…`;
+  if (r.gem) return r.value == null ? `${r.text}: no one is selling it on the trade site` : `${r.text}: trade site, 3rd cheapest seller`;
+  return r.value == null ? `${r.text}: no price for this` : r.text;
+}
 export type RunePanel = { rows: RuneRow[]; divine: number | null };
 
 /** Exalted, or divines once it's worth one. */
@@ -28,11 +36,12 @@ export function RuneshapeWindow({ start }: { start?: RunePanel }) {
   return <div className="rs-panel">{p.rows.map((r, i) => {
     const size = Math.round(r.h * 1.05 * k);
     return (
-      <div key={i} className={`rs-tag ${r.value == null ? "none" : r.high != null ? "range" : tier(r.value)} ${r.best ? "best" : ""}`}
-        style={{ top: r.y * k, fontSize: size, ["--rs-h" as string]: `${size}px` }} title={r.text}>
+      <div key={i} className={`rs-tag ${r.value == null ? (r.pending ? "none pending" : "none") : r.high != null ? "range" : tier(r.value)} ${r.best ? "best" : ""}`}
+        style={{ top: r.y * k, fontSize: size, ["--rs-h" as string]: `${size}px` }} title={rowTip(r)}>
         {r.best && <span className="rs-star" aria-label="Best pick">★</span>}
         {r.icon && <img src={r.icon} alt="" />}
-        <b>{r.value == null ? "?" : r.high != null ? `${worth(r.value, p.divine)} – ${worth(r.high, p.divine)}` : worth(r.value, p.divine)}</b>
+        <b>{r.pending ? "…" : r.value == null ? "?" : r.high != null ? `${worth(r.value, p.divine)} – ${worth(r.high, p.divine)}` : worth(r.value, p.divine)}</b>
+        {r.gem && !r.pending && r.value != null && <span className="rs-src" title="Price from the trade site">trade</span>}
         {r.thin && <span className="rs-thin" title="Few sell each day: this price may be off">⚠</span>}
       </div>
     );

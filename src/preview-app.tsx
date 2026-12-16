@@ -602,6 +602,7 @@ function SpoilsPreview() {
 // ?runeshape: the Runeshape prices over his 15 Dec screenshot (mockups/runeshape-shot.png, kept out of git), placed
 // the way runeshape_app::show places the window at 4K (u = 2160).
 function RunePreview() {
+  if (location.search.includes("gems")) return <RuneGemsPreview />;
   const ic = (f: string) => `https://assets.poe.ninja/poe2/items/stackablecurrency/${f}.webp`;
   const rows: [string, number, number | null, string, boolean?, boolean?][] = [["1x Swift Alloy", 328, 2.04, "pureverisium"], ["2x Chaos Orb", 423, 10.68, "currencyrerollrare", false, true],
     ["3x Orb of Alchemy", 518, 4.73, "currencyupgradetorare"], ["3x Exalted Orb", 613, 3, "currencyaddmodtorare"], ["1x Orb of Alchemy", 708, 1.58, "currencyupgradetorare"],
@@ -611,6 +612,31 @@ function RunePreview() {
   const panel: RunePanel = { divine: 147, rows: rows.map(([text, y, value, f, thin, best]) => ({ text, y: y + 18 - top, h: 0.016 * u, value, high: null, thin: !!thin, best: !!best, icon: ic(f) })) };
   return <div style={{ width: 1700, height: 1400, position: "relative", transform: "scale(.55)", transformOrigin: "0 0", background: "url(/mockups/runeshape-shot.png)" }}>
     <div style={{ position: "absolute", left: 1073 + 0.025 * u, top, width: 0.17 * u, height: 1256 - top, transform: "translateZ(0)" }}><RuneshapeWindow start={panel} /></div>
+  </div>;
+}
+// ?runeshape=gems: his 16 Dec remnant with only gems and a Verisium Pile (mockups/runeshape-gems-shot.png, kept out of
+// git), trade prices as they came back live that day; ?runeshape=gems-wait: three still being asked (no star yet).
+function RuneGemsPreview() {
+  const gem = (p: string) => `https://web.poecdn.com/gen/image/${p}.png`;
+  const waiting = location.search.includes("wait");
+  const rows: [string, number, number | null, string | null, boolean][] = [
+    ["Verisium Pile", 328, null, null, false],
+    ["Support: Concussive Runes", 426, 11.62, gem("WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9OZXcvTmV3U3VwcG9ydC9FeHBlZGl0aW9uUHVtbWVsR2VtIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/7dee65055b/ExpeditionPummelGem"), true],
+    ["Skill: Conductive Runes", 518, 1.0, gem("WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9OZXcvRXhwZWRpdGlvblJ1bmV3b3JkSGF6YXJkR2VtIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/8cf57b277b/ExpeditionRunewordHazardGem"), true],
+    ["Skill: Repulsion", 613, 5.81, gem("WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9OZXcvRXhwZWRpdGlvbk1hcmtvZlJlcHVsc2lvbkdlbSIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/c09c73ba99/ExpeditionMarkofRepulsionGem"), true],
+    ["Skill: Frostflame Nova", 708, null, null, true],
+    ["Skill: Fragments Of The Past", 803, null, null, true],
+    ["Skill: Eternal March", 898, 3.0, gem("WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9OZXcvRXhwZWRpdGlvbldhcmRmb3JnZWRNaW5pb25zR2VtIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/f9aedddb36/ExpeditionWardforgedMinionsGem"), true],
+    ["Skill: Detonate Living", 993, null, null, true],
+  ];
+  const u = 2160, top = 328 - 0.02 * u;
+  const best = waiting ? -1 : rows.reduce((b, r, i) => (r[2] ?? -1) > (rows[b][2] ?? -1) ? i : b, 0);
+  // The window gets screen pixels and divides by the screen scale; this page is already in page pixels, so undo that.
+  const d = window.devicePixelRatio || 1;
+  const panel: RunePanel = { divine: 147, rows: rows.map(([text, y, value, icon, isGem], i) => ({
+    text, y: (y + 18 - top) * d, h: 0.016 * u * d, value, high: null, thin: false, best: i === best, icon, gem: isGem, pending: waiting && isGem && value == null })) };
+  return <div style={{ width: 1700, height: 1400, position: "relative", transform: "scale(.55)", transformOrigin: "0 0", background: "url(/mockups/runeshape-gems-shot.png)" }}>
+    <div style={{ position: "absolute", left: 1073 + 0.025 * u, top, width: 0.17 * u, height: 1060 - top, transform: "translateZ(0)" }}><RuneshapeWindow start={panel} /></div>
   </div>;
 }
 createRoot(document.getElementById("root")!).render(location.search.includes("warspoils") ? <SpoilsPreview /> : location.search.includes("runeshape") ? <RunePreview /> : location.search.includes("guidetree") ? <GuideTreeWindow /> : playWin ? <PlayPreview /> : atlasWindow ? <AtlasOverlay /> : buildWin ? <BuildOverlay /> : <App />);

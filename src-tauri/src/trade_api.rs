@@ -254,6 +254,14 @@ pub fn item_types(data_dir: &Path, poe2: bool) -> Result<filter_core::trade::Ite
     Ok(filter_core::trade::ItemTypes::from_json(&*data(data_dir, poe2, "items")?))
 }
 
+/// Every gem the trade site sells, as it writes them ("Fragments Of The Past"), for gem rows read off the screen.
+pub fn gem_names(data_dir: &Path, poe2: bool) -> Vec<String> {
+    let Ok(v) = data(data_dir, poe2, "items") else { return Vec::new() };
+    v["result"].as_array().into_iter().flatten().filter(|g| g["id"] == "gem")
+        .flat_map(|g| g["entries"].as_array().into_iter().flatten())
+        .filter(|e| e.get("name").is_none()).filter_map(|e| e["type"].as_str().map(String::from)).collect()
+}
+
 /// Bulk exchange search; returns (search id, answer).
 pub fn exchange(poe2: bool, league: &str, query: &Value) -> Result<(String, Value), String> {
     let url = format!("{}/exchange/{}", api_base(poe2), enc(league));
