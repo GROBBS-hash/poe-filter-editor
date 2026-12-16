@@ -46,37 +46,56 @@ export function matchTiers(tiers: TierHit[], q: string, max = 8): TierHit[] {
 }
 
 /** Ctrl+K: one box that finds items, pages and help answers. Enter opens the highlighted one. */
-export default function Search({ pages, onClose, goPage, goHelp, goItem, goTier, goAsk, profileId }: {
-  pages: Page[]; onClose: () => void; goPage: (id: string) => void; goHelp: (index: number) => void; goItem: (f: Found) => void;
+export default function Search({ itemsFirst, pages, onClose, goPage, goHelp, goItem, goTier, goAsk, profileId }: {
+  itemsFirst?: boolean; pages: Page[]; onClose: () => void; goPage: (id: string) => void; goHelp: (index: number) => void; goItem: (f: Found) => void;
   goTier?: (h: TierHit) => void; goAsk?: (text: string) => void; profileId?: string;
 }) {
   const tiers = useTierHits(goTier ? profileId : undefined);
+  const [scope, setScope] = useState(itemsFirst ? "Items" : "All");
+  const [waiting, setWaiting] = useState(false);
   const [q, setQ] = useState("");
   const [items, setItems] = useState<Found[]>([]);
   const [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
 
-  useEffect(() => { input.current?.focus(); }, []);
+  const modal = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (q.trim().length < 2) { setItems([]); return; }
-    const t = setTimeout(() => invoke<Found[]>("search_items", { q }).then((r) => setItems(r.slice(0, 8))).catch(() => setItems([])), 120);
-    return () => clearTimeout(t);
-  }, [q]);
+    const dialog = modal.current!;
+    dialog.showModal();
+    input.current?.focus();
+    return () => dialog.close();
+  }, []);
+  useEffect(() => {
+    setItems([]);
+    if (q.trim().length < 2 || !["All","Items"].includes(scope)) { setWaiting(false); return; }
+    let alive = true;
+    setWaiting(true);
+    const t = setTimeout(() => {
+      invoke<Found[]>("search_items", { q: q.trim() }).then(r => {
+        if (alive) setItems(r.slice(0, 12));
+      }).catch(() => {}).finally(() => { if (alive) setWaiting(false); });
+    }, 110);
+    return () => { alive = false; clearTimeout(t); };
+  }, [q,scope]);
 
   const hits: Hit[] = useMemo(() => {
     const s = q.trim();
     const pageHits = pages.filter((p) => !s || matches(`${p.name} ${p.hint}`, s)).map((page) => ({ kind: "page" as const, page }));
-    if (!s) return pageHits;
+    if (!s) return scope === "All" || scope === "Tools" ? pageHits : [];
     const helpHits = FAQ.map((f, index) => ({ kind: "help" as const, q: f.q, index })).filter((h) => matches(h.q, s)).slice(0, 4);
     const itemHits = items.map((item) => ({ kind: "item" as const, item }));
     const tierHits = matchTiers(tiers, s).map((hit) => ({ kind: "tier" as const, hit }));
     // Three words or more reads like a request ("hide normal 2h swords"): offer to make it (it asks before changing anything).
     const askHit = goAsk && s.split(/\s+/).length >= 3 ? [{ kind: "ask" as const, text: s }] : [];
+    if (scope === "Items") return itemHits;
+    if (scope === "Tools") return pageHits;
+    if (scope === "Rules") return tierHits;
+    if (scope === "Help") return helpHits;
     return [...itemHits, ...tierHits, ...pageHits.slice(0, 5), ...helpHits, ...askHit];
-  }, [q, items, pages, tiers]);
+  }, [q, items, pages, tiers, scope, goAsk]);
 
-  useEffect(() => { setSel(0); }, [q, items.length]);
+  useEffect(() => { setSel(0); }, [q, items.length,scope]);
   useEffect(() => { list.current?.querySelector<HTMLElement>(".on")?.scrollIntoView({ block: "nearest" }); }, [sel]);
 
   const open = (h: Hit) => {
@@ -89,23 +108,25 @@ export default function Search({ pages, onClose, goPage, goHelp, goItem, goTier,
   };
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") { e.preventDefault(); onClose(); }
-    else if (e.key === "ArrowDown") { e.preventDefault(); setSel((i) => Math.min(hits.length - 1, i + 1)); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); setSel((i) => Math.max(0, Math.min(hits.length - 1, i + 1))); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setSel((i) => Math.max(0, i - 1)); }
-    else if (e.key === "Enter" && hits[sel]) { e.preventDefault(); open(hits[sel]); }
+    else if (e.key === "Enter" && e.target === input.current && hits[sel]) { e.preventDefault(); open(hits[sel]); }
   };
 
   let lastKind = "";
   const heading: Record<Hit["kind"], string> = { ask: "Make a change", tier: "Tiers page", item: "Items", page: "Pages", help: "Help" };
   return (
-    <div className="srch-back" onMouseDown={onClose}>
-      <div className="srch" role="dialog" aria-label="Search" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKey}>
+    <dialog className="ec-command" ref={modal} aria-label="Search" onCancel={onClose} onMouseDown={e => {if(e.target === modal.current) onClose();}}>
+      <div className="srch" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKey}>
         <div className="srch-in">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm10 17-5.2-5.2" /></svg>
-          <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type an item, a Tiers rule, a page, or a change like “hide normal 2h swords”" spellCheck={false} />
-          <kbd>Esc</kbd>
+          <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search query" placeholder={scope === "Items" ? "Enter an item name, e.g. Divine Orb" : scope === "All" ? "Find an item, tool or rule, or describe a change…" : "Search " + scope.toLowerCase()} spellCheck={false} />
+          <button className="link" onClick={onClose} aria-label="Close search"><kbd>Esc</kbd></button>
         </div>
+        <div className="ec-search-modes">{["All","Items","Tools","Rules","Help"].map(k =>
+          <button key={k} aria-pressed={scope===k} onClick={()=>{ setScope(k); input.current?.focus(); }}>{k}</button>)}</div>
         <ul className="srch-list" ref={list}>
-          {hits.length === 0 && <li className="srch-none muted">Nothing found for “{q}”</li>}
+          {hits.length === 0 && <li className="srch-none muted">{waiting ? "Finding items…" : !q.trim() ? "Type to search " + scope.toLowerCase() + "." : scope === "Items" && q.trim().length < 2 ? "Enter at least two letters." : "No matches for “"+q+"”."}</li>}
           {hits.map((h, i) => {
             const head = h.kind !== lastKind ? <li key={`h-${h.kind}`} className="srch-head">{heading[h.kind]}</li> : null;
             lastKind = h.kind;
@@ -113,13 +134,13 @@ export default function Search({ pages, onClose, goPage, goHelp, goItem, goTier,
             const sub = h.kind === "ask" ? "the editor works out what you mean and asks before changing anything" : h.kind === "tier" ? h.hit.sub : h.kind === "page" ? h.page.hint : h.kind === "help" ? "How do I…?" : `${h.item.item_class} · change how it drops`;
             const icon = h.kind === "tier" ? h.hit.icon : h.kind === "item" ? h.item.base_type : null;
             return [head,
-              <li key={`${h.kind}-${i}`} className={i === sel ? "srch-hit on" : "srch-hit"} onMouseEnter={() => setSel(i)} onClick={() => open(h)}>
+              <li key={`${h.kind}-${i}`} className={i === sel ? "srch-hit on" : "srch-hit"} onMouseMove={() => setSel(i)} onClick={() => open(h)}>
                 <span className="srch-label with-icon">{icon && <ItemIcon base={icon} size={20} />}{label}</span><span className="srch-sub muted small">{sub}</span>
               </li>];
           })}
         </ul>
         <div className="srch-foot muted small"><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> open · <kbd>Esc</kbd> close</div>
       </div>
-    </div>
+    </dialog>
   );
 }

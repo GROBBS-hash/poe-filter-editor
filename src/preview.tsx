@@ -1,5 +1,5 @@
 // Dev tool: the Ctrl+D price window in a normal browser, fed with saved price checks.
-// Run `npm run dev` and open http://localhost:1420/preview.html
+// Run `npm run dev` and open http://localhost:1432/preview.html
 // The app saves each price check (and its trade result) to its data folder's "samples";
 // vite.config.ts serves them here. With none saved yet, a built-in example is used.
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
@@ -8,6 +8,7 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import TradeWindow from "./TradeWindow";
 import "./styles.css";
+import "./eclipse.css";
 import RELATED from "../core/data/related_items.json";
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any

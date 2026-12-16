@@ -1,3 +1,6 @@
+import { PencilLine, RefreshCw, ArrowRight } from "lucide-react";
+import Shortcuts, { type QuickAccess } from "./Shortcuts";
+import { keyOf } from "./hotkeys";
 import { GuardTileBody } from "./SafetyNet";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState, type ReactNode } from "react";
@@ -44,7 +47,7 @@ const HOME_LAYOUT: Layouts = {
 };
 
 /** The first page: what's set up, what changed lately, and the keys that matter in game. */
-export default function Home({ profile, keys, go, search, gameName, onAdd }: {
+export default function Home({ profile, keys, go, search, gameName, onAdd, ...quick }: QuickAccess & {
   profile: ProfileInfo | null; keys: Record<string, string>; go: (tab: string) => void; search: () => void;
   gameName: string; onAdd: () => void;
 }) {
@@ -56,8 +59,13 @@ export default function Home({ profile, keys, go, search, gameName, onAdd }: {
 
   useEffect(() => {
     if (!profile) { setHistory([]); setPrices(null); return; }
-    invoke<Change[]>("get_history", { id: profile.id }).then(setHistory).catch(() => setHistory([]));
-    invoke<PriceInfo>("get_price_settings", { id: profile.id }).then(setPrices).catch(() => setPrices(null));
+    const changes = () => invoke<Change[]>("get_history", { id: profile.id }).then(setHistory).catch(() => setHistory([]));
+    changes();
+    const un = listen("filter-changed", changes);
+    const load = () => invoke<PriceInfo>("get_price_settings", { id: profile.id }).then(setPrices).catch(() => setPrices(null));
+    load();
+    const pricesOff = listen("prices-updated", load);
+    return () => { un.then(f => f()); pricesOff.then(f => f()); };
   }, [profile?.id]);
   useEffect(() => {
     const loadBuild = () => { invoke<PobState | null>("pob_get").then(setBuild).catch(() => setBuild(null)); };
@@ -68,6 +76,21 @@ export default function Home({ profile, keys, go, search, gameName, onAdd }: {
     return () => { un.then((f) => f()); };
   }, []);
 
+  const reloadKey = keyOf(keys, "key_reload");
+  const reload = async () => {
+    setReloaded("Reloading…");
+    try {
+      await invoke("reload_filter", { fromEditor: true });
+      setReloaded("Reloaded in game");
+    } catch (err) {
+      setReloaded(String(err) || "Open the game and try again.");
+    }
+  };
+  useEffect(() => {
+    if (!reloaded || reloaded === "Reloading…") return;
+    const id = setTimeout(() => setReloaded(""), 5000);
+    return () => clearTimeout(id);
+  }, [reloaded]);
   const built = profile?.strictness != null
     ? <>NeverSink <b>{STRICTNESS_NAMES[profile.strictness]}</b>{profile.base_version ? <span className="muted"> · version {profile.base_version}</span> : null}</>
     : <>Your own filter file</>;
@@ -78,38 +101,45 @@ export default function Home({ profile, keys, go, search, gameName, onAdd }: {
 
   return (
     <div className="home">
-      <button className="home-search" onClick={search}>
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm10 17-5.2-5.2" /></svg>
-        <span>Search items, pages and help</span>
-        <kbd>Ctrl+F</kbd>
-      </button>
-
-      <GettingStarted steps={[
+      <section className="ec-hero">
+        <div className="ec-kicker">{profile ? "Active loot filter" : "Loot filter"} <i/> {gameName}
+          {prices?.info?.league && <><i/>{prices.info.league}</>}</div>
+        <h1>{profile?.name ?? "Set up a filter"}</h1>
+        {profile ? <>
+          <div className="ec-meta">{built}
+            <button onClick={() => go("edits")}>{profile.rules.length} {profile.rules.length === 1 ? "edit" : "edits"} <ArrowRight size={13}/></button>
+          </div>
+          <div className="ec-actions">
+            <button className="primary" onClick={search}><PencilLine size={16}/> Edit an item</button>
+            <button onClick={reload} disabled={reloaded === "Reloading…"}><RefreshCw size={15}/> Reload in game {reloadKey && <kbd>{reloadKey}</kbd>}</button>
+          </div>
+          {reloaded && <output className="ec-feedback">{reloaded}</output>}
+        </> : <>
+          <p>Your other game's filters will stay as they are.</p>
+          <button className="primary" onClick={onAdd}>Create a {gameName} filter <ArrowRight size={16}/></button>
+        </>}
+      </section>
+      <Shortcuts {...quick} game={gameName} go={go} />
+      {profile && build !== undefined && <GettingStarted steps={[
         { done: (profile?.rules.length ?? 0) > 0, text: <>Change how an item drops: hover it in game and press <kbd>{keys.key_quick_edit ?? "F2"}</kbd></>, page: "find", button: "Or pick one here" },
         { done: build != null, text: <>Add your Path of Building build, to see its gems and gear in game</>, page: "build", button: "My build" },
         { done: (atlas?.list.length ?? 0) > 0, text: <>Pick an atlas tree for the endgame, shown in game with <kbd>{keys.key_atlas ?? "F7"}</kbd></>, page: "atlas", button: "Atlas tree" },
-      ]} go={go} />
+      ].filter(step => gameName !== "PoE 2" || step.page !== "atlas")} go={go} game={gameName} />}
 
       {gameName !== "PoE 2" && <Tonight go={go} />}
 
-      <Panels storeKey="home-panels-v1" defaults={HOME_LAYOUT} hint={false} panels={([
+      <Panels title="Overview" compactBreakpoints storeKey={"home-panels-" + gameName} defaults={HOME_LAYOUT} hint={false} panels={([
         !profile
-          ? { id: "filter", title: "Your filter", body: <TileBody action={`Set up a ${gameName} filter`} onAction={onAdd}>
+          ? { id: "filter", title: "Filter details", body: <TileBody action={`Set up a ${gameName} filter`} onAction={onAdd}>
               <div className="home-big">No {gameName} filter yet</div>
               <div className="muted small">Your filters are for the other game. Make one for {gameName} to change how its loot drops.</div>
             </TileBody> }
-          : { id: "filter", title: "Your filter", body: <TileBody action="Filters" onAction={() => go("profiles")}>
+          : { id: "filter", title: "Filter details", body: <TileBody action="Filters" onAction={() => go("profiles")}>
               <div className="home-big">{profile.name} <span className="muted small">{profile.game === "Poe1" ? "PoE 1" : "PoE 2"}</span></div>
               <div>{built}</div>
               <div className="muted small">{profile.rules.length ? `${profile.rules.length} of your own changes on top` : "No changes of your own yet"}
                 {profile.theme ? ` · ${profile.theme} theme` : ""}</div>
-              <div>
-                <button className="home-reload" onClick={() => {
-                  setReloaded("Reloading…");
-                  invoke("reload_filter").then(() => setReloaded("Reloaded in game")).catch(() => setReloaded("Open the game first, then press F4"));
-                }}>Reload in game</button>
-                {reloaded && <span className="muted small"> {reloaded}</span>}
-              </div>
+              <div className="muted small">{profile.output_file}</div>
             </TileBody> },
         { id: "recent", title: "Recent changes", body: <TileBody action="My edits" onAction={() => go("edits")}>
           {history === null ? <span className="muted">Loading…</span>
@@ -123,7 +153,7 @@ export default function Home({ profile, keys, go, search, gameName, onAdd }: {
             : <><div><span className="home-off">Off</span> NeverSink's own tiers</div>
                 <div className="muted small">Switch on to tier uniques and cards by live price</div></>}
         </TileBody> },
-        { id: "safety", title: "Safety net for things you hid", body: <TileBody action="More" onAction={() => { try { localStorage.setItem("settings.section", "price"); } catch { /* not kept */ } go("settings"); }}>
+        { id: "safety", title: "Hidden item safety net", body: <TileBody action="More" onAction={() => { try { localStorage.setItem("settings.section", "price"); } catch { /* not kept */ } go("settings"); }}>
           <GuardTileBody key={gameName} game={gameName === "PoE 2" ? "Poe2" : "Poe1"} />
         </TileBody> },
         { id: "build", title: "Your build", body: <TileBody action={build ? "My build" : "Import a build"} onAction={() => go("build")}>
@@ -155,14 +185,14 @@ export default function Home({ profile, keys, go, search, gameName, onAdd }: {
 
 /** "Getting started" for someone new (28 Nov 2026, whole-app check: nothing said where to start after setup). Hides
  *  itself once every step is done, or for good with Hide. */
-function GettingStarted({ steps, go }: { steps: { done: boolean; text: ReactNode; page: string; button: string }[]; go: (tab: string) => void }) {
-  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem("home.start-hidden") === "1"; } catch { return false; } });
+function GettingStarted({ steps, go, game }: { game: string;  steps: { done: boolean; text: ReactNode; page: string; button: string }[]; go: (tab: string) => void }) {
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem("home.start-hidden."+game) === "1"; } catch { return false; } });
   const done = steps.filter((x) => x.done).length;
   if (hidden || done === steps.length) return null;
   return (
     <section className="home-start" aria-label="Getting started">
       <div className="home-start-head"><h3 aria-level={2}>Getting started</h3><span className="muted small">{done} of {steps.length} done</span>
-        <button className="link small" onClick={() => { setHidden(true); try { localStorage.setItem("home.start-hidden", "1"); } catch { /* fine */ } }}>Hide</button></div>
+        <button className="link small" onClick={() => { setHidden(true); try { localStorage.setItem("home.start-hidden."+game, "1"); } catch { /* fine */ } }}>Hide</button></div>
       <ol>{steps.map((x, i) => (
         <li key={i} className={x.done ? "done" : ""}>
           <span className="home-start-n" aria-hidden>{x.done ? "✓" : i + 1}</span>

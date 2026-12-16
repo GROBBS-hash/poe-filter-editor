@@ -17,6 +17,7 @@ import { AltarMarks, ChoiceWindow, LevelWindow, NotesWindow, SearchesWindow, She
 import GuideTreeWindow from "./GuideTreeWindow";
 import { RuneshapeWindow, WarSpoilsWindow } from "./Runeshape";
 import "./styles.css";
+import "./eclipse.css";
 
 const label = getCurrentWindow().label;
 const StashBox = () => <div className="stashbox" />;

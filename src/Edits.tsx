@@ -107,6 +107,13 @@ export default function Edits({ profile, onChange, focus }: { profile: ProfileIn
   // Opened by clicking its look: start on the look editor.
   const [lookFirst, setLookFirst] = useState(false);
   const [q, setQ] = useState("");
+  const [view, setView] = useState("All");
+  const filters: Record<string, (r:RuleInfo)=>boolean> = {
+    All: () => true,
+    Hidden: r => !!r.detail && !r.detail.show && !r.off && !r.shadowed_by,
+    Off: r => !!r.off,
+    Overridden: r => !!r.shadowed_by,
+  };
 
   const remove = async (index: number) => {
     await invoke("delete_rule", { id: profile.id, index }).catch((e) => setMsg(String(e)));
@@ -140,7 +147,7 @@ export default function Edits({ profile, onChange, focus }: { profile: ProfileIn
     if (!focus) return;
     const r = [...profile.rules].reverse().find((x) => x.label === focus.label);
     if (!r) return;
-    setQ("");
+    setQ(""); setView("All");
     edit(r.index).then(() => window.setTimeout(() =>
       document.querySelector(`[data-rule="${r.index}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 80));
   }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -149,7 +156,8 @@ export default function Edits({ profile, onChange, focus }: { profile: ProfileIn
   const needle = q.trim().toLowerCase();
   const groups = new Map<string, RuleInfo[]>();
   for (const r of [...profile.rules].reverse()) {
-    if (needle && !`${r.label} ${r.detail?.item_class ?? ""}`.toLowerCase().includes(needle)) continue;
+    if (!filters[view](r)) continue;
+    if (needle && !`${r.label} ${r.detail?.item_class ?? ""} ${r.detail?.base_type ?? ""} ${r.look ?? ""}`.toLowerCase().includes(needle)) continue;
     // Presets group under their preset ("Levelling (Custom)"), everything else by item.
     const preset = r.label.match(/^Preset: ([^:]+):/);
     const key = r.detail ? `${r.detail.item_class}|${r.detail.base_type}` : preset ? `preset|${preset[1]}` : r.label;
@@ -159,7 +167,6 @@ export default function Edits({ profile, onChange, focus }: { profile: ProfileIn
 
   return (
     <>
-    <SavedLooksCard onChange={onChange} />
     <div className="card">
       <div className="row between">
         <h2>Edits in “{profile.name}” <Tip>Every change you've made to this filter. Newer edits win over older ones.
@@ -174,10 +181,13 @@ export default function Edits({ profile, onChange, focus }: { profile: ProfileIn
         <div className="empty">No edits yet. Hover an item in game and press F2.</div>
       ) : (
         <>
-          {profile.rules.length > 5 && (
-            <input className="text" placeholder="Search your edits (e.g. gold, chaos, belt)…" value={q} onChange={(e) => setQ(e.target.value)} />
-          )}
-          {groups.size === 0 && <div className="empty">Nothing matches “{q}”.</div>}
+          <div className="ec-toolbar">
+            {Object.entries(filters).map(([label,test]) => <button key={label} aria-pressed={label===view} onClick={() => setView(label)}>
+              {label} <b>{profile.rules.filter(test).length}</b>
+            </button>)}
+            <input className="text" type="search" aria-label="Search edits" placeholder="Item, class or look" value={q} onChange={e => setQ(e.target.value)} />
+          </div>
+          {groups.size === 0 && <div className="empty">No matching edits. <button className="link" onClick={() => {setQ("");setView("All");}}>Clear filters</button></div>}
           {[...groups.entries()].map(([key, rules]) => {
             const d = rules[0].detail;
             const preset = !d && rules[0].label.match(/^Preset: ([^:]+):/);
@@ -193,7 +203,7 @@ export default function Edits({ profile, onChange, focus }: { profile: ProfileIn
                   {rules.map((r) => (
                     <li key={r.index} data-rule={r.index} className={`${open?.index === r.index ? "open" : ""} ${r.shadowed_by ? "unused" : ""} ${r.off ? "is-off" : ""}`}>
                       <div className="rule-line">
-                        <button type="button" role="switch" aria-checked={!r.off} className={`onoff ${r.off ? "" : "on"}`}
+                        <button type="button" role="switch" aria-label={"Enable " + r.label} aria-checked={!r.off} className={`onoff ${r.off ? "" : "on"}`}
                           title={r.off ? "Off: kept here but not in the filter. Click to switch it back on." : "On. Click to switch it off without deleting it."}
                           onClick={() => setOff(r, !r.off)} />
                         <span className="rule-main">
@@ -226,6 +236,7 @@ export default function Edits({ profile, onChange, focus }: { profile: ProfileIn
       )}
       {msg && <div className="note">{msg}</div>}
     </div>
+    <SavedLooksCard onChange={onChange} />
     <PreviewCard profile={profile} />
     <History profile={profile} onChange={onChange} />
     </>

@@ -284,7 +284,7 @@ pub fn build_with_prices(store: &Store, id: &str, filter_dir: &Path, prices: Opt
 
     let out = filter_dir.join(&p.output_file);
     if out.exists() {
-        let backups = filter_dir.join("LiveEditorBackups");
+        let backups = filter_dir.join("EclipseBackups");
         fs::create_dir_all(&backups)?;
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
         fs::copy(&out, backups.join(format!("{}.{stamp}.filter", p.id)))?;

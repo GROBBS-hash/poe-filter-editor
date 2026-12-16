@@ -1,3 +1,4 @@
+import { ArrowLeft, ArrowRight, Search } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -56,7 +57,9 @@ export function ResizeGrips() {
  * The editor's own title bar (the window has no Windows frame), in the same gold-trimmed style as the windows over the
  * game: drag it to move, double-click to maximise, and minimise / maximise / close (close hides to the tray, as before).
  */
-export function MainTitleBar() {
+export function MainTitleBar({ back, forward, search, home }: {
+  back?: () => void; forward?: () => void; search?: () => void; home?: () => void;
+} = {}) {
   const w = getCurrentWindow();
   const [max, setMax] = useState(false);
   useEffect(() => {
@@ -69,11 +72,20 @@ export function MainTitleBar() {
         if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
         if (e.detail === 2) w.toggleMaximize(); else w.startDragging();
       }}>
-      <span className="mt-logo" aria-hidden>
-        <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 2.6l6.6 4.6-1.6 10.9L12 21.4l-5-3.3-1.6-10.9z" fill="currentColor" /><path d="M12 5.6l1.4 6.2L12 18l-1.4-6.2z" fill="#16110a" /></svg>
-      </span>
-      <span className="mt-title">PoE Lodestone</span>
-      <GameSwitch />
+      <button className="ec-brand" onClick={home} disabled={!home} aria-label="Lodestone Eclipse home">
+        <img src="/eclipse.svg" alt="" width="40" height="40" />
+        <span>Lodestone<small>Eclipse</small></span>
+      </button>
+      {search && <>
+        <div className="ec-arrows">
+          <button title="Back (Alt+Left)" disabled={!back} onClick={back}><ArrowLeft /></button>
+          <button title="Forward (Alt+Right)" disabled={!forward} onClick={forward}><ArrowRight /></button>
+        </div>
+        <button className="ec-search" onClick={search}>
+          <Search size={16}/><span>Search items, tools and help</span><kbd>Ctrl F</kbd>
+        </button>
+        <GameSwitch />
+      </>}
       <span className="mt-btns">
         <button className="mt-btn" title="Minimise" onClick={() => w.minimize()}><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2 6.5h8" /></svg></button>
         <button className="mt-btn" title={max ? "Restore" : "Maximise"} onClick={() => w.toggleMaximize()}>

@@ -22,9 +22,10 @@ export default function QuickMenu() {
   // Fit the window to the menu as it grows (e.g. when the editor opens).
   useEffect(() => {
     if (!box.current) return;
+    box.current.style.maxHeight = Math.max(200, window.screen.availHeight - 44) + "px";
     const ro = new ResizeObserver(() => {
       const h = Math.ceil(box.current?.getBoundingClientRect().height ?? 300) + 4;
-      getCurrentWindow().setSize(new LogicalSize(300, Math.max(120, h))).then(() => invoke("keep_on_screen")).catch(() => {});
+      getCurrentWindow().setSize(new LogicalSize(344, Math.max(120, h))).then(() => invoke("keep_on_screen")).catch(() => {});
     });
     ro.observe(box.current);
     return () => ro.disconnect();

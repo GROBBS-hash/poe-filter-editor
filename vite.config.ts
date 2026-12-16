@@ -5,7 +5,7 @@ import path from "node:path";
 
 /** Dev only: lets preview.html read the app's saved price checks and item pictures from its data folder. */
 function previewData(): Plugin {
-  const dir = path.join(process.env.APPDATA ?? "", "com.grobbs.poefiltereditor");
+  const dir = path.join(process.env.APPDATA ?? "", "com.grobbs.lodestoneeclipse");
   return {
     name: "preview-data",
     apply: "serve",
@@ -36,7 +36,7 @@ export default defineConfig({
   plugins: [react(), previewData()],
   clearScreen: false,
   server: {
-    port: 1420,
+    port: 1432,
     strictPort: true,
     // Don't watch the Rust build folder; Windows locks files in it mid-build.
     watch: { ignored: ["**/src-tauri/**", "**/target/**", "**/core/**"] },

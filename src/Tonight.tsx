@@ -1,3 +1,5 @@
+import { ArrowRight, Coins, Compass, ShieldAlert } from "lucide-react";
+import { Relic } from "./Shortcuts";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
@@ -20,7 +22,7 @@ const ago = (t: number) => {
 
 function Pic({ name, icon }: { name: string; icon: string }) {
   const [broken, setBroken] = useState(false);
-  return icon && !broken ? <img className="item-icon" src={icon} alt="" width={34} height={34} title={name} onError={() => setBroken(true)} /> : <ItemIcon name={name} base={name} size={34} />;
+  return icon && !broken ? <img className="item-icon" src={icon} alt="" width={24} height={24} title={name} onError={() => setBroken(true)} /> : <ItemIcon name={name} base={name} size={24} />;
 }
 
 /** Home: how long have you got? Up to three things worth doing, one button each. */
@@ -53,22 +55,23 @@ export default function Tonight({ go }: { go: (tab: string) => void }) {
   return (
     <section className="tn">
       <div className="tn-head">
-        <h3 aria-level={2}>Tonight</h3>
+        <h3 aria-level={2}>Session planner</h3>
         <Tip>Worked out from your last stash scan, your own maps and poe.ninja's prices. A card is left out when there isn't enough to go by.</Tip>
         <span className="tn-time">{[15, 30, 60].map((m) => <button key={m} className={m === minutes ? "on" : ""} aria-pressed={m === minutes} onClick={() => setMinutes(m)}>{m} min</button>)}</span>
       </div>
       <div className="tn-cards">
         {cards.map((k) => (
           <article key={k.kind} className={`tn-card ${k.kind}`}>
-            <div className="tn-kind">{LABEL[k.kind]}</div>
+            <div className="tn-kind">{k.kind === "sell" ? <Coins/> : k.kind === "run" ? <Compass/> : <ShieldAlert/>}{LABEL[k.kind]}</div>
+            <Relic index={k.kind === "sell" ? 4 : k.kind === "run" ? 2 : 6} />
             {(k.mechs.length > 0 || k.items.length > 0) && <div className="tn-pics">
-              {k.mechs.map((m) => <MechArt key={m} m={m} size={42} />)}
+              {k.mechs.map((m) => <MechArt key={m} m={m} size={24} />)}
               {k.items.map(([n, i]) => <Pic key={n} name={n} icon={i} />)}
             </div>}
             <b className="tn-title">{k.title}</b>
-            {k.worth && <div className="tn-worth">about {Math.round(k.worth[0]) === Math.round(k.worth[1]) ? c(k.worth[0]) : `${c(k.worth[0])} to ${c(k.worth[1])}`}<CurrencyIcon id="chaos" /></div>}
+            {k.worth && <div className="tn-worth">≈ {Math.round(k.worth[0]) === Math.round(k.worth[1]) ? c(k.worth[0]) : `${c(k.worth[0])}–${c(k.worth[1])}`}<CurrencyIcon id="chaos" /></div>}
             <div className="small tn-why">{k.reason}{k.as_of != null && <span className="muted"> · stash read {ago(k.as_of)}</span>}</div>
-            <button onClick={() => act(k)}>{k.button}</button>
+            <button onClick={() => act(k)}>{k.button} <ArrowRight size={14}/></button>
           </article>
         ))}
       </div>

@@ -637,7 +637,7 @@ fn game_filter(app: &AppHandle) -> Option<GameFilter> {
     }
     // When this filter was made: its oldest backup ("<id>.<secs>.filter", one is saved on the first build). The file's own
     // date can't say: every rebuild replaces it.
-    let made = std::fs::read_dir(filter_dir(p.game).join("LiveEditorBackups")).into_iter().flatten().filter_map(Result::ok)
+    let made = std::fs::read_dir(filter_dir(p.game).join("EclipseBackups")).into_iter().flatten().filter_map(Result::ok)
         .filter_map(|e| e.file_name().to_string_lossy().strip_prefix(&format!("{}.", p.id))?.strip_suffix(".filter")?.parse::<u64>().ok())
         .min().map(|s| std::time::UNIX_EPOCH + Duration::from_secs(s));
     let unknown = matches!((saved, made), (Some(s), Some(m)) if s < m);
@@ -2113,7 +2113,10 @@ fn hide_trades_window(app: AppHandle) {
 }
 
 #[tauri::command]
-fn reload_filter(app: AppHandle) -> Result<(), String> {
+fn reload_filter(app: AppHandle, from_editor: Option<bool>) -> Result<(), String> {
+    if from_editor == Some(true) && !game_in_front() && !focus_game() {
+        return Err("Switch to Path of Exile and use your reload hotkey.".into());
+    }
     // Called right after the pop-up hides: wait for the game to be in front.
     reload_in_game(&app, 1500)
 }
@@ -3010,6 +3013,31 @@ fn list_filters(state: State<AppState>, game: Game) -> Vec<FoundFilter> {
     v
 }
 
+// Both editions export to the same game folder. Never claim a pre-existing file,
+// even when a user chooses the same name or imports a pack from Lodestone.
+fn eclipse_output(store: &Store, game: Game, name: &str) -> Result<String, String> {
+    if name.trim().is_empty() || name.ends_with(['.', ' '])
+        || name.chars().any(|c| c.is_control() || r#"<>:"/\|?*"#.contains(c)) {
+        return Err("Choose a filter name without special filename characters or a trailing dot.".into());
+    }
+    if store.profiles.contains_key(&filter_core::profiles::slug(name)) {
+        return Err("That name is too similar to another filter. Choose another name.".into());
+    }
+    let file = format!("Eclipse - {name}.filter");
+    if filter_dir(game).join(&file).try_exists().map_err(err)? {
+        return Err(format!("{file} already exists in your game folder. Choose another name."));
+    }
+    Ok(file)
+}
+
+fn copy_base(src: &Path, dest: &Path) -> Result<(), String> {
+    let mut input = std::fs::File::open(src).map_err(err)?;
+    let mut out = std::fs::File::create_new(dest)
+        .map_err(|e| format!("Could not copy the base filter ({e}). If it already exists, select it from the game folder."))?;
+    std::io::copy(&mut input, &mut out).map_err(err)?;
+    Ok(())
+}
+
 #[tauri::command]
 fn create_profile(state: State<AppState>, name: String, game: Game, base_path: Option<String>, strictness: Option<u8>) -> Result<String, String> {
     let dir = filter_dir(game);
@@ -3021,7 +3049,7 @@ fn create_profile(state: State<AppState>, name: String, game: Game, base_path: O
             // Keep the base next to the game's filters so rebuilds always find it.
             if src.parent() != Some(dir.as_path()) {
                 std::fs::create_dir_all(&dir).map_err(err)?;
-                std::fs::copy(src, dir.join(&file_name)).map_err(err)?;
+                copy_base(src, &dir.join(&file_name))?;
             }
             file_name
         }
@@ -3031,7 +3059,9 @@ fn create_profile(state: State<AppState>, name: String, game: Game, base_path: O
     if store.profiles.values().any(|p| p.name.eq_ignore_ascii_case(&name)) {
         return Err(format!("You already have a profile called {name}"));
     }
+    let output = eclipse_output(&store, game, name.trim())?;
     let id = store.create(&name, game, &file_name);
+    store.profiles.get_mut(&id).ok_or("Profile not found")?.output_file = output;
     if let Some(p) = store.profiles.get_mut(&id) { p.strictness = strictness.map(|l| l.min(6)); }
     store.active = Some(id.clone());
     save_and_build(&state, &store, &id)?;
@@ -3097,7 +3127,9 @@ fn import_pack(state: State<AppState>, text: Option<String>, path: Option<String
         }
     };
     let mut store = state.store.lock().unwrap();
+    let output = eclipse_output(&store, pack.game, name.trim())?;
     let id = filter_core::share::import(&mut store, &pack, &name, &base_file, strictness)?;
+    store.profiles.get_mut(&id).ok_or("Profile not found")?.output_file = output;
     store.active = Some(id.clone());
     save_and_build(&state, &store, &id)?;
     Ok(id)
@@ -3124,7 +3156,9 @@ fn fork_profile(state: State<AppState>, from: String, name: String, inherit: boo
     if store.profiles.values().any(|p| p.name.eq_ignore_ascii_case(&name)) {
         return Err(format!("You already have a profile called {name}"));
     }
+    let output = eclipse_output(&store, store.profiles.get(&from).ok_or("Profile not found")?.game, name.trim())?;
     let id = store.fork(&from, &name, inherit).ok_or("Profile not found")?;
+    store.profiles.get_mut(&id).ok_or("Profile not found")?.output_file = output;
     store.active = Some(id.clone());
     save_and_build(&state, &store, &id)?;
     Ok(id)
@@ -3432,7 +3466,7 @@ fn sound_sets(state: State<AppState>) -> Vec<SoundSet> {
     for e in std::fs::read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
         let p = e.path();
         if p.is_dir() {
-            if e.file_name().to_string_lossy().eq_ignore_ascii_case("LiveEditorBackups") { continue; }
+            if ["EclipseBackups", "LiveEditorBackups"].iter().any(|name| e.file_name().to_string_lossy().eq_ignore_ascii_case(name)) { continue; }
             for s in std::fs::read_dir(&p).into_iter().flatten().filter_map(Result::ok) {
                 if s.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("filter")) { filters.push((s.path(), e.file_name().to_string_lossy().to_string())); }
             }
@@ -3506,28 +3540,34 @@ struct HistoryItem { index: usize, at: u64, what: String }
 
 /// Recent changes to a filter, newest first.
 #[derive(Serialize)]
-struct Preview { drops: Vec<PreviewDrop>, area_level: u32 }
+struct Preview { drops: Vec<PreviewDrop>, area_level: u32, base: Option<Vec<PreviewDrop>> }
 
 /// How sample drops (and items you've edited) look with this filter. With
 /// `theme` set, previews that theme without switching to it ("" = NeverSink's own colours).
-#[tauri::command]
-fn preview_drops(app: AppHandle, state: State<AppState>, id: String, theme: Option<String>, area_level: Option<u32>) -> Result<Preview, String> {
+#[tauri::command(async)]
+fn preview_drops(app: AppHandle, state: State<AppState>, id: String, theme: Option<String>, area_level: Option<u32>, compare_base: Option<bool>) -> Result<Preview, String> {
     let level = area_level.or_else(|| crate::area_level(&app)).unwrap_or_else(|| fallback_area_level(&app));
-    let store = state.store.lock().unwrap();
+    let store = state.store.lock().unwrap().clone();
     let p = store.profiles.get(&id).ok_or("Profile not found")?;
     let game = p.game;
-    let prices = state.prices.lock().unwrap();
+    let prices = state.prices.lock().unwrap().get(&game).cloned();
     let theme_override = theme.as_deref().map(|t| if t.is_empty() { None } else { Some(t) });
-    let (text, _) = render_profile(&store, &id, &filter_dir(game), prices.get(&game), theme_override).map_err(err)?;
+    let (text, _) = render_profile(&store, &id, &filter_dir(game), prices.as_ref(), theme_override).map_err(err)?;
     // Your edited items first, so you can see your own changes.
-    let extra: Vec<Item> = p.rules.iter().filter_map(rule_detail).filter(|d| !d.base_type.is_empty()).map(|d| {
+    let extra: Vec<Item> = store.resolved_rules(&id).iter().filter_map(rule_detail).filter(|d| !d.base_type.is_empty()).map(|d| {
         let mut it = Item { item_class: d.item_class.clone(), base_type: d.base_type.clone(),
             rarity: d.rarity.clone().unwrap_or_else(|| "Currency".into()),
             stack_size: d.min_stack.or(d.below_stack.map(|b| b.saturating_sub(1).max(1))), ..Default::default() };
         it.unidentified = matches!(it.rarity.as_str(), "Magic" | "Rare" | "Unique");
         it
     }).collect();
-    Ok(Preview { drops: preview(&parse_filter(&text), &extra, game, level), area_level: level })
+    // Evaluate the SAME ordered sample, including personal edits, against the untouched file.
+    // Keep this optional so existing theme previews pay no second parse cost.
+    let base = if compare_base == Some(true) {
+        let raw = std::fs::read_to_string(filter_dir(game).join(&p.base_file)).map_err(err)?;
+        Some(preview(&parse_filter(&raw), &extra, game, level))
+    } else { None };
+    Ok(Preview { base, drops: preview(&parse_filter(&text), &extra, game, level), area_level: level })
 }
 
 /// The Themes page's cards: the same drops through this filter with every theme, so the colours are the real ones.
@@ -4054,7 +4094,7 @@ fn set_base(state: State<AppState>, id: String, strictness: Option<u8>, file_pat
             let name = src.file_name().ok_or("That isn't a file")?.to_string_lossy().to_string();
             if src.parent() != Some(dir.as_path()) {
                 std::fs::create_dir_all(&dir).map_err(err)?;
-                std::fs::copy(src, dir.join(&name)).map_err(err)?;
+                copy_base(src, &dir.join(&name))?;
             }
             (name, None)
         }
@@ -4458,17 +4498,17 @@ fn batch_forget(app: AppHandle, keys: Option<Vec<String>>) {
 // ---------- startup ----------
 
 /// Everything the app keeps, loaded before any window opens (so a window can never
-/// ask for it too early). Same folder Tauri uses: <AppData>/com.grobbs.poefiltereditor.
+/// ask for it too early). Same folder Tauri uses: <AppData>/com.grobbs.lodestoneeclipse.
 #[cfg(debug_assertions)]
 async fn tokio_sleep(secs: u64) {
     let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(Duration::from_secs(secs))).await;
 }
 
 fn load_state() -> AppState {
-    let data = dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("com.grobbs.poefiltereditor");
+    let data = dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("com.grobbs.lodestoneeclipse");
     // Development builds only: a test copy can run beside his installed editor with its own settings folder.
     #[cfg(debug_assertions)]
-    let data = std::env::var_os("LODESTONE_DATA_DIR").map(PathBuf::from).unwrap_or(data);
+    let data = std::env::var_os("ECLIPSE_DATA_DIR").map(PathBuf::from).unwrap_or(data);
     let _ = std::fs::create_dir_all(&data);
     let store_path = data.join("profiles.json");
     // Start from the last downloaded prices, then keep them fresh.
@@ -4579,7 +4619,9 @@ pub fn run() {
             start_live_searches(app.handle().clone());
             wealth_app::start_session_timer(app.handle().clone());
             win_place::start_main(app.handle());
-            updates::start(app.handle().clone());
+            // The portable edition has no signed Eclipse releases yet.
+            const SIGNED_RELEASES: bool = false;
+            if SIGNED_RELEASES { updates::start(app.handle().clone()); }
             // Development builds only: open "Log in with pathofexile.com" by itself, the way the button does (an async
             // command, off the main thread), to check the window loads and the app stays responsive.
             #[cfg(debug_assertions)]
@@ -4601,7 +4643,7 @@ pub fn run() {
             use tauri::tray::TrayIconBuilder;
             use tauri::menu::PredefinedMenuItem;
             let open = MenuItem::with_id(app, "open", "Open editor", true, None::<&str>)?;
-            let update = MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?;
+            let update = MenuItem::with_id(app, "update", if SIGNED_RELEASES { "Check for updates" } else { "Eclipse on GitHub" }, true, None::<&str>)?;
             let restart = MenuItem::with_id(app, "restart", "Restart editor", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let sep = PredefinedMenuItem::separator(app)?;
@@ -4610,14 +4652,15 @@ pub fn run() {
             app.manage(updates::TrayItem(update));
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("PoE Lodestone")
+                .tooltip("PoE Lodestone Eclipse")
                 .menu(&menu)
                 .on_menu_event(|app, e| match e.id.as_ref() {
                     "open" => { win_place::bring_up(app); }
                     "quit" => { win_place::on_quit(app); app.exit(0) }
                     // He asked for it: it comes back in front.
                     "restart" => { win_place::mark_front(app); app.restart(); }
-                    "update" => updates::from_tray(app.clone()),
+                    "update" if SIGNED_RELEASES => updates::from_tray(app.clone()),
+                    "update" => { let _ = open_url("https://github.com/GROBBS-hash/poe-filter-editor/tree/codex/lodestone-eclipse".into()); },
                     _ => {}
                 })
                 .build(app)?;

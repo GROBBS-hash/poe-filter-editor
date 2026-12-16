@@ -30,7 +30,7 @@ function BaseChooser({ p, dir, onChange, onMsg }: { p: ProfileInfo; dir: string;
   };
   const fileName = p.strictness == null ? p.base_file.split(/[\\/]/).pop() : null;
   return (
-    <select className="base-pick" value={value} disabled={busy} onChange={(e) => pick(e.target.value)}>
+    <select aria-label={"Base filter for " + p.name} className="base-pick" value={value} disabled={busy} onChange={(e) => pick(e.target.value)}>
       <optgroup label="NeverSink (updates automatically)">
         {STRICTNESS_NAMES.map((n, i) => <option key={i} value={String(i)}>{n}</option>)}
       </optgroup>
@@ -70,19 +70,24 @@ export default function Profiles({ ov, active, game, onChange, onNew }: { ov: Ov
           <h2>Your filters <Tip><b>Going stricter?</b> Change <b>Built on</b> to e.g. Uber Strict: your edits, tier changes, levelling setup,
             price tiers and theme all carry over. <b>Want both?</b> Make a copy first, then change it, and switch between them in
             game with F4. <b>FilterBlade file?</b> Choose it under “Your own file”; your edits go on top of it.</Tip></h2>
-          <button onClick={onNew}>New filter (e.g. for PoE 2)…</button>
+          <button className="primary" onClick={onNew}>+ New filter</button>
         </div>
-        <p className="muted small">Change strictness any time: your edits, price tiers and theme carry over.</p>
-        <ul className="rules profiles-list">
+        <p className="muted small">Change strictness here. Your edits, price tiers and theme carry over.</p>
+        <ul className="rules profiles-list ec-profiles">
           {ov.profiles.filter((p) => !game || p.game === game).map((p) => (
-            <li key={p.id}>
+            <li key={p.id} data-active={p.id === active.id}>
               <span>
-                <b>{p.name}</b> <span className="muted small">
+                <b>{p.name}</b> {p.id === active.id && <span className="ec-active">Active</span>}
+                <span className="muted small">
                   {p.game === "Poe1" ? "PoE 1" : "PoE 2"}{p.base_version ? ` · NeverSink ${p.base_version}` : ""}
                   {p.parent ? ` · follows ${nameOf(p.parent)}` : ""} · {p.rules.length} edits{p.theme ? ` · ${p.theme}` : ""}
                 </span>
               </span>
               <span className="row">
+                {p.id !== active.id && <button onClick={async () => {
+                  try { await invoke("set_active", {id:p.id}); onChange(); setMsg("Editing " + p.name + ". Reload in game to apply it."); }
+                  catch (e) { setMsg(String(e)); }
+                }}>Use filter</button>}
                 <BaseChooser p={p} dir={p.game === "Poe1" ? ov.poe1_dir : ov.poe2_dir} onChange={onChange} onMsg={setMsg} />
                 <button className="link profile-del" title="Delete this filter profile (asks first; its file in your game folder goes to the Recycle Bin)" onClick={() => del(p.id)}>Delete</button>
               </span>
@@ -95,16 +100,16 @@ export default function Profiles({ ov, active, game, onChange, onNew }: { ov: Ov
       <div className="card">
         <h2>Make a copy of “{active.name}”</h2>
         <p className="muted">
-          A second filter that starts with everything “{active.name}” has: your edits, colours, prices and strictness.
-          Change the copy (e.g. for levelling a new character, or going stricter later) and “{active.name}” stays as it is.
+          Try a stricter filter or a new look without changing “{active.name}”. The copy becomes active.
         </p>
-        <input className="text" placeholder="Name of the copy, e.g. Levelling or Strict 1" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="text" aria-label="Copy name" placeholder="Name of the copy, e.g. Levelling or Strict 1" value={name} onChange={(e) => setName(e.target.value)} />
         <label className="check">
           <input type="checkbox" checked={inherit} onChange={(e) => setInherit(e.target.checked)} />
           {inherit
             ? <>Linked: later changes to “{active.name}” also show up in the copy. Your changes to the copy stay only in the copy.</>
             : <>Separate: the copy is on its own. Later changes to “{active.name}” don't reach it.</>}
         </label>
+        {name.trim() && <div className="muted small">In game · Eclipse - {name.trim()}</div>}
         <button className="primary" disabled={!name.trim()} onClick={fork}>Make the copy</button>
         <p className="muted small">
           The copy becomes the filter you're editing (switch back with the filter picker at the top). In game, pick it once

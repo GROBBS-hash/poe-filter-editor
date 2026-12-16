@@ -1,11 +1,11 @@
 [package]
-name = "poe-filter-editor"
+name = "lodestone-eclipse"
 version = "0.2.234"
 edition = "2021"
 
 [lib]
 name = "poe_filter_editor_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

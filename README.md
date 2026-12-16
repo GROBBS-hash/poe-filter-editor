@@ -1,47 +1,64 @@
-# PoE Lodestone (formerly PoE Filter Editor)
+# PoE Lodestone Eclipse
 
-Edit your NeverSink loot filter while you play. Hover an item, press **F2**, click Hide or a colour.
+A Windows companion for Path of Exile and Path of Exile 2. Edit your loot filter while playing, check prices, plan your next maps and see which drops your changes affect. This edition branches from [PoE Lodestone at 4a219f9](https://github.com/GROBBS-hash/poe-filter-editor/tree/4a219f9).
 
-## Run it
+[Download Eclipse for Windows x64](https://github.com/GROBBS-hash/poe-filter-editor/raw/refs/heads/codex/eclipse-windows/Lodestone-Eclipse.zip) · [Build details and checksum](https://github.com/GROBBS-hash/poe-filter-editor/tree/codex/eclipse-windows) · [First launch](docs/eclipse/setup.png) · [PoE 2](docs/eclipse/poe2.png) · [Quick edit](docs/eclipse/quick.png)
 
-You already have Rust and Node from building Sortie, so:
+![Home with an active filter, custom shortcuts and a session plan](docs/eclipse/home.png)
 
-```
-npm install
+The screenshots use sample profiles in the browser preview. Your session suggestions depend on your own data. The portable test build is unsigned and cross-compiled on Linux. Windows startup, game overlays, account connections and in-game actions still need testing on a Windows PC.
+
+## First launch
+
+1. If you use the original app, right-click its tray icon and choose **Quit** so both editions don't register the same hotkeys.
+2. Extract the whole ZIP. Keep **WebView2Loader.dll** next to **lodestone-eclipse.exe** and run the EXE. Windows needs the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), usually already installed.
+3. Pick a game, a NeverSink strictness or an existing base file, and a name. For example, naming a filter *League Start* writes **Eclipse - League Start.filter**.
+4. In the game, choose the Eclipse filter under **Options → Game → Item Filter**. Use Windowed Fullscreen for overlays. Press **F4** while the game is in front to reload.
+5. Closing the window leaves Eclipse running. Choose **Quit** from its tray icon before switching editions.
+
+### Bring an existing filter across
+
+In the original app, go to **Filters → Share with friends → Save as a file** before quitting. After setup in Eclipse, use **Filters → Open a pack file**. Review the contents, choose a unique name and select **Add as a new filter**. Share packs carry edits, saved looks, themes and price settings. They exclude the original base file and account logins.
+
+Eclipse keeps its own app data in `%APPDATA%\com.grobbs.lodestoneeclipse` and its backups in `EclipseBackups` in the game's filter directory. Both editions share the game's filter directory. Eclipse checks for existing output files when creating, copying and importing profiles. App upgrades are manual. The existing price and NeverSink data refreshes remain enabled.
+
+## Try a comparison
+
+Go to **Compare drops**, choose **Levelling** or **Maps**, then **Now hidden**. Expand a row to read both rule explanations. Select **Edit item** to open the same example in the editor. Comparing is read-only. The counts describe the sampled drops and personal edits, so a clean comparison cannot guarantee that every possible drop is visible.
+
+![Original and edited labels for the same drops](docs/eclipse/compare.png)
+
+## Other shortcuts
+
+| Action | Default |
+| --- | --- |
+| Quick edit an item under the cursor | F2 |
+| Collect multiple items with Ctrl+C | F3 |
+| Check the price of an item | Ctrl+D |
+| Search items, tools, rules and help in the editor | Ctrl+F or Ctrl+K |
+| Go back or forward in the editor | Alt+Left or Alt+Right |
+
+Use **Customise** on Home to pin tools separately for each game. **My edits** can show hidden items, disabled rules and overridden rules. The original colour choices and price window layouts are available in Settings.
+
+## Development
+
+Use Node 22.12+ and stable Rust with the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/). On this branch, run the following from the repository root.
+
+```sh
+npm ci
 npm run tauri dev
 ```
 
-To make an installer: `npm run tauri build` (the installer lands in `src-tauri/target/release/bundle/nsis`).
+To build the desktop app locally, run `npm run tauri build`. The original release script is intentionally disabled for Eclipse. Keep the original release channel separate.
 
-## Use it
+```sh
+npm run build
+cargo test --locked -p filter-core --lib --test end_to_end
+```
 
-1. First launch asks: which game, which NeverSink filter, and what to call your filter (default "League Start").
-2. In game, open Options > Game > Item Filter and pick **League Start**. Play in **Windowed Fullscreen** so the pop-up can appear over the game.
-3. Hover any item and press **F2**, in your inventory, stash, or **on the ground**. The pop-up shows what your filter does to it right now (shown or hidden, how it looks, its sound, stack rules), then pick Hide, Louder, Quieter or a highlight colour.
-   - On the ground, the app reads the label with Windows' built-in text recognition. It guesses the rarity from the label colour; tap a different rarity if it's wrong.
-4. The filter reloads in game by itself after each change. Press **F4** any time to reload it by hand.
+To check the UI using fixtures, start `npm run dev`. Open `http://localhost:1432/preview-app.html`, `/preview-app.html?setup`, `/preview-qm.html` or `/preview.html`. With Python Playwright and its Chromium browser installed, run `python tools/eclipse_smoke.py`. These checks exercise the interface with mock desktop commands. To test the real game, run the desktop app.
 
-- **F4** reloads your filter in game (it types `/itemfilter League Start` into chat for you, only when the game is the window in front).
-- **F3** turns on batch mode: Ctrl+C as many items as you like, then set them all at once in the app.
-- **Undo last** is in the pop-up. Every edit is also listed under *My edits*, where you can remove any of them.
-- **Prices** tab: switch on price tiers per filter. Uniques, divination cards, currency and other items get your own value tiers (look + sound per tier) from poe.ninja prices, updated hourly. Optional "only show ones worth at least X". Your own edits always win over price tiers.
-- Prices come from this repo's `prices` branch, refreshed hourly by a GitHub Action (`tools/fetch_prices.py`), so the app never calls poe.ninja from players' PCs.
-- **Find** tab: type what you want ("show gold over 500 in purple"), search by nicknames ("2h mace", "ammy"), rules for a whole item type, build-switch and league-mechanic presets.
-- **Profiles**: pick NeverSink's strictness per filter (downloaded from his GitHub, updated every 6 hours) or your own FilterBlade file.
-- **Settings**: your own hotkeys, an optional key to cycle filters (off by default), area level fallback, optional Claude API key for the ask box.
-- **Themes** tab: recolour NeverSink's labels by value (Chase, High, Good, Medium, Low, Junk). Six built-in themes, or copy one and make your own. Picked per filter; sizes, beams, icons and sounds stay.
-- **Profiles > Save as new** makes a stricter copy without touching your league-start filter.
-- Your NeverSink file is never changed. Edits are stored by the app and written into a separate filter. After downloading a new NeverSink version over the old file, press **Rebuild**.
-- Backups of the last 30 versions go to `LiveEditorBackups` in your game's filter folder.
-- The app lives in the system tray (Open / Quit). Closing the window keeps the hotkeys running.
-
-## Project layout
-
-- `core/` — the filter brain: reads NeverSink filters losslessly, parses copied items, stores edits and profiles. `cargo test` runs 11 tests against a real NeverSink filter.
-- `src-tauri/` — the desktop app: hotkeys, clipboard, tray, commands.
-- `src/` — the screens (React).
-
-Plan and roadmap: see the "PoE Live Filter Editor" doc.
+The Rust engine is in `core/`, the native Windows integration in `src-tauri/`, and the React UI in `src/`. Historical project notes describe the original edition. See [third-party notices](THIRD_PARTY_NOTICES.md) for data credits.
 
 ## Levelling gear data
 

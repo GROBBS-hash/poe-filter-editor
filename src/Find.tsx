@@ -7,7 +7,7 @@ import { ItemIcon } from "./icons";
 import { CustomStyle, GAME_COLOURS } from "./StyleEditor";
 import { Item } from "./types";
 
-type Found = { base_type: string; item_class: string };
+type Found = { base_type: string; item_class: string; sample?: Item };
 type Preset = { id: string; title: string; hint: string; count: number };
 type Plan = {
   intent: "highlight" | "hide" | "icon" | "louder" | "quieter";
@@ -81,7 +81,7 @@ export default function Find({ onChange, view = "find", pick, ask, openSearch }:
   // A change typed in the search box: work it out straight away (the plan still asks "Do it?").
   useEffect(() => { if (ask?.text) { setAskText(ask.text); void runAsk(ask.text); } }, [ask?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   // An item picked in the search box (Ctrl+F): show it straight away.
-  useEffect(() => { if (pick) setChosen(pick); }, [pick]);
+  useEffect(() => { setChosen(pick ?? null); }, [pick]);
 
   const done = (m: string) => { setMsg(m); onChange(); };
   const runAsk = async (text: string) => {
@@ -128,7 +128,7 @@ export default function Find({ onChange, view = "find", pick, ask, openSearch }:
         {chosen && (
           <div className="find-panel qm">
             <ItemPanel key={chosen.item_class + chosen.base_type} inGame={false}
-              start={{ item: toItem(chosen), from_screen: false, screen_text: null, confidence: 1 }}
+              start={{ item: chosen.sample ?? toItem(chosen), from_screen: false, screen_text: null, confidence: 1 }}
               onClose={() => setChosen(null)} onChanged={onChange} />
           </div>
         )}

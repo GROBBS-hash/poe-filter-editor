@@ -7,6 +7,7 @@
 # Needs: the signing key at %USERPROFILE%\.tauri\poe-filter-editor.key (never commit it; without it the installed
 # editors can't take updates), gh logged in, a clean main branch.
 param([string]$Version = "", [string]$Notes = "")
+throw "The original release channel is disabled for Eclipse. Use npm run tauri build for a local installer."
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root

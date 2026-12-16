@@ -1,9 +1,10 @@
 // Dev tool: the F2 pop-up (ItemPanel) in a browser with sample data. With the editor running, open
-// http://localhost:1420/preview-qm.html  (?state=hide | icon | show picks how the sample item is styled).
+// http://localhost:1432/preview-qm.html  (?state=hide | icon | show picks how the sample item is styled).
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { createRoot } from "react-dom/client";
 import ItemPanel from "./ItemPanel";
 import "./styles.css";
+import "./eclipse.css";
 
 const params = new URLSearchParams(location.search);
 const state = params.get("state") ?? "hide";
@@ -48,5 +49,5 @@ document.body.className = "overlay";
 const item = params.get("jewel") ? { item_class: "Jewels", rarity: "Magic", name: null, base_type: "Cobalt Jewel", corrupted: false, mirrored: false, unidentified: false, mod_names: ["Shimmering", "of Haste"] }
   : { item_class: "Stackable Currency", rarity: "Normal", name: null, base_type: "Orb of Unmaking", stack_size: 3, corrupted: false, mirrored: false, unidentified: false };
 createRoot(document.getElementById("root")!).render(
-  <div style={{ width: editor ? 900 : 400, margin: 16 }} className={editor ? "" : "qm"}><ItemPanel start={{ item: item as never, from_screen: !editor, screen_text: "ORB OF UNMAKING", confidence: 1 }} inGame={!editor} onClose={() => {}} /></div>,
+  <div style={{ width: editor ? 900 : 340, margin: 16 }} className={editor ? "" : "qm"}><ItemPanel start={{ item: item as never, from_screen: !editor, screen_text: "ORB OF UNMAKING", confidence: 1 }} inGame={!editor} onClose={() => {}} /></div>,
 );

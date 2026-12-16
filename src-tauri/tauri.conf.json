@@ -1,11 +1,11 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "PoE Filter Editor",
+  "productName": "PoE Lodestone Eclipse",
   "version": "0.2.234",
-  "identifier": "com.grobbs.poefiltereditor",
+  "identifier": "com.grobbs.lodestoneeclipse",
   "build": {
     "beforeDevCommand": "npm run dev",
-    "devUrl": "http://localhost:1420",
+    "devUrl": "http://localhost:1432",
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "PoE Lodestone",
+        "title": "PoE Lodestone Eclipse",
         "decorations": false,
         "dragDropEnabled": false,
         "width": 1240,
@@ -26,7 +26,7 @@
       {
         "label": "overlay",
         "title": "Quick edit",
-        "width": 300,
+        "width": 344,
         "height": 470,
         "transparent": true,
         "decorations": false,
@@ -351,7 +351,7 @@
       "icons/icon.ico",
       "icons/icon.png"
     ],
-    "createUpdaterArtifacts": true,
+    "createUpdaterArtifacts": false,
     "windows": {
       "nsis": {
         "installMode": "currentUser"
@@ -362,7 +362,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDIzREEwMjhBN0I0MTNFRkMKUldUOFBrRjdpZ0xhSThVaVhjSDZsRlFnL0N1MmpZQUJVZzB5SzhxSzduVlYzS3h1cS9ZMytyUEQK",
       "endpoints": [
-        "https://github.com/GROBBS-hash/poe-filter-editor/releases/latest/download/latest.json"
+        "https://github.com/GROBBS-hash/poe-filter-editor/releases/download/eclipse/latest.json"
       ],
       "windows": {
         "installMode": "passive"

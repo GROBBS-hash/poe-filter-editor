@@ -11,8 +11,8 @@ const subscribers = new Set<(m: Record<string, string>) => void>();
 function load(force = false) {
   if (!loading || force) {
     loading = invoke<Record<string, string>>("get_icons").catch(() => ({})).then((m) => {
-      cache = m;
-      subscribers.forEach((f) => f(m));
+      cache = m ?? {};
+      subscribers.forEach((f) => f(m ?? {}));
       return m;
     });
   }

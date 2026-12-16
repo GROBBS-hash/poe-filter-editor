@@ -1,3 +1,5 @@
+import { ArrowRight, Check, ChevronLeft } from "lucide-react";
+import { Relic } from "./Shortcuts";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -26,7 +28,10 @@ export default function Setup({ ov, onDone, onCancel, startGame }: { ov: Overvie
   // the folder never gets his updates (11 Dec: a fresh PoE 2 filter for 1.0 would have started on an old export).
   useEffect(() => {
     if (step !== 1) return;
-    invoke<Found[]>("list_filters", { game }).then(setFound).catch(() => setFound([]));
+    let live = true;
+    setFound(null);
+    invoke<Found[]>("list_filters", { game }).then(result => { if (live) setFound(result ?? []); }).catch(() => { if (live) setFound([]); });
+    return () => { live = false; };
   }, [step, game]);
 
   const pick = async () => {
@@ -38,11 +43,13 @@ export default function Setup({ ov, onDone, onCancel, startGame }: { ov: Overvie
     setError("");
     setBusy(true);
     try {
-      await invoke("create_profile", {
+      const id = await invoke<string>("create_profile", {
         name: name.trim(), game,
         basePath: start.kind === "file" ? start.path : null,
         strictness: start.kind === "neversink" ? start.level : null,
       });
+      // The game and filter have to agree even if PoE 2 was chosen on first launch.
+      await invoke("set_active", { id });
       setStep(3);
     } catch (e) { setError(String(e)); } finally { setBusy(false); }
   };
@@ -51,30 +58,41 @@ export default function Setup({ ov, onDone, onCancel, startGame }: { ov: Overvie
 
   return (
     <div className="page setup">
-      <div className="row between">
-        <div className="brand">{ov.profiles.length ? "New filter" : "Let's set up your filter"}</div>
-        {onCancel && step < 3 && <button onClick={onCancel}>Cancel</button>}
-      </div>
-      {step < 3 && <div className="muted">Step {step + 1} of 3</div>}
-
+      <section className="ec-landscape">
+        <div className="ec-kicker">Lodestone Eclipse</div>
+        <h1>{step === 3 ? "Ready to play" : ov.profiles.length ? "New filter" : "Your first filter"}</h1>
+        <p>{step === 3 ? "Load your filter in game to start." : "Eclipse saves a separate copy. Your original stays intact."}</p>
+      </section>
+      {step < 3 && <div className="ec-progress">
+        {["Game", "Base filter", "Name"].map((label,i) => <span key={label} aria-current={step === i ? "step" : undefined}>
+          <b>{step > i ? <Check size={14}/> : i + 1}</b>{label}</span>)}
+        {onCancel && <button className="link" disabled={busy} onClick={onCancel}>Cancel</button>}
+      </div>}
       {step === 0 && (
         <div className="card">
-          <h2>Which game?</h2>
-          <div className="row">
-            {(["Poe1", "Poe2"] as Game[]).map((g) => (
-              <button key={g} className={game === g ? "big on" : "big"} onClick={() => setGame(g)}>
+          <h2>Which game are you playing?</h2>
+          <div className="ec-games">
+            {(["Poe1", "Poe2"] as Game[]).map(g => (
+              <button key={g} aria-pressed={game === g} onClick={() => {
+                if (game !== g) { setGame(g); setStart({kind:"neversink",level:2}); setError(""); }
+              }}>
+                <Relic index={g === "Poe1" ? 5 : 6}/>
                 {g === "Poe1" ? "Path of Exile" : "Path of Exile 2"}
+                {game === g && <Check size={18}/>}
               </button>
             ))}
           </div>
-          <button className="primary" onClick={() => setStep(1)}>Next</button>
+          <div className="row between">
+            <span className="muted small">You can switch games at the top of the editor.</span>
+            <button className="primary" onClick={() => setStep(1)}>Choose base filter <ArrowRight size={15}/></button>
+          </div>
         </div>
       )}
 
       {step === 1 && (
         <div className="card">
-          <h2>What should it start from?</h2>
-          <p className="muted small">Your edits go on top of this. It's never changed, and you can switch later on the Filters page.</p>
+          <h2>{gameName} · Choose a base filter</h2>
+          <p className="muted small">Your edits carry over when you change strictness or update NeverSink.</p>
 
           <label className={`choice ${start.kind === "neversink" ? "on" : ""}`}>
             <input type="radio" checked={start.kind === "neversink"} onChange={() => setStart({ kind: "neversink", level: 2 })} />
@@ -105,8 +123,8 @@ export default function Setup({ ov, onDone, onCancel, startGame }: { ov: Overvie
           {start.kind === "file" && !found?.some((f) => f.path === start.path) && <div className="note">Using {start.name}</div>}
 
           <div className="row between">
-            <button onClick={() => setStep(0)}>Back</button>
-            <button className="primary" onClick={() => setStep(2)}>Next</button>
+            <button onClick={() => setStep(0)}><ChevronLeft size={15}/> Back</button>
+            <button className="primary" onClick={() => setStep(2)}>Name filter <ArrowRight size={15}/></button>
           </div>
         </div>
       )}
@@ -114,10 +132,11 @@ export default function Setup({ ov, onDone, onCancel, startGame }: { ov: Overvie
       {step === 2 && (
         <div className="card">
           <h2>Name this filter</h2>
-          <p className="muted">This is the name you'll see in the game's filter list. You can save stricter copies later.</p>
-          <input className="text" placeholder="e.g. League Start" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+          <p className="muted">{gameName} · {start.kind === "file" ? start.name : "NeverSink "+STRICTNESS_NAMES[start.level]}</p>
+          <input className="text" aria-label="Filter name" placeholder="e.g. League Start" disabled={busy} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+          {name.trim() && <p className="muted">In game, look for <strong>Eclipse - {name.trim()}</strong></p>}
           <div className="row between">
-            <button onClick={() => setStep(1)}>Back</button>
+            <button disabled={busy} onClick={() => setStep(1)}><ChevronLeft size={15}/> Back</button>
             <button className="primary" disabled={!name.trim() || busy} onClick={finish}>
               {busy ? (start.kind === "neversink" ? "Downloading NeverSink…" : "Creating…") : "Create filter"}
             </button>
@@ -131,11 +150,11 @@ export default function Setup({ ov, onDone, onCancel, startGame }: { ov: Overvie
           <h2>“{name.trim()}” is ready</h2>
           <ol className="steps">
             <li>Go to {gameName} (Windowed Fullscreen works best).</li>
-            <li>Press <b>F4</b>. It switches the game to “{name.trim()}” and loads it.</li>
+            <li>Press <b>F4</b>. It switches the game to “Eclipse - {name.trim()}” and loads it.</li>
             <li>Hover any item, in your bags or on the ground, and press <b>F2</b> to see what the filter does with it and change it.</li>
           </ol>
           <p className="muted small">The app sits in your system tray while you play. Close this window any time; the hotkeys keep working.</p>
-          <button className="primary" onClick={onDone}>Got it</button>
+          <button className="primary" onClick={onDone}>Open Home <ArrowRight size={15}/></button>
         </div>
       )}
     </div>

@@ -235,13 +235,14 @@ export default function SettingsPage() {
 /** The main window's look: a colour per page, or calm (plain icons, gold only for the page you're on). */
 function MainLook() {
   const KEY = "app.look";
-  const [v, setV] = useState(() => { try { return localStorage.getItem(KEY) || "colourful"; } catch { return "colourful"; } });
+  const [v, setV] = useState(() => { try { return localStorage.getItem(KEY) || "eclipse"; } catch { return "eclipse"; } });
   const pick = (k: string) => {
     setV(k);
     try { localStorage.setItem(KEY, k); } catch { /* not kept */ }
     window.dispatchEvent(new CustomEvent("app-look", { detail: k }));
   };
   const looks: [string, string, string][] = [
+    ["eclipse", "Eclipse", "Slate panels and gold accents"],
     ["colourful", "Colourful", "Each group in the menu has its own colour"],
     ["calm", "Calm", "Plain menu icons, gold only for the page you're on; Home leads with your filter"],
     ["tooltip", "Tooltip Gold", "Like the game's item tooltips: bronze frames, gold headings in the game's lettering"],
@@ -264,7 +265,7 @@ function MainLook() {
 
 /** The price window's look: same choice as its Style button (shared through localStorage). */
 function PriceLook() {
-  const [v, setV] = useState(() => { try { return localStorage.getItem(TW_STYLE_KEY) || "classic"; } catch { return "classic"; } });
+  const [v, setV] = useState(() => { try { return localStorage.getItem(TW_STYLE_KEY) || "eclipse"; } catch { return "eclipse"; } });
   const pick = (k: string) => { setV(k); try { localStorage.setItem(TW_STYLE_KEY, k); } catch { /* not kept */ } };
   const [lay, setLay] = useState(() => { try { return localStorage.getItem(TW_LAYOUT_KEY) || "grouped"; } catch { return "grouped"; } });
   const pickLay = (k: string) => { setLay(k); try { localStorage.setItem(TW_LAYOUT_KEY, k); } catch { /* not kept */ } };

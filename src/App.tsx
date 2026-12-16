@@ -1,3 +1,7 @@
+import CompareDrops from "./CompareDrops";
+import type { Item as SampleItem } from "./types";
+import { ChevronDown, PanelLeft, Pin, PinOff } from "lucide-react";
+import { usePersist } from "./usePersist";
 import { friendly } from "./errors";
 import { PoeLogin, needsLogin } from "./LoginNeeded";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
@@ -42,12 +46,12 @@ import { HOTKEYS, keyOf, pressed } from "./hotkeys";
 /** Where the main window's look is kept (Settings writes it too). */
 export const APP_LOOK_KEY = "app.look";
 
-type Tab = "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "wishlist" | "tests" | "maps" | "searches" | "atlas" | "wealth" | "bulk" | "pricecheck" | "craft" | "play" | "runs" | "challenges" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings" | WebToolId;
+type Tab = "compare" | "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "wishlist" | "tests" | "maps" | "searches" | "atlas" | "wealth" | "bulk" | "pricecheck" | "craft" | "play" | "runs" | "challenges" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings" | WebToolId;
 
 /** Small line icons for the side menu. */
 /** Each page's colour: a tinted tile behind its menu icon (and page title) so the menu is easy to scan. */
 const COLOURS: Record<Tab, string> = {
-  find: "#6aa8ff", tiers: "#ff8a65", presets: "#b48cff", themes: "#ff7eb6", prices: "#5fd38a",
+  compare: "#eab975", find: "#6aa8ff", tiers: "#ff8a65", presets: "#b48cff", themes: "#ff7eb6", prices: "#5fd38a",
   edits: "#4fd1c5", batch: "#ffa95a",
   build: "#7ad0ff", wishlist: "#7ad0ff", tests: "#7ad0ff", gear: "#f0b45a",
   maps: "#8bd67a", searches: "#8bd67a", atlas: "#a78bfa", wealth: "#f5c542", bulk: "#f5c542", pricecheck: "#f5c542", craft: "#ff9f6b", play: "#6fd0a6", runs: "#8bd67a", challenges: "#e9b46a",
@@ -57,6 +61,7 @@ const COLOURS: Record<Tab, string> = {
 };
 
 const ICONS: Record<Tab, string> = {
+  compare: "M3 4h18v16H3zM12 2v20M6 11h3M15 11h3M16.5 9.5v3",
   home: "M4 11l8-7 8 7M6 9.5V20h4.5v-5.5h3V20H18V9.5",
   runs: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
   challenges: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3",
@@ -111,6 +116,7 @@ const MENU: { group: string; sub?: string; colour?: string; items: MenuItem[] }[
     { id: "prices", name: "Price tiers", hint: "Make valuable items stand out using poe.ninja prices (off until you turn it on)" },
     { id: "edits", name: "My edits", hint: "Everything you've changed: undo it, see the history, preview drops" },
     { id: "batch", name: "Batch mode", hint: "Collect items in game (F3, then Ctrl+C on each) and change them all at once" },
+    { id: "compare", name: "Compare drops", hint: "See what your edits change before you reload in game. The left side is your original base filter." },
   ] },
   { group: "Build and gear", sub: "Your build at every stage, Act 1 to endgame, and gear for it", colour: G_PLAY, items: [
     { id: "build", name: "My build", hint: "Your Path of Building build: gems, gear and tree for every stage, Act 1 to endgame" },
@@ -354,19 +360,49 @@ export default function App() {
     return () => { un.then((f) => f()); };
   }, []);
   // The editor always opens on Home; Alt+← takes you back to the page you were on last time.
-  const [tab, setTabRaw] = useState<Tab>("home");
+  const [nav, navigate] = useState(() => {
+    let last: Tab | undefined;
+    try { last = ALL.find(i => i.id === localStorage.getItem("tab"))?.id; } catch { /* no storage */ }
+    const stack: Tab[] = last && last !== "home" ? [last, "home"] : ["home"];
+    return { stack, index: stack.length - 1 };
+  });
+  const tab = nav.stack[nav.index];
+  const back = nav.index > 0 ? () => navigate(n => ({ ...n, index: Math.max(0, n.index - 1) })) : undefined;
+  const forward = nav.index + 1 < nav.stack.length ? () => navigate(n => ({ ...n, index: Math.min(n.stack.length-1, n.index+1) })) : undefined;
+  const [closed, setClosed] = usePersist<string[]>("eclipse.closed", ["Endgame", "Money", "Web tools"]);
+  const [compact, setCompact] = usePersist("eclipse.rail", false);
+  const [pins1, save1] = usePersist<string[]>("eclipse.pins.1", ["pricecheck","build","atlas","craft"]);
+  const [pins2, save2] = usePersist<string[]>("eclipse.pins.2", ["pricecheck","build","wealth","searches"]);
+  const [pins, savePins] = game === "Poe2" ? [pins2, save2] as const : [pins1, save1] as const;
+  const togglePin = (id: string) => savePins(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
+  useEffect(() => {
+    const group = MENU.find(g => g.items.some(i => i.id === tab))?.group;
+    if (group) setClosed(old => old.includes(group) ? old.filter(x => x !== group) : old);
+    try { localStorage.setItem("tab", tab); } catch { /* no storage */ }
+  }, [tab]);
+  useEffect(() => {
+    const menu = document.querySelector(".side nav");
+    const selected = menu?.querySelector(".menu-item.on");
+    if (!menu || !selected) return;
+    const box = menu.getBoundingClientRect(), row = selected.getBoundingClientRect();
+    if (row.bottom > box.bottom) menu.scrollTop += row.bottom - box.bottom;
+    if (row.top < box.top) menu.scrollTop -= box.top - row.top;
+  }, [tab, closed, compact, !!ov]);
   const [searching, setSearching] = useState(false);
+  const [itemMode, setItemMode] = useState(false);
+  const searchItems = () => { setItemMode(true); setSearching(true); };
   /** An item picked in the Ctrl+K search, for the Find page to show. */
-  const [findPick, setFindPick] = useState<{ base_type: string; item_class: string } | null>(null);
+  const [findPick, setFindPick] = useState<{ base_type: string; item_class: string; sample?: SampleItem } | null>(null);
   /** A change typed in the search box ("hide normal 2h swords"), for the Change an item page to work out. */
   const [askStart, setAskStart] = useState<{ text: string; n: number } | null>(null);
   /** A help question picked in the search, for Help to open. */
   const [helpStart, setHelpStart] = useState(0);
   /** The main window's look (Settings → Main window look): "colourful" (a colour per page) or "calm" (plain icons, gold for
    *  the page you're on). Kept in localStorage; Settings tells this window with an "app-look" event. */
-  const [look, setLook] = useState<string>(() => { try { return localStorage.getItem(APP_LOOK_KEY) || "colourful"; } catch { return "colourful"; } });
+  const [look, setLook] = useState<string>(() => { try { return localStorage.getItem(APP_LOOK_KEY) || "eclipse"; } catch { return "eclipse"; } });
   useEffect(() => {
     // Tooltip Gold and Mono Amber sit on the Calm layout and add their own colours.
+    document.body.classList.toggle("look-eclipse", look === "eclipse");
     document.body.classList.toggle("look-calm", ["calm", "tooltip", "mono"].includes(look));
     document.body.classList.toggle("look-tooltip", look === "tooltip");
     document.body.classList.toggle("look-mono", look === "mono");
@@ -376,13 +412,20 @@ export default function App() {
   }, [look]);
   /** Bumped by the Saved note's Undo: the open page reloads so it shows the filter as it is now. */
   const [undoN, setUndoN] = useState(0);
-  const prevTab = useRef<Tab | null>((() => {
-    try { const t = localStorage.getItem("tab") as Tab | null; return t && t !== "home" && ALL.some((i) => i.id === t) ? t : null; } catch { return null; }
-  })());
   const setTab = (t: Tab) => {
-    setTabRaw((cur) => { if (cur !== t) prevTab.current = cur; return t; });
-    try { localStorage.setItem("tab", t); } catch { /* not kept */ }
+    if (!ALL.some(i => i.id === t)) return;
+    navigate(n => {
+      if (t === n.stack[n.index]) return n;
+      const stack = [...n.stack.slice(0, n.index + 1), t].slice(-60);
+      return { stack, index: stack.length - 1 };
+    });
   };
+  useEffect(() => {
+    setFindPick(null);
+    setAskStart(null);
+  },[game, ov?.active]);
+  // Revisiting the page through history must not submit the previous question again.
+  useEffect(() => { if (tab !== "find") setAskStart(null); }, [tab]);
   const [error, setError] = useState("");
   /** "Modify rule" from the quick menu: which rule to show. */
   const [focus, setFocus] = useState<Source | null>(null);
@@ -424,17 +467,22 @@ export default function App() {
   // Keyboard: Ctrl+F opens the one search box (Ctrl+K too; 23 Nov he asked for Ctrl+F); Ctrl+1…9 opens the menu's pages in order;
   // Alt+← goes back to the page you were on before.
   useEffect(() => {
-    const pages = MENU.flatMap((g) => g.items.map((i) => i.id));
+    const pages: Tab[] = MENU.flatMap((g) => g.items.map((i) => i.id)).filter(id => id !== "compare");
     const onKey = (e: KeyboardEvent) => {
+      if (!ov?.profiles.length || adding || document.querySelector("dialog[open]") || (e.target as HTMLElement)?.classList?.contains("keybox")) return;
       if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === "f" || e.key.toLowerCase() === "k")) {
         e.preventDefault();
-        setSearching((s) => !s);
-      } else if (e.ctrlKey && !e.altKey && /^[1-9]$/.test(e.key) && pages[+e.key - 1]) {
+        setItemMode(false); setSearching((s) => !s);
+      } else if (searching) return;
+      else if (e.ctrlKey && !e.altKey && /^[1-9]$/.test(e.key) && pages[+e.key - 1]) {
         e.preventDefault();
         setTab(pages[+e.key - 1]);
-      } else if (e.altKey && e.key === "ArrowLeft" && prevTab.current) {
+      } else if (e.altKey && e.key === "ArrowLeft" && back) {
         e.preventDefault();
-        setTab(prevTab.current);
+        back();
+      } else if (e.altKey && e.key === "ArrowRight" && forward) {
+        e.preventDefault();
+        forward();
       } else if (pressed(e, keyOf(keys, "key_editor"))) {
         // The "Open the editor" key again: back to the game (26 Nov, he asked). Not while typing in a box.
         const t = e.target as HTMLElement | null;
@@ -464,7 +512,7 @@ export default function App() {
 
   if (!ov) return error ? <div className="page">{error}</div> : <LoadingShell />;
   if (ov.profiles.length === 0 || adding) {
-    return <Setup ov={ov} startGame={game ?? undefined} onDone={() => { setAdding(false); refresh(); }} onCancel={ov.profiles.length ? () => setAdding(false) : undefined} />;
+    return <><MainTitleBar /><Setup ov={ov} startGame={game ?? undefined} onDone={() => { setAdding(false); setTab("home"); refresh(); }} onCancel={ov.profiles.length ? () => setAdding(false) : undefined} /></>;
   }
 
   // Only the filters for the game the app is in (7 Dec: "we can't edit a PoE 1 filter in PoE 2").
@@ -473,11 +521,12 @@ export default function App() {
   const gameName = game === "Poe2" ? "PoE 2" : "PoE 1";
   const noFilter = <NoGameFilter name={gameName} onAdd={() => setAdding(true)} />;
 
+  const available = ALL.filter(i => !(game === "Poe2" && POE1_ONLY.includes(i.id)));
   const current = ALL.find((i) => i.id === tab);
-  const pages = MENU.flatMap((g) => g.items.map((i) => i.id));
+  const pages: Tab[] = MENU.flatMap((g) => g.items.map((i) => i.id)).filter(id => id !== "compare");
   // The in-game key for a page (from Settings): the only key shown in the menu, to keep it calm. Hover = how it works.
   const KEY_OF_PAGE: Partial<Record<Tab, string>> = { edits: "key_quick_edit", batch: "key_batch", build: "key_build",
-    atlas: "key_atlas", pricecheck: "key_price", profiles: "key_reload", play: "key_level" };
+    atlas: "key_atlas", pricecheck: "key_price", profiles: "key_reload", play: "key_level", find: "key_quick_edit", searches: "key_searches", runs: "key_tracker" };
   const gameKey = (t: Tab): [string, string] | null => {
     const h = HOTKEYS.find((x) => x.setting === KEY_OF_PAGE[t]);
     return h ? [keyOf(keys, h.setting), `In game: ${h.name}. ${h.how}`] : null;
@@ -487,7 +536,7 @@ export default function App() {
     const here = n >= 1 && n <= 9 ? `Ctrl+${n}` : "";
     const g = gameKey(i.id);
     return (
-      <button key={i.id} className={`menu-item ${tab === i.id ? "on" : ""}`} title={here ? `${i.hint} (${here} in the editor)` : i.hint} onClick={() => setTab(i.id)}>
+      <button key={i.id} aria-label={i.name} aria-current={tab === i.id ? "page" : undefined} className={`menu-item ${tab === i.id ? "on" : ""}`} title={`${i.name} · ${i.hint}${here ? " (" + here + ")" : ""}`} onClick={() => setTab(i.id)}>
         <span className="menu-ico" style={{ "--c": tabColour(i.id) } as CSSProperties}><Icon d={ICONS[i.id]} /></span><span>{i.name}</span>
         {i.id === "batch" && ov.batch_on && <span className="menu-dot" title="Batch mode is on" />}
         {g && <span className="menu-keys"><span className="menu-key game" title={g[1]}>{g[0]}</span></span>}
@@ -496,13 +545,14 @@ export default function App() {
   };
   return (
     <>
-    <MainTitleBar />
-    <div className="shell">
+    <MainTitleBar back={back} forward={forward} home={() => setTab("home")} search={() => {setItemMode(false); setSearching(true);}} />
+    <div className={compact ? "shell rail" : "shell"}>
       <aside className="side">
-        <div className="brand">PoE Lodestone</div>
-        <label className="side-label">Editing</label>
+        <div className="ec-side-title"><label className="side-label" htmlFor="profile">Active filter</label>
+          <button title={compact ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setCompact(!compact)}><PanelLeft size={16}/></button>
+        </div>
         {active ? (
-          <select className="profile-pick" value={active.id}
+          <select id="profile" className="profile-pick" value={active.id}
             onChange={async (e) => { await invoke("set_active", { id: e.target.value }); refresh(); }}>
             {shown.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
@@ -511,20 +561,23 @@ export default function App() {
             No {gameName} filter yet · <span className="link">Set one up</span>
           </button>
         )}
-        <button className="side-search" onClick={() => setSearching(true)} title="Find any item, Tiers rule, page or help answer, or type a change in your own words">
-          <Icon d={ICONS.find} /><span>Search</span><kbd>Ctrl+F</kbd>
-        </button>
-        <nav className="menu">
-          {MENU.map((g) => ({ ...g, items: g.items.filter((i) => !(game === "Poe2" && POE1_ONLY.includes(i.id))) })).filter((g) => g.items.length).map((g) => (
-            <div key={g.group || "top"} className={`menu-group ${g.colour ? "has-g" : ""}`} style={g.colour ? { "--g": g.colour } as CSSProperties : undefined}>
-              {g.group && <div className="menu-gname" title={g.sub}>{g.group}</div>}
-              {g.items.map(item)}
-            </div>
-          ))}
+        <nav className="menu" aria-label="Tools">
+          {MENU.map(g => {
+            const items = g.items.filter(i => available.includes(i));
+            if (!items.length) return null;
+            const open = compact || !closed.includes(g.group);
+            return <div key={g.group || "top"} className="menu-group" style={{ "--g": g.colour } as CSSProperties}>
+              {g.group && <button className="ec-group" aria-expanded={open} title={g.sub}
+                onClick={() => setClosed(open ? [...closed, g.group] : closed.filter(x => x !== g.group))}>
+                {g.group}<ChevronDown size={14}/>
+              </button>}
+              {open && items.map(item)}
+            </div>;
+          })}
         </nav>
         <div className="menu-bottom">
           {BOTTOM.map(item)}
-          <div className="side-foot muted small" title="Alt+← goes back to the last page"><span className="menu-key game">{keyOf(keys, "key_quick_edit")}</span> Gold keys work in game</div>
+
         </div>
       </aside>
 
@@ -544,17 +597,25 @@ export default function App() {
           }} />
         <ErrorBoundary key={tab + undoN} where={ALL.find((i) => i.id === tab)?.name}>
         <div key={tab} className="page-in">
-        <div className="content-head">
+        {tab !== "home" && <div className="content-head">
+          {available.includes(current!) && <button className="ec-pin" aria-pressed={pins.includes(tab)} onClick={() => togglePin(tab)}
+            title={pins.includes(tab) ? "Remove from quick access" : "Pin to quick access"}>
+            {pins.includes(tab) ? <PinOff size={15}/> : <Pin size={15}/>} {pins.includes(tab) ? "Unpin" : "Pin to Home"}</button>}
           <h1><span className="head-icon" style={{ "--c": tabColour(tab) } as CSSProperties}><Icon d={ICONS[tab]} /></span>{current?.name}</h1>
           <div className="muted small">{current?.hint}</div>
-        </div>
+        </div>}
       {!active && FILTER_TABS.includes(tab) && noFilter}
-      {tab === "edits" && active && <Edits profile={active} onChange={refresh} focus={focus?.kind === "edit" ? focus : null} />}
+      {tab === "compare" && active && <CompareDrops key={active.id} profile={active} edit={item => {
+        setAskStart(null); setFindPick({base_type:item.base_type,item_class:item.item_class,sample:item}); setTab("find");
+      }}/>}
+      {tab === "edits" && active && <Edits key={active.id} profile={active} onChange={refresh} focus={focus?.kind === "edit" ? focus : null} />}
       {tab === "prices" && active && <Prices profile={active} />}
       {tab === "themes" && active && <Themes profile={active} others={(ov?.profiles ?? []).filter((p) => p.game !== active.game)} onChange={refresh} />}
       {tab === "settings" && <SettingsPage />}
-      {tab === "home" && <Home profile={active} gameName={gameName} onAdd={() => setAdding(true)} keys={keys} go={(t) => setTab(t as Tab)} search={() => setSearching(true)} />}
-      {tab === "find" && active && <Find onChange={refresh} pick={findPick} ask={askStart} openSearch={() => setSearching(true)} />}
+      {tab === "home" && <Home key={gameName + (active?.id ?? "")} shortcuts={available.filter(i => i.id !== "home").map(i => ({
+        ...i, binding: gameKey(i.id)?.[0], icon: <Icon d={ICONS[i.id]}/>
+      }))} pins={pins} togglePin={togglePin} profile={active} gameName={gameName} onAdd={() => setAdding(true)} keys={keys} go={(t) => setTab(t as Tab)} search={searchItems} />}
+      {tab === "find" && active && <Find key={active.id} onChange={refresh} pick={findPick} ask={askStart} openSearch={searchItems} />}
       {tab === "help" && <Help key={helpStart} start={helpStart} keys={keys} go={(t) => setTab(t as Tab)} />}
       {tab === "gear" && game !== "Poe2" && <Gear />}
       {tab === "build" && <MyBuild />}
@@ -582,11 +643,11 @@ export default function App() {
       </main>
     </div>
     <SavedNote reloadKey={keys.key_reload ?? "F4"} onUndo={() => { refresh(); setUndoN((n) => n + 1); }} />
-    {searching && <Search pages={ALL} onClose={() => setSearching(false)}
+    {searching && <Search key={gameName} itemsFirst={itemMode} pages={available} onClose={() => setSearching(false)}
       goPage={(id) => setTab(id as Tab)}
       goHelp={(i) => { setHelpStart(i); setTab("help"); }}
-      goItem={(f) => { setFindPick({ ...f }); setTab("find"); }}
-      goAsk={(text) => { setAskStart({ text, n: Date.now() }); setTab("find"); }}
+      goItem={(f) => { setAskStart(null); setFindPick({ ...f }); setTab("find"); }}
+      goAsk={(text) => { setFindPick(null); setAskStart({ text, n: Date.now() }); setTab("find"); }}
       profileId={active?.id}
       goTier={(h) => { setTab("tiers"); setFocus({ kind: "neversink", label: h.title, type_path: h.type_path, tier: h.tier, section: null, tier_name: null }); }} />}
     </>
@@ -619,7 +680,7 @@ function LoadingShell() {
 const POE1_ONLY: string[] = ["atlas", "maps", "craft", "gear"];
 
 /** The loot filter pages that need a filter of the game the app is in. */
-const FILTER_TABS: string[] = ["profiles", "presets", "themes", "tiers", "prices", "edits", "batch", "find"];
+const FILTER_TABS: string[] = ["compare", "profiles", "presets", "themes", "tiers", "prices", "edits", "batch", "find"];
 
 /** In PoE 2 with only PoE 1 filters (or the other way round): the filter pages say so, with a way to make one. */
 function NoGameFilter({ name, onAdd }: { name: string; onAdd: () => void }) {
