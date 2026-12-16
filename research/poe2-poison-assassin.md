@@ -448,3 +448,11 @@ Infiltrator impale build (Whirling Blades stacks impales on set 1, Viper Strike 
 - Rune of Acclimation (gloves): 3% life + 1% mana gain on hit. Defiance of Destiny amulet. Shavronne's Satchel belt.
 - Pathfinder picks: Overwhelming Toxicity (double poison limit, 50% less duration), Relentless Pursuit (unaffected by slows), Running Assault (40% less move penalty from skills), Enduring Elixirs (life flask not removed at full life). Only Overwhelming Toxicity really matters for damage (Necrotic per Viper's Bite = regular poisons on target = poison limit). Assassin can match a limit of 4 with the +1 tree node, poison coin and Escalating Poison on BV.
 - poe.ninja 17 Dec: 114 Assassins use Blade Vortex; with it Viper Strike 72%, Viper's Bite 67%, Ethereal Knives 56%, Whirling Blades 51%; BV links Durability II 68%, Excision 55%, Rapid Attacks II 42%, Mag Area II 37%; Jagged Edge 59%, Blasphemy 11%, Ravenous Swarm 4%.
+
+## 17 Dec: GROBBS is making Ky's Blade Vortex Pathfinder
+Wishlist "Ky's Blade Vortex Pathfinder" (id ky-bv-pathfinder) built from the Mobalytics guide's build variants (__PRELOADED_STATE__ buildVariants):
+twink (Poisonburst Arrow: Tabula Rasa (lvl 1, 6 hidden jewel sockets, ~0.33 div), Seven-League Step (40% MS, ~0.97 div), Goldrim (~0.28 div),
+Plaguefinger (~7 ex), The Fall of the Axe (Onslaught, ~5 div), Bloodstone Amulet +2 projectile), campaign (mule trick, Beguiling Shades at Act 3,
+asc order Overwhelming Toxicity → Relentless Pursuit → Running Assault → Enduring Elixirs), BV swap checklist, endgame (Sleek Jacket ward body,
+Defiance of Destiny ~4 div, Shavronne's Satchel ~14 ex, Icefang Orbit, Komaki dagger, Heart of the Well ~2 div). Prices poe.ninja 17 Dec, 1 div = 214 ex.
+Ky warns Engulf in Darkness on a dagger "makes you lose your rage": flagged on the Assassin Komaki card too. Rune is "Rune of Accumulation" (not Acclimation).

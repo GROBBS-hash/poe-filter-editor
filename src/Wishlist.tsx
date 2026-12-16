@@ -77,6 +77,7 @@ const START_POE2: SavedList[] = [
   { id: "zoo-spirit-walker", name: "ZooRUs upgrades", guide: "zoo-spirit-walker", extra: [], ticks: {} },
   { id: "twister-gemling", name: "Twister Gemling (Forbidden Rites)", guide: "twister-gemling", extra: [], ticks: {} },
   { id: "rage-poison-assassin", name: "Rage poison Assassin", guide: "rage-poison-assassin", extra: [], ticks: {}, league: "Conquerors of Wraeclast" },
+  { id: "ky-bv-pathfinder", name: "Ky's Blade Vortex Pathfinder", guide: "ky-bv-pathfinder", extra: [], ticks: {}, league: "Conquerors of Wraeclast" },
 ];
 
 export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
