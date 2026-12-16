@@ -8,6 +8,7 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import TradeWindow from "./TradeWindow";
 import "./styles.css";
+import "./eclipse.css";
 import RELATED from "../core/data/related_items.json";
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any

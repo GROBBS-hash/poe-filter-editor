@@ -34,8 +34,8 @@ function load(key: string, defaults: Layouts, min: Record<string, [number, numbe
  *  its title, drag its edge or corner to size it. Where he puts them is remembered under `storeKey` for each width
  *  (lg from 1800px, md from 1000px, sm narrower); "Reset layout" puts them back. Panels with nothing to show are left
  *  out and keep their place. */
-export default function Panels({ storeKey, defaults, min = {}, panels: all, hint = true, defaultHidden = [] }: {
-  storeKey: string; defaults: Layouts; min?: Record<string, [number, number]>; panels: Panel[]; hint?: boolean;
+export default function Panels({ storeKey, defaults, min = {}, title, compactBreakpoints, panels: all, hint = true, defaultHidden = [] }: {
+  title?: string; compactBreakpoints?: boolean; storeKey: string; defaults: Layouts; min?: Record<string, [number, number]>; panels: Panel[]; hint?: boolean;
   /** Panels hidden until he shows them (the in-game windows start with fewer). */
   defaultHidden?: string[];
 }) {
@@ -50,7 +50,8 @@ export default function Panels({ storeKey, defaults, min = {}, panels: all, hint
   // Which layout is showing, worked out from the width in the same render the grid gets it (12 Dec: kept as state it
   // lagged a render behind, so when the editor started minimised (narrow) and then opened full size, the panels took
   // the narrow layout's spots into the wide one: one thin column, every restart). Same rule as the grid's own.
-  const bpOf = (w: number) => (w > 1800 ? "lg" : w > 1000 ? "md" : "sm");
+  const widths = compactBreakpoints ? {lg: 1130, md: 735, sm: 0} : {lg: 1800, md: 1000, sm: 0};
+  const bpOf = (w: number) => (w > widths.lg ? "lg" : w > widths.md ? "md" : "sm");
   // The grid follows its box's width (the page can change width without the window resizing: side bar, scroll bar).
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -84,6 +85,7 @@ export default function Panels({ storeKey, defaults, min = {}, panels: all, hint
   return (
     <div className="gpn">
       <div className="gpn-bar muted small">
+        {title && <h2>{title}</h2>}
         {hint && "Drag a panel by its title to move it, and drag its edge or corner to make it bigger or smaller. Your layout is remembered."}
         {off.length > 0 && <span className="gpn-off">Hidden:{off.map((p) => (
           <button key={p.id} className="small" title="Show this panel again" onClick={() => putHidden(hidden.filter((h) => h !== p.id))}>+ {p.title}</button>
@@ -91,7 +93,7 @@ export default function Panels({ storeKey, defaults, min = {}, panels: all, hint
         <button className="small gpn-reset" onClick={reset}>Reset layout</button>
       </div>
       <div ref={box}>
-      {width > 0 && (() => { const bp = bpOf(width); return <Responsive key={gen} width={width} className="gpn-grid" layouts={layouts} breakpoints={{ lg: 1800, md: 1000, sm: 0 }} cols={{ lg: 12, md: 12, sm: 1 }}
+      {width > 0 && (() => { const bp = bpOf(width); return <Responsive key={gen} width={width} className="gpn-grid" layouts={layouts} breakpoints={widths} cols={{ lg: 12, md: 12, sm: 1 }}
         rowHeight={30} margin={[10, 10]} containerPadding={[0, 0]} draggableHandle=".gpn-head" draggableCancel="button,input,a"
         resizeHandles={["se", "e", "s"]} onLayoutChange={change} compactType="vertical">
         {panels.map((p) => (

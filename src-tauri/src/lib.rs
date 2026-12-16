@@ -2113,7 +2113,11 @@ fn hide_trades_window(app: AppHandle) {
 }
 
 #[tauri::command]
-fn reload_filter(app: AppHandle) -> Result<(), String> {
+fn reload_filter(app: AppHandle, from_editor: Option<bool>) -> Result<(), String> {
+    // From the editor's own button (Home): bring the game forward first, or say why it can't.
+    if from_editor == Some(true) && !game_in_front() && !focus_game() {
+        return Err("Switch to Path of Exile and use your reload hotkey.".into());
+    }
     // Called right after the pop-up hides: wait for the game to be in front.
     reload_in_game(&app, 1500)
 }
@@ -3506,28 +3510,35 @@ struct HistoryItem { index: usize, at: u64, what: String }
 
 /// Recent changes to a filter, newest first.
 #[derive(Serialize)]
-struct Preview { drops: Vec<PreviewDrop>, area_level: u32 }
+struct Preview { drops: Vec<PreviewDrop>, area_level: u32, base: Option<Vec<PreviewDrop>> }
 
 /// How sample drops (and items you've edited) look with this filter. With
 /// `theme` set, previews that theme without switching to it ("" = NeverSink's own colours).
-#[tauri::command]
-fn preview_drops(app: AppHandle, state: State<AppState>, id: String, theme: Option<String>, area_level: Option<u32>) -> Result<Preview, String> {
+/// `compare_base`: also the same drops through the untouched base file (the Compare drops page, 16 Dec, from Eclipse).
+/// Off the main thread, on a copy of the store, so a big filter never freezes the window or holds up an F2 edit.
+#[tauri::command(async)]
+fn preview_drops(app: AppHandle, state: State<AppState>, id: String, theme: Option<String>, area_level: Option<u32>, compare_base: Option<bool>) -> Result<Preview, String> {
     let level = area_level.or_else(|| crate::area_level(&app)).unwrap_or_else(|| fallback_area_level(&app));
-    let store = state.store.lock().unwrap();
+    let store = state.store.lock().unwrap().clone();
     let p = store.profiles.get(&id).ok_or("Profile not found")?;
     let game = p.game;
-    let prices = state.prices.lock().unwrap();
+    let prices = state.prices.lock().unwrap().get(&game).cloned();
     let theme_override = theme.as_deref().map(|t| if t.is_empty() { None } else { Some(t) });
-    let (text, _) = render_profile(&store, &id, &filter_dir(game), prices.get(&game), theme_override).map_err(err)?;
-    // Your edited items first, so you can see your own changes.
-    let extra: Vec<Item> = p.rules.iter().filter_map(rule_detail).filter(|d| !d.base_type.is_empty()).map(|d| {
+    let (text, _) = render_profile(&store, &id, &filter_dir(game), prices.as_ref(), theme_override).map_err(err)?;
+    // Your edited items first, so you can see your own changes (a linked copy's too: the ones it gets from its parent).
+    let extra: Vec<Item> = store.resolved_rules(&id).iter().filter_map(rule_detail).filter(|d| !d.base_type.is_empty()).map(|d| {
         let mut it = Item { item_class: d.item_class.clone(), base_type: d.base_type.clone(),
             rarity: d.rarity.clone().unwrap_or_else(|| "Currency".into()),
             stack_size: d.min_stack.or(d.below_stack.map(|b| b.saturating_sub(1).max(1))), ..Default::default() };
         it.unidentified = matches!(it.rarity.as_str(), "Magic" | "Rare" | "Unique");
         it
     }).collect();
-    Ok(Preview { drops: preview(&parse_filter(&text), &extra, game, level), area_level: level })
+    // The same items, in the same order, through the untouched base file. Only when asked (Themes previews skip it).
+    let base = if compare_base == Some(true) {
+        let raw = std::fs::read_to_string(filter_dir(game).join(&p.base_file)).map_err(err)?;
+        Some(preview(&parse_filter(&raw), &extra, game, level))
+    } else { None };
+    Ok(Preview { base, drops: preview(&parse_filter(&text), &extra, game, level), area_level: level })
 }
 
 /// The Themes page's cards: the same drops through this filter with every theme, so the colours are the real ones.

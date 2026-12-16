@@ -5,10 +5,10 @@ import { ProfileInfo, Item } from "./types";
 import { GAME_COLOURS } from "./StyleEditor";
 import { ItemIcon } from "./icons";
 
-type Drop = {
+export type Drop = {
   text: string; item: Item; visibility: string; reason: string; by_user_edit: boolean;
   style: { font_size?: number | null; text?: number[] | null; border?: number[] | null; background?: number[] | null;
-    beam?: string | null; muted: boolean; sound?: string | null; minimap_parts?: [number, string, string] | null; label_hidden?: boolean };
+    beam?: string | null; muted: boolean; sound?: string | null; minimap?: string | null; minimap_parts?: [number, string, string] | null; label_hidden?: boolean };
 };
 const css = (c?: number[] | null, fb = "transparent") => (c ? `rgba(${c[0]},${c[1]},${c[2]},${(c[3] ?? 255) / 255})` : fb);
 

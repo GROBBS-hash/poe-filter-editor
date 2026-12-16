@@ -172,9 +172,10 @@ function SavedPanel({ list, setList, onRun }: { list: Saved[]; setList: (l: Save
 }
 
 /** "Is this an upgrade?": against the gear in the same slot (what you wear, or your PoB build's). */
-function CompareBlock({ list, title, head }: { list: Comparison[]; title: string; head?: (c: Comparison) => ReactNode }) {
-  const [open, setOpen] = useState(() => { try { return localStorage.getItem("tw-compare") !== "0"; } catch { return true; } });
-  const toggle = () => { setOpen(!open); try { localStorage.setItem("tw-compare", open ? "0" : "1"); } catch { /* ignore */ } };
+function CompareBlock({ list, title, head, compact }: { compact?: boolean; list: Comparison[]; title: string; head?: (c: Comparison) => ReactNode }) {
+  const pref = compact ? "tw-compare-compact" : "tw-compare";
+  const [open, setOpen] = useState(() => { try { return (localStorage.getItem(pref) ?? (compact ? "0":"1")) !== "0"; } catch { return !compact; } });
+  const toggle = () => { setOpen(!open); try { localStorage.setItem(pref, open ? "0" : "1"); } catch { /* ignore */ } };
   const score = (c: Comparison) => [c.rows.filter((r) => r.this > r.now).length, c.rows.filter((r) => r.this < r.now).length];
   return (
     <div className="tw-cmp">
@@ -590,6 +591,7 @@ function MapCheck({ map, rarity, corrupted }: { map: MapInfo; rarity: string; co
 
 /** Looks you can switch between (Settings, or the Style button at the bottom of the window). Shared via localStorage. */
 export const TW_STYLES: [string, string, string][] = [
+  ["eclipse", "Eclipse", "Price and trade search together, with a compact gear comparison"],
   ["classic", "Classic", "The original layout"],
   ["tooltip", "Tooltip", "Your item drawn like the game tooltip, the price at the bottom"],
   ["split", "Split", "Your item on the left, the market beside it"],
@@ -738,7 +740,7 @@ export default function TradeWindow() {
   // Like Awakened: change a filter after a search and the old prices go, until you search again.
   useEffect(() => { if (res && setup && searched && searchKey(setup) !== searched) setRes(null); }, [setup, res, searched]);
   const box = useRef<HTMLDivElement | null>(null);
-  const [style, setStyle] = useState<string>(() => { try { return localStorage.getItem(TW_STYLE_KEY) || "classic"; } catch { return "classic"; } });
+  const [style, setStyle] = useState<string>(() => { try { return localStorage.getItem(TW_STYLE_KEY) || "eclipse"; } catch { return "eclipse"; } });
   useEffect(() => {
     const on = (e: StorageEvent) => { if (e.key === TW_STYLE_KEY && e.newValue) setStyle(e.newValue); };
     window.addEventListener("storage", on);
@@ -884,14 +886,17 @@ export default function TradeWindow() {
     patch(i, f.max != null ? { min: v, max: v, enabled: true } : { min: v, enabled: true });
   };
 
+  const selectedStats = setup.filters.filter(f => f.enabled).length;
   const hero = (
     <PriceHero res={res} bulk={check.bulk ? bulk : null} busy={busy} err={err} divine={divine}
-      waiting={!res && !busy && !check.bulk ? (searched ? "Filters changed: move onto Search again" : "Pick the stats, then move your mouse onto Search") : null}
+      waiting={!res && !busy && !check.bulk ? style === "eclipse"
+        ? (searched ? "Stats changed. Search again to refresh prices." : "Choose the stats you want to price.")
+        : (searched ? "Filters changed: move onto Search again" : "Pick the stats, then move your mouse onto Search") : null}
       ninja={check.ninja} ninjaNote={it.rarity === "Unique" && !it.name ? " (best ground unique on this base)" : ""} stack={it.stack_size ?? undefined} name={it.base_type} sold={check.sold} high={check.ninja_high ?? null} card={it.item_class === "Divination Cards"} />
   );
   const trend = check.trend ? <TrendLine t={check.trend} few={check.sold != null && check.sold < 50} /> : null;
   // Which look: where the price sits, and the extras each look adds.
-  const heroTop = style === "classic" || style === "compare" || style === "awakened-price";
+  const heroTop = style === "eclipse" || style === "classic" || style === "compare" || style === "awakened-price";
   // The Awakened looks: filter chips under the item, nothing tucked behind "More" or "Also searching for".
   const awk = style.startsWith("awakened");
   const saveBtn = <button className="link small" onClick={() => setSaving(saving == null ? itemTitle(it) : null)} title="Keep this search to run again or watch live">
@@ -938,6 +943,15 @@ export default function TradeWindow() {
       {heroTop && hero}
       {style === "awakened-price" && res && <MarketStats res={res} divine={divine} />}
       {heroTop && trend}
+      {style === "eclipse" && !check.bulk && <>
+        <div className="ec-trade">
+          <span>{selectedStats} {selectedStats === 1 ? "stat" : "stats"} selected</span>
+          <button className="link small" onClick={() => box.current?.querySelector(".tw-stats")?.scrollIntoView({block:"nearest"})}
+            disabled={!setup.filters.some(shown)}>Review stats</button>
+          <button className="tw-search" disabled={busy} onClick={() => run(setup)}>{busy ? "Searching…" : searched ? "Search again" : "Search trade"}</button>
+        </div>
+        {res && <MarketStats res={res} divine={divine} />}
+      </>}
       {check.sold != null && check.sold < 5 && !dead && (
         <div className="qm-warn tw-thin" title="poe.ninja's price comes from the few that sold. The filter's worth line counts cards like this under 50c as worthless.">
           Hardly traded: {check.sold === 0 ? "none" : `about ${Math.max(1, Math.round(check.sold))}`} sold recently on the exchange, so this price is a guess.</div>
@@ -960,9 +974,9 @@ export default function TradeWindow() {
       {check.map && <MapCheck map={check.map} rarity={it.rarity} corrupted={/\nCorrupted/.test(setup?.raw ?? "")} />}
       {check.map && <MapChallenges hits={check.challenges ?? []} />}
       {setup?.raw && !check.from_ground
-        ? <><WornCompare raw={setup.raw} itemClass={it.item_class} build={check.compare ?? []}>{(list, title, head) => <CompareBlock list={list} title={title} head={head} />}</WornCompare>
+        ? <><WornCompare raw={setup.raw} itemClass={it.item_class} build={check.compare ?? []}>{(list, title, head) => <CompareBlock compact={style === "eclipse"} list={list} title={title} head={head} />}</WornCompare>
           <PobCheck raw={setup.raw} itemClass={it.item_class} /></>
-        : check.compare && check.compare.length > 0 && <CompareBlock list={check.compare} title="Against your build" />}
+        : check.compare && check.compare.length > 0 && <CompareBlock compact={style === "eclipse"} list={check.compare} title="Against your build" />}
 
       {check.map && mapModCount > 0 && (
         <button className="link small tw-mapmods" onClick={() => setMapMods(!mapMods)}>

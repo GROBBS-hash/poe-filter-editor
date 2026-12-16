@@ -510,11 +510,14 @@ export default function ItemPanel({ start, inGame, replacing: replacingProp, onC
               : [`${only ? `Only ${src!.only_base} hidden` : "Hidden on the ground"}${extra?.stackable && status!.by_stack.length === 0 ? ", every stack size" : ""}`];
             return (
               <>
+                {inGame && <div className="ec-rule-short">{!shown(v.visibility) ? "Hidden" : "Shown"} by <b>{src?.tier_name || src?.label || v.decided_by || "base filter"}</b></div>}
+                <RuleInfoPanel compact={inGame}>
                 <div className="qm-chips">{chips.filter(Boolean).map((c) => <span key={c} className="qm-chip">{c}</span>)}</div>
                 <RuleLine src={src} hidden={!shown(v.visibility)} onOpen={canOpen ? change : undefined}
                   action="Modify this rule" scope={scopeText} />
                 {!replacing && <ResetLine item={picked.item} fromScreen={picked.from_screen} stamp={JSON.stringify(v.source) + v.visibility}
                   onReset={async (call) => { try { await call; await afterChange("Back to the base filter's rule."); } catch (e) { setToast(String(e)); } }} />}
+                </RuleInfoPanel>
               </>
             );
           })()}
@@ -560,7 +563,7 @@ export default function ItemPanel({ start, inGame, replacing: replacingProp, onC
           return (
             <div className="qm-seg">
               <button className={`qm-btn show ${isShown ? "on" : ""}`} onClick={showIt} title="Show the item with its label">Show</button>
-              <button id="qm-hide" className={`qm-btn hide ${isHidden ? "on" : ""}`} onClick={hide} title="Hide it on the ground">Hide</button>
+              <button id="qm-hide" className={`qm-btn hide ${isHidden ? "on" : ""}`} onClick={hide} title={inGame ? "Hide it on the ground (H)" : "Hide it on the ground"}>Hide {inGame && <kbd>H</kbd>}</button>
               <button className={`qm-btn ${isIcon ? "on" : ""}`} onClick={iconOnly} disabled={!status && !wholeType}
                 title="No label: just the minimap icon (and beam, if set)">Minimap icon only</button>
             </div>
@@ -603,7 +606,7 @@ export default function ItemPanel({ start, inGame, replacing: replacingProp, onC
       <div className="qm-label">Quick highlight</div>
       <div className="qm-row">
         {["Purple", "Yellow", "Cyan", "Red", "Green"].map((c) => (
-          <button key={c} className="qm-swatch" title={c} style={{ background: GAME_COLOURS[c] }}
+          <button key={c} className="qm-swatch" aria-label={"Highlight " + c} title={c} style={{ background: GAME_COLOURS[c] }}
             onClick={() => highlight(c)} disabled={!status && !wholeType} />
         ))}
       </div>
@@ -621,7 +624,7 @@ export default function ItemPanel({ start, inGame, replacing: replacingProp, onC
 
       {/* Less-used settings, folded away (remembered): stack sizes, when it applies, every rarity, auto reload. */}
       {/* In the editor window there's room: everything shows, these sit in the right-hand column (.qm-sheet). */}
-      {inGame && <button className="qm-more-toggle" onClick={() => toggleMore(!more)}>
+      {inGame && <button className="qm-more-toggle" aria-expanded={more} onClick={() => toggleMore(!more)}>
         {more ? "▾" : "▸"} More options
         {!more && <span className="muted small"> · {[extra?.stackable && "stack sizes", "when it applies", isGear && "every rarity", inGame && "auto reload"].filter(Boolean).join(" · ")}</span>}
       </button>}
@@ -749,4 +752,11 @@ function ResetLine({ item, fromScreen, stamp, onReset }: { item: Item; fromScree
       {r.note && <span className="muted small">{r.note}</span>}
     </div>
   );
+}
+
+function RuleInfoPanel({ compact, children }: {compact:boolean; children:ReactNode}) {
+  if (!compact) return <>{children}</>;
+  return <details className="ec-rule-more">
+    <summary>Rule details &amp; editing</summary>{children}
+  </details>;
 }

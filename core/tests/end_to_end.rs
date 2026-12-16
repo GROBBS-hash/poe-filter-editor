@@ -95,3 +95,26 @@ fn locate_unique() {
     println!("Leather Belt unique: {:?}", locs.iter().map(|l| format!("{}/{:?}", l.type_path.join(">"), l.tier)).collect::<Vec<_>>());
     assert!(locs.iter().any(|l| l.type_path == ["uniques"]));
 }
+
+#[test]
+fn compare_drops_checks_base_and_edits_without_writing_either() {
+    use filter_core::preview::preview;
+    let dir = setup("compare-preview");
+    let original = fs::read_to_string(dir.join("NeverSink.filter")).unwrap();
+    let mut store = Store::default();
+    let id = store.create("Maps", Game::Poe1, "NeverSink.filter");
+    let item = parse_item("Item Class: Stackable Currency\r\nRarity: Currency\r\nChaos Orb\r\n--------\r\nStack Size: 3/20\r\n").unwrap();
+    store.profiles.get_mut(&id).unwrap().rules.push(quick_rule(&item, Action::Hide, None, &MatchOpts::default()));
+    let (rendered, _) = render_profile(&store, &id, &dir, None, None).unwrap();
+    let items = [item];
+    for level in [30,80] {
+        let base = preview(&parse_filter(&original), &items, Game::Poe1, level);
+        let edited = preview(&parse_filter(&rendered), &items, Game::Poe1, level);
+        assert_ne!(base[0].visibility, "Hide");
+        assert_eq!(edited[0].visibility, "Hide");
+        assert_eq!(base.len(), edited.len());
+        assert!(base.iter().zip(&edited).all(|(a,b)| a.text == b.text));
+    }
+    assert_eq!(fs::read_to_string(dir.join("NeverSink.filter")).unwrap(), original);
+    assert!(!dir.join("Maps.filter").exists());
+}

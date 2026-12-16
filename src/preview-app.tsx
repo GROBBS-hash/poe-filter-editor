@@ -11,6 +11,7 @@ import atlasData from "../public/atlas_poe1.json";
 import BuildOverlay from "./BuildOverlay";
 import GuideTreeWindow from "./GuideTreeWindow";
 import "./styles.css";
+import "./eclipse.css";
 import { ChoiceWindow, LevelWindow, NotesWindow, SearchesWindow, SheetWindow, TrackerWindow } from "./Play";
 import { SplitsWindow } from "./Splits";
 import { ChallengesWindow } from "./Challenges";
@@ -154,7 +155,29 @@ let rules = [edit("Divine Orb", "Stackable Currency", "My chase look"), edit("Mi
 const relook = () => { rules = rules.map((r) => r.look ? edit(r.detail.base_type, r.detail.item_class, looks.some((l) => l.name === r.look) ? r.look : null, r.off, r.detail.show) : r); };
 // ?game=poe2 starts the preview in PoE 2 (switching later only recolours: the fake has no events).
 let previewGame = new URLSearchParams(location.search).get("game") === "poe2" ? { game: "Poe2", auto: true, has_filter: false } : { game: "Poe1", auto: true, has_filter: true };
+let fresh = new URLSearchParams(location.search).has("setup");
+let created: {game:string; name:string; strictness:number | null} | undefined;
 mockIPC((cmd, args) => {
+  if (cmd === "overview" && fresh) return { profiles: [], poe1_dir:"", poe2_dir:"", batch_on:false };
+  if (cmd === "list_filters") return [];
+  if (cmd === "create_profile") { created = args as typeof created; fresh = false; return "new"; }
+  if (cmd === "set_active" && created) {
+    previewGame = {...previewGame, game:created.game,has_filter:true};
+    void emit("game-changed",created.game); return null;
+  }
+  if (cmd === "reload_filter") throw "Preview only · Reload is available in the desktop app.";
+  if (cmd === "preview_drops") {
+    const level = (args as {areaLevel?: number}).areaLevel ?? 83;
+    const items = [...rules, edit("Exalted Orb","Stackable Currency",null), edit("Portal Scroll","Stackable Currency",null)];
+    const base = items.map(r => ({
+      item:{base_type:r.detail.base_type, item_class:r.detail.item_class, rarity:r.detail.item_class==="Rings"?"Rare":"Currency", corrupted:false, mirrored:false, unidentified:false},
+      text:r.detail.base_type, visibility:level>60 && r.detail.base_type==="Portal Scroll" ? "Hide":"Show",
+      style:{font_size:34, text:[235,202,142,255],background:[0,0,0,200],muted:false},
+      reason:"Base filter · " + r.detail.item_class,by_user_edit:false
+    }));
+    return {area_level:level,base,drops:base.map((d,i) => !rules[i] || rules[i].off ? d :
+      {...d, reason:rules[i].label,visibility:rules[i].detail.show?"Show":"Hide",by_user_edit:true,style:rules[i].detail.style})};
+  }
   if (cmd === "game_mode") return previewGame;
   if (cmd === "guides_get") return previewGuides;
   if (cmd === "guides_save") return null;
@@ -180,12 +203,12 @@ mockIPC((cmd, args) => {
       { name: "Sharpened Ruby of Frenzy", tab: "~price 15 exalted", icon: "", stack: 1, kind: "Rare", market: null, amount: 15, currency: "exalted", asking: 1390, instant: false },
     ] };
   if (cmd === "money_unit") return previewGame.game === "Poe2" ? { small: "exalted", per_chaos: 92.7 } : { small: "chaos", per_chaos: 1 };
-  if (cmd === "set_game") { const g = (args as { game: string }).game; previewGame = { ...previewGame, game: g, has_filter: g === "Poe1" }; window.dispatchEvent(new Event("preview-game")); return null; }
+  if (cmd === "set_game") { const g = (args as { game: string }).game; previewGame = { ...previewGame, game: g, has_filter: g === "Poe1" }; void emit("game-changed", g); return null; }
   if (cmd === "set_game_auto") { previewGame = { ...previewGame, auto: (args as { on: boolean }).on }; return null; }
   if (cmd === "carry_look") return { theme: "NeverSink: Cobalt (PoE 2)", new_theme: null, exact: 2, by_level: 1, items: 7, hides: 0,
     skipped: ["Style: Orb of Alteration: Orb of Alteration not in the other game", "maps › t16: no tier like it in the other game's filter"] };
-  if (cmd === "overview") return { profiles: [{ id: "mid", name: "Mid-Game", game: "Poe1", base_file: "", output_file: "Mid-Game.filter", rules: rules.map((r, index) => ({ index, shadowed_by: null, ...r })) },
-    { id: "d2", name: "Red maps - D2 sounds", game: "Poe2", base_file: "", output_file: "D2.filter", rules: [] }], active: "mid", poe1_dir: "", poe2_dir: "", batch_on: false };
+  if (cmd === "overview") return { profiles: [...(created?[{...created,id:"new",output_file:created.name+".filter",rules:[],base_file:""}]:[]),{ id: "mid", name: "Mid-Game", strictness: 2, base_version: "8.21.2", game: "Poe1", base_file: "", output_file: "Mid-Game.filter", rules: rules.map((r, index) => ({ index, shadowed_by: null, ...r })) },
+    { id: "d2", name: "Red maps - D2 sounds", game: "Poe2", base_file: "", output_file: "D2.filter", rules: [] }], active: created ? "new":"mid", poe1_dir: "", poe2_dir: "", batch_on: false };
   if (cmd === "list_looks") return looks.map((l) => ({ ...l, used_by: rules.filter((r) => r.look === l.name).length }));
   if (cmd === "save_look") {
     const a = args as { look: { name: string; style: ReturnType<typeof lookStyle> }; oldName: string | null };
@@ -252,7 +275,7 @@ mockIPC((cmd, args) => {
       { min: 5, style: lk(39, [255, 255, 255, 255], [255, 255, 255, 255], [50, 50, 50, 255], "White", [2, "White", "Circle"], "3", 200) },
       { min: 1, style: lk(36, [230, 230, 230, 255], [120, 120, 120, 255], [20, 20, 20, 240], null, [2, "Grey", "Circle"], "4", 150) },
     ];
-    const p2 = location.search.includes("game=poe2");
+    const p2 = previewGame.game === "Poe2";
     const examples = p2
       ? [["Divine Orb", 1, 144.8], ["Greater Exalted Orb", 13, 11.72], ["Chaos Orb", 3, 5.45], ["Orb of Alchemy", 4, 1.57], ["Exalted Orb", 6, 1], ["Chaos Orb", 1, 5.45], ["Regal Orb", 8, 0.52], ["Orb of Transmutation", 5, 0.12]]
       : [["Divine Orb", 1, 253.5], ["Orb of Annulment", 4, 8.14], ["Chromatic Orb", 12, 2.5], ["Chaos Orb", 5, 1], ["Orb of Alchemy", 30, 0.1017], ["Orb of Transmutation", 40, 0.0393], ["Chaos Orb", 1, 1], ["Orb of Alchemy", 3, 0.1017]];
@@ -290,9 +313,9 @@ mockIPC((cmd, args) => {
     return [{ game: "Poe1", automatic: "Covens", now: p ?? "Covens", updated: new Date().toISOString(), picked: p, gone: false,
       choices: ["Covens", "Hardcore Covens", "Standard", "Hardcore"].map((id) => ({ id, name: id, file: "" })) }];
   }
-  if (cmd === "get_settings") return { key_atlas: "F7" };
+  if (cmd === "get_settings") return { key_atlas:"F7", key_quick_edit:"F2",key_batch:"F3",key_reload:"F4",key_cycle:"F5",key_build:"F6",cycle_enabled:true, fallback_area_level:83,claude_api_key:"" };
   if (cmd === "list_level_presets") {
-    const p2 = location.search.includes("game=poe2");
+    const p2 = previewGame.game === "Poe2";
     return p2 ? { game: "Poe2", maps_from: 65, current: null, vendor_ranges: [[1, 16], [16, 24], [24, 42], [42, 68]],
       armour_types: [["ar", "Armour"], ["ar_ev", "AR/EV"], ["ev", "Evasion"], ["ev_es", "EV/ES"], ["es", "Energy Shield"], ["ar_es", "AR/ES"]],
       weapons: ["Two Hand Maces", "One Hand Maces", "Two Hand Swords", "One Hand Swords", "Daggers", "Quarterstaves", "Spears", "Bows", "Crossbows", "Quivers", "Traps", "Wands", "Sceptres", "Staves", "Talismans", "Foci", "Tower Shields", "Crest Shields", "Targes", "Bucklers"],
@@ -518,6 +541,9 @@ mockIPC((cmd, args) => {
       u("Lochtonial Caress", "Iron Gauntlets", "Gloves", 10, "Gloves", ["10% increased Attack and Cast Speed", "+15 to maximum Life"], ["life"], 1),
       u("Wanderlust", "Wool Shoes", "Boots", 1, "Boots", ["20% increased Movement Speed", "Cannot be Frozen"], ["movement_speed"], 1),
     ];
+  }
+  if (cmd === "get_rule" && (args as {index?: number}).index != null) {
+    const i = (args as {index:number}).index; return ["mid",i,rules[i]?.detail,null];
   }
   if (cmd === "get_history") return [{ index: 0, at: Math.floor(Date.now() / 1000) - 600, what: "Hid normal Two Hand Maces" }];
   if (cmd === "search_items") { const q = String((args as { q?: string })?.q ?? "").toLowerCase(); return [["Divine Orb", "Stackable Currency"], ["Divine Vessel", "Map Fragments"], ["Divine Life Flask", "Life Flasks"], ["Chaos Orb", "Stackable Currency"], ["Mageblood", "Belts"]].filter(([b]) => b.toLowerCase().includes(q)).map(([base_type, item_class]) => ({ base_type, item_class })); }
