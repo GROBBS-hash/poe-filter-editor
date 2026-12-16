@@ -1,10 +1,8 @@
 # PoE Lodestone Eclipse for Windows x64
 
-[Download the portable ZIP](https://github.com/GROBBS-hash/poe-filter-editor/raw/refs/heads/codex/eclipse-windows/Lodestone-Eclipse.zip) · [See the screenshots and guide](https://github.com/GROBBS-hash/poe-filter-editor/tree/codex/lodestone-eclipse) · [Exact source](https://github.com/GROBBS-hash/poe-filter-editor/tree/4dce6990fc447b873e59364e9c454f55cfc8515f)
+**Windows download withdrawn.** Antivirus software flagged the portable test build. The cause is unconfirmed. Do not run it, restore it from quarantine or disable protection. If you already ran it, update your security software and run a full system scan.
 
-Quit any other copy of Lodestone from its tray menu first. Extract the entire ZIP and launch **lodestone-eclipse.exe** alongside **WebView2Loader.dll**. Keep the files together. WebView2 Runtime is required. On first launch, set up your filter and choose its **Eclipse -** entry in game. See READ-ME.txt in the archive for details.
-
-This is an unsigned portable test build cross-compiled on Linux for x86_64-pc-windows-gnu. There is no automatic app updater. Windows startup, account connections and live gameplay still need testing. The source passed the TypeScript and Vite production build, browser checks with sample data and 399 Rust tests. The Rust suite marked another 25 tests as ignored.
+The [source for this build](https://github.com/GROBBS-hash/poe-filter-editor/tree/4dce6990fc447b873e59364e9c454f55cfc8515f) and archive checksum are retained for investigation. The checksum identifies the withdrawn file. It provides no assurance of safety.
 
 ### SHA-256
 
