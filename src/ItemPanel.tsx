@@ -510,10 +510,12 @@ export default function ItemPanel({ start, inGame, replacing: replacingProp, onC
               : [`${only ? `Only ${src!.only_base} hidden` : "Hidden on the ground"}${extra?.stackable && status!.by_stack.length === 0 ? ", every stack size" : ""}`];
             return (
               <>
-                {inGame && <div className="ec-rule-short">{!shown(v.visibility) ? "Hidden" : "Shown"} by <b>{src?.tier_name || src?.label || v.decided_by || "base filter"}</b></div>}
+                {/* 16 Dec: he wants "Modify this rule" one click away on F2, so it sits on this line, not in the fold. */}
+                {inGame && <div className="ec-rule-short"><span>{!shown(v.visibility) ? "Hidden" : "Shown"} by <b>{src?.tier_name || src?.label || v.decided_by || "base filter"}</b></span>
+                  {canOpen && <button className="qm-change ec-rule-modify" onClick={change}>Modify this rule</button>}</div>}
                 <RuleInfoPanel compact={inGame}>
                 <div className="qm-chips">{chips.filter(Boolean).map((c) => <span key={c} className="qm-chip">{c}</span>)}</div>
-                <RuleLine src={src} hidden={!shown(v.visibility)} onOpen={canOpen ? change : undefined}
+                <RuleLine src={src} hidden={!shown(v.visibility)} onOpen={canOpen && !inGame ? change : undefined}
                   action="Modify this rule" scope={scopeText} />
                 {!replacing && <ResetLine item={picked.item} fromScreen={picked.from_screen} stamp={JSON.stringify(v.source) + v.visibility}
                   onReset={async (call) => { try { await call; await afterChange("Back to the base filter's rule."); } catch (e) { setToast(String(e)); } }} />}
@@ -757,6 +759,6 @@ function ResetLine({ item, fromScreen, stamp, onReset }: { item: Item; fromScree
 function RuleInfoPanel({ compact, children }: {compact:boolean; children:ReactNode}) {
   if (!compact) return <>{children}</>;
   return <details className="ec-rule-more">
-    <summary>Rule details &amp; editing</summary>{children}
+    <summary>Rule details &amp; reset</summary>{children}
   </details>;
 }
