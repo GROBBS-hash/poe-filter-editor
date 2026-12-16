@@ -403,3 +403,14 @@ Currencies checked on poe2db / trade static: Crimson Copper = Upgrading Forgemar
 - Cheap craft: magic ilvl 33-35 dagger (Copper max ilvl 35; Vicious % phys at ilvl 33) -> Greater Abrasion -> exalts to 5 mods -> Gnawed Jawbone -> Copper on good mods, Iron on bad, leave one prefix unmarked -> Reforging Bench (all fractured, essence flat phys becomes T2 and the level 48 requirement goes) -> chaos the open prefix for % phys; old desecrated mods become Conqueror-tagged, so Jawbones work again -> whetstones + Iron Rune. Result ~100-190 phys, 2 aps, level 33.
 - Mid craft (~5 div): level 72+ base with T3+ % phys (any base; Honed fastest, Spectral Kris Darkness, Plate Piercer armour break) -> Perfect Aug -> Greater Abrasion -> Dextral + Blackblooded + Jawbone (Kurgal +1 Shade Limit did NOT come up on weapons for him) -> Greater Exaltation + Perfect Exalt -> Bloodvial (Bloodmark suffix, 1 in 4: Engulf in Darkness, Ambush Corrupted Blood, Impaling Blade, Toxic Pustule) + Sanguine Iron, all in one bench trip -> whetstones + rune.
 Added: "Dagger crafting" phase (both recipes as picture steps) and Spud's tips in Map clear; Forgemark pictures in poe2Art.json.
+
+## 16 Dec: Screamheart "Daggers only Shadow 1-shots T15 bosses" (RZ63Htg5UqY)
+Infiltrator impale build (Whirling Blades stacks impales on set 1, Viper Strike extracts on set 2), but most of it carries over:
+- Viper Strike's poison uses the whole hit, including extracted impale damage. Damage boosts don't scale impales; poison magnitude does.
+- Viper Strike = 5 hits per use (main hand, 2 Virulent Bursts, off hand, 1 burst). Excision (poe2db: +1 impale extracted on hit) on Viper Strike. His VS links: Deadly Poison II, Excision, Escalating Poison, Swift Affliction (+ Magnified Area II).
+- Shroud's Shade echo hits at 50% and wastes impales. Fix: Impale support on Shroud (poe2db: "Impale on hit, but be unable to extract Impales"). Same for Wind Dancer.
+- Shroud: Beguiling Shades (sacrifice a Shade to avoid detection 1 s), Conceal, Second Wind III (2x uses, 40% less CDR, life on use). The 4-use Shroud node isn't worth it: a kill resets only to 1.
+- Eclipse as a burst button: Glorious Carnage (1 Glory per kill) + Reprieve (40% slow, 10 s CD). Grim Bargain: 10-22% more Darkness counted consumed + 3 Darkness/s after a crit.
+- Mana: Blood Price (Fierce Greathelm, Blood Magic, +180-220 life, attacks gain phys equal to 15-20% of life cost; needs 73 Str; poe.ninja 5 div, 16 Dec). Otherwise leech, Clarity, mana cost nodes.
+- SSF dagger: gamble unidentified daggers at a vendor, Augment, Greater Essence of Abrasion, socket + Greater Iron Rune, Whetstones to 20%, then Exalts. 3 same-base daggers combine into one at the bench.
+- Gear: ailment magnitude on weapons, 30% move speed boots, charms against freeze/stun/slow.
