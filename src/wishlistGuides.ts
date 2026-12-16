@@ -1984,9 +1984,22 @@ const KY_PF: Guide = {
     "video. Item and skill text from poe2db (1.0). Prices: poe.ninja, Conquerors of Wraeclast, 17 Dec (1 divine = about 214 exalted). " +
     "Not checked in Path of Building.",
   phases: [
-    { id: "twink", title: "Twink levelling", sub: "Gear to buy so a second character levels fast (Ky's twink setup + cheap extras)",
+    { id: "twink", title: "Twink levelling checklist", sub: "Tick down the list: buy on your main, then level the Ranger fast",
       note: "Ky's twink plays Poisonburst Arrow with a bow, not daggers: it's only for speed-levelling a second character. Everything here has a low or no level requirement, so it goes on at level 1-11 and lasts the whole campaign.",
-      groups: [{ name: "Speed", items: [
+      groups: [{ name: "1. Order of play", items: [
+        { id: "tw-buy", icon: "", name: "**Buy everything below on your main and put it in your stash**", kind: "normal", md: true, cost: "~2 div (without the charm)", div: 0,
+          what: "Your Ranger is in the same league, so it can take it all from the stash at level 1. Budget version (Wanderlust, Foxshade, no charm): well under 1 divine." },
+        { id: "tw-make", icon: "", name: "**Make the Ranger and gear up at level 1**", kind: "normal", md: true, cost: "free", div: 0,
+          what: "Tabula Rasa with its 6 jewels, Seven-League Step or Wanderlust, Plaguefinger, the amulet, bow, quiver and rings. Goldrim goes on at level 10, Wanderlust at 11." },
+        { id: "tw-gems", icon: "", name: "**Poisonburst Arrow from the start, then add gems as you level**", kind: "normal", md: true, cost: "uncut gems", div: 0,
+          what: "Cut Poisonburst Arrow first. Add Toxic Growth and Vine Arrow when you can, and Plague Bearer plus Herald of Plague when you have Spirit (Act 3). Supports in the order listed under Twink gems." },
+        { id: "tw-asc", icon: "", name: "**First trial (Act 2): Overwhelming Toxicity**", kind: "normal", md: true, cost: "trial", div: 0,
+          what: "Double the poisons on each enemy. Pathfinder also gives you Acidic Concoction: use it on bosses to turn the poisons Necrotic. Then Relentless Pursuit, Running Assault, Enduring Elixirs." },
+        { id: "tw-res", icon: "", name: "**Keep fire, cold and lightning resistance up as you go**", kind: "normal", md: true, cost: "vendors", div: 0,
+          what: "Goldrim covers most of it. Top up with rings and charms. Check vendors for upgrades to the bow and rings every act." },
+        { id: "tw-maps", icon: "", name: "**In maps: switch to the Blade Vortex plan**", kind: "normal", md: true, cost: "", div: 0,
+          what: "The twink setup is for the campaign. Swap the Tabula and bow out for daggers and the 'Swap to Blade Vortex' list below." },
+      ] }, { name: "2. Speed", items: [
         { id: "seven-league", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9VbmlxdWVzL1NldmVuTGVhZ3VlU3RlcCIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/e9b4c7a81a/SevenLeagueStep.png", name: "Seven-League Step (boots): 40% movement speed from level 1", kind: "unique", cost: "~1 div", div: 0.97,
           what: "The biggest speed item for levelling: Ky's twink wears these. 40% faster everywhere from the start.",
           buy: [{ label: "Seven-League Step", q: { name: "Seven-League Step", type: "Featherweight Boots" } }] },
@@ -1996,7 +2009,7 @@ const KY_PF: Guide = {
         { id: "fall-axe", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQ2hhcm1zL1VuaXF1ZXMvU2lsdmVyVW5pcXVlQ2hhcm0iLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/b1ede8589d/SilverUniqueCharm.png", name: "The Fall of the Axe (charm): Onslaught while it's active", kind: "unique", cost: "~5 div", div: 4.95,
           what: "In Ky's twink setup. Onslaught means faster attacks and movement. It's expensive right now: a luxury, not needed.",
           buy: [{ label: "The Fall of the Axe", q: { name: "The Fall of the Axe", type: "Silver Charm" } }] },
-      ] }, { name: "Damage and defence", items: [
+      ] }, { name: "3. Damage and defence", items: [
         { id: "tabula", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL1RhYnVsYVJhc2EiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8b21a046ec/TabulaRasa.png", name: "Tabula Rasa (body armour): 6 jewel sockets at level 1", kind: "unique", cost: "~70 ex", div: 0.33,
           what: "Ky: best for damage. Fill it with jewels that have projectile or attack damage, poison or ailment magnitude, or movement speed.",
           rolls: ["Foxshade instead (about 1 exalted): 20% movement speed and double evasion while on full life."],
@@ -2013,7 +2026,16 @@ const KY_PF: Guide = {
         { id: "twink-weapon", icon: "Shortbow", name: "Bow, quiver and rings with flat added damage and attack speed", kind: "magic", cost: "~1 ex each", div: 0.01,
           what: "Low-level magic items with 'Adds # to # Fire/Cold/Lightning/Physical Damage' and attack speed. With Plaguefinger all of it feeds your poison. Upgrade them every few levels from vendors.",
           rolls: ["Ky's: Shortbow (5% attack speed + three flat damage mods), Primed Quiver, Sapphire and Ruby rings with flat damage and resistances."] },
-      ] }, { name: "Twink gems", items: [
+      ] }, { name: "4. Six jewels for Tabula Rasa", items: [
+        { id: "tw-jewel-speed", icon: "Emerald", name: "Speed jewel (Emerald): movement speed + two damage mods", kind: "rare", n: 3, cost: "check trade", div: 0.02,
+          what: "Emeralds (the green Dexterity jewels) have every mod a poison bow needs. Movement speed on a jewel is only 1-2%, but six of them add up to as much as 12% on top of your boots.",
+          rolls: ["Must have: (1-2)% increased Movement Speed", "Plus two of: (8-12)% Magnitude of Poison, (8-12)% Magnitude of Ailments, (8-12)% Projectile Damage, (9-12)% Damage with Bows, (2-4)% Attack Speed"],
+          buy: [{ label: "Speed jewel", q: { type: "Emerald", stats: [{ type: "and", filters: [{ id: "explicit.stat_2250533757" }] }, { type: "count", value: { min: 2 }, filters: [{ id: "explicit.stat_2487305362" }, { id: "explicit.stat_1303248024" }, { id: "explicit.stat_1839076647" }, { id: "explicit.stat_4188894176" }, { id: "explicit.stat_681332047" }] }] } }] },
+        { id: "tw-jewel-dmg", icon: "Emerald", name: "Damage jewel (Emerald): three poison or bow damage mods", kind: "rare", n: 3, cost: "check trade", div: 0.02,
+          what: "Best first: poison magnitude and ailment magnitude (they make every poison bigger), then projectile or bow damage, then attack speed or 'damaging ailments deal damage faster'.",
+          rolls: ["Prefixes (damage): Magnitude of Poison, Magnitude of Ailments, Projectile Damage, Damage with Bows, Attack Damage", "Suffixes: Attack Speed, Damaging Ailments deal damage (4-6)% faster, Poison Duration (6-9)%", "Jewel mods have no level requirement, so even the best rolls work at level 1."],
+          buy: [{ label: "3 damage mods", q: {"type":"Emerald","stats":[{"type":"count","value":{"min":3},"filters":[{"id":"explicit.stat_2487305362"},{"id":"explicit.stat_1303248024"},{"id":"explicit.stat_1839076647"},{"id":"explicit.stat_4188894176"},{"id":"explicit.stat_2843214518"},{"id":"explicit.stat_681332047"},{"id":"explicit.stat_538241406"},{"id":"explicit.stat_2011656677"}]}]} }, { label: "Poison + ailment", q: { type: "Emerald", stats: [{ type: "and", filters: [{ id: "explicit.stat_2487305362" }, { id: "explicit.stat_1303248024" }] }] } }] },
+      ] }, { name: "5. Twink gems", items: [
         { id: "twink-gems", icon: "", name: "**Twink gems (in order):** Poisonburst Arrow, Toxic Growth, Acidic Concoction, Vine Arrow, Plague Bearer, Herald of Plague", kind: "gem", md: true, cost: "uncut gems", div: 0,
           what: "Poisonburst Arrow: Pierce III, Deadly Poison II, Escalating Poison, Swift Affliction II. Toxic Growth: Concentrated Area, Deadly Poison II, Escalating Poison, Swift Affliction II. Acidic Concoction (Pathfinder's skill: turns poisons Necrotic): Prolonged Duration III, Magnified Area II, Rapid Attacks II. Vine Arrow: Multishot II, Swift Affliction II, Prolonged Duration III. Plague Bearer and Herald of Plague for Spirit." },
       ] }] },
