@@ -2,6 +2,13 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 16 Dec (afternoon): "re-Shroud after a kill feels delayed"
+- He's spamming Q after kills, with mana, and Shroud comes back late. "It used to feel so crisp."
+- **Not his PC.** A 90 s timing-only key hook while he played: 349 presses (9 Q), every one seen with 0 ms delay (16 ms resolution), including during a `tauri dev` rebuild. CPU 14-20% busy. Instance server connect 15-16 ms, same as 15 Dec. The editor's own key hook (key_hook.rs, since 13 Dec) adds no measurable delay.
+- **The game rule** (poe2db, 1.0): "Killing an enemy resets this Skill's Cooldown if it has no uses available and you are not in Stealth." Kills while still hidden (Ethereal Knives doesn't break Stealth) and kills while a second use is left don't reset it. Today's stealth-es test told him to run Shroud with two uses.
+- **The 12 Dec hotfix** (still in place on 16 Dec, "temporary"): Shroud's Hits can't kill. Before that, the blast at the Shade likely killed weak monsters and reset Shroud at once. Likely the crispness he remembers (inference: not confirmed whether those kills counted, since you enter Stealth on the same press).
+- Unknown: whether a one-hit kill straight out of Stealth counts as "not in Stealth". Added test `shroud-reset`.
+
 ## 16 Dec (daily check): ladder, guides, patches
 **Ladder (poe.ninja, 16 Dec: https://poe.ninja/poe2/builds/conquerorsofwraeclast?class=Assassin&skills=Viper+Strike)**
 - 7,219 Assassins; 2,543 on Viper Strike (35%, down from 2,762 / 38%). Viper's Bite 32%. Lethal Venom down to 5% of Viper Strike users (was 8%). (Inference: poison Assassin is cooling off a little.)

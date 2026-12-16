@@ -144,6 +144,18 @@ export const TESTS: TestDef[] = [
     fields: ["Setup", "Map", "Minutes to boss", "Feel (1-5)"],
   },
   {
+    id: "shroud-reset", group: "Shroud and Stealth (poison Assassin)", added: "16 Dec",
+    title: "Why Shroud comes back slowly after a kill",
+    why: "16 Dec: your PC isn't the cause. 349 key presses (9 of them Q) all reached the game with no delay, even while the editor was rebuilding, and your connection is 15 ms. It's the game's rule: 'Killing an enemy resets this Skill's Cooldown if it has no uses available and you are not in Stealth' (poe2db). So kills while you're still hidden don't count, and with two uses, kills don't count until both are spent. On top of that, since the 12 Dec hotfix Shroud's own blast can't kill anything (GGG says that's temporary). Before that, the blast often killed the weak monsters by your old spot and gave you Shroud back at once. That's likely the crisp feeling you remember.",
+    steps: [
+      "Look at the Shroud button on your skill bar. If it shows a small 2, you have two uses (from the Energy Shield trick). Kills only bring it back once both are used.",
+      "After Shrouding, open with Viper Strike, not Ethereal Knives. Knives don't break Stealth, so their kills don't count.",
+      "Watch for this: when one Viper Strike from Stealth kills something outright, does Shroud come back, or only on the next kill?",
+      "Do one map with Shroud on one use (take off whatever gives the second use) and one map with two. Which chains better?",
+    ],
+    fields: ["Uses on Shroud (1 or 2)", "One-hit kill from Stealth gives Shroud back? (yes/no)", "Chains better with 1 use or 2?", "Still feels delayed? (yes/no)"],
+  },
+  {
     id: "shroud-detection", group: "Shroud and Stealth (poison Assassin)", added: "15 Dec",
     title: "Smaller enemy detection circles after Shroud",
     why: "Blind shrinks enemy detection range a lot. Shroud only Blinds enemies near the Shade it leaves where you STARTED, not where you land. So Shrouding into a pack leaves them with big circles.",
