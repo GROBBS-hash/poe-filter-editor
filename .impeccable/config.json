@@ -18,6 +18,12 @@
         ],
         "createdAt": "2026-11-22T06:50:46.490Z",
         "reason": "Claude: throwaway mock-up page comparing three looks side by side, not shipped UI"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-16T05:59:16.638Z",
+        "reason": "Part of the Eclipse look GROBBS asked to bring in on 16 Dec (he praised its look and feel); Inter body + Cinzel headings is that design"
       }
     ]
   }
