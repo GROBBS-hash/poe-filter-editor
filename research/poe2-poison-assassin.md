@@ -2,6 +2,31 @@
 
 The newest entries go on top. The daily check (a scheduled task) adds here and compares each find with the Rage plan (`RAGE_ASSASSIN` in src/wishlistGuides.ts).
 
+## 17 Dec (daily check): ladder, guides, patches
+**Ladder (poe.ninja, read 17 Dec; character data last refreshed 16 Dec: https://poe.ninja/poe2/builds/conquerorsofwraeclast?class=Assassin&skills=Viper+Strike)**
+- 6,397 Assassins (was 7,219; inference: poe.ninja's sample changed, so compare shares). Viper Strike 2,036 (32%, was 35%). Viper's Bite 30% (was 32%). Lethal Venom 2% of Viper Strike users (was 5%).
+- Viper Strike supports: Deadly Poison II 86%, Swift Affliction II 70%, Escalating Poison 55% (down from 62%), Brutality II 48%, Close Combat II 38%, Bursting Plague 31%, Ancestral Call II 24%, Heft 17%, Tacati's Ire 11%, Chaos Attunement 10%, Excision 10%, Corrosion 9% (down from 12%).
+- **Arakaali's Lust in 15 of the top 36, mostly on Viper's Bite** (not counted on 16 Dec, so it may not be brand new). poe2db: lineage support, level 65, 8% more hit damage per poison on the enemy, up to 40%. Trade 17 Dec: 1-2 exalted, 676 listed. **Adds to** the plan: a likely swap for Corrosion on Viper's Bite.
+- **Blakeu_Assa dropped Rage** (poe.ninja character, updated 16 Dec): Viper Strike now Brutality, Deadly Poison, Swift Affliction, Bursting Plague, Close Combat; Viper's Bite with Arakaali's Lust; no Inner Rage or Tacati's Ire. Still Engulf in Darkness dagger, plus a set with a Toxic Pustule dagger. **Contradicts** the plan's main source, though not the Rage idea itself (see Uncovering below).
+- **TTVUNCOVERINGREAL** is now the heaviest Rage player: Viper Strike + Tacati's Ire, Execute III, Bursting Plague, Deadly Poison, Close Combat; Viper's Bite + Inner Rage, Arakaali's Lust, Culmination II, Execute III; Rage III on Shroud. (Inner Rage on Viper's Bite, the reverse of the plan; his My build tree already has Ire on Viper Strike.)
+- Shadowonehit: same as 16 Dec (Ire on Viper Strike, Rage III on Shroud, Pustule + Impaling Blade daggers), poe.ninja DPS now 1.0M (was 593k). Steak_puree: Viper Strike + Escalating Poison, Excision, Tacati's Ire. Shadow_On_Wall: Ire on Viper's Bite, Eternal Rage, Tzamoto's Soul Core of Ferocity. ShadowSpudKing (93): no Rage gems, but Ngamahu's Chosen, Soul Core of Tacati and Cospri's Will.
+- Top 36: Tacati's Ire 12 (was 13), Rage III 9, Inner Rage 4 (was 3), Eternal Rage 1, Bristleboar 0, Ngamahu's Chosen 0, Tzamoto's core 1. Engulf trigger 11 (was 14), Toxic Pustule 8 (was 11), Ambush Corrupted Blood 4. Soul Core of Tacati 15 (was 10). Eclipse 6 (was 13). Whispers of the Damned 24. Also common: Original Sin 9, Fall of the Axe 7, Ryslatha's Coil 7, Execute III 4; jewels Pale Sovereign's Demand 15, Heart of the Well 14, Beira's Anguish 14.
+- Class-wide filter showed Inner Rage at 23% (was 12%) and Tacati's Ire 6% (was 12%). Looks odd; not trusted.
+
+**Guides (15-17 Dec)**
+- **Uncovering, "[1.0] Giga Endgame Rage Stack Assassin"** (Mobalytics, 16 Dec, work in progress, no gear list yet: https://mobalytics.gg/poe-2/profile/fresh-storm-90p7xv/builds/5f1fc035-5b95-4320-b2d2-f64a34ff9f92). Built on Tacati's Ire: push poison duration to about half a second with Rage, faster-poison nodes and two coins (+20 max Rage or 20% less poison duration). Bosses: Ethereal Knives impales, then Viper Strike, then Viper's Bite. Items: Heart of the Well, Grace of the Ancestors anoint; belt Soul Tether / Strygian Vase, later Mageblood or Headhunter. **Supports** Rage + set 2 impales. **Contradicts** on Lethal Venom (he likes it at that speed; ladder says 2%, so the plan stays without). Floats other ascendancies' coins (Overwhelming Toxicity). Says play his non-Rage version until you can afford the switch.
+- Uncovering, "Spirit Stacker Viper Strike" (Mobalytics 16 Dec; video https://www.youtube.com/watch?v=RBrFiONz1qw): his non-Rage Darkness version (Eclipse + Reprieve, Despair, Death's Hand). Coin order: attributes, splash for clear, then faster ailments. Not for this plan.
+- Spud's "clear problem" video and Uncovering's ES video: already logged 16 Dec. Spud's guide still dated 14 Dec.
+- Minor: ShowGamer roundup (15 Dec) and ItFightsBack SSF series (15-17 Dec, https://www.poebuilds.cc/poe2/build/3heY-qOisXw) both use Ethereal Knives impales + Festering Wounds. **Supports** weapon set 2.
+- Nothing new on Maxroll, poe-vault, game8 or the official forums.
+
+**Patches**
+- No new hotfix after 1.0.0b Hotfix 3 (16 Dec, /community/post/10735, Burning Monolith fix only).
+- **"What We Are Working On"** (Kelly_GGG, ~16 Dec: https://pathofexile2.com/community/post/11223). Planned, not live: "significant" Assassin balance changes, especially coin bonuses (not posted yet); Herald of Plague spreads to more targets again; new Toxic Residue support (projectiles through Poison Clouds poison); Cobra Lash reworked to spread non-Necrotic poisons as a poison-dagger clear skill; Shadow Extraction Shade backstab damage up a lot; Blade Vortex and trap changes; five uniques re-enabled. **Adds to** the plan: his Rage coins may change; don't spend big on coins until the post lands. Cobra Lash and Herald of Plague are worth a look for clear once live.
+- Still open, no date: Shroud hits can't kill/apply ailments (12 Dec), max Darkness display (13 Dec, UI only), Atsak's Sight change ("future patch"). Live Updates post (/post/1758) unchanged since 13 Dec.
+
+**Verdict:** Rage plan still holds: Uncovering (trusted) just wrote it up, and Tacati's Ire is steady in the top 36. But Blakeu, the plan's original source, has left Rage. Wishlist changed: new Arakaali's Lust card (try for Corrosion), coin-change warning, Uncovering's placement noted under Tacati's Ire, Lethal Venom note. Not released.
+
 ## 16 Dec (afternoon): "re-Shroud after a kill feels delayed"
 - He's spamming Q after kills, with mana, and Shroud comes back late. "It used to feel so crisp."
 - **Not his PC.** A 90 s timing-only key hook while he played: 349 presses (9 Q), every one seen with 0 ms delay (16 ms resolution), including during a `tauri dev` rebuild. CPU 14-20% busy. Instance server connect 15-16 ms, same as 15 Dec. The editor's own key hook (key_hook.rs, since 13 Dec) adds no measurable delay.

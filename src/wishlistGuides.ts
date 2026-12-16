@@ -1736,8 +1736,9 @@ const RAGE_ASSASSIN: Guide = {
     "pays so well. Rage also gives 1% more attack damage each. Inner Rage on Viper Strike turns the Darkness you spend into Rage, " +
     "so keep Shroud and Conceal (they make the Darkness) but drop Eclipse and the Shade nodes for Rage and poison-speed nodes. " +
     "Most Rage gear is dirt cheap right now. DO THESE IN ORDER.",
-  source: "Blakeu_Assa (level 94 Assassin, poe.ninja: Inner Rage on Viper Strike, Tacati's Ire on Viper's Bite), Spud the King's " +
-    "Viper Strike guide (Mobalytics) and Uncovering's Rage coins. Mod and node numbers from poe2db (1.0). Prices: live PoE 2 trade " +
+  source: "Blakeu_Assa (level 94 Assassin, poe.ninja, 15 Dec: Inner Rage on Viper Strike, Tacati's Ire on Viper's Bite; by 16 Dec he " +
+    "had dropped both for Arakaali's Lust), Uncovering's Rage Stack Assassin guide (Mobalytics, 16 Dec, unfinished) and live character, " +
+    "Spud the King's Viper Strike guide (Mobalytics). Mod and node numbers from poe2db (1.0). Prices: live PoE 2 trade " +
     "and poe.ninja, Conquerors of Wraeclast, 14 Dec (1 divine = about 139 exalted = about 22.6 chaos). Not checked in Path of Building: " +
     "try each change on your character and keep what hits harder.",
   phases: [
@@ -1746,11 +1747,15 @@ const RAGE_ASSASSIN: Guide = {
       groups: [{ items: [
         { id: "ire", icon: "", art: RAGE_ART.ire, name: "Tacati's Ire on Viper's Bite", kind: "gem", cost: "~2 ex", div: 0.015,
           what: "Level 65 support: poisons from the skill deal damage 2% faster per Rage. This is the whole point of the build. Blakeu runs it with Corrosion, Deadly Poison II, Brutality II and Swift Affliction II.",
-          rolls: ["About 2 exalted on poe.ninja (15 Dec)", "Steak_puree and Shadowonehit (top poe.ninja Assassins, 15 Dec) put it on Viper Strike with Inner Rage-style Rage: that's the setup in your My build tree. Blakeu keeps it on Viper's Bite."],
+          rolls: ["About 2 exalted on poe.ninja (15 Dec)", "Steak_puree and Shadowonehit (top poe.ninja Assassins, 15 Dec) put it on Viper Strike with Inner Rage-style Rage: that's the setup in your My build tree. Blakeu kept it on Viper's Bite until 16 Dec, then dropped Rage.", "Uncovering (17 Dec, poe.ninja): Tacati's Ire on Viper Strike with Execute III, Deadly Poison, Close Combat and Bursting Plague; Inner Rage on Viper's Bite instead; Rage III on Shroud. His guide aims for poisons that last about half a second (Rage + faster-poison nodes + coins)."],
           buy: [{ label: "Tacati's Ire", q: { type: "Tacati's Ire" } }] },
         { id: "corrosion", icon: "", name: "Corrosion on Viper's Bite (Blakeu, 15 Dec)", kind: "gem", cost: "cheap", div: 0,
           what: "The top Rage Assassin on the ladder (Blakeu, 291k poison DPS) links it with Tacati's Ire. Note: since 14 Dec Viper's Bite costs mana (it was free by mistake).",
           buy: [{ label: "Corrosion", q: { type: "Corrosion" } }] },
+        { id: "arakaali", icon: "", name: "Arakaali's Lust on Viper's Bite (new on the ladder, 17 Dec)", kind: "gem", cost: "~1-2 ex", div: 0.01,
+          what: "Level 65 lineage support: 8% more hit damage for each poison on the enemy, up to 40%. Poison is worked out from the hit, so a bigger hit means a bigger poison. 15 of the top 36 Viper Strike Assassins run it (poe.ninja, 17 Dec), mostly on Viper's Bite, including Blakeu and Uncovering.",
+          rolls: ["Try it in place of Corrosion (Corrosion fell to 9% of Viper Strike players). Viper Strike puts 5+ poisons on a boss, so it should sit at the full 40%.", "Trade 17 Dec: cheapest about 1-2 exalted, 676 listed."],
+          buy: [{ label: "Arakaali's Lust", q: { type: "Arakaali's Lust" } }] },
         { id: "inner", icon: "", art: RAGE_ART.inner, name: "Inner Rage on Viper Strike", kind: "gem", cost: "~3 chaos", div: 0.13,
           what: "Gain Rage equal to the Darkness the skill spends. Tested 15 Dec: one ambush turned 46 Darkness into a full 30 Rage in a second. Blakeu: Viper Strike + Inner Rage, Deadly Poison II, Swift Affliction II, Brutality II, Escalating Poison.",
           buy: [{ label: "Inner Rage", q: { type: "Inner Rage" } }] },
@@ -1763,7 +1768,8 @@ const RAGE_ASSASSIN: Guide = {
           rolls: ["Re-check (16 Dec): 352 poison Assassins on the ladder run Eclipse with Viper Strike. They keep it going with Glorious Carnage on Eclipse (Glory on kill), Grim Bargain (60 Spirit, 3 Darkness/s after a crit), Dark Fortune (3 Darkness/s), Blade of Night remnants (3 Darkness each) and Conceal on Shroud. Rage and Darkness fight for the same space, so it's one or the other: don't sell the Eclipse gem until the Pure Eclipse test is done."] },
 
         { id: "no-venom", icon: "", name: "**Don't take Lethal Venom**", kind: "normal", md: true, cost: "free", div: 0,
-          what: "Its 30% faster poison looks great, but it stops more than one normal poison on a target, which breaks Spud's 5 → 10 Necrotic stacking." },
+          what: "Its 30% faster poison looks great, but it stops more than one normal poison on a target, which breaks Spud's 5 → 10 Necrotic stacking.",
+          rolls: ["Uncovering's 16 Dec Rage guide likes Lethal Venom once poisons are very fast, but only 2% of Viper Strike players run it (poe.ninja, 17 Dec). Stay without it."] },
         { id: "tree", icon: "", name: "**Rage and poison-speed notables:** Battle Trance (+8 max Rage), Unforgiving (+4, Rage lasts longer), Prolonged Fury (Rage lasts longer), Fast Acting Toxins (12% faster)", kind: "normal", md: true, cost: "respec", div: 0,
           what: "Spend the points you take out of Shade nodes here, closest first.",
           rolls: ["Anger Management gives +15 max Rage but Rage starts draining 3 times sooner: try it only if you hit nonstop", "Grace of the Ancestors (10% attack speed, evasion per Rage) is an anoint for later"] },
@@ -1779,6 +1785,7 @@ const RAGE_ASSASSIN: Guide = {
       note: "Daggers can't roll max Rage, so it comes from coins, the body armour and the tree. Every extra Rage is another 2% faster poison.",
       groups: [{ items: [
         { id: "rage-coins", icon: "", art: RAGE_ART.coin, name: "Prospero's Coins: +8-10 to Maximum Rage", kind: "magic", n: 2, cost: "~1 chaos each", div: 0.05,
+          warn: "GGG said on 16 Dec that big Assassin changes are coming, 'especially to the bonuses on coins'. Not out yet. Buy only cheap coins until the changes land.",
           what: "Uncovering's plan: two Rage coins for about +20. Fill your other coin slots with the poison coin below and the ailment coins in Phase 4.",
           buy: [{ label: "Rage coin", q: coinQ(P2R.maxRage, 8) }] },
         { id: "poison-coin", icon: "", art: RAGE_ART.coin, name: "Prospero's Coin: +1 poison at the same time", kind: "magic", cost: "~1 chaos", div: 0.05,
