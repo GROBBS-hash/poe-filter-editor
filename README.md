@@ -2,21 +2,15 @@
 
 A Windows companion for Path of Exile and Path of Exile 2. Edit your loot filter while playing, check prices, plan your next maps and see which drops your changes affect. This edition branches from [PoE Lodestone at 4a219f9](https://github.com/GROBBS-hash/poe-filter-editor/tree/4a219f9).
 
-[Download Eclipse for Windows x64](https://github.com/GROBBS-hash/poe-filter-editor/raw/refs/heads/codex/eclipse-windows/Lodestone-Eclipse.zip) · [Build details and checksum](https://github.com/GROBBS-hash/poe-filter-editor/tree/codex/eclipse-windows) · [First launch](docs/eclipse/setup.png) · [PoE 2](docs/eclipse/poe2.png) · [Quick edit](docs/eclipse/quick.png)
+**Windows download withdrawn.** Antivirus software flagged the portable test build. The cause is unconfirmed. Do not run it, restore it from quarantine or disable protection. If you already ran it, update your security software and run a full system scan.
+
+[First launch](docs/eclipse/setup.png) · [PoE 2](docs/eclipse/poe2.png) · [Quick edit](docs/eclipse/quick.png)
 
 ![Home with an active filter, custom shortcuts and a session plan](docs/eclipse/home.png)
 
-The screenshots use sample profiles in the browser preview. Your session suggestions depend on your own data. The portable test build is unsigned and cross-compiled on Linux. Windows startup, game overlays, account connections and in-game actions still need testing on a Windows PC.
+The screenshots use sample profiles in the browser preview. Your session suggestions depend on your own data. The withdrawn test build was unsigned and cross-compiled on Linux. Windows startup, game overlays, account connections and in-game actions still need testing on a Windows PC.
 
-## First launch
-
-1. If you use the original app, right-click its tray icon and choose **Quit** so both editions don't register the same hotkeys.
-2. Extract the whole ZIP. Keep **WebView2Loader.dll** next to **lodestone-eclipse.exe** and run the EXE. Windows needs the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), usually already installed.
-3. Pick a game, a NeverSink strictness or an existing base file, and a name. For example, naming a filter *League Start* writes **Eclipse - League Start.filter**.
-4. In the game, choose the Eclipse filter under **Options → Game → Item Filter**. Use Windowed Fullscreen for overlays. Press **F4** while the game is in front to reload.
-5. Closing the window leaves Eclipse running. Choose **Quit** from its tray icon before switching editions.
-
-### Bring an existing filter across
+## Profile compatibility
 
 In the original app, go to **Filters → Share with friends → Save as a file** before quitting. After setup in Eclipse, use **Filters → Open a pack file**. Review the contents, choose a unique name and select **Add as a new filter**. Share packs carry edits, saved looks, themes and price settings. They exclude the original base file and account logins.
 
