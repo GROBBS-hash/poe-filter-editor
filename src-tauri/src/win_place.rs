@@ -4,13 +4,14 @@
 //!
 //! - "build" (F6) and "atlas" (F7): place and size; they have a resize grip.
 //! - "trades", "earnings" and "batch": place only (they size themselves to what they show).
-//! - Play windows (22 Nov): "sheet" and "notes" place and size; "level", "tracker" and "searches" place only.
+//! - Play windows (22 Nov): "sheet" and "notes" place and size; "tracker" and "searches" place only.
+//! - "level" (F8): place and size since 17 Dec 2026 (his screenshot: "I can't make it longer. I can't make it shorter").
 
 use super::*;
 use std::collections::HashMap;
 
 /// Windows whose size is remembered too.
-const SIZED: [&str; 4] = ["build", "atlas", "sheet", "notes"];
+const SIZED: [&str; 5] = ["build", "atlas", "sheet", "notes", "level"];
 /// Windows whose place is remembered.
 const PLACED: [&str; 14] = ["build", "atlas", "trades", "earnings", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "merc", "pricesearch"];
 

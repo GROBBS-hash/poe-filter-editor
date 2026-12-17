@@ -1,13 +1,13 @@
-import { ArrowLeft, ArrowRight, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, Contrast, Search } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
  * The title bar every window over the game shares: drag it to move the window, ✕ hides it.
  * `children` sit between the hint and the ✕ (e.g. a tick box or "Clear all").
- * Where it was and how big it was are remembered by the app (win_place.rs).
+ * Where it was and how big it was are remembered by the app (win_place.rs). The ◐ button makes the window see-through.
  */
 export function WinBar({ title, hint, onClose, closeTip = "Hide", compact, children }: {
   title: ReactNode; hint?: string; onClose: () => void; closeTip?: string; compact?: boolean; children?: ReactNode;
@@ -20,8 +20,64 @@ export function WinBar({ title, hint, onClose, closeTip = "Hide", compact, child
       <span className="bo-title">{title}</span>
       {hint && <span className="muted small win-hint">{hint}</span>}
       <span className="win-extra">{children}</span>
+      <SeeThrough />
       <button className="link bo-close" title={closeTip} onClick={onClose}>✕</button>
     </div>
+  );
+}
+
+/** This window's name ("level", "build"…), for keeping its own settings; "page" outside the app (the browser preview). */
+function winLabel() { try { return getCurrentWindow().label; } catch { return "page"; } }
+
+/** How solid the window's background is, 0.15 to 1, kept per window on this PC. */
+function loadAlpha(label: string) {
+  try { const v = parseFloat(localStorage.getItem(`win-alpha.${label}`) ?? ""); return v >= 0.15 && v <= 1 ? v : 1; } catch { return 1; }
+}
+function applyAlpha(a: number) {
+  const el = document.documentElement;
+  el.style.setProperty("--win-a", String(a));
+  el.classList.toggle("see-through", a < 0.99);
+  el.classList.toggle("see-through-lots", a < 0.6);
+}
+
+/**
+ * See-through windows over the game (17 Dec 2026, his F8 screenshot: "I can't make it more transparent, less
+ * transparent"). The ◐ button opens a slider: the window's background fades so the game shows behind it, while its words
+ * and pictures stay solid (with a dark outline when it's very see-through). Each window keeps its own setting.
+ */
+function SeeThrough() {
+  const label = useRef(winLabel()).current;
+  const [a, setA] = useState(() => loadAlpha(label));
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    applyAlpha(a);
+    try { localStorage.setItem(`win-alpha.${label}`, String(a)); } catch { /* not kept */ }
+  }, [a, label]);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    window.addEventListener("mousedown", away);
+    return () => window.removeEventListener("mousedown", away);
+  }, [open]);
+  const pct = Math.round(a * 100);
+  return (
+    <span className="win-fade" ref={box}>
+      <button className={`link win-fade-btn ${a < 0.99 ? "on" : ""}`} title={`See-through (background ${pct}%)`} aria-label="See-through"
+        aria-expanded={open} onClick={() => {
+          // Too short a window for the slider (batch, earnings): each click steps 100% → 80% → 60% → 40% and back.
+          if (window.innerHeight < 170) setA(a >= 0.99 ? 0.8 : a > 0.65 ? 0.6 : a > 0.45 ? 0.4 : 1); else setOpen(!open);
+        }}><Contrast size={15} /></button>
+      {open && (
+        <span className="win-fade-pop" role="group" aria-label="How see-through this window is">
+          <span className="win-fade-top"><b>Background</b><span className="muted small">{a >= 0.99 ? "solid" : `${pct}%`}</span></span>
+          <input type="range" min={15} max={100} step={5} value={pct} aria-label="Background, from see-through to solid"
+            onChange={(e) => setA(Number(e.target.value) / 100)} />
+          <span className="win-fade-ends muted small"><span>See-through</span><span>Solid</span></span>
+          {a < 0.99 && <button className="link small" onClick={() => setA(1)}>Back to solid</button>}
+        </span>
+      )}
+    </span>
   );
 }
 

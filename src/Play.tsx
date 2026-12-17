@@ -185,6 +185,7 @@ export function LevelWindow() {
         </div>}
         <GuideStrip zone={v.zone} level={v.char_level} />
       </div>
+      <ResizeGrips />
     </div>
   );
 }

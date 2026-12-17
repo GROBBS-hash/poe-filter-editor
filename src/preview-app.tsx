@@ -324,6 +324,15 @@ mockIPC((cmd, args) => {
       choices: ["Covens", "Hardcore Covens", "Standard", "Hardcore"].map((id) => ({ id, name: id, file: "" })) }];
   }
   if (cmd === "get_settings") return { key_atlas:"F7", key_quick_edit:"F2",key_batch:"F3",key_reload:"F4",key_cycle:"F5",key_build:"F6",cycle_enabled:true, fallback_area_level:83,claude_api_key:"" };
+  // ?play=level: the F8 window with his 17 Dec screenshot's steps (Clearfell, Act 1), to check resizing and see-through.
+  if (cmd === "level_view" || cmd === "level_move") {
+    const st = (act: number, parts: [string, string][]) => ({ act, parts, subs: [], rewards: [] });
+    return { pos: 5, total: 270, current: 1, zone: "Clearfell", zone_id: null, zone_level: 2, char_level: 2, class: null, xp_keep: 1, gem_search: "", gems_left_out: [],
+      options: { league_start: false, bandit: "", library: false }, manual: false, credit: "", trials: [], res_penalty: 0, poe2: true,
+      steps: [st(1, [["generic", "Skill gem · "], ["enter", "Clearfell"]]), st(1, [["generic", "Optional: skill gem in checkpoint camp"]]),
+        st(1, [["generic", "Optional: skill gem Arena: Devourer in "], ["enter", "Mud Burrow"]]), st(1, [["kill", "Kill Beira"], ["generic", " · enter "], ["enter", "Grelwood"]]),
+        st(1, [["generic", "Optional: skill gem Arena: Bramble"]]), st(1, [["generic", "Optional: flasks + support gem, Witch in checkpoint hut"]])] };
+  }
   if (cmd === "list_level_presets") {
     const p2 = previewGame.game === "Poe2";
     return p2 ? { game: "Poe2", maps_from: 65, current: null, vendor_ranges: [[1, 16], [16, 24], [24, 42], [42, 68]],
