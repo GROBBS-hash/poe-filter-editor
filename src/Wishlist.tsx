@@ -382,10 +382,11 @@ const g_empty = (p: WishPhase) => p.groups.every((g) => g.items.length === 0);
 
 const KIND_CLASS: Record<Kind, string> = { unique: "k-unique", rare: "k-rare", magic: "k-magic", normal: "k-normal", gem: "k-gem", currency: "k-currency" };
 
-/** What the Buy button(s) search for: the guide's own, else a unique, gem or base by its name. */
+/** What the Buy button(s) search for: the guide's own, else a unique, gem or base by its name. Magic and rare items need
+ *  the guide's own search with the mods it wants (17 Dec 2026: "they come with no filters, so it's just a generic search"). */
 function buysOf(it: WishItem): Buy[] {
   if (it.buy) return it.buy;
-  if (it.md || it.how || !["unique", "gem", "normal"].includes(it.kind)) return [];
+  if (it.md || it.how || !it.icon || !["unique", "gem", "normal"].includes(it.kind)) return [];
   const q: Record<string, unknown> = { term: it.icon };
   if (it.level) q.filters = { misc_filters: { filters: { gem_level: { min: it.level } } } };
   return [{ label: it.icon, q }];
@@ -418,7 +419,7 @@ function Row({ it, on, stash, toggle, found, league, poe2, live, canPrice, remov
           : buys.length ? <span className="wish-buys">{buys.map((b, i) => (
             <button key={i} className="wish-tag gold wish-buy" title={`Open the trade site: ${b.label}, instant buyout, cheapest first`}
               onClick={() => invoke("open_url", { url: tradeUrl(league, b, poe2) }).catch(() => {})}>Buy{buys.length > 1 ? ` ${b.label}` : ""} ↗</button>))}</span>
-          : it.md ? null : it.how ? <span className="wish-tag blue">Craft</span> : <span className="wish-tag gold">Buy</span>}
+          : it.how && !it.md ? <span className="wish-tag blue">Craft</span> : null}
         {!it.md && <Price it={it} live={live} poe2={!!poe2} pending={!!canPrice && !live} bulk={!!buys[0]?.ex} />}
         {remove && <button className="link" title="Remove from the list" onClick={remove}>×</button>}
       </div>

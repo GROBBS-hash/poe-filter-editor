@@ -230,13 +230,15 @@ const SEBK: Guide = {
       { id: "simplex", icon: "Simplex Amulet", name: "Simplex Amulet", kind: "rare", cost: "~80d or craft", div: 80,
         what: "Life + 100%+ crit multi", how: AMULET_CRAFT, warn: NEG_WARN, find: "simplex amulet maximum life multiplier" },
       { id: "anoint", icon: "Prismatic Oil", name: "Anoint: Force of Darkness", kind: "currency", cost: "~10d", div: 10,
-        what: "1 Prismatic Oil + 2 Opalescent Oil on the amulet. +13% damage in PoB." },
+        what: "1 Prismatic Oil + 2 Opalescent Oil on the amulet. +13% damage in PoB.",
+        buy: [{"label":"Prismatic Oil","ex":"prismatic-oil"},{"label":"Opalescent Oil","ex":"opalescent-oil"}] },
     ] }] },
     { id: "S4", title: "Step 4", sub: "~80-160d", groups: [{ items: [
       { id: "cs-rings", icon: "Helical Ring", name: "Helical Ring with cast speed", kind: "rare", n: 2, cost: "~80-100d each or craft", div: 90,
         what: "Life + crit multi + CAST SPEED. One with chaos resistance. Biggest single jump: ~1.7x damage.", how: RING_CRAFT, warn: NEG_WARN,
         find: "helical ring maximum life multiplier cast speed" },
-      { id: "fire1", icon: "Chaos Orb", name: "+1% fire resistance", kind: "currency", cost: "cheap", div: 0, what: "Fire resistance ends 1% short at this step" },
+      { id: "fire1", icon: "Chaos Orb", name: "+1% fire resistance", kind: "currency", cost: "cheap", div: 0, what: "Fire resistance ends 1% short at this step",
+        buy: [] },
     ] }] },
     { id: "S5", title: "Step 5", sub: "~245d", groups: [{ items: [
       { id: "voices", icon: "Voices", name: "Voices", kind: "unique", cost: "~245d", div: 245, what: "The 3-passive version", find: "voices" },
@@ -344,11 +346,16 @@ const TUNA: Guide = {
             what: "\"Reservation efficiency\" small clusters with energy shield on the small passives", find: "small cluster jewel energy shield" },
         ] },
         { name: "Tattoos (on the Elegant Hubris nodes)", items: [
-          { id: "t-hinekora", icon: "Tattoo of the Hinekora Warrior", name: "Tattoo of the Hinekora Warrior", kind: "currency", n: 21, cost: "~39c each", div: 0.27, what: "3% max energy shield each", find: "hinekora warrior" },
-          { id: "t-ngamahu", icon: "Tattoo of the Ngamahu Firewalker", name: "Tattoo of the Ngamahu Firewalker", kind: "currency", n: 5, cost: "~154c each", div: 1.07, what: "+6% fire res each", find: "ngamahu firewalker" },
-          { id: "t-tasalio", icon: "Tattoo of the Tasalio Tideshifter", name: "Tattoo of the Tasalio Tideshifter", kind: "currency", n: 7, cost: "~9c each", div: 0.06, what: "10% avoid stun each: stop when your Defence tab says 100%", find: "tasalio tideshifter" },
-          { id: "t-kitava", icon: "Tattoo of the Kitava Blood Drinker", name: "Tattoo of the Kitava Blood Drinker", kind: "currency", cost: "~2c", div: 0.01, what: "", find: "kitava blood drinker" },
-          { id: "t-treachery", icon: "Runegraft of Treachery", name: "Runegraft of Treachery", kind: "currency", cost: "not priced", div: 0.5, what: "15% increased reservation efficiency. None listed as single items on 30 Nov: look for it on the bulk exchange (currency tab).", find: "runegraft of treachery" },
+          { id: "t-hinekora", icon: "Tattoo of the Hinekora Warrior", name: "Tattoo of the Hinekora Warrior", kind: "currency", n: 21, cost: "~39c each", div: 0.27, what: "3% max energy shield each", find: "hinekora warrior",
+            buy: [{"label":"Tattoo of the Hinekora Warrior","ex":"tattoo-of-the-hinekora-warrior"}] },
+          { id: "t-ngamahu", icon: "Tattoo of the Ngamahu Firewalker", name: "Tattoo of the Ngamahu Firewalker", kind: "currency", n: 5, cost: "~154c each", div: 1.07, what: "+6% fire res each", find: "ngamahu firewalker",
+            buy: [{"label":"Tattoo of the Ngamahu Firewalker","ex":"tattoo-of-the-ngamahu-firewalker"}] },
+          { id: "t-tasalio", icon: "Tattoo of the Tasalio Tideshifter", name: "Tattoo of the Tasalio Tideshifter", kind: "currency", n: 7, cost: "~9c each", div: 0.06, what: "10% avoid stun each: stop when your Defence tab says 100%", find: "tasalio tideshifter",
+            buy: [{"label":"Tattoo of the Tasalio Tideshifter","ex":"tattoo-of-the-tasalio-tideshifter"}] },
+          { id: "t-kitava", icon: "Tattoo of the Kitava Blood Drinker", name: "Tattoo of the Kitava Blood Drinker", kind: "currency", cost: "~2c", div: 0.01, what: "", find: "kitava blood drinker",
+            buy: [{"label":"Tattoo of the Kitava Blood Drinker","ex":"tattoo-of-the-kitava-blood-drinker"}] },
+          { id: "t-treachery", icon: "Runegraft of Treachery", name: "Runegraft of Treachery", kind: "currency", cost: "not priced", div: 0.5, what: "15% increased reservation efficiency. None listed as single items on 30 Nov: look for it on the bulk exchange (currency tab).", find: "runegraft of treachery",
+            buy: [{"label":"Runegraft of Treachery","ex":"runegraft-of-treachery"}] },
         ] },
         { name: "Gems", items: [
           { id: "enlighten", icon: "Enlighten Support", name: "Enlighten, level 4", kind: "gem", n: 2, cost: "~7d each", div: 7.3, level: 4,
@@ -410,7 +417,8 @@ const TUNA: Guide = {
       { id: "melding", icon: "Melding of the Flesh", name: "Melding of the Flesh", kind: "unique", cost: "~6d", div: 6, what: "All max res up to your highest (90 with the Mercenary's Purity of Ice)", find: "melding of the flesh" },
       { id: "mb-flasks", icon: "Sapphire Flask", name: "Mageblood flasks: increased effect", kind: "magic", n: 4, cost: "~1d each", div: 1,
         what: "Each 69-70% effect (with the 25% Foulborn line) + reduced duration, plus curse effect / life regen / armour / movement speed" },
-      { id: "t-ramako", icon: "Tattoo of the Ramako Fleetfoot", name: "Tattoo of the Ramako Fleetfoot", kind: "currency", n: 3, cost: "~68c each", div: 0.47, what: "Movement speed, on the spare tattoo spots", find: "ramako fleetfoot" },
+      { id: "t-ramako", icon: "Tattoo of the Ramako Fleetfoot", name: "Tattoo of the Ramako Fleetfoot", kind: "currency", n: 3, cost: "~68c each", div: 0.47, what: "Movement speed, on the spare tattoo spots", find: "ramako fleetfoot",
+        buy: [{"label":"Tattoo of the Ramako Fleetfoot","ex":"tattoo-of-the-ramako-fleetfoot"}] },
     ] }] },
     { id: "extra", title: "Optional", sub: "Extras for later", groups: [{ items: [
       { id: "omni-curse", icon: "Crystallised Omniscience", name: "Omniscience with \"+1 curse\" (Tuna's)", kind: "unique", cost: "900d to 3 mirrors", div: 0,
@@ -1079,7 +1087,8 @@ const MASTERT_HF: Guide = {
             what: "His tree: 23 energy shield tattoos took him from 4k to 5.7k ES. 3 fire damage, 1 reduced curse effect.", find: "tattoo of the hinekora warrior",
             buy: [{ label: "Hinekora Warrior tattoo", q: { term: ES_TATTOO } }] },
           { id: "runegraft", icon: "Runegraft of Treachery", name: "Runegraft of Treachery", kind: "currency", cost: "~38c", div: 0.22, find: "runegraft of treachery",
-            what: "15% reservation efficiency, so the heralds and Tempest Shield fit." },
+            what: "15% reservation efficiency, so the heralds and Tempest Shield fit.",
+            buy: [{"label":"Runegraft of Treachery","ex":"runegraft-of-treachery"}] },
           { id: "large", icon: "Large Cluster Jewel", name: "Large clusters: minion damage with Primordial Bond", kind: "rare", n: 2, cost: "~10-20c each", div: 0.1,
             what: "8 passives, minion damage, Primordial Bond: generic damage per golem (you have four), which scales every explosion.",
             buy: [{ label: "Large cluster, minion damage, Primordial Bond", q: { type: "Large Cluster Jewel", stats: [{ type: "and", filters: [st("enchant.stat_3948993189", { option: 17 }), st("explicit.stat_622362787")] }] } }] },
@@ -1327,7 +1336,8 @@ const SHAYD_WD: Guide = {
           { id: "gems2", icon: "Arctic Armour", name: "New gems: Arctic Armour, Purity of Fire, Tempest Shield, Sniper's Mark, Cooldown Recovery, Pierce, Lifetap", kind: "gem", cost: "~0.5d", div: 0.5,
             what: "Sniper's Mark replaces Conductivity (Doryani's overrides curses on resistances). Pierce replaces Lightning Penetration in the 6-link. Sniper's Mark doesn't need to be level 20 if Dexterity is short." },
           { id: "tattoos", icon: "Tattoo of the Kitava Rebel", name: "Tattoos: Kitava Rebel", kind: "currency", cost: "~1-2c each", div: 0.05,
-            what: "Bleed protection, with the corrupted jewel." },
+            what: "Bleed protection, with the corrupted jewel.",
+            buy: [{"label":"Kitava Rebel","ex":"tattoo-of-the-kitava-rebel"}] },
           { id: "wicker2", icon: "", md: true, name: "Wickerman: Nightmarish Wings of Catarina (+1 spectre), Greater Sea Witch's Tentacle, Spectral Hood, Warden's Arm", kind: "normal", cost: "est. ~2d", div: 2,
             what: "Catarina's wings are \"the clear winner\". Spectral Hood: +3% max chaos res (drop one Born of Chaos). Lion's Claws instead of Warden's Arm makes overleech last longer." },
         ] },
@@ -1413,9 +1423,11 @@ const SHAYD_WD: Guide = {
           { id: "gems3", icon: "Discipline", name: "New gems: Discipline, Elemental Focus, Overcharge, Meat Shield", kind: "gem", cost: "est. ~0.5d", div: 0.5,
             what: "Elemental Focus replaces Empower in the 6-link; Overcharge and Meat Shield go with the support spectres. You already have Discipline, Elemental Focus and Meat Shield." },
           { id: "valako", icon: "Tattoo of the Valako Shieldbearer", name: "Tattoos: Valako Shieldbearer + Rongokurai Turtle", kind: "currency", cost: "~4.2d + ~0.13d each", div: 5,
-            what: "Cap block and become crit immune." },
+            what: "Cap block and become crit immune.",
+            buy: [{"label":"Valako Shieldbearer","ex":"tattoo-of-the-valako-shieldbearer"},{"label":"Rongokurai Turtle","ex":"tattoo-of-the-rongokurai-turtle"}] },
           { id: "regrets", icon: "Orb of Regret", name: "About 60 Orbs of Regret", kind: "currency", cost: "~1c each (6 Dec)", div: 0.35,
-            what: "For the passive tree rebuild. Use Shayd's \"Endgame\" tree in Path of Building as the target." },
+            what: "For the passive tree rebuild. Use Shayd's \"Endgame\" tree in Path of Building as the target.",
+            buy: [{"label":"Orb of Regret","ex":"regret"}] },
         ] },
         { name: "Later: perfect rolls", notes: ["Only once everything above is done."], items: [
           { id: "bbd", icon: "Bound By Destiny", name: "Bound By Destiny: elemental taken as chaos (only with 4 Hunter items)", kind: "unique", cost: "~10d for 10% (5 Dec)", div: 10,
@@ -1729,6 +1741,14 @@ const coinQ = (id: string, min: number) => ({ type: "Prospero's Coin", stats: [{
 const daggerQ = (pdps: number, ...filters: ReturnType<typeof st>[]) =>
   ({ filters: { type_filters: { filters: { category: { option: "weapon.dagger" } } }, equipment_filters: { filters: { pdps: { min: pdps } } } },
      ...(filters.length ? { stats: [{ type: "and", filters }] } : {}) });
+/** PoE 2 "Adds # to # Physical / Fire / Cold / Lightning Damage": on a weapon (its own damage), and "... to Attacks" (quivers, rings). */
+const P2FLAT_WEAPON = ["explicit.stat_1940865751", "explicit.stat_709508406", "explicit.stat_1037193709", "explicit.stat_3336890334"];
+const P2FLAT_ATTACKS = ["explicit.stat_3032590688", "explicit.stat_1573130764", "explicit.stat_4067062424", "explicit.stat_1754445556"];
+/** Twink gear (17 Dec 2026, "Buy link doesn't work on bow"): at least `min` of these mods, worn by level 11 (the phase's "level 1-11"). */
+const twinkQ = (category: string, ids: string[], min: number, ...and: ReturnType<typeof st>[]) => ({
+  filters: { type_filters: { filters: { category: { option: category }, rarity: { option: "nonunique" } } }, req_filters: { filters: { lvl: { max: 11 } } } },
+  stats: [{ type: "count", value: { min }, filters: ids.map((id) => st(id)) }, ...(and.length ? [{ type: "and", filters: and }] : [])],
+});
 /** Ky's Blade Vortex build played as an Assassin (17 Dec 2026, his plan): in the Rage Assassin's Blade Vortex option and in Ky's wishlist. */
 const BV_ASSASSIN_PLAN: WishItem[] = [
         { id: "bv-verdict", icon: "", name: "**The plan (17 Dec): play Ky's build as an Assassin, take Lethal Venom later**", kind: "normal", md: true, cost: "", div: 0,
@@ -2040,10 +2060,16 @@ const KY_PF: Guide = {
           buy: [{ label: "Plaguefinger", q: { name: "Plaguefinger", type: "Gauze Wraps" } }] },
         { id: "twink-amulet", icon: "Bloodstone Amulet", name: "Amulet: +2 to Level of all Projectile Skills", kind: "rare", cost: "check trade", div: 0.1,
           what: "Ky's twink uses a Bloodstone Amulet with +2 projectile skills: Poisonburst Arrow and Vine Arrow both get 2 levels.",
-          buy: [{ label: "Bloodstone Amulet", q: { type: "Bloodstone Amulet" } }] },
+          buy: [{ label: "Bloodstone Amulet", q: { type: "Bloodstone Amulet", stats: [{ type: "and", filters: [st("explicit.stat_1202301673", { min: 2 })] }] } }] },
         { id: "twink-weapon", icon: "Shortbow", name: "Bow, quiver and rings with flat added damage and attack speed", kind: "magic", cost: "~1 ex each", div: 0.01,
           what: "Low-level magic items with 'Adds # to # Fire/Cold/Lightning/Physical Damage' and attack speed. With Plaguefinger all of it feeds your poison. Upgrade them every few levels from vendors.",
-          rolls: ["Ky's: Shortbow (5% attack speed + three flat damage mods), Primed Quiver, Sapphire and Ruby rings with flat damage and resistances."] },
+          rolls: ["Ky's: Shortbow (5% attack speed + three flat damage mods), Primed Quiver, Sapphire and Ruby rings with flat damage and resistances."],
+          note: "The Buy searches look for level 11 or lower: raise the level on the trade site as you go.",
+          buy: [
+            { label: "Bow", q: twinkQ("weapon.bow", [...P2FLAT_WEAPON, "explicit.stat_210067635"], 2) },
+            { label: "Quiver", q: twinkQ("armour.quiver", [...P2FLAT_ATTACKS, "explicit.stat_681332047"], 2) },
+            { label: "Ring", q: twinkQ("accessory.ring", P2FLAT_ATTACKS, 1, st("pseudo.pseudo_total_elemental_resistance", { min: 15 })) },
+          ] },
       ] }, { name: "4. Six jewels for Tabula Rasa", items: [
         { id: "tw-jewel-speed", icon: "Emerald", name: "Speed jewel (Emerald): movement speed + two damage mods", kind: "rare", n: 3, cost: "check trade", div: 0.02,
           what: "Emeralds (the green Dexterity jewels) have every mod a poison bow needs. Movement speed on a jewel is only 1-2%, but six of them add up to as much as 12% on top of your boots.",
@@ -2103,7 +2129,10 @@ const KY_PF: Guide = {
         { id: "body", icon: "Sleek Jacket", name: "Ward body armour on a Sleek Jacket: Spirit, life, resistances", kind: "rare", cost: "cheap craft", div: 0.2,
           what: "Sleek Jacket gives the most Runic Ward. Ky's has +180 life, +54 Spirit, 24% increased Runic Ward and resistances. His 'budget body' craft clip shows how.",
           rolls: ["Other ward bases: Grinning Mask (helmet), Secured Wraps (gloves), Daggerfoot Shoes (boots, 30% movement speed)."],
-          buy: [{ label: "Sleek Jacket", q: { type: "Sleek Jacket" } }] },
+          // Life, Spirit and resistances, a bit under Ky's (two "+# to Spirit" stats on the trade site: either counts).
+          buy: [{ label: "Sleek Jacket", q: { type: "Sleek Jacket", stats: [
+            { type: "and", filters: [st("explicit.stat_3299347043", { min: 100 }), st("pseudo.pseudo_total_elemental_resistance", { min: 40 })] },
+            { type: "count", value: { min: 1 }, filters: [st("explicit.stat_3981240776", { min: 30 }), st("explicit.stat_2704225257", { min: 30 })] }] } }] },
         { id: "defiance", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQW11bGV0cy9VbmlxdWVzL0RlZmlhbmNlT2ZEZXN0aW55IiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/713775c874/DefianceOfDestiny.png", name: "Defiance of Destiny (amulet): recover 20-29% of missing life before a hit", kind: "unique", cost: "~4 div", div: 4,
           what: "The first big buy. When your life is low, every hit refills a big chunk first. With Runic Ward soaking damage, it works on almost every hit.",
           buy: [{ label: "Defiance of Destiny", q: { name: "Defiance of Destiny", type: "Jade Amulet" } }] },
@@ -2111,13 +2140,16 @@ const KY_PF: Guide = {
           what: "With Enduring Elixirs your life flask never stops, so this doubles its recovery while you have some Energy Shield (Ky wants 300-400).",
           buy: [{ label: "Shavronne's Satchel", q: { name: "Shavronne's Satchel", type: "Fine Belt" } }] },
         { id: "flask", icon: "Ultimate Life Flask", name: "Ultimate Life Flask: increased amount recovered, charges per second", kind: "magic", cost: "~1 ex", div: 0.01,
-          what: "The flask Enduring Elixirs keeps running." },
+          what: "The flask Enduring Elixirs keeps running.",
+          buy: [{ label: "Ultimate Life Flask", q: { type: "Ultimate Life Flask", filters: { type_filters: { filters: { rarity: { option: "magic" } } } },
+            stats: [{ type: "and", filters: [st("explicit.stat_700317374"), st("explicit.stat_1873752457")] }] } }] },
         { id: "icefang", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvVW5pcXVlcy9JY2VmYW5nT3JiaXQiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/9669553284/IcefangOrbit.png", name: "Icefang Orbit (ring): 25-34% poison magnitude, flat physical", kind: "unique", cost: "~1 ex", div: 0.005,
           what: "On Ky's campaign-end character. Cheap poison damage; the other ring is life, resistances and flat physical.",
           buy: [{ label: "Icefang Orbit", q: { name: "Icefang Orbit", type: "Iron Ring" } }] },
         { id: "bv-dagger", icon: "Bloodvial of Komaki", name: "Mid dagger craft with a Bloodvial of Komaki", kind: "currency", cost: "~5 div", div: 5,
           what: "Same idea as CaptainLance9's mid craft (in your Rage Assassin list). The vial's 1 in 4 roll you want is Toxic Pustule (nice for clear, not needed).",
-          warn: "Ky: if it lands Engulf in Darkness, SELL the dagger (Assassins pay well for it) and craft again. He says it makes you lose your Rage and wrecks your damage." },
+          warn: "Ky: if it lands Engulf in Darkness, SELL the dagger (Assassins pay well for it) and craft again. He says it makes you lose your Rage and wrecks your damage.",
+          buy: [{"label":"Bloodvial of Komaki","ex":"bloodvial-of-komaki"}] },
         { id: "heart", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL1VuaXF1ZXMvQXBvc3RhdGVzSGVhcnQiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/cc73484d32/ApostatesHeart.png", name: "Heart of the Well (jewel): pick the right random mods", kind: "unique", cost: "~2 div", div: 2.08,
           what: "Each one rolls different mods. Ky's order: % of damage as extra Chaos > skill effect duration > ailment or poison duration > ailment or poison magnitude > life per poisoned enemy killed.",
           buy: [{ label: "Heart of the Well", q: { name: "Heart of the Well", type: "Diamond" } }] },
