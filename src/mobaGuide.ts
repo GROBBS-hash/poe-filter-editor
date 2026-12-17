@@ -40,8 +40,8 @@ export type Guide = {
   /** Own builds: the last Best gains first list (BestGains.tsx GainResult). */
   gains?: unknown;
 };
-/** 2: trees (0.2.180); 3: weapons, which sit per weapon set (11 Dec 2026). */
-export const GUIDE_READ = 3;
+/** 2: trees (0.2.180); 3: weapons, which sit per weapon set (11 Dec 2026); 4: act numbers and {n} marks are not levels (17 Dec). */
+export const GUIDE_READ = 4;
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -201,7 +201,12 @@ export function parseMobalytics(found: { doc: Any; game: "Poe1" | "Poe2" }, url:
     const gearNotes = widgetRich(eqW?.data, "description");
     const gemNotes = widgetRich(gemW?.data, "description");
     const notes = t?.description ? richLines(t.description) : [];
-    const lv = title.match(/(\d+)\s*[-–]\s*(\d+)/) ?? title.match(/(\d+)\+?/);
+    // Levels only: not the writer's ordering marks ("Act 1 {1}", Ky 17 Dec) or act numbers ("Act 5-6").
+    const lvText = title.replace(/\{\d+\}/g, "").replace(/\bacts?\s*\d+(\s*[-–]\s*\d+)?/gi, "");
+    // A lone number is a level only after "Level"/"Lvl" or before "+" ("BV Step 2" isn't level 2).
+    const range = lvText.match(/(\d+)\s*[-–]\s*(\d+)/);
+    const one = lvText.match(/(?:level|lvl|lv)\.?\s*(\d+)|(\d+)\s*\+/i);
+    const lv = range ?? (one ? [one[0], one[1] ?? one[2]] : null);
     return {
       title, from: lv ? +lv[1] : null, to: lv && lv[2] ? +lv[2] : null,
       notes, gear: gearOf(v.equipment), gearNotes, gems: gemsOf(v.skillGems), gemNotes,

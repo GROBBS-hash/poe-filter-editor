@@ -7,6 +7,7 @@ import { Tip } from "./Help";
 import { GUIDE_READ } from "./mobaGuide";
 import { checkGuide, watchState, type WatchState } from "./guideWatch";
 import { isOwn, makeRageGuide, RAGE_URL } from "./ownGuide";
+import { isKyGuide, KY_GUIDE_URL, KY_ROUTE_URL, makeKyRoute } from "./kyRoute";
 
 type Saved = { id: string; name: string; link: string; class: string; level: number; active: boolean; old?: string | null };
 
@@ -94,6 +95,17 @@ export default function MyBuild() {
     putGuides({ ...guides, list: [makeRageGuide(base), ...guides.list], active: RAGE_URL });
     setGuideMsg(`Made "Rage poison Assassin (ours)". Its first stage is a copy of ${base ? `${base.author}'s last tree` : "a blank tree"}: press Edit tree to make it match your character.`);
   };
+  // Ky's Pathfinder as a twink, level 1 to endgame (17 Dec 2026). Reads Ky's guide first when it isn't saved, for his trees.
+  const makeKy = async () => {
+    const have = guides.list.find((x) => x.url === KY_ROUTE_URL);
+    if (have) { putGuides({ ...guides, active: KY_ROUTE_URL }); return; }
+    let store = guides;
+    if (!store.list.some(isKyGuide)) { await addGuide(KY_GUIDE_URL); store = await loadGuides(); }
+    const base = store.list.find(isKyGuide);
+    putGuides({ ...store, list: [makeKyRoute(base), ...store.list.filter((x) => x.url !== KY_ROUTE_URL)], active: KY_ROUTE_URL });
+    setGuideMsg(base ? "Made \"Ky's Pathfinder: twink route (ours)\": six stages from buying the gear to endgame, with Ky's trees. F8 follows your level."
+      : "Made the twink route, but Ky's guide couldn't be read, so the Blade Vortex stages have no trees yet. Add his guide and press the button again.");
+  };
   const activeOwn = isOwn(guides.list.find((x) => x.url === (guides.active ?? guides.list[0]?.url)));
   const removeGuide = (url: string) => {
     const list = guides.list.filter((x) => x.url !== url);
@@ -116,6 +128,13 @@ export default function MyBuild() {
           <b>Doing your own thing?</b> Make <b>Rage poison Assassin (ours)</b>: one build put together from Blakeu, Spud and Uncovering,
           with a tree you plan here by clicking passives, and the route to it.{" "}
           <button className="primary small" onClick={makeOwn}>Make our build</button>
+        </div>
+      )}
+      {!guides.list.some((x) => x.url === KY_ROUTE_URL) && (
+        <div className="note gd-own-offer">
+          <b>Levelling Ky's Pathfinder as a twink?</b> Make a step-by-step route: buy the gear on your main, the twink campaign
+          with Poisonburst Arrow, then Ky's Blade Vortex build in maps. The levelling window (F8) follows your level.{" "}
+          <button className="primary small" disabled={!!busy} onClick={makeKy}>{busy === "guide" ? "Reading Ky's guide…" : "Make the twink route"}</button>
         </div>
       )}
       {guides.list.length > 0 && !activeOwn && watch.change && (
