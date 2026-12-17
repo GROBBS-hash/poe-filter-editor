@@ -150,6 +150,18 @@ export default function StashSearches2() {
       flash("Saved: it's in the F10 Searches window");
     } catch (e) { flash(friendly(e)); }
   };
+  // "Search on trade" (17 Dec, from Arbiter): the same tier, minimums and mods to avoid, opened on the trade site.
+  const [busyTrade, setBusyTrade] = useState(false);
+  const onTrade = async () => {
+    setBusyTrade(true);
+    try {
+      const r = await invoke<{ total: number; missing: number }>("poe2_waystone_trade", { ask: {
+        tier_min: tier || null, item_rarity: mins.rarity || null, pack_size: mins.pack || null, drop_chance: mins.drop || null,
+        monster_rarity: mins.mrarity || null, monster_effect: mins.eff || null, avoid } });
+      flash(`Opened on the trade site: ${r.total} for sale` + (r.missing ? ` (${r.missing} of your mods can't be left out there)` : ""));
+    } catch (e) { flash(friendly(e)); }
+    setBusyTrade(false);
+  };
   const start = () => { setAvoid([]); setMins({}); setTier(0); setTTypes([]); setTMods([]); setRMods([]); setGMods([]); setGKind([]); };
   const num = (v: string) => Math.max(0, Math.floor(+v || 0));
 
@@ -245,6 +257,9 @@ export default function StashSearches2() {
             <button className="small" disabled={!text} onClick={copy}>Copy</button>
             <button className="small" disabled={!text} title="Open your stash or a vendor in game first" onClick={put}>Put in game</button>
             <button className="small" disabled={!text} onClick={save}>Save to F10</button>
+            {kind === "waystones" && <button className="small" disabled={busyTrade}
+              title="Opens the trade site with waystones like these for sale (instant buyout, cheapest first): for when you'd rather buy them rolled"
+              onClick={onTrade}>{busyTrade ? "Searching…" : "Search on trade"}</button>}
             {kind !== "prices" && kind !== "own" && <button className="small link" disabled={!text} onClick={start}>Start over</button>}
             {note && <span className="muted small">{note}</span>}
           </div>

@@ -1860,6 +1860,25 @@ pub(crate) fn poe2_made_searches(app: &AppHandle) -> Vec<play_app::SearchString>
 }
 
 #[derive(Serialize)]
+struct WaystoneTradeOpened { total: u64, missing: usize }
+
+/// "Search on trade" on the PoE 2 waystone page (17 Dec, from Arbiter): the same tier, minimums and mods-to-avoid as
+/// a trade site search, opened in the browser. Says how many are for sale, and how many avoided mods the trade site
+/// can't leave out.
+#[tauri::command(async)]
+fn poe2_waystone_trade(app: AppHandle, ask: filter_core::poe2search::WaystoneTradeAsk) -> Result<WaystoneTradeOpened, String> {
+    *LAST_MANUAL.lock().unwrap() = Some(std::time::Instant::now());
+    let state = app.state::<AppState>();
+    let lists = poe2_lists(&state);
+    let (q, missing) = filter_core::poe2search::waystone_trade_query(&lists.waystone, &ask);
+    let (poe2, league) = trade_league(&app);
+    if !poe2 { return Err("Switch the title bar to PoE 2 first".into()); }
+    let (id, _, total) = trade_api::search(true, &league, &q)?;
+    open_url(trade_api::site_url(true, &league, &id))?;
+    Ok(WaystoneTradeOpened { total, missing })
+}
+
+#[derive(Serialize)]
 struct Poe2SearchState { lists: filter_core::poe2search::Poe2Lists, saved: filter_core::poe2search::Poe2Searches }
 
 /// The PoE 2 stash search page: the mod lists and what you picked last time.
@@ -4669,7 +4688,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            price_build_item, buy_build_item, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_close_enough, trade_dear_count, trade_hidden, overview,
+            price_build_item, buy_build_item, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_close_enough, poe2_waystone_trade, trade_dear_count, trade_hidden, overview,
             craft_bases, craft_start, craft_pool, craft_ways, craft_plan, craft_routes, craft_now, craft_buy, craft_search, craft_buy_plan, jewel_mods,
             create_profile,
             list_filters,

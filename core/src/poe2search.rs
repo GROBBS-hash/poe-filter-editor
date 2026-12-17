@@ -262,6 +262,57 @@ pub fn avoid_from_regex(mods: &[Poe2Mod], text: &str) -> Vec<i64> {
     out
 }
 
+/// A mod's words with its numbers and ranges as "#" ("Monsters deal (5-24)% of Damage as Extra Fire" and
+/// "Monsters deal #% of Damage as Extra Fire" are the same mod), for matching lists from different places.
+pub fn hash_text(t: &str) -> String {
+    static NUM: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = NUM.get_or_init(|| regex::Regex::new(r"\(-?\d+(?:\.\d+)?-\-?\d+(?:\.\d+)?\)|-?\d+(?:\.\d+)?").unwrap());
+    re.replace_all(&t.to_lowercase(), "#").split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// What the waystone page asks for, to search the trade site with (17 Dec, from Arbiter: "if you'd rather buy rolled
+/// maps than roll them yourself"). Minimums are the waystone's own lines, in %; `avoid` is mod text.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct WaystoneTradeAsk {
+    pub tier_min: Option<u32>,
+    pub item_rarity: Option<u32>,
+    pub pack_size: Option<u32>,
+    pub drop_chance: Option<u32>,
+    pub monster_rarity: Option<u32>,
+    pub monster_effect: Option<u32>,
+    pub avoid: Vec<String>,
+}
+
+/// The trade site search for waystones like that: instant buyout, cheapest first, the tier and minimums as the trade
+/// site's waystone filters, and the avoided mods as a "none of these" group. Also says how many avoided mods the trade
+/// site has no stat for (they can't be left out there).
+pub fn waystone_trade_query(mods: &[Poe2Mod], ask: &WaystoneTradeAsk) -> (Value, usize) {
+    let mut map = serde_json::Map::new();
+    let mut min = |key: &str, v: Option<u32>, floor: u32| {
+        if let Some(n) = v.filter(|n| *n > floor) { map.insert(key.into(), serde_json::json!({ "min": n })); }
+    };
+    min("map_tier", ask.tier_min, 1);
+    min("map_iir", ask.item_rarity, 0);
+    min("map_packsize", ask.pack_size, 0);
+    min("map_bonus", ask.drop_chance, 0);
+    min("map_rare_monsters", ask.monster_rarity, 0);
+    min("map_magic_monsters", ask.monster_effect, 0);
+    let mut not = Vec::new();
+    let mut missing = 0;
+    for a in &ask.avoid {
+        let want = hash_text(a);
+        match mods.iter().find(|m| hash_text(&m.text) == want).and_then(|m| m.trade_id.clone()) {
+            Some(id) => if !not.iter().any(|f: &Value| f["id"] == id) { not.push(serde_json::json!({ "id": id })) },
+            None => missing += 1,
+        }
+    }
+    let mut filters = serde_json::json!({ "type_filters": { "filters": { "category": { "option": "map.waystone" } } } });
+    if !map.is_empty() { filters["map_filters"] = serde_json::json!({ "filters": map }); }
+    let stats = if !not.is_empty() { serde_json::json!([{ "type": "not", "filters": not }]) } else { serde_json::json!([{ "type": "and", "filters": [] }]) };
+    (serde_json::json!({ "query": { "status": { "option": "securable" }, "stats": stats, "filters": filters }, "sort": { "price": "asc" } }), missing)
+}
+
 /// The waystone list in the shape the Ctrl+D map check reads, so it warns about the waystone mods ticked Avoid.
 pub fn as_map_mods(mods: &[Poe2Mod]) -> Vec<crate::mapregex::MapModEntry> {
     mods.iter().map(|m| crate::mapregex::MapModEntry { id: m.id, text: m.text.clone(), token: m.token.clone(), scary: 0, nightmare: false,
@@ -377,5 +428,26 @@ mod tests {
         assert_eq!(info.tier, Some(15));
         let none = crate::maps::map_info_bad(t, &as_map_mods(&mods), &[]);
         assert!(none.mods.iter().all(|m| m.warn.is_none()) && none.mods.len() == 3);
+    }
+
+    #[test]
+    fn waystone_trade_search_has_the_tier_minimums_and_none_of_the_avoided_mods() {
+        let (mods, _, _) = lists();
+        assert_eq!(hash_text("Monsters deal (5-24)% of Damage as Extra Fire"), hash_text("Monsters deal #% of Damage as Extra Fire"));
+        let fire = mods.iter().find(|m| hash_text(&m.text) == hash_text("Monsters deal #% of Damage as Extra Fire")).unwrap();
+        let ask = WaystoneTradeAsk { tier_min: Some(15), item_rarity: Some(100), pack_size: Some(0),
+            avoid: vec!["Monsters deal #% of Damage as Extra Fire".into(), "Not a waystone mod".into()], ..Default::default() };
+        let (q, missing) = waystone_trade_query(&mods, &ask);
+        assert_eq!(q["query"]["filters"]["type_filters"]["filters"]["category"]["option"], "map.waystone");
+        assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_tier"]["min"], 15);
+        assert_eq!(q["query"]["filters"]["map_filters"]["filters"]["map_iir"]["min"], 100);
+        assert!(q["query"]["filters"]["map_filters"]["filters"].get("map_packsize").is_none(), "0 means any");
+        assert_eq!(q["query"]["stats"][0]["type"], "not");
+        assert_eq!(q["query"]["stats"][0]["filters"][0]["id"], fire.trade_id.clone().unwrap().as_str());
+        assert_eq!(missing, 1);
+        // Nothing asked: just waystones, cheapest first.
+        let (plain, _) = waystone_trade_query(&mods, &WaystoneTradeAsk::default());
+        assert!(plain["query"]["filters"].get("map_filters").is_none());
+        assert_eq!(plain["sort"]["price"], "asc");
     }
 }
