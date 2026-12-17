@@ -25,6 +25,8 @@ import { RuneshapeWindow, WarSpoilsWindow, type RunePanel, type SpoilsView } fro
 import { useEffect as useEffectWs, useState as useStateWs } from "react";
 
 // ?page=guide opens My build (no "build" in the address: that opens the overlay); &scroll scrolls to the guide (and a guide layout) straight away: for full-size screenshots from headless Edge.
+// ?craftitem: the Crafting page starts with a sample item, as if it came from Ctrl+D's Craft this.
+if (new URLSearchParams(location.search).has("craftitem")) { try { localStorage.setItem("craft.item", "Item Class: Body Armours\nRarity: Rare\nDoom Wrap\nHexer's Robe"); } catch { /* none */ } }
 { const q = new URLSearchParams(location.search); const t = q.get("page"); if (t) setTimeout(() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: t === "guide" ? "build" : t })), 400); if (q.has("scroll")) setTimeout(() => { document.querySelector(".gd-head")?.scrollIntoView({ block: "start" }); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; }, 2500); }
 const now = Math.floor(Date.now() / 1000);
 const snap = (t: number, total: number) => ({ time: t, league: "Covens", total, divine: 217, tabs: [["Frags", total * 0.6], ["GEM", total * 0.2]], profile: "Dump tabs" });
@@ -422,6 +424,7 @@ mockIPC((cmd, args) => {
   // Crafting page: public/_craft_pool.json / _craft_ways.json when present (cargo run --example craftof with CRAFT_JSON=public).
   // PoE 2 Crafting: public/_craft2_*.json (CRAFT2_JSON=public cargo test -p filter-core --lib craft2::show -- --ignored).
   if (cmd === "craft2_bases") return ["Hexer's Robe", "Expert Hexer's Robe", "Expert Leather Vest"];
+  if (cmd === "craft2_ways" && (args as { key?: string } | undefined)?.key !== "ColdResistance") return [];
   if (cmd === "craft2_pool") return fetch("/_craft2_pool.json").then((r) => r.ok ? r.json() : null).catch(() => null);
   if (cmd === "craft2_ways") return fetch("/_craft2_ways.json").then((r) => r.ok ? r.json() : []).catch(() => []);
   if (cmd === "craft2_start") return { base: "Hexer's Robe", ilvl: 82, have: ["prefix|+184 to maximum Life", "suffix|+38% to Fire Resistance", "suffix|+29 to Intelligence"], name: "Doom Wrap", rarity: "Rare", corrupted: false };
