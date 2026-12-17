@@ -1,13 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
 import { friendly } from "./errors";
 import { canPob, guidePobCode } from "./guidePob";
-import TreeCanvas, { type Attr } from "./TreeCanvas";
+import TreeCanvas, { NodeTip, type Attr } from "./TreeCanvas";
 import TreeView, { Ascendancy, loadTree, forClass, type TreeData } from "./TreeView";
 import { setPlan } from "./treeSets";
 import { cleanSets, type Guide, type GuideTree } from "./mobaGuide";
 
 const all = (t: GuideTree | null | undefined) => (t ? [...t.nodes, ...t.set1, ...t.set2, ...t.asc] : []);
+const ordinal = (k: number) => `${k}${k % 100 >= 11 && k % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][k % 10] ?? "th"}`;
 export type TreeFocus = { id: number; n: number } | null;
 
 /** The stage whose tree to show for `stage`: itself, or the last one before it with a tree (12 Dec: GuyThatDies left
@@ -102,13 +104,28 @@ function smallNames(ids: number[], tree: TreeData) {
  *  smalls joined to no notable are listed after (12 Dec 2026: "it's confusing to understand visually"). */
 export function GuideNotables({ g, stage, onPick }: { g: Guide; stage: number; onPick?: (id: number) => void }) {
   const [tree, setTree] = useState<TreeData | null>(null);
-  useEffect(() => { if (g.game === "Poe2") loadTree("Poe2").then(setTree).catch(() => setTree(null)); }, [g.game]);
+  // 17 Dec 2026, "when I mouse over the ascendancy in this order, or click them, they do nothing and don't tell me what
+  // they are": hovering a row shows the passive's box, as on the tree, and clicking an ascendancy point opens its stats.
+  const [tip, setTip] = useState<{ id: number; x: number; y: number } | null>(null);
+  const [open, setOpen] = useState<Set<number>>(new Set());
+  useEffect(() => { loadTree(g.game).then((x) => setTree(forClass(x, g.cls || undefined))).catch(() => setTree(null)); }, [g.game, g.cls]);
   const st = stageTree(g, stage);
   if (!st) return null;
   const { t, order, isNew, setOf } = st;
   const kind = (id: number) => tree?.nodes[String(id)]?.[2];
   const ids = order.map((p) => p.id);
-  const plans = tree ? ([1, 2] as const).map((k) => setPlan(tree.edges, kind, k === 1 ? t.set1 : t.set2, ids)) : null;
+  const plans = tree && g.game === "Poe2" ? ([1, 2] as const).map((k) => setPlan(tree.edges, kind, k === 1 ? t.set1 : t.set2, ids)) : null;
+  const stats = (id: number) => tree?.nodes[String(id)]?.[4] ?? [];
+  const toggle = (id: number) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const hover = (id: number) => ({
+    onMouseEnter: (e: MouseEvent) => setTip({ id, x: e.clientX, y: e.clientY }),
+    onMouseMove: (e: MouseEvent) => setTip({ id, x: e.clientX, y: e.clientY }),
+    onMouseLeave: () => setTip(null),
+  });
+  const tipNode = tip && tree?.nodes[String(tip.id)];
+  const ascAt = tip ? t.ascOrder.findIndex((p) => p.id === tip.id) : -1;
+  const tipAsc = ascAt >= 0;
+  const tipN = tipAsc ? ascAt : tip ? order.findIndex((p) => p.id === tip.id) : -1;
   const SET = ["", "I", "II"];
   const via = (id: number) => {
     const k = setOf(id);
@@ -130,23 +147,31 @@ export function GuideNotables({ g, stage, onPick }: { g: Guide; stage: number; o
     }
     return "";
   };
-  const row = (p: { id: number; name: string; icon?: string | null }, i: number, asc = false) => (
-    <div key={p.id} className="gd-pick-wrap">
-      <button className={`gd-pick ${asc ? "asc" : ""} ${isNew(p.id) ? "new" : ""} ${onPick && !asc ? "click" : ""}`}
-        disabled={!onPick || asc} title={onPick && !asc ? "Show it on the tree" : undefined} onClick={() => onPick?.(p.id)}>
-        <span className="gd-pick-n">{i + 1}</span>
-        {p.icon ? <img src={p.icon} alt="" /> : <span className="gd-pick-dot" />}
-        <span>{p.name}</span>
-        {setOf(p.id) && <b className={`gd-set s${setOf(p.id)}`} title={`Weapon set ${SET[setOf(p.id)!]} only`}>{SET[setOf(p.id)!]}</b>}
-        {isNew(p.id) && <span className="gd-new">new</span>}
-      </button>
-      {!asc && via(p.id)}
-    </div>
-  );
+  const row = (p: { id: number; name: string; icon?: string | null }, i: number, asc = false) => {
+    const clickable = asc ? stats(p.id).length > 0 : !!onPick;
+    return (
+      <div key={p.id} className="gd-pick-wrap" {...hover(p.id)}>
+        <button className={`gd-pick ${asc ? "asc" : ""} ${isNew(p.id) ? "new" : ""} ${clickable ? "click" : ""} ${asc && open.has(p.id) ? "open" : ""}`}
+          disabled={!clickable} onClick={() => (asc ? toggle(p.id) : onPick?.(p.id))}>
+          <span className="gd-pick-n">{i + 1}</span>
+          {p.icon ? <img src={p.icon} alt="" /> : <span className="gd-pick-dot" />}
+          <span>{p.name}</span>
+          {setOf(p.id) && <b className={`gd-set s${setOf(p.id)}`} title={`Weapon set ${SET[setOf(p.id)!]} only`}>{SET[setOf(p.id)!]}</b>}
+          {isNew(p.id) && <span className="gd-new">new</span>}
+        </button>
+        {asc && open.has(p.id) && <div className="gd-pick-stats">{stats(p.id).map((s, k) => <div key={k}>{s}</div>)}</div>}
+        {!asc && via(p.id)}
+      </div>
+    );
+  };
   return (
     <div className="gd-tree-side">
+      {tip && tipNode && createPortal(<NodeTip key={tip.id} x={tip.x} y={tip.y} kind={tipNode[2]} name={tipNode[3]} stats={tipNode[4]}
+        taken set={setOf(tip.id)}
+        lines={[tipN >= 0 ? `Take this ${ordinal(tipN + 1)}` : "", tipAsc ? (open.has(tip.id) ? "Click to close" : "Click to keep this open") : onPick ? "Click to see it on the tree" : ""].filter(Boolean)}
+        tag={isNew(tip.id) ? ["New this stage", "#45d0ff"] : null} />, document.body)}
       {t.ascOrder.length > 0 && <>
-        <div className="gd-tree-sub">Ascendancy, in this order</div>
+        <div className="gd-tree-sub">Ascendancy, in this order{t.ascOrder.some((p) => stats(p.id).length > 0) && <span className="muted"> · click one to see what it does</span>}</div>
         {t.ascOrder.map((p, i) => row(p, i, true))}
       </>}
       {order.length > 0 && <>

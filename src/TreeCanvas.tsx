@@ -400,7 +400,7 @@ const KIND_NAME: Record<number, string> = { 0: "Passive", 1: "Notable passive", 
 /** The box on hovering a passive, like Solved Exile's (12 Dec, "I can't mouse over the tree and see what the nodes
  *  are"): its name in a header coloured by kind, its stats, then what the guide says about it. Drawn on the page itself
  *  (a panel you can move clips anything inside it, which hid the old box), kept inside the window. */
-function NodeTip({ x, y, kind, name, stats, taken, set, lines, tag }: {
+export function NodeTip({ x, y, kind, name, stats, taken, set, lines, tag }: {
   x: number; y: number; kind: number; name: string; stats: string[]; taken: boolean; set?: 1 | 2; lines: string[]; tag: [string, string] | null;
 }) {
   const box = useRef<HTMLDivElement>(null);
