@@ -99,6 +99,15 @@ mockIPC(async (cmd, args) => {
     const on = (((args as Json).setup as Json).filters as Json[]).filter((f) => f.enabled);
     return on.map((f, i) => ({ key: f.id, label: f.label, total: [16, 7, 2, 0, 0][i] ?? 0 })).sort((a, b) => b.total - a.total);
   }
+  if (cmd === "trade_close_enough") {
+    // Like core's trade::loosen step 0: every roll 15% lower, then the saved result as what it found.
+    await new Promise((r) => setTimeout(r, 1500));
+    const s = (args as Json).setup as Json;
+    const filters = (s.filters as Json[]).map((f) => f.enabled && f.min != null && Math.abs(f.value as number) > 3
+      ? { ...f, min: Math.floor((f.value as number) * 0.85) } : f);
+    if (!current.result) return null;
+    return { setup: { ...s, filters }, why: "every roll 15% lower", result: current.result };
+  }
   if (cmd === "trade_hidden") {
     // Shaped like core's trade::describe (the real one reads the search it would send).
     const s = (args as Json).setup as Json;

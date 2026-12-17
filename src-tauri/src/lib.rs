@@ -1508,6 +1508,29 @@ fn trade_untick_one(app: AppHandle, setup: filter_core::trade::TradeSetup) -> Re
     Ok(out)
 }
 
+#[derive(Serialize)]
+struct CloseEnough { setup: filter_core::trade::TradeSetup, why: String, result: TradeResult }
+
+/// "Close enough" (17 Dec, idea from Arbiter): a search found nothing, so loosen the rolls a step at a time (15% lower,
+/// 30% lower, any roll) until something is listed, then show those like a normal search. At most three count-only
+/// searches before the real one. None when even "any roll" finds nothing (then "Which stat to untick?" helps).
+#[tauri::command(async)]
+fn trade_close_enough(app: AppHandle, setup: filter_core::trade::TradeSetup) -> Result<Option<CloseEnough>, String> {
+    *LAST_MANUAL.lock().unwrap() = Some(std::time::Instant::now());
+    let (poe2, league) = trade_league(&app);
+    let mut cur = setup;
+    for step in 0..3u8 {
+        let Some((s, why)) = filter_core::trade::loosen(&cur, step) else { continue };
+        let (_, _, total) = trade_api::search(poe2, &league, &trade_query(&app, poe2, &s))?;
+        if total > 0 {
+            let result = trade_search(app.clone(), s.clone())?;
+            return Ok(Some(CloseEnough { setup: s, why: why.to_string(), result }));
+        }
+        cur = s;
+    }
+    Ok(None)
+}
+
 // ---------- saved & live searches ----------
 
 #[derive(Serialize)]
@@ -4646,7 +4669,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            price_build_item, buy_build_item, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_dear_count, trade_hidden, overview,
+            price_build_item, buy_build_item, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_close_enough, trade_dear_count, trade_hidden, overview,
             craft_bases, craft_start, craft_pool, craft_ways, craft_plan, craft_routes, craft_now, craft_buy, craft_search, craft_buy_plan, jewel_mods,
             create_profile,
             list_filters,

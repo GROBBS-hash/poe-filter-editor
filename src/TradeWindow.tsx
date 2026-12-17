@@ -692,6 +692,8 @@ export default function TradeWindow() {
   const [res, setRes] = useState<Result | null>(null);
   // "Which stat to untick?": the search tried once without each ticked stat (only when you ask).
   const [untick, setUntick] = useState<null | "busy" | string | { key: string; label: string; total: number }[]>(null);
+  /** "Close enough" (17 Dec): null, "busy", "none" (still nothing), an error, or what it loosened once it found some. */
+  const [near, setNear] = useState<null | "busy" | "none" | { err: string } | { why: string; key: string }>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
@@ -772,7 +774,7 @@ export default function TradeWindow() {
   }, []);
 
   const run = useCallback(async (s: Setup) => {
-    setBusy(true); setErr(""); setRes(null); setUntick(null); setSearched(searchKey(s));
+    setBusy(true); setErr(""); setRes(null); setUntick(null); setNear(null); setSearched(searchKey(s));
     try { setRes(await invoke<Result>("trade_search", { setup: s })); } catch (e) { setErr(friendly(e)); }
     setBusy(false);
   }, []);
@@ -781,7 +783,7 @@ export default function TradeWindow() {
     const a = listen<Check>("price-check", (e) => {
       const c = e.payload;
       setCheck(c); setSetup(c.setup); setRes(null); setSearched(null); setBulk(null); setErr(c.error ? friendly(c.error) : ""); setCopied(null); setPay(smallUnit().id); setMinStock(false); setShowFixers(false);
-      setSaving(null); setShowSaved(!c.setup); setPreset(null); setMapMods(false); setReporting(null); setReported(""); setAsBase(false); setOwnSetup(null); setUntick(null); setShowFixed(false); window.scrollTo(0, 0);
+      setSaving(null); setShowSaved(!c.setup); setPreset(null); setMapMods(false); setReporting(null); setReported(""); setAsBase(false); setOwnSetup(null); setUntick(null); setNear(null); setShowFixed(false); window.scrollTo(0, 0);
       invoke<Saved[]>("saved_list").then(setSaved).catch(() => {});
       if (c.bulk) {
         // Worth half a divine or more: sellers mostly take divines, so ask for those first.
@@ -957,6 +959,26 @@ export default function TradeWindow() {
           Hardly traded: {check.sold === 0 ? "none" : `about ${Math.max(1, Math.round(check.sold))}`} sold recently on the exchange, so this price is a guess.</div>
       )}
       <ErrNote msg={err} className="qm-warn" />
+      {near && typeof near === "object" && "why" in near && near.key === searched && searched === searchKey(setup) && (
+        <div className="tw-close-note" title="Nothing was listed with your rolls, so the minimums were lowered until something was">
+          Close enough: <b>{near.why}</b>. Compare the rolls before you buy.</div>
+      )}
+      {res && res.total === 0 && searched === searchKey(setup) && setup.filters.some((f) => f.enabled && f.min != null) && (
+        <div className="tw-close">
+          <button className="tw-untick-ask" disabled={near === "busy"} title="Lowers every roll a step at a time (15%, 30%, then any roll) until something is listed"
+            onClick={async () => {
+              setNear("busy");
+              try {
+                const r = await invoke<{ setup: Setup; why: string; result: Result } | null>("trade_close_enough", { setup });
+                if (!r) { setNear("none"); return; }
+                const k = searchKey(r.setup);
+                setPreset(null); setUntick(null); setSetup(r.setup); setRes(r.result); setSearched(k); setNear({ why: r.why, key: k });
+              } catch (e) { setNear({ err: friendly(e) }); }
+            }}>{near === "busy" ? <><Spinner /> Loosening the rolls…</> : "Close enough: show the nearest ones"}</button>
+          {near === "none" && <div className="muted small">Still nothing with any roll: untick a stat below.</div>}
+          {near && typeof near === "object" && "err" in near && <div className="qm-warn">{near.err}</div>}
+        </div>
+      )}
       {res && res.total === 0 && searched === searchKey(setup) && (setup.filters.some((f) => f.enabled) || (setup.base_only && setup.category) || setup.ilvl_min) && (
         <UntickHelp state={untick} onAsk={() => { setUntick("busy");
             invoke<{ key: string; label: string; total: number }[]>("trade_untick_one", { setup }).then(setUntick).catch((e) => setUntick(String(e))); }}

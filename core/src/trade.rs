@@ -1152,6 +1152,32 @@ pub fn listings(fetched: &Value, rates: &HashMap<String, f64>) -> Vec<Listing> {
     }).collect()
 }
 
+/// "Close enough" (17 Dec, from Arbiter): a search that found nothing, loosened one step further. Step 0 and 1 lower
+/// every ticked minimum 15% and 30% below this item's roll; step 2 keeps the stats but drops their minimums (any
+/// roll). Exact searches (open slots, timeless seeds, an upper limit) are left alone. None when the step changes
+/// nothing (no ticked stat it can lower), so the caller moves on. The text says what was loosened, in plain words.
+pub fn loosen(setup: &TradeSetup, step: u8) -> Option<(TradeSetup, &'static str)> {
+    let can = |f: &StatFilter| f.enabled && f.min.is_some() && f.max.is_none() && !f.id.contains("empty") && !f.id.contains("timeless");
+    let mut s = setup.clone();
+    let mut changed = false;
+    for f in s.filters.iter_mut().filter(|f| can(f)) {
+        let new = match step {
+            0 | 1 => {
+                let p = if step == 0 { 0.15 } else { 0.30 };
+                if f.value.abs() <= 3.0 { continue; }
+                let v = f.value * (1.0 - p);
+                Some(if f.value.abs() >= 10.0 { v.floor() } else { (v * 10.0).floor() / 10.0 })
+            }
+            2 => None,
+            _ => return None,
+        };
+        // Never tighter than what was asked for already.
+        let looser = match (new, f.min) { (Some(n), Some(m)) => n < m, (None, Some(_)) => true, _ => false };
+        if looser { f.min = new; changed = true; }
+    }
+    changed.then_some((s, match step { 0 => "every roll 15% lower", 1 => "every roll 30% lower", _ => "any roll of each stat" }))
+}
+
 /// What the cheapest listings say it's worth: (lowest, typical) in chaos.
 pub fn summary(ls: &[Listing]) -> Option<(f64, f64)> {
     // Price fixers list a few very cheap copies (often the same seller many times) to drag the price down.
@@ -1515,6 +1541,30 @@ pub fn buy_loosen(q: &Value, drop: usize) -> Option<(Value, usize, usize)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn close_enough_lowers_rolls_then_drops_minimums_but_never_exact_ones() {
+        let t = "Item Class: Rings\r\nRarity: Rare\r\nWrath Coil\r\nAmethyst Ring\r\n--------\r\nItem Level: 70\r\n--------\r\n+82 to maximum Life\r\n+2 to Level of all Minion Skills\r\n";
+        let idx = StatIndex::from_json(&json!({ "result": [ { "label": "Explicit", "entries": [
+            { "id": "explicit.stat_3299347043", "text": "+# to maximum Life", "type": "explicit" },
+            { "id": "explicit.stat_2162097452", "text": "+# to Level of all Minion Skills", "type": "explicit" } ] } ] }));
+        let mut s = setup(t, &idx).unwrap();
+        for f in s.filters.iter_mut() { f.enabled = true; f.min = Some(f.value); }
+        let life = |s: &TradeSetup| s.filters.iter().find(|f| f.label.contains("maximum Life")).and_then(|f| f.min);
+        let minion = |s: &TradeSetup| s.filters.iter().find(|f| f.label.contains("Minion")).and_then(|f| f.min);
+        let (a, why) = loosen(&s, 0).unwrap();
+        assert_eq!(why, "every roll 15% lower");
+        assert_eq!(life(&a), Some(69.0));
+        assert_eq!(minion(&a), Some(2.0), "a +2 can't be lowered by a percentage");
+        assert_eq!(life(&loosen(&a, 1).unwrap().0), Some(57.0));
+        let (c, _) = loosen(&a, 2).unwrap();
+        assert_eq!((life(&c), minion(&c)), (None, None));
+        assert!(loosen(&c, 2).is_none(), "nothing left to loosen");
+        // An upper limit (cluster jewel passives) is an exact search: left alone.
+        let mut exact = s.clone();
+        for f in exact.filters.iter_mut() { f.max = f.min; }
+        assert!(loosen(&exact, 0).is_none() && loosen(&exact, 2).is_none());
+    }
 
     #[test]
     fn prosperos_coin_is_searched_by_its_plain_base() {
