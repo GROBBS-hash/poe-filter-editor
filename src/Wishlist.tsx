@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { usePersist } from "./usePersist";
 import { CurrencyIcon, ItemIcon, useIcons } from "./icons";
@@ -66,6 +66,22 @@ function money(c: number, lp: LivePrice, poe2: boolean): { main: string; sub?: s
   if (div > 0 && c >= div) return { main: `${fmt(c / div)} div`, sub: `≈${fmt(c)} chaos` };
   if (!poe2 || c >= 1 || ex <= 0) return { main: `${fmt(c)} chaos`, sub: poe2 && ex > 0 ? `≈${fmt(c / ex)} ex` : undefined };
   return { main: `${fmt(c / ex)} ex` };
+}
+
+/** Money words in a price shown as the orb's picture: "5.5 div" → 5.5 [Divine Orb], "~22 chaos (~150 ex)" → ~22 [Chaos]
+ *  (~150 [Exalted]) (17 Dec 2026, "we want to see the item icon, we want to see the cost icon"). Works on the trade
+ *  site's prices and on the guide's own wording ("~1d", "~20c", "a few c each"); anything else stays as written. */
+const ORB: Record<string, string> = { c: "chaos", chaos: "chaos", ex: "exalted", exalted: "exalted", d: "divine", div: "divine", divine: "divine", divines: "divine" };
+function WithOrbs({ text }: { text: string }) {
+  const out: ReactNode[] = [];
+  const re = /(\d[\d.,]*|\bfew)\s?(chaos|exalted|ex|divines?|div|c|d)\b/gi;
+  let at = 0;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    out.push(text.slice(at, m.index), m[1], <CurrencyIcon key={m.index} id={ORB[m[2].toLowerCase()]} />);
+    at = re.lastIndex;
+  }
+  out.push(text.slice(at));
+  return <>{out}</>;
 }
 
 /** Your stash worth in divines from the last scan, and how fast it grew over the last 3 days (divines a day). */
@@ -298,8 +314,8 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
         {ladder.length > 1 && w && (
           <div className="wish-start">
             <div className="wish-start-head">
-              {startAt ? <>With about <b>{fmt(w.now)} div</b> you can go straight to <b>{startAt.p.title}</b>{startAt.p.sub && <span className="muted"> ({startAt.p.sub})</span>}: buy everything up to it in one go.</>
-                : <>With about <b>{fmt(w.now)} div</b>, start at <b>{ladder[0].p.title}</b> and work down.</>}
+              {startAt ? <>With about <b>{fmt(w.now)}<CurrencyIcon id="divine" /></b> you can go straight to <b>{startAt.p.title}</b>{startAt.p.sub && <span className="muted"> ({startAt.p.sub})</span>}: buy everything up to it in one go.</>
+                : <>With about <b>{fmt(w.now)}<CurrencyIcon id="divine" /></b>, start at <b>{ladder[0].p.title}</b> and work down.</>}
             </div>
             <div className="wish-start-steps">
               {ladder.map((s) => {
@@ -308,8 +324,8 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
                   <button key={s.p.id} className={`wish-start-step ${ok ? "ok" : ""} ${s === startAt ? "here" : ""}`} onClick={() => jump(s.p.id)}
                     title={`${s.p.title}${s.p.sub ? ": " + s.p.sub : ""}`}>
                     <b>{s.p.title}</b>
-                    <span>{s.cost > 0 ? <>{fmt(s.cost)} div</> : "done"}</span>
-                    <span className="muted small">{s.upTo <= 0 ? "nothing left" : ok ? <>{fmt(s.upTo)} with earlier</> : <>{fmt(s.upTo - w.now)} div short</>}</span>
+                    <span>{s.cost > 0 ? <>{fmt(s.cost)}<CurrencyIcon id="divine" /></> : "done"}</span>
+                    <span className="muted small">{s.upTo <= 0 ? "nothing left" : ok ? <>{fmt(s.upTo)}<CurrencyIcon id="divine" /> with earlier</> : <>{fmt(s.upTo - w.now)}<CurrencyIcon id="divine" /> short</>}</span>
                   </button>
                 );
               })}
@@ -441,13 +457,13 @@ function Price({ it, live, poe2, pending, bulk }: { it: WishItem; live?: LivePri
   const where = bulk ? "Bulk exchange, sellers online" : "Trade site, instant buyout";
   const when = live ? new Date(live.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
   const guide = it.cost && it.cost !== "-" ? ` The guide said ${it.cost}.` : "";
-  if (!live || live.err) return <span className="wish-price" title={live?.err ? `Couldn't check the trade site: ${live.err}` : pending ? "The guide's price: the trade site's comes in a moment" : "The guide's price"}>{it.cost}</span>;
+  if (!live || live.err) return <span className="wish-price" title={live?.err ? `Couldn't check the trade site: ${live.err}` : pending ? "The guide's price: the trade site's comes in a moment" : "The guide's price"}><WithOrbs text={it.cost} /></span>;
   if (!live.total || live.typical == null) return <span className="wish-price wish-live-none" title={`${where}, ${when}: nobody is selling it right now.${guide}`}>none listed</span>;
   const m = money(live.typical, live, poe2);
   const low = live.low != null && live.low < live.typical * 0.9 ? ` The cheapest seller asks ${money(live.low, live, poe2).main} (could be a price fixer).` : "";
   return (
     <span className="wish-price wish-live-price" title={`${where}, ${when}: most sellers ask about ${m.main}${m.sub ? ` (${m.sub})` : ""}. ${live.total} ${bulk ? "sellers" : "listed"}.${low}${guide}`}>
-      {m.main}{m.sub && <span className="wish-price-sub">{m.sub}</span>}
+      <span className="wish-price-main"><WithOrbs text={m.main} /></span>{m.sub && <span className="wish-price-sub"><WithOrbs text={m.sub} /></span>}
     </span>
   );
 }
