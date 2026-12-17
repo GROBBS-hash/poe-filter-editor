@@ -155,6 +155,11 @@ pub struct Settings {
     /// PoE 2's own limit and currency ("exalted" or "divine"): chaos is worth far more there.
     pub hide_guard_poe2: f64,
     pub hide_guard_poe2_unit: String,
+    /// PoE 2 "Rares for gold" (17 Dec): one set for every PoE 2 filter, switched on and off from Home, Tiers › Gold
+    /// or `key_gold` in game.
+    pub gold_rares: crate::gold_rares::GoldRares,
+    /// Turns Rares for gold on or off and reloads the filter in game (PoE 2).
+    pub key_gold: String,
 }
 
 /// A hotkey that types one chat command in game.
@@ -173,7 +178,8 @@ impl Default for Settings {
             trade_helper: true, thanks_message: "thanks, good luck!".into(), chat_keys: vec![], map_tool: Default::default(), poe2_searches: Default::default(),
             poe_account: String::new(), poesessid: String::new(), leagues: BTreeMap::new(), wealth_tabs: vec![], wealth_min: 10.0, earn_minutes: 3,
             price_compare: true, price_rolls: true, price_instant_all: false, price_buyout_only: true, price_challenges: false, challenges_auto: true, build_with_tree: false, key_tree: "P".into(), key_atlas: "F7".into(),
-            key_level: "F8".into(), key_tracker: "F9".into(), key_searches: "F10".into(), key_sheet: "F11".into(), key_notes: String::new(), key_splits: "Alt+T".into(), key_challenges: String::new(), key_wiki: "Alt+W".into(), key_read: "Alt+R".into(), key_find: "Alt+F".into(), key_editor: "`".into(), game_auto: true, hide_guard_chaos: 20.0, hide_guard_unit: "chaos".into(), hide_guard_poe2: 0.1, hide_guard_poe2_unit: "divine".into() }
+            key_level: "F8".into(), key_tracker: "F9".into(), key_searches: "F10".into(), key_sheet: "F11".into(), key_notes: String::new(), key_splits: "Alt+T".into(), key_challenges: String::new(), key_wiki: "Alt+W".into(), key_read: "Alt+R".into(), key_find: "Alt+F".into(), key_editor: "`".into(), game_auto: true, hide_guard_chaos: 20.0, hide_guard_unit: "chaos".into(), hide_guard_poe2: 0.1, hide_guard_poe2_unit: "divine".into(),
+            gold_rares: Default::default(), key_gold: "Alt+G".into() }
     }
 }
 
@@ -340,6 +346,11 @@ pub fn render_profile(store: &Store, id: &str, filter_dir: &Path, prices: Option
         _ => extra,
     };
     let mut warnings = apply_with_extra(&mut segs, &rules, &extra, nl);
+    // PoE 2 Rares for gold: just above the first block that would hide those rares (after your edits are in, so a
+    // tier you hid counts too).
+    if p.game == Game::Poe2 && store.settings.gold_rares.on {
+        crate::gold_rares::insert(&mut segs, &store.settings.gold_rares, &poe2_has_base, nl);
+    }
     let mut text = render_filter(&segs);
     if p.game == Game::Poe2 {
         text = split_poe2_shields(&text);
@@ -424,6 +435,11 @@ static POE2_KNOWN: std::sync::RwLock<Option<std::collections::HashSet<String>>> 
 /// Every item name the newest NeverSink PoE 2 filter(s) use. The app sets this from its downloaded NeverSink files;
 /// PoE 2 builds then leave out names the game dropped (see drop_gone_poe2_bases).
 pub fn set_poe2_known(names: std::collections::HashSet<String>) { *POE2_KNOWN.write().unwrap() = Some(names); }
+
+/// Does PoE 2 have an item of exactly this name? Yes when the NeverSink list isn't loaded (or is too short to trust).
+pub fn poe2_has_base(name: &str) -> bool {
+    !poe2_gone(name, true, POE2_KNOWN.read().unwrap().as_ref())
+}
 
 /// Is this PoE 2 item name gone from the game? Runes of Aldur renamed or removed lots of bases: no "Expert …" or
 /// "Advanced …" base exists any more ("Runeforged …" / "Runemastered …" now, not one to one), Precursor Tablets are

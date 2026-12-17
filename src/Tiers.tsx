@@ -14,6 +14,7 @@ import ItemPanel from "./ItemPanel";
 import { toItem } from "./Find";
 import type { Item } from "./types";
 import { JewelMod, JewelRule, jewelModList, readJewelRule, saveJewelRule } from "./jewelMods";
+import { GoldRaresCard } from "./GoldRares";
 
 /** Which "+ Add a condition" choices a section gets. */
 function menuFor(s: { group: string; title: string }): Menu {
@@ -475,6 +476,7 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
                 const item = await itemOfChip(section, t, b);
                 if (item) done(invoke("only_show_stack", { item, min: t.min_stack, opts: { same_rarity: false } }), `Stacks of ${t.min_stack}+ ${b} show in this filter now.`);
               }} />
+            {isGold && poe2 && <GoldRaresCard />}
             {isGold && (
               <div className="note">Gold drops in piles, and one look per size: <b>Huge</b>, <b>Large</b> and <b>Medium piles</b> are
                 for maps. While levelling you carry less gold, so <b>smaller piles count</b> as large or medium until maps (the

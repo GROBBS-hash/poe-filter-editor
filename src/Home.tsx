@@ -12,6 +12,7 @@ import { currentStrategy, type AtlasStore } from "./AtlasTreeView";
 import KeyList from "./KeyList";
 import Panels, { spot, type Layouts, type Panel } from "./Panels";
 import Tonight from "./Tonight";
+import { GoldSwitch, GoldTile } from "./GoldRares";
 
 type Change = { index: number; at: number; what: string };
 type PriceInfo = { settings: { enabled: boolean }; info?: { league?: string; updated?: string | null } };
@@ -48,9 +49,11 @@ const HOME_LAYOUT: Layouts = {
 };
 
 /** The first page: what's set up, what changed lately, and the keys that matter in game. */
-export default function Home({ profile, keys, go, search, gameName, onAdd, ...quick }: QuickAccess & {
+export default function Home({ profile, keys, go, goGold, search, gameName, onAdd, ...quick }: QuickAccess & {
   profile: ProfileInfo | null; keys: Record<string, string>; go: (tab: string) => void; search: () => void;
   gameName: string; onAdd: () => void;
+  /** Opens Tiers › Gold, where Rares for gold's settings are (PoE 2). */
+  goGold: () => void;
 }) {
   const [history, setHistory] = useState<Change[] | null>(null);
   const [prices, setPrices] = useState<PriceInfo | null>(null);
@@ -113,6 +116,7 @@ export default function Home({ profile, keys, go, search, gameName, onAdd, ...qu
           <div className="ec-actions">
             <button className="primary" onClick={search}><PencilLine size={16}/> Edit an item</button>
             <button onClick={reload} disabled={reloaded === "Reloading…"}><RefreshCw size={15}/> Reload in game {reloadKey && <kbd>{reloadKey}</kbd>}</button>
+            {profile.game === "Poe2" && <GoldSwitch settings={goGold} />}
           </div>
           {reloaded && <output className="ec-feedback">{reloaded}</output>}
         </> : <>
@@ -120,7 +124,7 @@ export default function Home({ profile, keys, go, search, gameName, onAdd, ...qu
           <button className="primary" onClick={onAdd}>Create a {gameName} filter <ArrowRight size={16}/></button>
         </>}
       </section>
-      <Shortcuts {...quick} game={gameName} go={go} />
+      <Shortcuts {...quick} game={gameName} go={go} lead={profile?.game === "Poe2" ? <GoldTile settings={goGold} /> : null} />
       {profile && build !== undefined && <GettingStarted steps={[
         { done: (profile?.rules.length ?? 0) > 0, text: <>Change how an item drops: hover it in game and press <kbd>{keys.key_quick_edit ?? "F2"}</kbd></>, page: "find", button: "Or pick one here" },
         { done: build != null, text: <>Add your Path of Building build, to see its gems and gear in game</>, page: "build", button: "My build" },

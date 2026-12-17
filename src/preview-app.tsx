@@ -25,6 +25,7 @@ import PriceSearch from "./PriceSearch";
 import { emit } from "@tauri-apps/api/event";
 import powerSample from "./preview-power.json";
 import poe2Bases from "../core/data/poe2_bases.json";
+import goldTable from "../core/data/poe2_gold_rares.json";
 import { RuneshapeWindow, WarSpoilsWindow, type RunePanel, type SpoilsView } from "./Runeshape";
 import { useEffect as useEffectWs, useState as useStateWs } from "react";
 
@@ -162,6 +163,7 @@ const relook = () => { rules = rules.map((r) => r.look ? edit(r.detail.base_type
 // ?game=poe2 starts the preview in PoE 2 (switching later only recolours: the fake has no events).
 let previewGame = new URLSearchParams(location.search).get("game") === "poe2" ? { game: "Poe2", auto: true, has_filter: false } : { game: "Poe1", auto: true, has_filter: true };
 let fresh = new URLSearchParams(location.search).has("setup");
+let goldSettings: Record<string, unknown> = { on: location.search.includes("gold=on"), min_per_square: 600, min_ilvl: 0, max_size: 0, campaign: false, look: null };
 let created: {game:string; name:string; strictness:number | null} | undefined;
 mockIPC((cmd, args) => {
   if (cmd === "overview" && fresh) return { profiles: [], poe1_dir:"", poe2_dir:"", batch_on:false };
@@ -342,6 +344,11 @@ mockIPC((cmd, args) => {
   if (cmd === "apply_level_preset") return [];
   if (cmd === "list_base_picks") return { game: location.search.includes("game=poe2") ? "Poe2" : "Poe1", bases: poe2Bases, current: null };
   if (cmd === "apply_base_picks") return [];
+  // Rares for gold (17 Dec): ?gold=on starts it switched on.
+  if (cmd === "gold_rares_state") return { poe2: location.search.includes("game=poe2"), settings: goldSettings, key: "Alt+G", bands: goldTable.bands, bases: goldTable.bases,
+    default_look: { font_size: 36, text: [232, 182, 84, 255], border: [232, 182, 84, 255], background: [38, 26, 8, 235], beam: null, minimap: { size: 2, colour: "Yellow", shape: "Circle" }, sound: { kind: "Default" }, label_hidden: false } };
+  if (cmd === "set_gold_rares") { goldSettings = (args as { settings: typeof goldSettings }).settings; return []; }
+  if (cmd === "game_note_text") return "Rares for gold: ON · filter reloaded";
   if (cmd === "rescued_show_too") return "Red-Maps";
   if (cmd === "rescued_hides") return location.search.includes("rescue") ? [
     { profile: "red-maps", filter: "Red-Maps", label: "Hide: Omen of Return", item: "Omen of Return", why: "NeverSink moved it up to tier 2 in his latest update", at: 0,

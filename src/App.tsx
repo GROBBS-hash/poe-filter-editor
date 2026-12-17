@@ -621,7 +621,8 @@ export default function App() {
       {tab === "settings" && <SettingsPage />}
       {tab === "home" && <Home key={gameName + (active?.id ?? "")} shortcuts={available.filter(i => i.id !== "home").map(i => ({
         ...i, binding: gameKey(i.id)?.[0], icon: <Icon d={ICONS[i.id]}/>
-      }))} pins={pins} togglePin={togglePin} profile={active} gameName={gameName} onAdd={() => setAdding(true)} keys={keys} go={(t) => setTab(t as Tab)} search={searchItems} />}
+      }))} pins={pins} togglePin={togglePin} profile={active} gameName={gameName} onAdd={() => setAdding(true)} keys={keys} go={(t) => setTab(t as Tab)} search={searchItems}
+        goGold={() => { setTab("tiers"); setFocus({ kind: "neversink", label: "", type_path: ["gold"], tier: null, section: null, tier_name: null }); }} />}
       {tab === "find" && active && <Find key={active.id} onChange={refresh} pick={findPick} ask={askStart} openSearch={searchItems} />}
       {tab === "help" && <Help key={helpStart} start={helpStart} keys={keys} go={(t) => setTab(t as Tab)} />}
       {tab === "gear" && game !== "Poe2" && <Gear />}

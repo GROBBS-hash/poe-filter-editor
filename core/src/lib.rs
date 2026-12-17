@@ -5,6 +5,7 @@ pub mod atlas_opt;
 pub mod atlas_search;
 pub mod bases;
 pub mod base_picks;
+pub mod gold_rares;
 pub mod runeshape;
 pub mod buildcheck;
 pub mod bulk;

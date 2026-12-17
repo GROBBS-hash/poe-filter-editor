@@ -10,8 +10,10 @@ export function Relic({ index }: { index: number }) {
   return <span aria-hidden className="ec-relic" style={{ backgroundPosition: `${index % 4 * 100 / 3}% ${index > 3 ? 100 : 0}%` }}/>;
 }
 
-export default function Shortcuts({ shortcuts, pins, togglePin, go, game }: QuickAccess & {
+export default function Shortcuts({ shortcuts, pins, togglePin, go, game, lead }: QuickAccess & {
   go: (id: string) => void; game: string;
+  /** A tile of its own before the pinned tools (PoE 2's Rares for gold switch). */
+  lead?: ReactNode;
 }) {
   const modal = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
@@ -22,6 +24,7 @@ export default function Shortcuts({ shortcuts, pins, togglePin, go, game }: Quic
       <button onClick={() => { setQuery(""); modal.current?.showModal(); }}><SlidersHorizontal size={14}/> Customise</button>
     </div>
     <div className="ec-shortcuts">
+      {lead}
       {visible.map(s => <button key={s.id} onClick={() => go(s.id)} title={s.hint}>
         {art[s.id] != null ? <Relic index={art[s.id]} /> : <span className="ec-glyph">{s.icon}</span>}
         <span>{s.name}</span>

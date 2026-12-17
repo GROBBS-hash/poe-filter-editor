@@ -17,7 +17,7 @@ type Settings = {
   cycle_enabled: boolean; fallback_area_level: number; claude_api_key: string; map_avoid?: string[] | null;
   trade_helper?: boolean; thanks_message?: string; chat_keys?: { key: string; command: string }[];
   price_compare?: boolean; price_rolls?: boolean; price_instant_all?: boolean; price_buyout_only?: boolean; price_challenges?: boolean; build_with_tree?: boolean; key_tree?: string;
-  key_level?: string; key_tracker?: string; key_searches?: string; key_sheet?: string; key_notes?: string; key_splits?: string; key_challenges?: string; key_wiki?: string; key_read?: string; key_find?: string; key_editor?: string;
+  key_level?: string; key_tracker?: string; key_searches?: string; key_sheet?: string; key_notes?: string; key_splits?: string; key_challenges?: string; key_wiki?: string; key_read?: string; key_find?: string; key_editor?: string; key_gold?: string;
   hide_guard_chaos?: number;
   hide_guard_unit?: string;
   hide_guard_poe2?: number;
@@ -124,6 +124,7 @@ export default function SettingsPage() {
           <KeyLabel id="key_quick_edit" /><KeyBox value={s.key_quick_edit} onChange={(k) => set({ key_quick_edit: k })} />
           <KeyLabel id="key_batch" /><KeyBox value={s.key_batch} onChange={(k) => set({ key_batch: k })} />
           <KeyLabel id="key_reload" /><KeyBox value={s.key_reload} onChange={(k) => set({ key_reload: k })} />
+          <KeyLabel id="key_gold" /><ClearableKey value={s.key_gold ?? "Alt+G"} onChange={(k) => set({ key_gold: k })} />
           <KeyLabel id="key_price" /><KeyBox value={s.key_price ?? "Ctrl+D"} onChange={(k) => set({ key_price: k })} />
           <KeyLabel id="key_find" /><ClearableKey value={s.key_find ?? "Alt+F"} onChange={(k) => set({ key_find: k })} />
           <KeyLabel id="key_wiki" /><ClearableKey value={s.key_wiki ?? "Alt+W"} onChange={(k) => set({ key_wiki: k })} />

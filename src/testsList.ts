@@ -11,6 +11,31 @@ const IRE = "https://assets.poe.ninja/poe2/items/supportskillgem/lineagetacati.w
 
 export const TESTS: TestDef[] = [
   {
+    id: "gold-rares-prices", group: "Rares for gold (PoE 2)", added: "17 Dec", icon: "https://web.poecdn.com/image/Art/2DItems/Currency/Ruthless/CoinPileTier3.png",
+    title: "Do rares sell for the gold we worked out?",
+    why: "Rares for gold picks which yellow items to show from the game's own price tables and a selling formula fans worked out from the game files. Nobody has checked it against the vendor yet. If the gold the vendor offers is close to our guess, the switch shows the right items. If it's far off, tell Claude and the numbers get fixed.",
+    steps: [
+      "In a map (item level 75 or more), switch Rares for gold on: the switch on Home, or Alt+G in game.",
+      "Pick up a few of the rares it shows, and one or two big ones it doesn't (a two-hand mace, a sceptre).",
+      "At the vendor, identify them (the vendor does the whole bag in one click), put each one in the sell window and write down the gold it offers.",
+      "Our guesses for item level 75-82, identified: any rare ring about 1,250-1,300 · amulet about 1,650-1,800 · Fine Belt about 1,350-1,500 · Ritual Dagger about 3,000 · Assassin Garb about 3,750-4,000 · Ancestral Tiara about 2,400-2,500 · Emerald jewel about 1,600 · Ruination Maul about 3,800 (8 squares, so it doesn't make the cut) · sceptres about 700-800.",
+      "Mods change it a lot: a single item can be 30% above or below the guess. What matters is whether the average is close.",
+    ],
+    fields: ["Item (base)", "Item level", "Gold offered", "Our guess"],
+  },
+  {
+    id: "gold-rares-switch", group: "Rares for gold (PoE 2)", added: "17 Dec", icon: "https://web.poecdn.com/image/Art/2DItems/Currency/Ruthless/CoinPileTier3.png",
+    title: "Alt+G turns Rares for gold on and off in game",
+    why: "One key should switch it on, load the filter and say so at the top of the screen. Press it again and those rares hide again.",
+    steps: [
+      "In a map, press Alt+G. A small note at the top of the screen should say \"Rares for gold: ON · filter reloaded\", and the game's chat shows the filter loading.",
+      "Rares that sell well (rings, amulets, newest daggers, body armours) now drop with a gold label and a small yellow circle on the minimap.",
+      "Rares NeverSink already showed keep his look. Big low-value ones (two-hand maces, sceptres) stay hidden.",
+      "Press Alt+G again: the note says off, and those extra rares are hidden again.",
+    ],
+    fields: ["Note showed?", "Gold-label rares seen", "Turned off again?"],
+  },
+  {
     id: "pure-eclipse", group: "Rage or Eclipse (poison Assassin)", added: "16 Dec", icon: IRE,
     title: "Pure Eclipse: no Rage, Shades and Darkness instead",
     why: "Rage and Darkness share one space (poe2db: gaining one pushes the other out), so it's Rage OR Eclipse, not both. 352 poison Assassins on the ladder run Eclipse. Eclipse itself can't run forever: the drain doubles every second, so one press lasts about 5½ seconds at 50 Darkness and about 6¼ at 100. 'Perma Eclipse' means refilling Glory fast and pressing it again. They do it with Glorious Carnage on Eclipse (Glory on every kill, so maps feel endless) and Darkness gain: Grim Bargain (3 a second after a crit), Dark Fortune (3 a second), Blade of Night remnants (3 each) and Conceal. MasterT's trick (16 Dec video): the Winter's Bite dagger freezes a full-life boss and impales it 5 times a hit, and every impale on an Engulfed enemy gives 1 Darkness, so Glory fills almost at once at the start of a fight. Winter's Bite only deals cold damage, so it can't poison: for you it would only be a Glory filler on weapon set 2. What decides it is how long a boss fight goes between Eclipses. The big find (16 Dec): Meginord's Girdle makes Glory refill in about 7 seconds instead of 17-33.",
