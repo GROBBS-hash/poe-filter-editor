@@ -704,6 +704,10 @@ pub fn setup(text: &str, index: &StatIndex) -> Option<TradeSetup> {
     let nothing_picked = !filters.iter().any(|f| f.enabled);
     let gear = category(&item.item_class).is_some();
     let heist_mission = matches!(item.item_class.as_str(), "Contracts" | "Blueprints");
+    // A white item is a base for sale, so its item level always counts, also when a row is ticked: PoE 2 belts tick
+    // "Has # Charm Slot", which used to drop the item level, and white belts at 82+ (46 listed, 8-10 chaos) were priced
+    // with the 10,000+ lower ones at 5 exalted (17 Dec).
+    let by_ilvl = gear && (nothing_picked || item.rarity == "Normal") && !heist_mission && item.rarity != "Unique";
     let base_item = base_item(text, &item, &lines, &filters);
     let base = plain_base(&item);
     let affix_max = Some(crate::trade_rules::affix_limits(text, &item));
@@ -723,8 +727,8 @@ pub fn setup(text: &str, index: &StatIndex) -> Option<TradeSetup> {
         // Uniques: corrupted or not, like yours (a corrupted one can't be changed, and its implicit is part of the price).
         corrupted: (item.rarity == "Unique" && !item.item_class.contains("Gem")).then_some(item.corrupted),
         buyout: None,
-        ilvl_min: (gear && nothing_picked && !heist_mission && item.rarity != "Unique").then_some(item.item_level).flatten(),
-        ilvl_max: (gear && nothing_picked && !heist_mission && item.rarity != "Unique").then_some(item.item_level).flatten().and_then(|l| ilvl_band(l).1),
+        ilvl_min: by_ilvl.then_some(item.item_level).flatten(),
+        ilvl_max: by_ilvl.then_some(item.item_level).flatten().and_then(|l| ilvl_band(l).1),
         links_min: (links >= 5).then_some(links),
         gem_level,
         filters, unknown, unknown_kinds, item, raw: text.to_string(), misc: vec![], base, base_item, affix_max,
@@ -1595,6 +1599,12 @@ mod tests {
         assert!(f.enabled);
         assert_eq!(f.min, Some(2.0));
         assert_eq!(query(&s)["query"]["type"], "Utility Belt");
+        // The ticked charm slots don't drop the item level (17 Dec): item level 58 is searched with 58-67.
+        assert_eq!((s.ilvl_min, s.ilvl_max), (Some(58), Some(67)));
+        // An item level 82 white belt (46 listed at 8-10 chaos) is never priced with the 10,000+ lower ones at 5 exalted.
+        let s82 = setup(&t.replace("Item Level: 58", "Item Level: 82"), &idx).unwrap();
+        assert_eq!((s82.ilvl_min, s82.ilvl_max), (Some(82), Some(83)));
+        assert_eq!(query(&s82)["query"]["filters"]["misc_filters"]["filters"]["ilvl"], json!({ "min": 82, "max": 83 }));
     }
 
     #[test]
