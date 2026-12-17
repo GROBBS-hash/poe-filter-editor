@@ -87,12 +87,14 @@ fn rates_for(app: &AppHandle, poe2: bool) -> std::collections::HashMap<String, f
     filter_core::trade::rates(|name| f.and_then(|f| price_of(f, None, name, "Currency")).map(|v| v * k))
 }
 
-/// One wishlist item's live price: one search and one fetch, only when the trade site's limits have room to spare
-/// for your own price checks (Ctrl+D); otherwise "busy" and the page asks again later.
+/// One wishlist item's live price: one search and one fetch (or, for currency and soul cores, `ex`: one bulk exchange
+/// search), only when the trade site's limits have room to spare for your own price checks (Ctrl+D); otherwise "busy"
+/// and the page asks again later.
 #[tauri::command(async)]
-pub fn wish_price(app: AppHandle, query: Value, league: String, poe2: bool) -> Result<WishPrice, String> {
+pub fn wish_price(app: AppHandle, query: Option<Value>, ex: Option<String>, league: String, poe2: bool) -> Result<WishPrice, String> {
+    if let Some(want) = ex { return wish_bulk_price(&app, &want, &league, poe2); }
     if !trade_api::has_room("search", 4) || !trade_api::has_room("fetch", 4) { return Err("busy".into()); }
-    let mut q = query;
+    let mut q = query.ok_or("Nothing to search for")?;
     if q.get("query").is_none() { q = serde_json::json!({ "query": q }); }
     q["sort"] = serde_json::json!({ "price": "asc" });
     if q["query"].get("status").is_none() { q["query"]["status"] = serde_json::json!({ "option": "securable" }); }
@@ -102,4 +104,28 @@ pub fn wish_price(app: AppHandle, query: Value, league: String, poe2: bool) -> R
     let found = if take.is_empty() { Vec::new() } else { filter_core::trade::listings(&trade_api::fetch(poe2, &take, &id)?, &rates) };
     let s = filter_core::trade::summary(&found);
     Ok(WishPrice { total, low: s.map(|x| x.0), typical: s.map(|x| x.1), divine: rates.get("divine").copied(), exalted: rates.get("exalted").copied() })
+}
+
+/// Currency, soul cores and other things sold in bulk (17 Dec 2026, "do the soul cores and currency prices too"): the
+/// same bulk exchange search as the Buy button (people online selling it for exalted, chaos or divines; chaos or divines in
+/// PoE 1), each seller counted once at their cheapest, and the 3rd cheapest seller is what it sells for.
+fn wish_bulk_price(app: &AppHandle, want: &str, league: &str, poe2: bool) -> Result<WishPrice, String> {
+    if !trade_api::has_room("exchange", 4) { return Err("busy".into()); }
+    let have: &[&str] = if poe2 { &["exalted", "chaos", "divine"] } else { &["chaos", "divine"] };
+    let q = serde_json::json!({ "query": { "status": { "option": "online" }, "have": have, "want": [want] }, "sort": { "have": "asc" }, "engine": "new" });
+    let (_, v) = trade_api::exchange(poe2, league, &q)?;
+    let rates = rates_for(app, poe2);
+    let mut by_seller: Vec<(String, f64)> = Vec::new();
+    for o in filter_core::trade::offers(&v) {
+        let Some(c) = rates.get(&o.pay_currency).map(|r| r * o.each) else { continue };
+        match by_seller.iter_mut().find(|(a, _)| *a == o.account) {
+            Some(s) => if c < s.1 { s.1 = c },
+            None => by_seller.push((o.account.clone(), c)),
+        }
+    }
+    let mut each: Vec<f64> = by_seller.into_iter().map(|(_, c)| c).collect();
+    each.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let typical = if each.len() >= 5 { Some(each[2]) } else { each.get(each.len() / 2).copied() };
+    Ok(WishPrice { total: v["total"].as_u64().unwrap_or(each.len() as u64), low: each.first().copied(), typical,
+        divine: rates.get("divine").copied(), exalted: rates.get("exalted").copied() })
 }

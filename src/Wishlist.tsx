@@ -169,7 +169,7 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
   const league = wealth?.league || (list && guideOf(list)?.league) || "Standard";
   const priceKey = (it: WishItem) => {
     const b = it.md ? undefined : buysOf(it)[0];
-    return b?.q ? `${league}|${JSON.stringify(tradeQuery(b, p2))}` : null;
+    return b?.ex ? `${league}|ex:${b.ex}` : b?.q ? `${league}|${JSON.stringify(tradeQuery(b, p2))}` : null;
   };
   const [checking, setChecking] = useState<{ done: number; all: number } | null>(null);
   const [recheck, setRecheck] = useState(0);
@@ -193,7 +193,7 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
         const it = queue[i], k = priceKey(it)!, b = buysOf(it)[0];
         for (let tries = 0; live; tries++) {
           try {
-            const r = await invoke<Omit<LivePrice, "at">>("wish_price", { query: tradeQuery(b, p2), league, poe2: p2 });
+            const r = await invoke<Omit<LivePrice, "at">>("wish_price", b.ex ? { ex: b.ex, league, poe2: p2 } : { query: tradeQuery(b, p2), league, poe2: p2 });
             setPrices((p) => ({ ...p, [k]: { ...r, at: Date.now() } }));
             break;
           } catch (e) {
@@ -320,7 +320,7 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
         {items.some((it) => priceKey(it)) && (
           <p className="muted small wish-live">
             {checking ? <>Checking prices on the trade site: {checking.done} of {checking.all}… (slowly, so your Ctrl+D price checks keep working)</>
-              : <>Prices are from the trade site (instant buyout, what most sellers ask), checked in the last {PRICE_AGE / 3600_000} hours.</>}
+              : <>Prices are what most sellers ask on the trade site (instant buyout; currency and soul cores from the bulk exchange), checked in the last {PRICE_AGE / 3600_000} hours.</>}
             {" "}{!checking && <button className="link small" onClick={() => {
               const mine = new Set(items.map(priceKey).filter(Boolean) as string[]);
               setPrices((p) => Object.fromEntries(Object.entries(p).filter(([k]) => !mine.has(k))));
@@ -419,7 +419,7 @@ function Row({ it, on, stash, toggle, found, league, poe2, live, canPrice, remov
             <button key={i} className="wish-tag gold wish-buy" title={`Open the trade site: ${b.label}, instant buyout, cheapest first`}
               onClick={() => invoke("open_url", { url: tradeUrl(league, b, poe2) }).catch(() => {})}>Buy{buys.length > 1 ? ` ${b.label}` : ""} ↗</button>))}</span>
           : it.md ? null : it.how ? <span className="wish-tag blue">Craft</span> : <span className="wish-tag gold">Buy</span>}
-        {!it.md && <Price it={it} live={live} poe2={!!poe2} pending={!!canPrice && !live} />}
+        {!it.md && <Price it={it} live={live} poe2={!!poe2} pending={!!canPrice && !live} bulk={!!buys[0]?.ex} />}
         {remove && <button className="link" title="Remove from the list" onClick={remove}>×</button>}
       </div>
       {it.how && <>
@@ -436,15 +436,16 @@ function Row({ it, on, stash, toggle, found, league, poe2, live, canPrice, remov
 }
 
 /** The trade site's price now, or the guide's while it isn't known. */
-function Price({ it, live, poe2, pending }: { it: WishItem; live?: LivePrice; poe2: boolean; pending: boolean }) {
+function Price({ it, live, poe2, pending, bulk }: { it: WishItem; live?: LivePrice; poe2: boolean; pending: boolean; bulk?: boolean }) {
+  const where = bulk ? "Bulk exchange, sellers online" : "Trade site, instant buyout";
   const when = live ? new Date(live.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
   const guide = it.cost && it.cost !== "-" ? ` The guide said ${it.cost}.` : "";
   if (!live || live.err) return <span className="wish-price" title={live?.err ? `Couldn't check the trade site: ${live.err}` : pending ? "The guide's price: the trade site's comes in a moment" : "The guide's price"}>{it.cost}</span>;
-  if (!live.total || live.typical == null) return <span className="wish-price wish-live-none" title={`Nothing listed for instant buyout on the trade site (${when}).${guide}`}>none listed</span>;
+  if (!live.total || live.typical == null) return <span className="wish-price wish-live-none" title={`${where}, ${when}: nobody is selling it right now.${guide}`}>none listed</span>;
   const m = money(live.typical, live, poe2);
   const low = live.low != null && live.low < live.typical * 0.9 ? ` The cheapest seller asks ${money(live.low, live, poe2).main} (could be a price fixer).` : "";
   return (
-    <span className="wish-price wish-live-price" title={`Trade site, instant buyout, ${when}: most sellers ask about ${m.main}${m.sub ? ` (${m.sub})` : ""}. ${live.total} listed.${low}${guide}`}>
+    <span className="wish-price wish-live-price" title={`${where}, ${when}: most sellers ask about ${m.main}${m.sub ? ` (${m.sub})` : ""}. ${live.total} ${bulk ? "sellers" : "listed"}.${low}${guide}`}>
       {m.main}{m.sub && <span className="wish-price-sub">{m.sub}</span>}
     </span>
   );

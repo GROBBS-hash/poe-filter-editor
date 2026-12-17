@@ -100,7 +100,7 @@ export function tradeUrl(league: string, b: Buy, poe2 = false): string {
   const site = poe2 ? "https://www.pathofexile.com/trade2" : "https://www.pathofexile.com/trade";
   const realm = poe2 ? "poe2/" : "";
   if (b.ex) {
-    const ex = { exchange: { status: { option: "online" }, have: poe2 ? ["exalted", "divine"] : ["chaos", "divine"], want: [b.ex] } };
+    const ex = { exchange: { status: { option: "online" }, have: poe2 ? ["exalted", "chaos", "divine"] : ["chaos", "divine"], want: [b.ex] } };
     return `${site}/exchange/${realm}${lg}?q=${encodeURIComponent(JSON.stringify(ex))}`;
   }
   return `${site}/search/${realm}${lg}?q=${encodeURIComponent(JSON.stringify(tradeQuery(b, poe2)))}`;
