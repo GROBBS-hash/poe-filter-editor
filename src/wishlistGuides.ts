@@ -2025,7 +2025,7 @@ const KY_PF: Guide = {
           what: "In Ky's twink setup. Onslaught means faster attacks and movement. It's expensive right now: a luxury, not needed.",
           buy: [{ label: "The Fall of the Axe", q: { name: "The Fall of the Axe", type: "Silver Charm" } }] },
       ] }, { name: "3. Damage and defence", items: [
-        { id: "tabula", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL1RhYnVsYVJhc2EiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8b21a046ec/TabulaRasa.png", name: "Tabula Rasa (body armour): 6 jewel sockets at level 1", kind: "unique", cost: "~70 ex", div: 0.33,
+        { id: "tabula", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL1RhYnVsYVJhc2EiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8b21a046ec/TabulaRasa.png", name: "Tabula Rasa (body armour): 6 jewel sockets at level 1", kind: "unique", cost: "~22 chaos (~150 ex)", div: 0.68,
           what: "Ky: best for damage. Fill it with jewels that have projectile or attack damage, poison or ailment magnitude, or movement speed.",
           rolls: ["Foxshade instead (about 1 exalted): 20% movement speed and double evasion while on full life."],
           buy: [{ label: "Tabula Rasa", q: { name: "Tabula Rasa", type: "Garment" } }, { label: "Foxshade", q: { name: "Foxshade", type: "Quilted Vest" } }] },
