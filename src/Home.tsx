@@ -1,4 +1,5 @@
 import { PencilLine, RefreshCw, ArrowRight } from "lucide-react";
+import MoversStrip from "./Movers";
 import Shortcuts, { type QuickAccess } from "./Shortcuts";
 import { keyOf } from "./hotkeys";
 import { GuardTileBody } from "./SafetyNet";
@@ -127,6 +128,7 @@ export default function Home({ profile, keys, go, search, gameName, onAdd, ...qu
       ].filter(step => gameName !== "PoE 2" || step.page !== "atlas")} go={go} game={gameName} />}
 
       {gameName !== "PoE 2" && <Tonight go={go} />}
+      <MoversStrip key={gameName} />
 
       <Panels title="Overview" compactBreakpoints storeKey={"home-panels-" + gameName} defaults={HOME_LAYOUT} hint={false} panels={([
         !profile

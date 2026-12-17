@@ -349,6 +349,15 @@ mockIPC((cmd, args) => {
   if (cmd === "saved_live") { const a = args as { id: number; on: boolean }; savedSearches = savedSearches.map((s) => s.id === a.id ? { ...s, live: a.on } : s); return savedSearches; }
   if (cmd === "saved_delete") { const a = args as { id: number }; savedSearches = savedSearches.filter((s) => s.id !== a.id); return savedSearches; }
   { const p = playMock(cmd, args); if (p !== undefined) return p; }
+  if (cmd === "price_movers") {
+    const r = (name: string, cat: string, each: number, change: number) => ({ name, cat, each, change,
+      points: [0, change * 0.2, change * 0.35, change * 0.5, change * 0.8, change] });
+    return { against: "Chaos Orbs", divine: 260, rows: [r("Offering to the Goddess", "Fragment", 14, 225.7), r("Allflame Ember of the Gilded", "AllflameEmber", 9, 171.4),
+      r("Tattoo of the Ramako Shaman", "Tattoo", 5, 129.8), r("Writhing Invitation", "Invitation", 40, 114.3), r("Orb of Annulment", "Currency", 18, 22.5),
+      r("Divine Orb", "Currency", 260, 4.1), r("Essence of Greed", "Essence", 3, -8.2), r("Blight Thread", "Currency", 2.6, -20),
+      r("Tattoo of the Arohongui Scout", "Tattoo", 3, -51.9), r("Tempering Orb", "Currency", 6, -55.1), r("The Maven's Writ", "Fragment", 110, -64.6),
+      r("Chaotic Disposition", "DivinationCard", 4, -74.6)] };
+  }
   if (cmd === "price_kinds") {
     const all = [["Divine Orb", 260, "Currency"], ["Exalted Orb", 0.13, "Currency"], ["Chaos Orb", 1, "Currency"], ["Omen of Light", 900, "Ritual"],
       ["Omen of Whittling", 45, "Ritual"], ["Greater Essence of the Body", 3, "Essences"], ["Breach Splinter", 0.2, "Breach"], ["Blight Thread", 2.6, "Fragment"],

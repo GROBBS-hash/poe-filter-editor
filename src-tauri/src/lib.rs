@@ -4073,6 +4073,42 @@ fn item_price(state: State<AppState>, item: Item) -> Option<(f64, String, Option
 }
 
 #[derive(Serialize)]
+struct Mover { name: String, cat: String, each: f64, change: f64, points: Vec<f64> }
+#[derive(Serialize)]
+struct Movers { against: &'static str, rows: Vec<Mover>, divine: Option<f64> }
+
+/// Home's "Biggest movers" and its all-prices list (17 Dec, from Arbiter): stackable things poe.ninja has a week of
+/// prices for, that enough people trade, biggest rise first. `each` is chaos. poe.ninja measures PoE 2 against
+/// Divine Orbs (the Divine's own row against chaos, so it's left out) and PoE 1 against Chaos Orbs.
+#[tauri::command]
+fn price_movers(state: State<AppState>) -> Movers {
+    let game = active_game(&state);
+    let prices = state.prices.lock().unwrap();
+    let poe2 = game == Game::Poe2;
+    let Some(f) = prices.get(&game) else { return Movers { against: if poe2 { "Divine Orbs" } else { "Chaos Orbs" }, rows: Vec::new(), divine: None } };
+    const CATS1: &[&str] = &["Currency", "Fragment", "Essence", "Fossil", "Resonator", "Oil", "DeliriumOrb", "Omen", "Invitation", "Tattoo",
+        "DivinationCard", "Artifact", "AllflameEmber", "Astrolabe"];
+    const CATS2: &[&str] = &["Currency", "Ritual", "Breach", "Delirium", "Abyss", "Expedition", "Essences", "Runes", "SoulCores",
+        "Fragments", "Verisium", "Idols", "UncutGems"];
+    let k = filter_core::prices::chaos_per_unit(f);
+    let mut rows: Vec<Mover> = Vec::new();
+    for i in &f.items {
+        let (Some(points), Some(change)) = (&i.trend, i.change) else { continue };
+        if points.len() < 3 || !(if poe2 { CATS2 } else { CATS1 }).contains(&i.cat.as_str()) { continue; }
+        if i.name == if poe2 { "Divine Orb" } else { "Chaos Orb" } { continue; }
+        // Enough worth and enough trade that the line means something: 2c / 1ex each, and 500c / 300ex traded
+        // (cards have no trade count: 30 listed).
+        let traded = match i.volume { Some(v) => v >= if poe2 { 300.0 } else { 500.0 }, None => i.listings.unwrap_or(0) >= 30 };
+        if i.value < if poe2 { 1.0 } else { 2.0 } || !traded { continue; }
+        if rows.iter().any(|r| r.name == i.name) { continue; }
+        rows.push(Mover { name: i.name.clone(), cat: i.cat.clone(), each: i.value * k, change, points: points.clone() });
+    }
+    rows.sort_by(|a, b| b.change.total_cmp(&a.change));
+    let divine = price_of(f, None, "Divine Orb", "Currency").map(|v| v * k);
+    Movers { against: if poe2 { "Divine Orbs" } else { "Chaos Orbs" }, rows, divine }
+}
+
+#[derive(Serialize)]
 struct ThemeList { builtin: Vec<Theme>, custom: Vec<Theme> }
 
 #[tauri::command]
@@ -4740,7 +4776,7 @@ pub fn run() {
             list_farm_presets,
             apply_farm_preset,
             list_level_presets,
-            get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, wealth_app::price_kinds, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
+            get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, wealth_app::price_kinds, price_movers, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
             move_tier_item,
             stack_choices,
             gear_setup,

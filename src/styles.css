@@ -2969,3 +2969,24 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .ks-keep { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .ks-kept td { opacity: 0.55; }
 .ks-count { width: 70px; }
+
+/* Home › Biggest movers this week (17 Dec, from Arbiter) */
+.home-movers { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; }
+.mv-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.mv-head h3 { margin: 0; }
+.mv-head .link { margin-left: auto; }
+.mv-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.mv-col { display: flex; flex-direction: column; gap: 6px; }
+.mv-lab { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; }
+.mv-lab.up, .mv-pct.up, .mv-card.mv-up .mv-pct, .mv-spark.up { color: #6fcf8e; }
+.mv-lab.down, .mv-pct.down, .mv-card.mv-down .mv-pct, .mv-spark.down { color: #e2736b; }
+.mv-spark.flat { color: var(--muted); }
+.mv-card { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.04); }
+.mv-text { min-width: 0; flex: 1; }
+.mv-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.mv-right { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.mv-pct { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mv-all { margin-top: 12px; }
+.mv-tools { gap: 6px; align-items: center; margin-bottom: 6px; }
+.mv-tools input { flex: 1; }
+@media (max-width: 760px) { .mv-cols { grid-template-columns: 1fr; } }
