@@ -2057,7 +2057,8 @@ const RAGE_ASSASSIN: Guide = {
 
 /** PoE 2: Ky's poison Blade Vortex Pathfinder (Mobalytics "acidic-concoction-pathfinder", video p9WM7maHHlo), 17 Dec 2026,
  *  Conquerors of Wraeclast. Gear and gems from his guide's build variants; item text from poe2db; prices poe.ninja 17 Dec
- *  (1 divine = about 214 exalted). Not checked in Path of Building. */
+ *  (1 divine = about 214 exalted). Not checked in Path of Building. Twink group 4 (17 Dec evening, his pick from a shortlist):
+ *  cheap uniques from Redvile's 1.0 twink guide, Maxroll's bow twink guide and poe-vault's 1.0 poison Pathfinder levelling. */
 const KY_PF: Guide = {
   id: "ky-bv-pathfinder",
   poe2: true,
@@ -2071,10 +2072,12 @@ const KY_PF: Guide = {
     "guide link into My build → Build guides.",
   source: "Ky (Path of Exile 2 streamer): Mobalytics guide 'Ky's Poison Blade Vortex Pathfinder Level 1 to Endgame' (17 Dec) and his build " +
     "video. Item and skill text from poe2db (1.0). Prices: poe.ninja, Conquerors of Wraeclast, 17 Dec (1 divine = about 214 exalted). " +
+    "The twink's extra uniques (group 4, not in Ky's guide) come from Redvile's 1.0 twink guide, Maxroll's bow twink guide and poe-vault's " +
+    "1.0 poison Pathfinder levelling guide, priced on poe.ninja on the evening of 17 Dec (1 divine = about 204 exalted). " +
     "Not checked in Path of Building.",
   phases: [
     { id: "twink", title: "Twink levelling checklist", sub: "Tick down the list: buy on your main, then level the Ranger fast",
-      note: "Ky's twink plays Poisonburst Arrow with a bow, not daggers: it's only for speed-levelling a second character. Everything here has a low or no level requirement, so it goes on at level 1-11 and lasts the whole campaign.",
+      note: "Ky's twink plays Poisonburst Arrow with a bow, not daggers: it's only for speed-levelling a second character. Ky's gear has a low or no level requirement, so it goes on at level 1-11 and lasts the whole campaign. Group 4 adds cheap uniques from other levelling guides, some of them for later (level 26-39).",
       groups: [{ name: "1. Order of play", items: [
         { id: "tw-buy", icon: "", name: "**Buy everything below on your main and put it in your stash**", kind: "normal", md: true, cost: "~2 div (without the charm)", div: 0,
           what: "Your Ranger is in the same league, so it can take it all from the stash at level 1. Budget version (Wanderlust, Foxshade, no charm): well under 1 divine." },
@@ -2121,7 +2124,35 @@ const KY_PF: Guide = {
             { label: "Quiver", q: twinkQ("armour.quiver", [...P2FLAT_ATTACKS, "explicit.stat_681332047"], 2) },
             { label: "Ring", q: twinkQ("accessory.ring", P2FLAT_ATTACKS, 1, st("pseudo.pseudo_total_elemental_resistance", { min: 15 })) },
           ] },
-      ] }, { name: "4. Six jewels for Tabula Rasa", items: [
+      ] }, { name: "4. Cheap uniques (not in Ky's guide)", items: [
+        { id: "tw-widowhail", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Cb3dzL1VuaXF1ZXMvV2lkb3doYWlsIiwidyI6MiwiaCI6NCwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/2003f478c3/Widowhail.png", name: "Widowhail (bow): your quiver's bonuses 150-250% stronger", kind: "unique", cost: "~1 ex", div: 0.005,
+          what: "Level 1. Its own damage is tiny, but everything on your quiver counts 2.5 to 3.5 times. With Asphyxia's Wrath (next) and Plaguefinger it should hit harder than a magic bow at low levels (worked out from the numbers, not tested). Use it instead of the magic bow and quiver above until Slivertongue at level 39.",
+          rolls: ["200% or more (the Buy search asks for it). Maxroll's bow twink guide uses a 200%+ one."],
+          buy: [{ label: "Widowhail 200%+", q: { name: "Widowhail", type: "Crude Bow", stats: [{ type: "and", filters: [st("explicit.stat_1200678966", { min: 200 })] }] } }] },
+        { id: "tw-asphyxia", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvUXVpdmVycy9VbmlxdWVzL0FzcGh5eGlhc1dyYXRoIiwidyI6MiwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/e2de62ad69/AsphyxiasWrath.png", name: "Asphyxia's Wrath (quiver): cold damage, attack speed and extra cold", kind: "unique", cost: "~7 ex", div: 0.033,
+          what: "Level 1. Adds cold damage and 5-10% attack speed, and your attacks gain 5-10% extra cold. With Widowhail each of those counts 2.5 to 3.5 times, and Plaguefinger turns all the cold into poison. Cold hits also chill enemies, which makes them take more damage.",
+          buy: [{ label: "Asphyxia's Wrath", q: { name: "Asphyxia's Wrath", type: "Broadhead Quiver" } }] },
+        { id: "tw-blackheart", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvVW5pcXVlcy9CbGFja2hlYXJ0IiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d6d4fda0c5/Blackheart.png", name: "Blackheart (rings): chaos and physical damage on every attack", kind: "unique", n: 2, cost: "~4 ex each", div: 0.019,
+          what: "Level 1. Adds 4-6 to 8-10 chaos and 1-4 physical damage to attacks (both poison even without Plaguefinger), plus 3-6 life regeneration. Redvile's 1.0 twink guide wears two. No resistances on them: Goldrim and Midnight Braid cover that.",
+          rolls: ["Level 26: swap one for Death Rush. Level 36: swap the other for Icefang Orbit (in Endgame below)."],
+          buy: [{ label: "Blackheart", q: { name: "Blackheart", type: "Iron Ring" } }] },
+        { id: "tw-midnight", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQmVsdHMvVW5pcXVlcy9NaWRuaWdodEJyYWlkIiwidyI6MiwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/191c4a3640/MidnightBraid.png", name: "Midnight Braid (belt): resistances, mana and charm slots", kind: "unique", cost: "~1 ex", div: 0.005,
+          what: "Level 1. 10-15% to all elemental resistances, extra mana, and half the damage you take comes back as mana, which stops you running dry early on. Has 1-3 charm slots for The Fall of the Axe or other charms. Redvile's 1.0 twink belt.",
+          buy: [{ label: "Midnight Braid", q: { name: "Midnight Braid", type: "Linen Belt" } }] },
+        { id: "tw-death-rush", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvVW5pcXVlcy9EZWF0aFJ1c2giLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/85c32a7b7b/DeathRush.png", name: "Death Rush (ring): Onslaught for 4 seconds on every kill", kind: "unique", cost: "~2 ex", div: 0.009,
+          what: "Level 26. Onslaught is 20% faster attacks and skills and 10% faster movement, and while you clear you kill often enough to keep it up almost all the time. The same buff as The Fall of the Axe, for about 2 exalted instead of 5 divines. Also leeches life. Replaces one Blackheart.",
+          buy: [{ label: "Death Rush", q: { name: "Death Rush", type: "Emerald Ring" } }] },
+        { id: "tw-snakebite", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9HbG92ZXMvVW5pcXVlcy9TbmFrZWJpdGUiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/363ad81979/Snakebite.png", name: "Snakebite (gloves): one more poison on each enemy", kind: "unique", cost: "~7 ex", div: 0.033,
+          what: "Level 33 (42 Dex). Enemies can hold one more of your poisons at once, and Pathfinder's Overwhelming Toxicity doubles that to two more. Also 20-30% chance to poison, chaos resistance and life regeneration. poe-vault's 1.0 poison Pathfinder guide picks it for the second half of the campaign.",
+          rolls: ["Keep Plaguefinger while you use Widowhail (its cold damage only poisons through Plaguefinger). Swap to Snakebite with Slivertongue at 39: that bow's damage is physical, which poisons anyway."],
+          buy: [{ label: "Snakebite", q: { name: "Snakebite", type: "Spined Bracers" } }] },
+        { id: "tw-slivertongue", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Cb3dzL1VuaXF1ZXMvU2xpdmVydG9uZ3VlIiwidyI6MiwiaCI6NCwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/d3e0a63593/Slivertongue.png", name: "Slivertongue (bow): big physical damage, arrows fork and pierce", kind: "unique", cost: "~1 ex", div: 0.005,
+          what: "Level 39 (70 Dex). 85-95 to 134-143 physical damage, huge for its level. Arrows split in two, then pierce everything, so one shot covers a pack. Leeches life and mana. poe-vault's 1.0 poison Pathfinder guide uses it from Act 3 into tier 15 maps. Replaces Widowhail.",
+          buy: [{ label: "Slivertongue", q: { name: "Slivertongue", type: "Zealot Bow" } }] },
+        { id: "tw-murkshaft", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvUXVpdmVycy9VbmlxdWVzL011cmtzaGFmdCIsInciOjIsImgiOjMsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/5ce208bdcf/Murkshaft.png", name: "Murkshaft (quiver): stronger, longer poisons", kind: "unique", cost: "~3 ex", div: 0.014,
+          what: "Level 39. 15-25% stronger poisons, 20-30% chance to poison with attacks, 10-20% longer poisons, physical damage, mana on kill, and toads that burst when you kill. Goes with Slivertongue, in place of Asphyxia's Wrath.",
+          buy: [{ label: "Murkshaft", q: { name: "Murkshaft", type: "Toxic Quiver" } }] },
+      ] }, { name: "5. Six jewels for Tabula Rasa", items: [
         { id: "tw-jewel-speed", icon: "Emerald", name: "Speed jewel (Emerald): movement speed + two damage mods", kind: "rare", n: 3, cost: "check trade", div: 0.02,
           what: "Emeralds (the green Dexterity jewels) have every mod a poison bow needs. Movement speed on a jewel is only 1-2%, but six of them add up to as much as 12% on top of your boots.",
           rolls: ["Must have: (1-2)% increased Movement Speed", "Plus two of: (8-12)% Magnitude of Poison, (8-12)% Magnitude of Ailments, (8-12)% Projectile Damage, (9-12)% Damage with Bows, (2-4)% Attack Speed"],
@@ -2130,7 +2161,7 @@ const KY_PF: Guide = {
           what: "Best first: poison magnitude and ailment magnitude (they make every poison bigger), then projectile or bow damage, then attack speed or 'damaging ailments deal damage faster'.",
           rolls: ["Prefixes (damage): Magnitude of Poison, Magnitude of Ailments, Projectile Damage, Damage with Bows, Attack Damage", "Suffixes: Attack Speed, Damaging Ailments deal damage (4-6)% faster, Poison Duration (6-9)%", "Jewel mods have no level requirement, so even the best rolls work at level 1."],
           buy: [{ label: "3 damage mods", q: {"type":"Emerald","stats":[{"type":"count","value":{"min":3},"filters":[{"id":"explicit.stat_2487305362"},{"id":"explicit.stat_1303248024"},{"id":"explicit.stat_1839076647"},{"id":"explicit.stat_4188894176"},{"id":"explicit.stat_2843214518"},{"id":"explicit.stat_681332047"},{"id":"explicit.stat_538241406"},{"id":"explicit.stat_2011656677"}]}]} }, { label: "Poison + ailment", q: { type: "Emerald", stats: [{ type: "and", filters: [{ id: "explicit.stat_2487305362" }, { id: "explicit.stat_1303248024" }] }] } }] },
-      ] }, { name: "5. Twink gems", items: [
+      ] }, { name: "6. Twink gems", items: [
         { id: "twink-gems", icon: "", name: "**Twink gems (in order):** Poisonburst Arrow, Toxic Growth, Acidic Concoction, Vine Arrow, Plague Bearer, Herald of Plague", kind: "gem", md: true, cost: "uncut gems", div: 0,
           what: "Poisonburst Arrow: Pierce III, Deadly Poison II, Escalating Poison, Swift Affliction II. Toxic Growth: Concentrated Area, Deadly Poison II, Escalating Poison, Swift Affliction II. Acidic Concoction (Pathfinder's skill: turns poisons Necrotic): Prolonged Duration III, Magnified Area II, Rapid Attacks II. Vine Arrow: Multishot II, Swift Affliction II, Prolonged Duration III. Plague Bearer and Herald of Plague for Spirit." },
       ] }] },
@@ -2195,7 +2226,7 @@ const KY_PF: Guide = {
           buy: [{ label: "Ultimate Life Flask", q: { type: "Ultimate Life Flask", filters: { type_filters: { filters: { rarity: { option: "magic" } } } },
             stats: [{ type: "and", filters: [st("explicit.stat_700317374"), st("explicit.stat_1873752457")] }] } }] },
         { id: "icefang", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvVW5pcXVlcy9JY2VmYW5nT3JiaXQiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/9669553284/IcefangOrbit.png", name: "Icefang Orbit (ring): 25-34% poison magnitude, flat physical", kind: "unique", cost: "~1 ex", div: 0.005,
-          what: "On Ky's campaign-end character. Cheap poison damage; the other ring is life, resistances and flat physical.",
+          what: "On Ky's campaign-end character. Cheap poison damage; the other ring is life, resistances and flat physical. On the twink, wear it from level 36 in place of the last Blackheart.",
           buy: [{ label: "Icefang Orbit", q: { name: "Icefang Orbit", type: "Iron Ring" } }] },
         { id: "bv-dagger", icon: "Bloodvial of Komaki", name: "Mid dagger craft with a Bloodvial of Komaki", kind: "currency", cost: "~5 div", div: 5,
           what: "Same idea as CaptainLance9's mid craft (in your Rage Assassin list). The vial's 1 in 4 roll you want is Toxic Pustule (nice for clear, not needed).",
