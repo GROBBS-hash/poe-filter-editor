@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
 import BuildView from "./BuildView";
 import GuideView, { type GuideStore, addGuideFromPage, emptyStore, loadGuides, saveGuides } from "./GuideView";
+import { Menu } from "./GuideSteps";
 import { Tip } from "./Help";
 import { GUIDE_READ } from "./mobaGuide";
 import { checkGuide, watchState, type WatchState } from "./guideWatch";
@@ -94,59 +95,63 @@ export default function MyBuild() {
     putGuides({ ...guides, list: [makeRageGuide(base), ...guides.list], active: RAGE_URL });
     setGuideMsg(`Made "Rage poison Assassin (ours)". Its first stage is a copy of ${base ? `${base.author}'s last tree` : "a blank tree"}: press Edit tree to make it match your character.`);
   };
-  const activeOwn = isOwn(guides.list.find((x) => x.url === (guides.active ?? guides.list[0]?.url)));
+  const activeUrl = guides.active ?? guides.list[0]?.url ?? null;
+  const activeGuide = guides.list.find((x) => x.url === activeUrl);
+  const activeOwn = isOwn(activeGuide);
   const removeGuide = (url: string) => {
+    const g = guides.list.find((x) => x.url === url);
+    if (!g || !confirm(`Take "${g.title}" out of your build guides? You can add it again from its link any time.`)) return;
     const list = guides.list.filter((x) => x.url !== url);
     putGuides({ ...guides, list, active: guides.active === url ? (list[0]?.url ?? null) : guides.active });
   };
-  const guideCard = (
-    <div className="card">
-      <h2>Build guides <Tip>Paste the link of a build guide on Mobalytics. Its stages (like "Level 1-13"), searches for vendors,
-        what to look for on gear, gems and where to get them, and quest rewards come in here. The levelling window (F8) shows
-        the stage you're on and what to pick up in each zone.</Tip></h2>
-      {guides.list.length > 1 && (
-        <div className="row">
-          {guides.list.map((x) => (
-            <button key={x.url} className={x.url === (guides.active ?? guides.list[0]?.url) ? "primary" : ""} onClick={() => putGuides({ ...guides, active: x.url })}>{x.asc || x.cls}: {x.title}</button>
-          ))}
-        </div>
-      )}
-      {guides.list.some((x) => x.game === "Poe2") && !guides.list.some((x) => x.url === RAGE_URL) && (
-        <div className="note gd-own-offer">
-          <b>Doing your own thing?</b> Make <b>Rage poison Assassin (ours)</b>: one build put together from Blakeu, Spud and Uncovering,
-          with a tree you plan here by clicking passives, and the route to it.{" "}
-          <button className="primary small" onClick={makeOwn}>Make our build</button>
-        </div>
-      )}
-      {guides.list.length > 0 && !activeOwn && watch.change && (
-        <div className="note gd-changed">
-          <b>The writer updated the guide ({ago(watch.change.at)}).</b> Changed: {watch.change.what.join(" · ")}.
-          {watch.change.stages && <> The stages marked <span className="gd-tab-changed">changed</span> say exactly what's different.</>}
-          {" "}<button className="link small" onClick={() => { const v = { ...watch, change: null }; localStorage.setItem("guide-watch", JSON.stringify(v)); setWatch(v); }}>OK</button>
-        </div>
-      )}
-      {guides.list.length > 0 && !activeOwn && (
-        <div className="row gd-watch">
-          <button className="primary small" disabled={!!busy} title="Checks Mobalytics for changes now (it also checks by itself every 3 minutes)" onClick={checkNow}>{busy === "guide" ? "Checking…" : "Check for changes"}</button>
-          <span className="muted small">Lodestone checks the guide on Mobalytics by itself every 3 minutes while it's open
-            {watch.checked ? ` · last checked ${ago(watch.checked)}` : ""}{watch.error ? ` · the last check didn't work (${watch.error.replace(/^Error: /, "")})` : ""}.</span>
-        </div>
-      )}
-      {guideMsg && <div className="note">{guideMsg}</div>}
-      {guides.list.length > 0 && <GuideView store={guides} setStore={putGuides} level={level} />}
+  // Step by step (17 Dec 2026, mock-up A): everything that isn't the guide itself sits in the bar's two menus.
+  const [adding, setAdding] = useState(false);
+  const [page, setPageRaw] = useState<"guide" | "pob">(() => (localStorage.getItem("mybuild-page") === "pob" ? "pob" : "guide"));
+  const setPage = (p: "guide" | "pob") => { setPageRaw(p); try { localStorage.setItem("mybuild-page", p); } catch { /* not kept */ } };
+  const findGuide = () => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "mobalytics" }));
+  const okChange = () => { const v = { ...watch, change: null }; localStorage.setItem("guide-watch", JSON.stringify(v)); setWatch(v); };
+  const status = activeOwn ? null
+    : busy === "guide" ? <span>Checking Mobalytics…</span>
+    : watch.change ? <span className="gw-changed">{activeGuide?.author || "The writer"} updated it {ago(watch.change.at)}: {watch.change.what.slice(0, 3).join(" · ")}{watch.change.what.length > 3 ? ` and ${watch.change.what.length - 3} more` : ""}
+        {" "}<button className="link small" onClick={okChange}>OK</button></span>
+    : watch.error ? <span className="gw-bad" title={watch.error.replace(/^Error: /, "")}>couldn't check for changes</span>
+    : watch.checked ? <span><span className="gw-ok">✓ up to date</span> (checked {ago(watch.checked)})</span> : null;
+  const switcher = (
+    <Menu label="Switch guide ▾" items={[
+      ...guides.list.map((x) => ({ label: `${x.asc || x.cls ? `${x.asc || x.cls}: ` : ""}${x.title}`, on: x.url === activeUrl, onClick: () => putGuides({ ...guides, active: x.url }) })),
+      { sep: true },
+      { label: "Add a guide from its link…", onClick: () => setAdding(true) },
+      { label: "Find a guide on Mobalytics", hint: "Browse guides inside Lodestone, then press Add this guide there", onClick: findGuide },
+      guides.list.some((x) => x.game === "Poe2") && !guides.list.some((x) => x.url === RAGE_URL)
+        && { label: "Make our own Rage poison Assassin", hint: "One build put together from Blakeu, Spud and Uncovering, with a tree you plan here", onClick: makeOwn },
+    ]} />
+  );
+  const menu = [
+    !activeOwn && { label: busy === "guide" ? "Checking…" : "Check for changes now", hint: "Lodestone also checks by itself every 3 minutes while it's open", disabled: !!busy, onClick: checkNow },
+    !!activeUrl && { sep: true },
+    !!activeUrl && { label: "Remove this guide", onClick: () => removeGuide(activeUrl) },
+  ];
+  const addRow = (
+    <div className="card gw-add">
+      <h2>{guides.list.length ? "Add a build guide" : "Follow a build guide"}</h2>
+      <p className="muted small">Paste the link of a build guide on Mobalytics. Its stages come in here to click through: what to do, gems,
+        gear, the passive tree and quest rewards. The levelling window (F8) shows the stage you're on.</p>
       <div className="row">
-        <input className="text grow" placeholder="Add a guide: https://mobalytics.gg/poe-2/builds/…" value={guideLink}
-          onChange={(e) => setGuideLink(e.target.value)} onKeyDown={(e) => e.key === "Enter" && guideLink.trim() && !busy && addGuide(guideLink)} />
-        <button className="primary" disabled={!!busy || !guideLink.trim()} onClick={() => addGuide(guideLink)}>{busy === "guide" ? "Reading…" : "Add guide"}</button>
-        <button className="link" title="Browse guides on Mobalytics inside Lodestone, then press Add this guide there" onClick={() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "mobalytics" }))}>Find a guide</button>
-        {(guides.active ?? guides.list[0]?.url) && (
-          <>
-            <button className="link" onClick={() => removeGuide(guides.active ?? guides.list[0].url)}>Remove</button>
-          </>
-        )}
+        <input className="text grow" autoFocus={adding} placeholder="https://mobalytics.gg/poe-2/builds/…" value={guideLink}
+          onChange={(e) => setGuideLink(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && guideLink.trim() && !busy) addGuide(guideLink).then(() => setAdding(false)); if (e.key === "Escape") setAdding(false); }} />
+        <button className="primary" disabled={!!busy || !guideLink.trim()} onClick={() => addGuide(guideLink).then(() => setAdding(false))}>{busy === "guide" ? "Reading…" : "Add guide"}</button>
+        <button className="link" title="Browse guides on Mobalytics inside Lodestone, then press Add this guide there" onClick={findGuide}>Find a guide</button>
+        {guides.list.length > 0 && <button className="link" onClick={() => setAdding(false)}>Cancel</button>}
       </div>
     </div>
   );
+  const notice = guideMsg && <div className="note gw-notice">{guideMsg} <button className="link small" onClick={() => setGuideMsg("")}>OK</button></div>;
+  const guidePage = guides.list.length > 0
+    ? <>
+        {adding && addRow}
+        <GuideView store={guides} setStore={putGuides} level={level} steps={{ status, switcher, menu, notice }} />
+      </>
+    : <>{notice}{addRow}</>;
 
   const add = async (from: string, replace?: string) => {
     setBusy(replace ?? "add"); setMsg("");
@@ -175,11 +180,15 @@ export default function MyBuild() {
     try { await invoke("pob_remove", { id: b.id }); await load(); setMsg(`Removed ${b.name}.`); } catch (e) { setMsg(String(e)); }
   };
 
-  // With a guide, it comes first (11 Dec: he follows guides and didn't want to scroll past the build list); else last.
-  const hasGuide = guides.list.length > 0;
+  // Two tabs (17 Dec 2026): the guide to click through, and the Path of Building builds on their own.
   return (
     <>
-      {hasGuide && guideCard}
+      <div className="gw-seg mb-pages" role="tablist">
+        <button role="tab" aria-selected={page === "guide"} className={page === "guide" ? "on" : ""} onClick={() => setPage("guide")}>Build guide</button>
+        <button role="tab" aria-selected={page === "pob"} className={page === "pob" ? "on" : ""} onClick={() => setPage("pob")}>Path of Building builds</button>
+      </div>
+      {page === "guide" && guidePage}
+      {page === "pob" && <>
       <div className="card">
         <h2>Your builds <Tip>Save as many Path of Building builds as you like (a league starter, a second character, a build
           you're trying out) and click <b>Show this one</b> to swap. The one showing is used here, over the game with <b>F6</b>, and by
@@ -233,8 +242,8 @@ export default function MyBuild() {
         </div>
         {msg && <div className="note">{msg}</div>}
       </div>
-      {!hasGuide && guideCard}
       {shown && <div className="card"><BuildView key={key} /></div>}
+      </>}
     </>
   );
 }

@@ -227,3 +227,107 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .bg-gain b.up { color: #4fe05a; }
 .bg-gain b.down { color: #ff5ad1; }
 .bg-bar { height: 5px; border-radius: 3px; background: #4fe05a; margin-top: 3px; }
+
+/* My build's guide, step by step (17 Dec 2026, mock-up A; GuideSteps.tsx). */
+.mb-pages { margin: 0 0 16px; }
+.gw-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 8px; background: var(--input); border: 1px solid var(--line); }
+.gw-seg button { border: 0; background: none; padding: 7px 15px; border-radius: 6px; font-size: 13px; font-weight: 550; color: var(--muted); }
+.gw-seg button:hover:not(:disabled) { background: none; color: var(--text); }
+.gw-seg button.on, .gw-seg button.on:hover:not(:disabled) { background: var(--raised); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
+.gw { display: flex; flex-direction: column; gap: 16px; max-width: 1800px; }
+.gw-bar { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px 16px; scroll-margin-top: 14px; }
+.gw-top { display: flex; align-items: center; gap: 14px; }
+.gw-icon { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--input); border: 1px solid var(--line-2); color: var(--gold); font-size: 18px; }
+.gw-icon img { width: 38px; height: 38px; object-fit: contain; }
+.gw-head { min-width: 0; flex: 1; }
+.gw-title { font-size: 16px; font-weight: 650; color: var(--text); overflow-wrap: anywhere; }
+.gw-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+.gw-ok { color: var(--green); }
+.gw-bad { color: var(--red, #ff9786); }
+.gw-changed { color: var(--gold); }
+.gw-acts { display: flex; align-items: center; gap: 8px; flex: none; }
+.gw-dots { width: 36px; padding-left: 0; padding-right: 0; font-weight: 700; letter-spacing: .05em; }
+.gw-notice { margin: 0; }
+
+.gw-steps { display: flex; margin-top: 18px; overflow-x: auto; padding: 2px 0; }
+.gw .gw-step { flex: 1 1 0; min-width: 84px; position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 0 4px; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; }
+.gw .gw-step:hover:not(:disabled) { background: none; color: var(--text); }
+.gw-step::before { content: ""; position: absolute; top: 13px; left: calc(-50% + 14px); right: calc(50% + 14px); height: 2px; background: var(--line-2); }
+.gw-step:first-child::before { display: none; }
+.gw-step.done::before, .gw-step.cur::before { background: var(--gold); }
+.gw-step i { position: relative; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--panel);
+  border: 2px solid var(--line-2); font-style: normal; font-weight: 650; font-size: 12px; color: var(--muted); }
+.gw-step:hover i { border-color: var(--gold); }
+.gw-step.done i { background: var(--gold); border-color: var(--gold); color: #1d120b; }
+.gw-step.cur i { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 5px var(--gold-bg); }
+.gw .gw-step.cur { color: var(--text); font-weight: 600; }
+.gw-step-name { max-width: 140px; text-align: center; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gw-step-you { font-size: 10.5px; color: var(--green); font-weight: 500; }
+.gw-step-changed { font-size: 10.5px; padding: 0 6px; border-radius: 8px; color: var(--gold); border: 1px solid var(--gold); font-weight: 500; }
+
+.gw-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1050px) { .gw-grid { grid-template-columns: minmax(0, 1fr); } }
+.gw-col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.gw-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px 16px; min-width: 0; }
+.gw-card > h3, .gw-sub { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 12px; font-weight: 650; letter-spacing: .11em;
+  text-transform: uppercase; color: var(--muted); }
+.gw-card > h3 .grow { flex: 1; }
+.gw-h-note { margin-left: auto; font-size: 12px; font-weight: 450; letter-spacing: 0; text-transform: none; }
+.gw-card > h3 .grow + .gw-h-note, .gw-card > h3 .grow ~ button { margin-left: 0; text-transform: none; letter-spacing: 0; }
+.gw-sub { margin: 16px 0 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.gw-search .gd-search code { font-size: 12.5px; }
+
+/* The writer's lines with tick boxes. */
+.gp-notes.ticks { gap: 0; font-size: 14px; }
+.gp-tick { display: flex; align-items: flex-start; gap: 11px; padding: 7px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.gp-notes.ticks > .gp-tick:first-child, .gp-notes.ticks > .gp-head + .gp-tick { border-top: 0; }
+.gp-tick > input { flex: none; width: 17px; height: 17px; margin: 2px 0 0; cursor: pointer; }
+.gp-tick-body { flex: 1; min-width: 0; }
+.gp-tick-body .gp-text, .gp-tick-body .gp-combo, .gp-tick-body .gp-where { padding: 0; margin: 0; }
+.gp-tick.done .gp-tick-body { opacity: .5; text-decoration: line-through; }
+.gp-notes.ticks > .gp-head { margin-top: 12px; padding-top: 10px; }
+.gp-notes.ticks > .gp-head:first-child { margin-top: 0; padding-top: 0; }
+
+/* Passive points: the notables in order, side by side. */
+.gw-picks .gd-tree-side { max-height: none; overflow: visible; }
+.gw-picks .gd-picks { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; }
+.gw-picks .gd-pick { padding: 5px 8px; }
+
+/* Gear as pictures. */
+.gw-gear { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.gw-item { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 8px 6px 7px; border-radius: 8px;
+  background: var(--input); border: 1px solid var(--line); text-align: center; cursor: default; }
+.gw-item:hover { border-color: var(--line-2); }
+.gw-item img, .gw-item-pic { height: 44px; max-width: 64px; object-fit: contain; display: grid; place-items: center; }
+.gw-item-slot { margin-top: 3px; font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.gw-item-name { max-width: 100%; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The rest, one click away. */
+.gw-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gw-more-lab { margin-right: 2px; font-size: 12.5px; color: var(--muted); }
+.gw .gw-chip { padding: 7px 13px; border-radius: 7px; font-size: 13px; background: var(--input); border: 1px solid var(--line); color: var(--text-2); }
+.gw .gw-chip:hover:not(:disabled) { border-color: var(--line-2); color: var(--text); background: var(--input); }
+.gw .gw-chip.on, .gw .gw-chip.on:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); background: var(--gold-bg); }
+.gw-more-body.tree { height: 720px; display: flex; flex-direction: column; }
+.gw-more-body.asc { height: 460px; display: flex; flex-direction: column; }
+.gw-more-body .tv-ascbox { margin: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.gw-more-body .tv-asc-svg { flex: 1; min-height: 0; max-height: none; width: 100%; height: 100%; }
+.gw-more-body.rewards { columns: 2 340px; }
+.gw-more-body.rewards > h3 { column-span: all; }
+
+.gw-nav { display: flex; align-items: center; gap: 12px; margin-top: 2px; }
+.gw-nav button { padding: 11px 18px; font-size: 14px; }
+.gw-where { margin: auto; font-size: 12.5px; color: var(--muted); text-align: center; }
+
+/* "Switch guide ▾" and "⋯" lists. */
+.gw-menu { position: relative; }
+.gw-menu-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 250px; max-width: 420px; display: flex; flex-direction: column;
+  padding: 5px; border-radius: 9px; background: var(--raised); border: 1px solid var(--line-2); box-shadow: 0 14px 34px rgba(0, 0, 0, .5); }
+.gw-menu-pop button { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 0; border-radius: 6px; background: none;
+  color: var(--text); font-size: 13px; text-align: left; white-space: normal; }
+.gw-menu-pop button:hover:not(:disabled) { background: var(--gold-bg); color: var(--gold); border: 0; }
+.gw-menu-pop button.on { color: var(--gold); }
+.gw-menu-tick { width: 14px; flex: none; }
+.gw-menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+.gw-add h2 { margin-bottom: 4px; }

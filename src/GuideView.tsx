@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { friendly } from "./errors";
 import { RoomBar } from "./RoomBar";
 import { type Guide, type Line, findDocument, lineText, parseMobalytics, stageFor } from "./mobaGuide";
@@ -11,6 +11,7 @@ import { watchState, type WatchState } from "./guideWatch";
 import { isOwn } from "./ownGuide";
 import TreePlanner, { RoutePanel } from "./TreePlanner";
 import BestGains from "./BestGains";
+import { GearGrid, Menu, type MenuItem, Stepper, stageName } from "./GuideSteps";
 import type { GuideTree as StageTree } from "./mobaGuide";
 import "./guide.css";
 
@@ -48,8 +49,12 @@ const lookFor = (lines: Line[]) => lines.filter((l) => { const t = lineText(l); 
 
 const agoShort = (t: number) => { const m = Math.round((Date.now() - t) / 60_000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString(); };
 
-/** One guide, stage by stage: searches, what to look for, gear, gems and where to get them, notes, quest rewards. */
-export default function GuideView({ store, setStore, level, inGame }: { store: GuideStore; setStore: (s: GuideStore) => void; level: number | null; inGame?: boolean }) {
+/** The bar of My build's step-by-step guide: how the guide check went, the guide switcher, more menu items, a message. */
+export type StepsBar = { status?: React.ReactNode; switcher?: React.ReactNode; menu?: (MenuItem | null | false)[]; notice?: React.ReactNode };
+
+/** One guide, stage by stage: searches, what to look for, gear, gems and where to get them, notes, quest rewards.
+ *  With `steps` (My build, 17 Dec 2026) it's laid out step by step; without (the F6 window), as panels. */
+export default function GuideView({ store, setStore, level, inGame, steps }: { store: GuideStore; setStore: (s: GuideStore) => void; level: number | null; inGame?: boolean; steps?: StepsBar }) {
   const g = store.list.find((x) => x.url === store.active) ?? store.list[0];
   const [note, setNote] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -64,6 +69,22 @@ export default function GuideView({ store, setStore, level, inGame }: { store: G
     const un = listen("guides-changed", f);
     return () => { window.removeEventListener("guide-watch", f); un.then((x) => x()); };
   }, []);
+  // Step by step: the part opened under the stage (tree, rewards…), kept between visits; ← / → change stage.
+  const [more, setMoreRaw] = useState<string | null>(() => localStorage.getItem("guide-more"));
+  const setMore = (v: string | null) => { setMoreRaw(v); try { if (v) localStorage.setItem("guide-more", v); else localStorage.removeItem("guide-more"); } catch { /* not kept */ } };
+  const barRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<(d: number) => void>(() => {});
+  useEffect(() => {
+    if (!steps) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.closest("input, textarea, select, [contenteditable=true]") || t.isContentEditable)) return;
+      navRef.current(e.key === "ArrowLeft" ? -1 : 1);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [!!steps]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!g) return null;
   const change = watch.change && watch.change.title === g.title && watch.change.stages ? watch.change : null;
   const changedIn = (title: string) => (change && !(change.seen ?? []).includes(title) ? change.stages?.[title] ?? null : null);
@@ -109,6 +130,181 @@ export default function GuideView({ store, setStore, level, inGame }: { store: G
   const acts = [...new Set(g.rewards.map((r) => r.act))];
   const pics = picsOf(g.stages);
   const date = g.updated ? new Date(g.updated).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
+  const si = s ? g.stages.indexOf(s) : -1;
+
+  // Each part of the stage, built once: the panels (F6) and the step-by-step page (My build) lay them out differently.
+  const search = !!s && s.searches.length > 0 && (
+    <>
+      {s.searches.map((q) => (
+        <div key={q.text} className="gd-search">
+          <code>{q.text}</code>
+          <div className="gd-actions">
+            <RoomBar used={q.text.length} />
+            <button className="small" onClick={() => invoke("copy_text", { text: q.text }).then(() => flash("Copied"))}>Copy</button>
+            <button className="small" title="Open a vendor or your stash in game first" onClick={() => invoke("search_type", { text: q.text }).then(() => flash("Put in the game's search box")).catch((e) => flash(friendly(e)))}>Put in game</button>
+            <button className="small" onClick={() => saveF10(`${g.asc || g.cls}: ${s.title}`, q.text)}>Save to F10</button>
+          </div>
+        </div>
+      ))}
+      {note && <p className="muted small">{note}</p>}
+    </>
+  );
+  const gear = !!s && s.gear.length > 0 && (
+    <div className="gd-gear-list">
+      {s.gear.map((x, i) => (
+        <div key={i} className="gp-slot" title={x.mods.length ? `${x.name}\n${x.mods.join("\n")}` : x.name}>
+          <span className="gp-pic">{x.icon ? <img src={x.icon} alt="" /> : <span>{x.slot.slice(0, 1)}</span>}</span>
+          <span className="gp-slot-name">{x.slot}</span>
+          <span className="gp-gear"><span className={x.unique ? "gd-unique" : ""}>{x.name}</span>
+            {x.mods.length > 0 && <span className="muted small">{x.mods.join(" · ")}</span>}</span>
+        </div>
+      ))}
+    </div>
+  );
+  const rewardsDone = g.rewards.filter((r) => done.has(r.quest)).length;
+  const rewards = g.rewards.length > 0 && acts.map((a) => (
+    <div key={a} className="gd-act">
+      <div className="gd-act-name">{a}</div>
+      {g.rewards.filter((r) => r.act === a).map((r) => (
+        <label key={r.quest} className={`gd-reward ${done.has(r.quest) ? "done" : ""}`}>
+          <input type="checkbox" checked={done.has(r.quest)} onChange={() => tick(r.quest)} />
+          <span><b>{r.quest}</b>{r.area ? <span className="muted"> ({r.area})</span> : null}{r.what ? `: ${r.what}` : ""}</span>
+        </label>
+      ))}
+    </div>
+  ));
+  const notes = g.notes.length > 0 && g.notes.map((n) => (
+    <div key={n.title} className="gd-note">
+      <button className="gd-fold" aria-expanded={open === n.title} onClick={() => setOpen(open === n.title ? null : n.title)}>
+        {open === n.title ? "▾" : "▸"} {n.title || "Notes"}
+      </button>
+      {open === n.title && <Notes lines={n.lines} pics={pics} />}
+    </div>
+  ));
+  // A stage the writer left without a tree shows the last tree before it, with a note saying so.
+  const ti = s ? treeStage(g, si) : -1;
+  const hasTree = ti >= 0;
+  const treeBody = !s ? null : own && editing === si
+    ? <TreePlanner key={si} g={g} stage={si} guides={store.list} onSave={(t) => saveTree(si, t)} onClose={() => setEditing(null)} />
+    : own && !s.tree
+      ? <div className="tp-empty"><p className="muted">No tree planned for <b>{s.title}</b> yet.</p>
+          <button className="primary" onClick={() => setEditing(si)}>Plan this tree</button>
+          <p className="muted small">Start from the stage before, another guide, or a top player's Path of Building code, then click passives to change it.</p></div>
+      : hasTree && <><TreeFallbackNote g={g} stage={si} /><GuideTreeMap g={g} stage={ti} focus={focus} minHeight={160} onEdit={own ? () => setEditing(si) : undefined} /></>;
+  // Clicking a notable finds it on the tree (step by step: opens the tree first).
+  const pickNode = (id: number) => { setFocus((f) => ({ id, n: (f?.n ?? 0) + 1 })); if (steps) setMore("tree"); };
+  const panels: Panel[] = !s ? [] : [
+    { id: "tree", title: "Passive tree", body: treeBody, fill: true },
+    own
+      ? { id: "notables", title: "Your route: what to take next", body: <RoutePanel g={g} stage={si} done={done} tick={tick} /> }
+      : { id: "notables", title: "Notables in order", body: hasTree && <><TreeFallbackNote g={g} stage={si} /><GuideNotables g={g} stage={ti} onPick={pickNode} /></> },
+    { id: "gains", title: "Best gains first: what to do next", body: own && <BestGains g={g} stage={si} putGuide={putGuide} />, fill: true },
+    { id: "gems", title: "Gems", body: s.gems.length > 0 && <Gems gems={s.gems} pics={pics} sets={gemSets(g.stages, si)} /> },
+    { id: "gear", title: "Gear", body: gear },
+    { id: "search", title: "Search at vendors and in your stash", body: search },
+    { id: "look", title: "What to look for", body: lookFor(s.gearNotes).length > 0 && <LookFor lines={lookFor(s.gearNotes)} pics={pics} /> },
+    { id: "where", title: "Where to get gems", body: s.gemNotes.length > 0 && <Notes lines={s.gemNotes} pics={pics} /> },
+    { id: "how", title: "How to play this stage", body: s.notes.length > 0 && <Notes lines={s.notes} pics={pics} /> },
+    { id: "asc", title: "Ascendancy", body: hasTree && !!g.asc && <GuideAscendancy g={g} stage={ti} />, fill: true },
+    { id: "rewards", title: `Quest rewards to take (${rewardsDone} of ${g.rewards.length} done)`, body: rewards },
+    { id: "notes", title: "Guide notes", body: notes },
+  ];
+  const body = (id: string) => panels.find((p) => p.id === id)?.body || null;
+  const diff = s ? changedIn(s.title) : null;
+  const diffBox = diff && (
+    <div className="gd-whatchanged">
+      <div className="gd-whatchanged-head"><b>What {g.author || "the writer"} changed in this stage</b>
+        <span className="muted small"> · {agoShort(change!.at)}</span><span className="grow" />
+        <button className="small" onClick={() => seen(s!.title)}>Got it</button></div>
+      <ul>{diff.map((d) => <li key={d}>{d}</li>)}</ul>
+    </div>
+  );
+
+  if (steps) {
+    const upTo = here ?? si;
+    const nav = (d: number) => {
+      const i = si + d;
+      if (i < 0 || i >= g.stages.length) return;
+      setStage(i);
+      barRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    };
+    navRef.current = nav;
+    const icon = [...g.stages].reverse().flatMap((x) => x.gems).find((x) => x.icon && !/BlankGem/i.test(x.icon))?.icon;
+    const prev = g.stages[si - 1], next = g.stages[si + 1];
+    const extras: [string, string][] = ([
+      ["tree", "Passive tree"], ["gains", "Best gains first"], ["asc", "Ascendancy"], ["look", "What to look for"],
+      ["where", "Where to get gems"], ["rewards", `Quest rewards (${rewardsDone} of ${g.rewards.length})`], ["notes", `${isOwn(g) ? "Build" : g.author ? `${g.author}'s` : "Guide"} notes`],
+    ] as [string, string][]).filter(([id]) => body(id));
+    const shownMore = extras.some(([id]) => id === more) ? more : null;
+    return (
+      <div className="gw">
+        <div className="gw-bar" ref={barRef}>
+          <div className="gw-top">
+            <span className="gw-icon">{icon ? <img src={icon} alt="" /> : <b>{(g.asc || g.cls || g.title).slice(0, 1)}</b>}</span>
+            <div className="gw-head">
+              <div className="gw-title">{g.title}</div>
+              <div className="gw-meta">
+                {isOwn(g) ? <span>Our build{g.sources?.length ? ` · from ${g.sources.join(", ")}` : ""}{date ? ` · changed ${date}` : ""}</span>
+                  : <span>{g.author ? `${g.author} · ` : ""}Mobalytics{date ? ` · updated ${date}` : ""}</span>}
+                {(g.asc || g.cls) && <span className="gd-chip small">{g.asc || g.cls}</span>}
+                {steps.status}
+              </div>
+            </div>
+            <div className="gw-acts">
+              {steps.switcher}
+              <Menu label="⋯" title="More" className="gw-dots" items={[
+                !isOwn(g) && { label: `Open on Mobalytics`, hint: "The guide's own page, with its videos and comments", onClick: () => invoke("open_url", { url: g.url }) },
+                own && { label: "Rename this stage", onClick: () => renameStage(si) },
+                own && { label: "Add a stage", hint: "A new stage after the last, starting with its tree", onClick: addStage },
+                ...(steps.menu ?? []),
+              ]} />
+            </div>
+          </div>
+          {g.stages.length > 1 && <Stepper g={g} si={si} here={here} upTo={upTo} changed={(t) => !!changedIn(t)} onPick={setStage} />}
+        </div>
+        {steps.notice}
+        {diffBox}
+        {s ? <>
+          <div className="gw-grid">
+            <div className="gw-col">
+              <section className="gw-card">
+                <h3>{stageName(s.title)} · what to do{s.notes.length > 0 && <span className="gw-h-note">tick as you go</span>}</h3>
+                {s.notes.length > 0
+                  ? <Notes lines={s.notes} pics={pics} tick={{ prefix: `note:${s.title}:`, done: (k) => done.has(k), toggle: tick }} />
+                  : <p className="muted small">{g.author || "The writer"} wrote nothing for this stage: its gems and gear are on the right{body("look") ? ", and what to look for on gear is under the stage" : ""}.</p>}
+                {search && <div className="gw-search"><div className="gw-sub">Vendor search</div>{search}</div>}
+              </section>
+              {body("notables") && (
+                <section className="gw-card gw-picks">
+                  <h3>{own ? "Your route: what to take next" : "Passive points this stage"}<span className="grow" />
+                    {body("tree") && <button className="small" onClick={() => setMore(shownMore === "tree" ? null : "tree")}>{shownMore === "tree" ? "Hide tree" : "Open tree"}</button>}</h3>
+                  {body("notables")}
+                </section>
+              )}
+            </div>
+            <div className="gw-col">
+              {body("gems") && <section className="gw-card"><h3>Gems</h3>{body("gems")}</section>}
+              {s.gear.length > 0 && <section className="gw-card"><h3>Gear<span className="gw-h-note">hover an item for what to look for</span></h3><GearGrid gear={s.gear} /></section>}
+            </div>
+          </div>
+          {extras.length > 0 && (
+            <div className="gw-more">
+              <span className="gw-more-lab">More for this stage:</span>
+              {extras.map(([id, name]) => <button key={id} className={`gw-chip ${shownMore === id ? "on" : ""}`} aria-pressed={shownMore === id} onClick={() => setMore(shownMore === id ? null : id)}>{name}</button>)}
+            </div>
+          )}
+          {shownMore && <section className={`gw-card gw-more-body ${shownMore}`}><h3>{extras.find(([id]) => id === shownMore)?.[1]}<span className="grow" /><button className="link small" onClick={() => setMore(null)}>Close</button></h3>{body(shownMore)}</section>}
+          {g.stages.length > 1 && (
+            <div className="gw-nav">
+              <button disabled={!prev} onClick={() => nav(-1)}>← {prev ? stageName(prev.title) : "Back"}</button>
+              <span className="gw-where">Stage {si + 1} of {g.stages.length}{here === si ? " · you're here" : ""} · the ← and → keys work too</span>
+              <button className="primary" disabled={!next} onClick={() => nav(1)}>{next ? `Next: ${stageName(next.title)}` : "Last stage"} →</button>
+            </div>
+          )}
+        </> : <p className="muted">This guide has no stages yet.</p>}
+      </div>
+    );
+  }
 
   return (
     <div className="gd">
@@ -134,92 +330,10 @@ export default function GuideView({ store, setStore, level, inGame }: { store: G
         </div>
       )}
 
-      {s && (() => {
-        const si = g.stages.indexOf(s);
-        const search = s.searches.length > 0 && (
-          <>
-            {s.searches.map((q) => (
-              <div key={q.text} className="gd-search">
-                <code>{q.text}</code>
-                <div className="gd-actions">
-                  <RoomBar used={q.text.length} />
-                  <button className="small" onClick={() => invoke("copy_text", { text: q.text }).then(() => flash("Copied"))}>Copy</button>
-                  <button className="small" title="Open a vendor or your stash in game first" onClick={() => invoke("search_type", { text: q.text }).then(() => flash("Put in the game's search box")).catch((e) => flash(friendly(e)))}>Put in game</button>
-                  <button className="small" onClick={() => saveF10(`${g.asc || g.cls}: ${s.title}`, q.text)}>Save to F10</button>
-                </div>
-              </div>
-            ))}
-            {note && <p className="muted small">{note}</p>}
-          </>
-        );
-        const gear = s.gear.length > 0 && (
-          <div className="gd-gear-list">
-            {s.gear.map((x, i) => (
-              <div key={i} className="gp-slot" title={x.mods.length ? `${x.name}\n${x.mods.join("\n")}` : x.name}>
-                <span className="gp-pic">{x.icon ? <img src={x.icon} alt="" /> : <span>{x.slot.slice(0, 1)}</span>}</span>
-                <span className="gp-slot-name">{x.slot}</span>
-                <span className="gp-gear"><span className={x.unique ? "gd-unique" : ""}>{x.name}</span>
-                  {x.mods.length > 0 && <span className="muted small">{x.mods.join(" · ")}</span>}</span>
-              </div>
-            ))}
-          </div>
-        );
-        const rewards = g.rewards.length > 0 && acts.map((a) => (
-          <div key={a} className="gd-act">
-            <div className="gd-act-name">{a}</div>
-            {g.rewards.filter((r) => r.act === a).map((r) => (
-              <label key={r.quest} className={`gd-reward ${done.has(r.quest) ? "done" : ""}`}>
-                <input type="checkbox" checked={done.has(r.quest)} onChange={() => tick(r.quest)} />
-                <span><b>{r.quest}</b>{r.area ? <span className="muted"> ({r.area})</span> : null}{r.what ? `: ${r.what}` : ""}</span>
-              </label>
-            ))}
-          </div>
-        ));
-        const notes = g.notes.length > 0 && g.notes.map((n) => (
-          <div key={n.title} className="gd-note">
-            <button className="gd-fold" aria-expanded={open === n.title} onClick={() => setOpen(open === n.title ? null : n.title)}>
-              {open === n.title ? "▾" : "▸"} {n.title || "Notes"}
-            </button>
-            {open === n.title && <Notes lines={n.lines} pics={pics} />}
-          </div>
-        ));
-        // A stage the writer left without a tree shows the last tree before it, with a note saying so.
-        const ti = treeStage(g, si);
-        const hasTree = ti >= 0;
-        const treeBody = own && editing === si
-          ? <TreePlanner key={si} g={g} stage={si} guides={store.list} onSave={(t) => saveTree(si, t)} onClose={() => setEditing(null)} />
-          : own && !s.tree
-            ? <div className="tp-empty"><p className="muted">No tree planned for <b>{s.title}</b> yet.</p>
-                <button className="primary" onClick={() => setEditing(si)}>Plan this tree</button>
-                <p className="muted small">Start from the stage before, another guide, or a top player's Path of Building code, then click passives to change it.</p></div>
-            : hasTree && <><TreeFallbackNote g={g} stage={si} /><GuideTreeMap g={g} stage={ti} focus={focus} minHeight={160} onEdit={own ? () => setEditing(si) : undefined} /></>;
-        const panels: Panel[] = [
-          { id: "tree", title: "Passive tree", body: treeBody, fill: true },
-          own
-            ? { id: "notables", title: "Your route: what to take next", body: <RoutePanel g={g} stage={si} done={done} tick={tick} /> }
-            : { id: "notables", title: "Notables in order", body: hasTree && <><TreeFallbackNote g={g} stage={si} /><GuideNotables g={g} stage={ti} onPick={(id) => setFocus((f) => ({ id, n: (f?.n ?? 0) + 1 }))} /></> },
-          { id: "gains", title: "Best gains first: what to do next", body: own && <BestGains g={g} stage={si} putGuide={putGuide} />, fill: true },
-          { id: "gems", title: "Gems", body: s.gems.length > 0 && <Gems gems={s.gems} pics={pics} sets={gemSets(g.stages, si)} /> },
-          { id: "gear", title: "Gear", body: gear },
-          { id: "search", title: "Search at vendors and in your stash", body: search },
-          { id: "look", title: "What to look for", body: lookFor(s.gearNotes).length > 0 && <LookFor lines={lookFor(s.gearNotes)} pics={pics} /> },
-          { id: "where", title: "Where to get gems", body: s.gemNotes.length > 0 && <Notes lines={s.gemNotes} pics={pics} /> },
-          { id: "how", title: "How to play this stage", body: s.notes.length > 0 && <Notes lines={s.notes} pics={pics} /> },
-          { id: "asc", title: "Ascendancy", body: hasTree && !!g.asc && <GuideAscendancy g={g} stage={ti} />, fill: true },
-          { id: "rewards", title: `Quest rewards to take (${g.rewards.filter((r) => done.has(r.quest)).length} of ${g.rewards.length} done)`, body: rewards },
-          { id: "notes", title: "Guide notes", body: notes },
-        ];
-        const diff = changedIn(s.title);
-        return <>
-          {diff && <div className="gd-whatchanged">
-            <div className="gd-whatchanged-head"><b>What {g.author || "the writer"} changed in this stage</b>
-              <span className="muted small"> · {agoShort(change!.at)}</span><span className="grow" />
-              <button className="small" onClick={() => seen(s.title)}>Got it</button></div>
-            <ul>{diff.map((d) => <li key={d}>{d}</li>)}</ul>
-          </div>}
-          <GuidePanels panels={panels.filter((p) => p.body)} inGame={inGame} />
-        </>;
-      })()}
+      {s && <>
+        {diffBox}
+        <GuidePanels panels={panels.filter((p) => p.body)} inGame={inGame} />
+      </>}
 
       {isOwn(g)
         ? <p className="muted small">Your own build: each note says who it came from. The gear to buy is in the Wishlist.</p>

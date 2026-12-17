@@ -196,9 +196,25 @@ function steps(parts: Part[]): Part[][] | null {
   return out.length >= 2 && out.filter((x) => x.some((p) => isGem(p.kind))).length >= 2 ? out : null;
 }
 
-/** The writer's notes, split under headings, with combos drawn as gems in order and "Place: Gem" as a row. */
-export function Notes({ lines, pics }: { lines: Line[]; pics: Pics }) {
+/** Tick boxes on the writer's lines (My build's step-by-step guide, 17 Dec 2026): `prefix` + the line's text is what's kept. */
+export type NoteTicks = { prefix: string; done: (key: string) => boolean; toggle: (key: string) => void };
+
+/** The writer's notes, split under headings, with combos drawn as gems in order and "Place: Gem" as a row. With `tick`,
+ *  every line that isn't a heading gets a tick box. */
+export function Notes({ lines, pics, tick }: { lines: Line[]; pics: Pics; tick?: NoteTicks }) {
   const out: ReactNode[] = [];
+  const push = (i: number, l: Line, el: ReactNode) => {
+    if (!tick) { out.push(el); return; }
+    const k = `${tick.prefix}${lineText(l).slice(0, 80)}`;
+    const on = tick.done(k);
+    out.push(
+      <label key={i} className={`gp-tick ${on ? "done" : ""}`}>
+        <input type="checkbox" checked={on} onChange={() => tick.toggle(k)} />
+        <div className="gp-tick-body">{el}</div>
+      </label>,
+    );
+  };
+  const li = (l: Line) => (l.list && !tick ? "li" : "");
   lines.forEach((l, i) => {
     if (isHeading(l)) {
       const sp = splitLabel(l);
@@ -208,8 +224,8 @@ export function Notes({ lines, pics }: { lines: Line[]; pics: Pics }) {
     const sp = splitLabel(l);
     const st = steps(sp ? sp.rest : l.parts);
     if (st) {
-      out.push(
-        <div key={i} className={`gp-combo ${l.list ? "li" : ""}`}>
+      push(i, l,
+        <div key={i} className={`gp-combo ${li(l)}`}>
           {sp && <span className="gp-combo-name">{sp.label}</span>}
           {st.map((x, j) => <span key={j} className="gp-step">{j > 0 && <span className="gp-arrow" aria-hidden="true">›</span>}<Parts parts={x} pics={pics} /></span>)}
         </div>,
@@ -217,10 +233,10 @@ export function Notes({ lines, pics }: { lines: Line[]; pics: Pics }) {
       return;
     }
     if (sp && l.list) {
-      out.push(<div key={i} className="gp-where"><span className="gp-where-name">{sp.label}</span><span><Parts parts={sp.rest} pics={pics} /></span></div>);
+      push(i, l, <div key={i} className="gp-where"><span className="gp-where-name">{sp.label}</span><span><Parts parts={sp.rest} pics={pics} /></span></div>);
       return;
     }
-    out.push(<p key={i} className={`gp-text ${l.list ? "li" : ""}`}><Parts parts={l.parts} pics={pics} /></p>);
+    push(i, l, <p key={i} className={`gp-text ${li(l)}`}><Parts parts={l.parts} pics={pics} /></p>);
   });
-  return <div className="gp-notes">{out}</div>;
+  return <div className={`gp-notes ${tick ? "ticks" : ""}`}>{out}</div>;
 }
