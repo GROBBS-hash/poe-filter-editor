@@ -63,3 +63,43 @@ pub fn gain_listings(app: AppHandle, query: Value, league: String, n: Option<usi
         Some(GainListing { text, name, amount: l.amount, currency: l.currency.clone(), div: l.chaos.zip(div).map(|(c, d)| c / d), mods: l.mods.clone() })
     }).collect())
 }
+
+/// What a wishlist item really costs on the trade site now (17 Dec 2026: the wishlist's prices, written from poe.ninja,
+/// were half the real ones; Tabula Rasa said ~70 ex, trade said 22 chaos = ~150 ex). All money in chaos of that game.
+#[derive(Serialize)]
+pub struct WishPrice {
+    /// How many listings match.
+    total: u64,
+    /// The cheapest seller, and what it sells for (the 3rd cheapest seller, as Ctrl+D price checks count it).
+    low: Option<f64>,
+    typical: Option<f64>,
+    /// Chaos per divine and per exalted, to show the price in the money the trade site uses.
+    divine: Option<f64>,
+    exalted: Option<f64>,
+}
+
+/// Currency values in chaos for one game.
+fn rates_for(app: &AppHandle, poe2: bool) -> std::collections::HashMap<String, f64> {
+    let state = app.state::<AppState>();
+    let prices = state.prices.lock().unwrap();
+    let f = prices.get(if poe2 { &Game::Poe2 } else { &Game::Poe1 });
+    let k = f.map_or(1.0, chaos_per_unit);
+    filter_core::trade::rates(|name| f.and_then(|f| price_of(f, None, name, "Currency")).map(|v| v * k))
+}
+
+/// One wishlist item's live price: one search and one fetch, only when the trade site's limits have room to spare
+/// for your own price checks (Ctrl+D); otherwise "busy" and the page asks again later.
+#[tauri::command(async)]
+pub fn wish_price(app: AppHandle, query: Value, league: String, poe2: bool) -> Result<WishPrice, String> {
+    if !trade_api::has_room("search", 4) || !trade_api::has_room("fetch", 4) { return Err("busy".into()); }
+    let mut q = query;
+    if q.get("query").is_none() { q = serde_json::json!({ "query": q }); }
+    q["sort"] = serde_json::json!({ "price": "asc" });
+    if q["query"].get("status").is_none() { q["query"]["status"] = serde_json::json!({ "option": "securable" }); }
+    let (id, ids, total) = trade_api::search(poe2, &league, &q)?;
+    let take: Vec<String> = ids.into_iter().take(10).collect();
+    let rates = rates_for(&app, poe2);
+    let found = if take.is_empty() { Vec::new() } else { filter_core::trade::listings(&trade_api::fetch(poe2, &take, &id)?, &rates) };
+    let s = filter_core::trade::summary(&found);
+    Ok(WishPrice { total, low: s.map(|x| x.0), typical: s.map(|x| x.1), divine: rates.get("divine").copied(), exalted: rates.get("exalted").copied() })
+}

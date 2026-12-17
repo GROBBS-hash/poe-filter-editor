@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { usePersist } from "./usePersist";
 import { CurrencyIcon, ItemIcon, useIcons } from "./icons";
-import { GUIDES, tradeUrl, type Buy, type Guide, type Kind, type WishItem, type WishPhase } from "./wishlistGuides";
+import { GUIDES, tradeQuery, tradeUrl, type Buy, type Guide, type Kind, type WishItem, type WishPhase } from "./wishlistGuides";
 import type { WealthView, Snapshot } from "./Wealth";
 import "./wishlist.css";
 
@@ -53,6 +53,20 @@ function phasesOf(l: SavedList): WishPhase[] {
 }
 const allItems = (ps: WishPhase[]) => ps.flatMap((p) => p.groups.flatMap((g) => g.items));
 const fmt = (d: number) => (d >= 100 ? Math.round(d).toLocaleString() : d >= 10 ? d.toFixed(0) : d.toFixed(1).replace(/\.0$/, ""));
+
+/** What an item costs on the trade site now (17 Dec 2026: the guide prices, from poe.ninja, were half the real ones).
+ *  Money in chaos of that game; divine / exalted: chaos per one, to show it in the trade site's money. */
+type LivePrice = { at: number; total?: number; low?: number; typical?: number; divine?: number; exalted?: number; err?: string };
+/** Asked again after this long. */
+const PRICE_AGE = 6 * 3600_000;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** A price in the money the trade site shows it in: divines when it's a divine or more, chaos (and exalted, in PoE 2) under that. */
+function money(c: number, lp: LivePrice, poe2: boolean): { main: string; sub?: string } {
+  const div = lp.divine ?? 0, ex = lp.exalted ?? 0;
+  if (div > 0 && c >= div) return { main: `${fmt(c / div)} div`, sub: `≈${fmt(c)} chaos` };
+  if (!poe2 || c >= 1 || ex <= 0) return { main: `${fmt(c)} chaos`, sub: poe2 && ex > 0 ? `≈${fmt(c / ex)} ex` : undefined };
+  return { main: `${fmt(c / ex)} ex` };
+}
 
 /** Your stash worth in divines from the last scan, and how fast it grew over the last 3 days (divines a day). */
 function worth(v: WealthView | null): { now: number; perDay: number | null; when: number } | null {
@@ -149,6 +163,54 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
     return () => { live = false; };
   }, [items]);
 
+  // Live prices (17 Dec 2026, "show what they actually cost so we know if we can afford them"): each item's Buy search,
+  // one at a time, only while this page is open and only when the trade site's limits leave room for your Ctrl+D checks.
+  const [prices, setPrices] = usePersist<Record<string, LivePrice>>(`wishlist.prices${sfx}`, {});
+  const league = wealth?.league || (list && guideOf(list)?.league) || "Standard";
+  const priceKey = (it: WishItem) => {
+    const b = it.md ? undefined : buysOf(it)[0];
+    return b?.q ? `${league}|${JSON.stringify(tradeQuery(b, p2))}` : null;
+  };
+  const [checking, setChecking] = useState<{ done: number; all: number } | null>(null);
+  const [recheck, setRecheck] = useState(0);
+  /** Ticked when the queue starts (an item you tick later doesn't need its price any more). */
+  const isOnNow = (it: WishItem, i: number) => !!list?.ticks[keys(it)[i]] || (found[it.id] ?? 0) > i;
+  useEffect(() => {
+    if (!list || !wealth) return;
+    let live = true;
+    const seen = new Set<string>();
+    const queue = items.filter((it) => {
+      const k = priceKey(it);
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      const have = prices[k];
+      return !keys(it).every((_, i) => isOnNow(it, i)) && (!have || Date.now() - have.at > PRICE_AGE);
+    });
+    if (!queue.length) { setChecking(null); return; }
+    (async () => {
+      for (let i = 0; i < queue.length && live; i++) {
+        setChecking({ done: i, all: queue.length });
+        const it = queue[i], k = priceKey(it)!, b = buysOf(it)[0];
+        for (let tries = 0; live; tries++) {
+          try {
+            const r = await invoke<Omit<LivePrice, "at">>("wish_price", { query: tradeQuery(b, p2), league, poe2: p2 });
+            setPrices((p) => ({ ...p, [k]: { ...r, at: Date.now() } }));
+            break;
+          } catch (e) {
+            const msg = String(e);
+            // The trade site's limits are busy (your own price checks come first): wait and ask again.
+            if (msg === "busy" || /slow down|Waiting on the trade site/.test(msg)) { if (tries > 20) return; await sleep(20_000); continue; }
+            setPrices((p) => ({ ...p, [k]: { at: Date.now(), err: msg } }));
+            break;
+          }
+        }
+        await sleep(3500);
+      }
+      if (live) setChecking(null);
+    })();
+    return () => { live = false; };
+  }, [list?.id, wealth?.league, recheck]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!list) return null;
   const update = (f: (l: SavedList) => SavedList) => setLists((ls) => ls.map((l) => (l.id === list.id ? f(l) : l)));
   /** A box is on if you ticked it, or the stash has that many. */
@@ -156,9 +218,12 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
   const fromStash = (it: WishItem, i: number) => !list.ticks[keys(it)[i]] && (found[it.id] ?? 0) > i;
   const toggle = (k: string) => update((l) => ({ ...l, ticks: { ...l.ticks, [k]: !l.ticks[k] } }));
 
+  const liveOf = (it: WishItem) => { const k = priceKey(it); return k ? prices[k] : undefined; };
+  /** One piece's price in divines: the trade site's now when known, else the guide's. */
+  const divOf = (it: WishItem) => { const lp = liveOf(it); return lp?.typical != null && lp.divine ? lp.typical / lp.divine : it.div; };
   const count = (ps: WishPhase[]) => {
     let done = 0, all = 0, left = 0;
-    for (const it of allItems(ps)) keys(it).forEach((_, i) => { all++; if (isOn(it, i)) done++; else left += it.div; });
+    for (const it of allItems(ps)) keys(it).forEach((_, i) => { all++; if (isOn(it, i)) done++; else left += divOf(it); });
     return { done, all, left };
   };
   const total = count(phases);
@@ -181,7 +246,7 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
       if (p.id === OWN_PHASE) continue;
       const c = count([p]);
       upTo += c.left;
-      if (allItems([p]).some((it) => it.div > 0)) ladder.push({ p, cost: c.left, upTo });
+      if (allItems([p]).some((it) => divOf(it) > 0)) ladder.push({ p, cost: c.left, upTo });
     }
   }
   const startAt = w ? [...ladder].reverse().find((s) => s.upTo <= w.now) : undefined;
@@ -252,6 +317,17 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
             <div className="muted small">Each phase keeps the gear before it, so jumping ahead means buying the earlier phases too. Click a phase to go to it.</div>
           </div>
         )}
+        {items.some((it) => priceKey(it)) && (
+          <p className="muted small wish-live">
+            {checking ? <>Checking prices on the trade site: {checking.done} of {checking.all}… (slowly, so your Ctrl+D price checks keep working)</>
+              : <>Prices are from the trade site (instant buyout, what most sellers ask), checked in the last {PRICE_AGE / 3600_000} hours.</>}
+            {" "}{!checking && <button className="link small" onClick={() => {
+              const mine = new Set(items.map(priceKey).filter(Boolean) as string[]);
+              setPrices((p) => Object.fromEntries(Object.entries(p).filter(([k]) => !mine.has(k))));
+              setRecheck((n) => n + 1);
+            }}>Check again now</button>}
+          </p>
+        )}
         {guideOf(list)?.intro && <p className="muted small wish-intro">{guideOf(list)!.intro}</p>}
         {guideOf(list)?.introLines && <div className="wish-intro wish-notes">{guideOf(list)!.introLines!.map((l, i) => <Line key={i} text={l} />)}</div>}
         {scanTime > 0 && <p className="muted small">Items with a <span className="wish-stash">green tick</span> were found by your last stash scan
@@ -274,7 +350,7 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
                 {g.notes && <div className="wish-notes">{g.notes.map((l, i) => <Line key={i} text={l} />)}</div>}
                 {g.items.map((it) => (
                   <Row key={it.id} it={it} on={(i) => isOn(it, i)} stash={(i) => fromStash(it, i)} toggle={(i) => toggle(keys(it)[i])}
-                    found={found[it.id] ?? 0} league={wealth?.league || guideOf(list)?.league || "Standard"} poe2={p2}
+                    found={found[it.id] ?? 0} league={league} poe2={p2} live={liveOf(it)} canPrice={!!priceKey(it)}
                     remove={p.id === OWN_PHASE ? () => update((l) => ({ ...l, extra: l.extra.filter((x) => x.id !== it.id) })) : undefined} />
                 ))}
               </div>
@@ -315,8 +391,8 @@ function buysOf(it: WishItem): Buy[] {
   return [{ label: it.icon, q }];
 }
 
-function Row({ it, on, stash, toggle, found, league, poe2, remove }: { it: WishItem; on: (i: number) => boolean; stash: (i: number) => boolean;
-  toggle: (i: number) => void; found: number; league: string; poe2?: boolean; remove?: () => void }) {
+function Row({ it, on, stash, toggle, found, league, poe2, live, canPrice, remove }: { it: WishItem; on: (i: number) => boolean; stash: (i: number) => boolean;
+  toggle: (i: number) => void; found: number; league: string; poe2?: boolean; live?: LivePrice; canPrice?: boolean; remove?: () => void }) {
   const [open, setOpen] = useState(false);
   const n = it.n ?? 1;
   const done = Array.from({ length: n }, (_, i) => on(i)).filter(Boolean).length;
@@ -343,7 +419,7 @@ function Row({ it, on, stash, toggle, found, league, poe2, remove }: { it: WishI
             <button key={i} className="wish-tag gold wish-buy" title={`Open the trade site: ${b.label}, instant buyout, cheapest first`}
               onClick={() => invoke("open_url", { url: tradeUrl(league, b, poe2) }).catch(() => {})}>Buy{buys.length > 1 ? ` ${b.label}` : ""} ↗</button>))}</span>
           : it.md ? null : it.how ? <span className="wish-tag blue">Craft</span> : <span className="wish-tag gold">Buy</span>}
-        {!it.md && <span className="wish-price">{it.cost}</span>}
+        {!it.md && <Price it={it} live={live} poe2={!!poe2} pending={!!canPrice && !live} />}
         {remove && <button className="link" title="Remove from the list" onClick={remove}>×</button>}
       </div>
       {it.how && <>
@@ -356,6 +432,21 @@ function Row({ it, on, stash, toggle, found, league, poe2, remove }: { it: WishI
       </>}
       {!it.how && it.note && <p className="muted small wish-note">{it.note}</p>}
     </div>
+  );
+}
+
+/** The trade site's price now, or the guide's while it isn't known. */
+function Price({ it, live, poe2, pending }: { it: WishItem; live?: LivePrice; poe2: boolean; pending: boolean }) {
+  const when = live ? new Date(live.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  const guide = it.cost && it.cost !== "-" ? ` The guide said ${it.cost}.` : "";
+  if (!live || live.err) return <span className="wish-price" title={live?.err ? `Couldn't check the trade site: ${live.err}` : pending ? "The guide's price: the trade site's comes in a moment" : "The guide's price"}>{it.cost}</span>;
+  if (!live.total || live.typical == null) return <span className="wish-price wish-live-none" title={`Nothing listed for instant buyout on the trade site (${when}).${guide}`}>none listed</span>;
+  const m = money(live.typical, live, poe2);
+  const low = live.low != null && live.low < live.typical * 0.9 ? ` The cheapest seller asks ${money(live.low, live, poe2).main} (could be a price fixer).` : "";
+  return (
+    <span className="wish-price wish-live-price" title={`Trade site, instant buyout, ${when}: most sellers ask about ${m.main}${m.sub ? ` (${m.sub})` : ""}. ${live.total} listed.${low}${guide}`}>
+      {m.main}{m.sub && <span className="wish-price-sub">{m.sub}</span>}
+    </span>
   );
 }
 

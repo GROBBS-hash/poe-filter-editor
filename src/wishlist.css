@@ -101,3 +101,9 @@ button.wish-buy:hover { background: color-mix(in srgb, var(--gold) 14%, transpar
 .ts-runs td input { width: 100%; }
 .ts-notes { width: 100%; resize: vertical; }
 .ts-add { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+
+/* Live trade prices (17 Dec 2026). */
+.wish-live { margin: 8px 0 0; }
+.wish-live-price { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; color: var(--text); font-weight: 600; }
+.wish-price-sub { color: var(--muted); font-size: 11.5px; font-weight: 400; }
+.wish-live-none { color: var(--muted); font-style: italic; }

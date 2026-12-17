@@ -185,6 +185,8 @@ mockIPC((cmd, args) => {
   if (cmd === "tests_save") return null;
   // Best gains first (made-up numbers: the real ones come from Path of Building for PoE 2).
   if (cmd === "pob2_found") return true;
+  // Wishlist live prices (made up, from how long the search is): 1 divine = 32 chaos = 224 exalted, like 17 Dec.
+  if (cmd === "wish_price") { const n = JSON.stringify((args as { query?: unknown })?.query ?? "").length; const c = [0.4, 3, 21, 45, 90][n % 5]; return n % 7 === 0 ? { total: 0, divine: 32.35, exalted: 0.1444 } : { total: 20 + (n % 80), low: c * 0.8, typical: c, divine: 32.35, exalted: 0.1444 }; }
   if (cmd === "gain_listings") return [1.2, 0.4, 2.6].map((div, i) => ({ text: "Rarity: RARE", name: `Sample item ${i + 1}`, amount: Math.round(div * 139), currency: "exalted", div, mods: [] }));
   if (cmd === "pob2_gains") {
     const n = ((args as { changes: unknown[] }).changes ?? []).length;

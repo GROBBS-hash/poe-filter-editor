@@ -90,6 +90,10 @@ function poe2Filters(q: Record<string, any> | undefined): Record<string, any> | 
   const eq = { ...(rest.equipment_filters?.filters ?? {}), ...(weapon_filters?.filters ?? {}), ...(armour_filters?.filters ?? {}) };
   return { ...q, filters: { ...rest, equipment_filters: { filters: eq } } };
 }
+/** The search a Buy button runs (instant buyout, cheapest first); the wishlist's live prices run the same one. */
+export function tradeQuery(b: Buy, poe2 = false) {
+  return { query: { status: { option: "securable" }, ...(poe2 ? poe2Filters(b.q) : b.q) }, sort: { price: "asc" } };
+}
 /** The trade site with the search filled in (instant buyout, cheapest first). */
 export function tradeUrl(league: string, b: Buy, poe2 = false): string {
   const lg = encodeURIComponent(league);
@@ -99,8 +103,7 @@ export function tradeUrl(league: string, b: Buy, poe2 = false): string {
     const ex = { exchange: { status: { option: "online" }, have: poe2 ? ["exalted", "divine"] : ["chaos", "divine"], want: [b.ex] } };
     return `${site}/exchange/${realm}${lg}?q=${encodeURIComponent(JSON.stringify(ex))}`;
   }
-  const query = { query: { status: { option: "securable" }, ...(poe2 ? poe2Filters(b.q) : b.q) }, sort: { price: "asc" } };
-  return `${site}/search/${realm}${lg}?q=${encodeURIComponent(JSON.stringify(query))}`;
+  return `${site}/search/${realm}${lg}?q=${encodeURIComponent(JSON.stringify(tradeQuery(b, poe2)))}`;
 }
 export type WishGroup = { name?: string; items: WishItem[]; /** Lines shown above the items (markdown guides). */ notes?: string[] };
 export type WishPhase = {
