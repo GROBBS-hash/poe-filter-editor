@@ -5,6 +5,10 @@ import { createRoot } from "react-dom/client";
 import ItemPanel from "./ItemPanel";
 import "./styles.css";
 import "./eclipse.css";
+import "./fonts.css";
+import { startFonts } from "./fonts";
+{ const f = new URLSearchParams(location.search).get("font"); if (f) localStorage.setItem("app.font", f); } // ?font=trade | fontin | plain | eclipse
+startFonts(); // Settings › Looks › Font
 
 const params = new URLSearchParams(location.search);
 const state = params.get("state") ?? "hide";

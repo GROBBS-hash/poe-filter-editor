@@ -2,9 +2,10 @@
 @import "@fontsource/cinzel/600.css";
 
 /* The desktop has a fixed, draggable title bar. Overlay windows retain their own dimensions. */
-:root { --mt-h:60px; --ec-nav:220px; --ec-display:"Cinzel", Georgia, serif; }
+:root { --mt-h:60px; --ec-nav:220px; --ec-display:"Cinzel", Georgia, serif; --ui-font:"Inter Variable","Segoe UI",sans-serif; }
+/* Settings › Looks › Font sets --ui-font and --ec-display on <html> (src/fonts.ts); hard-coded fonts here follow them. */
 body.main,body.overlay {
-  font-family:"Inter Variable","Segoe UI",sans-serif;
+  font-family:var(--ui-font);
   font-variant-numeric:tabular-nums;
 }
 body.look-eclipse,body.overlay,body.main:has(.setup) {
@@ -22,7 +23,7 @@ body.main .mt-bar button { box-shadow:none; }
   flex:none; gap:10px; color:#f7e3b9; background:none; padding:0; border:0; opacity:1;
   font:600 19px/1.2 var(--ec-display); letter-spacing:.035em; width:calc(var(--ec-nav) - 28px);
 }
-.ec-brand small { display:block; text-transform:uppercase; font:600 10px/1.35 "Inter Variable",sans-serif; letter-spacing:.42em; color:var(--gold); }
+.ec-brand small { display:block; text-transform:uppercase; font:600 10px/1.35 var(--ui-font); letter-spacing:.42em; color:var(--gold); }
 .ec-arrows { gap:2px; }
 .ec-arrows button,.ec-side-title button,.ec-section button,.ec-group {
   background:none; border:0; padding:6px; display:flex; align-items:center; justify-content:center; gap:7px; color:var(--muted);
@@ -33,7 +34,7 @@ body.main .mt-bar button { box-shadow:none; }
 .ec-search span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .ec-search kbd,.ec-shortcuts kbd,.ec-actions kbd,.side .menu-key.game {
   flex:none; margin-left:auto; background:#ffffff06; border:1px solid #ffffff22; color:#adb8c7;
-  font:500 11px/1.5 "Inter Variable",sans-serif; padding:1px 6px; border-radius:4px; box-shadow:none;
+  font:500 11px/1.5 var(--ui-font); padding:1px 6px; border-radius:4px; box-shadow:none;
 }
 .mt-bar .gs { margin:0 10px 0 auto; background:#0a0e13; border:1px solid var(--line); padding:3px; white-space:nowrap; }
 .mt-bar .gs button { font-size:12px; padding:7px 11px; border-radius:4px; color:var(--muted); font-weight:550; }
@@ -105,7 +106,7 @@ body.main :is(input[type=radio],input[type=checkbox]) { accent-color:var(--gold)
 .ec-actions kbd { font-size:10px; padding:0 4px; }
 .ec-feedback { margin-top:9px; color:#ffe3aa; text-shadow:0 1px 3px black; }
 .ec-section,.home .tn-head,.home .gpn-bar { min-height:30px; margin:0 0 11px; gap:10px; }
-.ec-section h2,.home .tn-head h3,.home .gpn-bar h2 { margin:0; color:var(--text); font:600 18px/1.3 "Inter Variable",sans-serif; letter-spacing:-.025em; }
+.ec-section h2,.home .tn-head h3,.home .gpn-bar h2 { margin:0; color:var(--text); font:600 18px/1.3 var(--ui-font); letter-spacing:-.025em; }
 .ec-section button,.home .gpn-reset { margin-left:auto; font-size:12px; color:var(--muted); background:none; border:none; padding:5px 6px; }
 .ec-shortcuts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
 .home .ec-shortcuts button { min-height:76px; display:flex; align-items:center; text-align:left; gap:10px; color:var(--text); font-size:14px; font-weight:580; line-height:1.3; background:linear-gradient(105deg,#202631,var(--panel) 80%); border:1px solid #313a46; padding:10px 14px; border-radius:8px; transition:border-color .16s,background .16s; }
@@ -188,7 +189,7 @@ body.main .setup { max-width:860px; padding:clamp(16px,4vh,50px) 32px 26px; }
 .ec-progress span[aria-current] b { background:var(--gold-bg); border:1px solid var(--gold); }
 .ec-progress button { margin-left:auto; }
 .setup .card { padding:24px; }
-.setup .card h2 { font:600 20px "Inter Variable",sans-serif; }
+.setup .card h2 { font:600 20px var(--ui-font); }
 .ec-games { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:18px 0 24px; }
 .ec-games button { padding:18px; font:600 17px var(--ec-display); color:var(--text-2); background:var(--input); }
 .ec-games button[aria-pressed=true] { color:var(--gold); border-color:var(--gold); background:var(--gold-bg); }

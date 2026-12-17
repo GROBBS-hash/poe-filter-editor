@@ -56,3 +56,9 @@ SOFTWARE.
 
 ## League mechanic icons (public/mech)
 Path of Exile minimap icons, art © Grinding Gear Games (as shown on poedb.tw). Abyss: from Exile UI (MIT, see above).
+
+## Fontin and Fontin SmallCaps (the game's lettering: public/fonts, src/fonts.css)
+Free fonts by Jos Buivenga (exljbris), https://www.exljbris.com/fontin.html. Built into the app unchanged under his free
+font licence (https://www.exljbris.com/eula.html: "Embedding (in PDF's, Flash files and programs) is allowed"). The font
+files are not in this repository: the licence does not allow passing them on by themselves. tools/get_fontin.ps1 fetches
+them from his site.

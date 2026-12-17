@@ -12,6 +12,10 @@ import BuildOverlay from "./BuildOverlay";
 import GuideTreeWindow from "./GuideTreeWindow";
 import "./styles.css";
 import "./eclipse.css";
+import "./fonts.css";
+import { startFonts } from "./fonts";
+{ const f = new URLSearchParams(location.search).get("font"); if (f) localStorage.setItem("app.font", f); } // ?font=trade | fontin | plain | eclipse
+startFonts(); // Settings › Looks › Font
 import { ChoiceWindow, LevelWindow, NotesWindow, SearchesWindow, SheetWindow, TrackerWindow } from "./Play";
 import { SplitsWindow } from "./Splits";
 import { ChallengesWindow } from "./Challenges";

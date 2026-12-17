@@ -15,3 +15,7 @@ public/_craft2_*.json
 .impeccable/hook.cache.json
 public/_icons.json
 public/_pob_sample.json
+
+# Fontin (Jos Buivenga, exljbris): built into the app, but its licence forbids passing the files on by themselves,
+# so they stay out of this public repo. Get them with tools/get_fontin.ps1 (HANDOFF: Fonts).
+public/fonts/

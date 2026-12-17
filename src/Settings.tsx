@@ -10,6 +10,7 @@ import { TW_LAYOUTS, TW_LAYOUT_KEY, TW_STYLES, TW_STYLE_KEY } from "./TradeWindo
 import { TrackerSettings } from "./Play";
 import { hotkey } from "./hotkeys";
 import LeaguePicker from "./League";
+import { DEFAULT_FONT, FONTS, currentFont, fontInGame, setFont } from "./fonts";
 
 type Settings = {
   key_quick_edit: string; key_batch: string; key_reload: string; key_cycle: string; key_build: string; key_price?: string; key_atlas?: string;
@@ -115,7 +116,7 @@ export default function SettingsPage() {
       <ErrorBoundary key={sec} where={`Settings, “${SECTIONS.find(([k]) => k === sec)?.[1] ?? sec}”`} onError={() => { try { localStorage.removeItem(SEC_KEY); } catch { /* fine */ } }}>
       {sec === "tracker" && <TrackerSettings />}
       {sec === "phone" && <PhoneSettings />}
-      {sec === "looks" && <><MainLook /><div className="card"><PriceLook /></div></>}
+      {sec === "looks" && <><FontPick /><MainLook /><div className="card"><PriceLook /></div></>}
       {sec === "keys" && <div className="card">
         <h2>Hotkeys</h2>
         <p className="muted small">Click a box and press the key you want. Pick keys the game and your other tools don't use.</p>
@@ -231,6 +232,36 @@ export default function SettingsPage() {
   );
 }
 
+
+/** The font for the whole app, each choice shown in its own lettering (17 Dec 2026, he asked for the trade site's font). */
+function FontPick() {
+  const [v, setV] = useState(currentFont);
+  const [inGame, setInGame] = useState(fontInGame);
+  const pick = (id: string) => { setV(id); setFont(id); };
+  const pickInGame = (on: boolean) => { setInGame(on); setFont(v, on); };
+  return (
+    <div className="card">
+      <h2>Font</h2>
+      <p className="muted small">The lettering for the whole app. It changes straight away.</p>
+      <div className="font-opts" role="radiogroup" aria-label="Font">
+        {FONTS.map((f) => (
+          <button key={f.id} role="radio" aria-checked={v === f.id} className={`font-opt ${v === f.id ? "sel" : ""}`} onClick={() => pick(f.id)}>
+            <span className="font-opt-name" style={{ fontFamily: f.display }}>{f.name}{f.id === DEFAULT_FONT && <em>Default</em>}</span>
+            <span className="font-opt-item" style={{ fontFamily: f.ui }}>Oblivion Ichor, Emerald</span>
+            <span className="font-opt-mod" style={{ fontFamily: f.ui }}>11% increased Magnitude of Ailments you inflict</span>
+            <span className="font-opt-num" style={{ fontFamily: f.ui }}>Item level 81 · 2× Divine Orb · 14,868 · 0.35 div</span>
+            <span className="font-opt-what" style={{ fontFamily: f.ui }}>{f.what}</span>
+          </button>
+        ))}
+      </div>
+      <label className="check" style={{ marginTop: 12 }}><input type="checkbox" checked={inGame} onChange={(e) => pickInGame(e.target.checked)} />
+        <span>Use it in the windows over the game too
+          <span className="muted small" style={{ display: "block" }}>F2, F6, F8, the price window and the rest. Untick to keep those in the Eclipse font.</span></span></label>
+      <p className="muted small font-credit">Item names and card headings are always in the game's lettering. Fontin and Fontin SmallCaps are free
+        fonts by Jos Buivenga (exljbris): <button className="link small" style={{ padding: 0 }} onClick={() => invoke("open_url", { url: "https://www.exljbris.com/" }).catch(() => {})}>www.exljbris.com</button></p>
+    </div>
+  );
+}
 
 /** The main window's look: a colour per page, or calm (plain icons, gold only for the page you're on). */
 function MainLook() {

@@ -9,6 +9,10 @@ import { useEffect, useState } from "react";
 import TradeWindow from "./TradeWindow";
 import "./styles.css";
 import "./eclipse.css";
+import "./fonts.css";
+import { startFonts } from "./fonts";
+{ const f = new URLSearchParams(location.search).get("font"); if (f) localStorage.setItem("app.font", f); } // ?font=trade | fontin | plain | eclipse
+startFonts(); // Settings › Looks › Font
 import RELATED from "../core/data/related_items.json";
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any

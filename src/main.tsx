@@ -18,12 +18,15 @@ import GuideTreeWindow from "./GuideTreeWindow";
 import { RuneshapeWindow, WarSpoilsWindow } from "./Runeshape";
 import "./styles.css";
 import "./eclipse.css";
+import "./fonts.css";
+import { startFonts } from "./fonts";
 
 const label = getCurrentWindow().label;
 const StashBox = () => <div className="stashbox" />;
 const PLAY: Record<string, () => React.ReactElement> = { stashbox: StashBox, altar: AltarMarks, runeshape: () => <RuneshapeWindow />, warspoils: () => <WarSpoilsWindow />, choice: ChoiceWindow, level: LevelWindow, tracker: TrackerWindow, searches: SearchesWindow, sheet: SheetWindow, notes: NotesWindow, splits: SplitsWindow, challenges: ChallengesWindow, merc: MercWindow };
 document.body.classList.add(label === "overlay" || label === "build" || label === "trade" || label === "trades" || label === "earnings" || label === "atlas" || label === "batch" || label === "pricesearch" || label in PLAY ? "overlay" : "main");
 if (label === "trade") document.body.classList.add("scroll");
+startFonts();
 
 // Windows over the game fade and settle in each time they appear, instead of popping in hard.
 if (label !== "main") {
