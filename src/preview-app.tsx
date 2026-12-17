@@ -349,6 +349,13 @@ mockIPC((cmd, args) => {
   if (cmd === "saved_live") { const a = args as { id: number; on: boolean }; savedSearches = savedSearches.map((s) => s.id === a.id ? { ...s, live: a.on } : s); return savedSearches; }
   if (cmd === "saved_delete") { const a = args as { id: number }; savedSearches = savedSearches.filter((s) => s.id !== a.id); return savedSearches; }
   { const p = playMock(cmd, args); if (p !== undefined) return p; }
+  if (cmd === "price_kinds") {
+    const all = [["Divine Orb", 260, "Currency"], ["Exalted Orb", 0.13, "Currency"], ["Chaos Orb", 1, "Currency"], ["Omen of Light", 900, "Ritual"],
+      ["Omen of Whittling", 45, "Ritual"], ["Greater Essence of the Body", 3, "Essences"], ["Breach Splinter", 0.2, "Breach"], ["Blight Thread", 2.6, "Fragment"],
+      ["Legion Thread", 3.6, "Fragment"], ["Enlighten Support", 160, "SkillGem"], ["Simulacrum Splinter", 1.5, "Delirium"], ["Soul Core of Tacati", 4, "SoulCores"]];
+    const names = (args as { names: string[] | null }).names;
+    return all.filter(([n]) => !names || names.includes(n as string)).map(([name, each, cat]) => ({ name, each, cat }));
+  }
   if (cmd === "price_names") return Object.fromEntries((args as { names: string[] }).names.map((n, i) => [n, n === "Divine Orb" ? 260 : [1, 1, 1, 1, 2, 2, 3, 4, 6, 9, 14, 30, 90, 600][i % 14]]));
   if (cmd === "atlas_list") return atlas;
   if (cmd === "atlas_use") { const a = args as { id: number; variant: number }; atlas = { ...atlas, active: a.id, variant: a.variant }; return atlas; }

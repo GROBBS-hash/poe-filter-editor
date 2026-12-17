@@ -2956,3 +2956,16 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .hover-tip { position: fixed; z-index: 1000; max-width: min(320px, calc(100vw - 16px)); padding: 6px 9px; border-radius: 6px; font-size: 12px;
   line-height: 1.4; color: var(--text); background: #14171d; border: 1px solid var(--line-2); box-shadow: 0 6px 18px rgba(0,0,0,.45);
   pointer-events: none; white-space: normal; }
+
+/* Stash worth › Keep or spend (17 Dec, from Arbiter) */
+.ks-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 10px 0; }
+.ks-add { gap: 8px; margin: 6px 0 10px; }
+.ks-add input { flex: 1; }
+.ks-group { border-top: 1px solid rgba(255,255,255,0.06); }
+.ks-head { display: flex; align-items: center; gap: 10px; padding: 8px 4px; cursor: pointer; }
+.ks-head:hover { background: rgba(255,255,255,0.03); }
+.ks-ico { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; }
+.ks-sum { margin-left: auto; }
+.ks-keep { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.ks-kept td { opacity: 0.55; }
+.ks-count { width: 70px; }

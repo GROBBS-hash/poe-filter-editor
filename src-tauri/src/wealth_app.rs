@@ -349,6 +349,40 @@ fn this_game(app: &AppHandle) -> &'static str { game_key(active_game(&app.state:
 #[tauri::command]
 pub fn wealth_get(app: AppHandle) -> WealthView { view(&app) }
 
+/// One priced thing for "Keep or spend": its name, chaos each, and poe.ninja's kind ("Currency", "Ritual"…).
+#[derive(Serialize)]
+pub struct KindRow { name: String, each: f64, cat: String }
+
+/// PoE 2 kinds you hold in stacks, for the "What you hold" list's Add box (PoE 2's stash can't be read).
+const HOLD_CATS: &[&str] = &["Currency", "Ritual", "Breach", "Delirium", "Abyss", "Expedition", "Essences", "Runes", "SoulCores",
+    "Fragments", "Verisium", "Idols", "UncutGems"];
+
+/// "Keep or spend" (17 Dec, from Arbiter): each name's chaos price and kind, from the active game's poe.ninja file.
+/// With names: those (a unique as "Name Base" too). Without: every PoE 2 stackable kind, for the Add box.
+#[tauri::command]
+pub fn price_kinds(app: AppHandle, names: Option<Vec<String>>) -> Vec<KindRow> {
+    let state = app.state::<AppState>();
+    let game = active_game(&state);
+    let prices = state.prices.lock().unwrap();
+    let Some(f) = prices.get(&game) else { return Vec::new() };
+    let k = filter_core::prices::chaos_per_unit(f);
+    let mut out: Vec<KindRow> = Vec::new();
+    let mut add = |name: String, i: &filter_core::prices::PriceItem| {
+        if let Some(r) = out.iter_mut().find(|r| r.name == name) { r.each = r.each.max(i.value * k); }
+        else { out.push(KindRow { name, each: i.value * k, cat: i.cat.clone() }); }
+    };
+    match names {
+        Some(names) => for i in f.items.iter().filter(|i| i.cat != "SkillGem") {
+            let full = format!("{} {}", i.name, i.base);
+            if names.iter().any(|n| n == &i.name) { add(i.name.clone(), i); }
+            if i.cat.starts_with("Unique") && names.iter().any(|n| n == &full) { add(full, i); }
+        },
+        None => for i in f.items.iter().filter(|i| HOLD_CATS.contains(&i.cat.as_str())) { add(i.name.clone(), i); },
+    }
+    if let Some(c) = out.iter_mut().find(|r| r.name == "Chaos Orb") { c.each = 1.0; }
+    out
+}
+
 /// Saves your account + POESESSID and checks them by reading your tab list.
 #[tauri::command]
 pub async fn wealth_setup(app: AppHandle, account: String, sessid: Option<String>) -> Result<WealthView, String> {
