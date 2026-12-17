@@ -185,12 +185,16 @@ impl StatIndex {
                 let key = (kind.to_string(), text.replace('\n', " ").to_lowercase());
                 if kind == "mercenary" && !all.contains_key(&key) { merc.push(text.to_string()); }
                 all.entry(key.clone()).or_default().push(id.to_string());
-                by_text.entry(key).or_insert_with(|| id.to_string());
+                by_text.entry(key.clone()).or_insert_with(|| id.to_string());
                 // Two-line mods ("Maximum number of Raised Spectres is Doubled" / "Cannot have Minions other than…"):
                 // items list each line on its own, so the first line finds it too.
                 if let Some((first, _)) = text.split_once('\n') {
                     by_text.entry((kind.to_string(), first.to_lowercase())).or_insert_with(|| id.to_string());
                 }
+                // A "+" before a number mid-line differs between item and site ("affected by +1 of your Poisons" is
+                // listed as "affected by # of your Poisons"): also file it with every "+#" read as "#".
+                let flat = key.1.replace("+#", "#");
+                if flat != key.1 { by_text.entry((kind.to_string(), flat)).or_insert_with(|| id.to_string()); }
             }
         }
         StatIndex { by_text, all, merc }
@@ -234,6 +238,17 @@ impl StatIndex {
             if let Some(id) = self.by_text.get(&(k.to_string(), alt.to_lowercase())) { return Some((id.clone(), value)); }
             // Armour and weapon mods that only affect the item itself are listed as "… (Local)".
             if let Some(id) = self.by_text.get(&(k.to_string(), format!("{} (local)", t.to_lowercase()))) { return Some((id.clone(), value)); }
+            if t.contains("+#") {
+                if let Some(id) = self.by_text.get(&(k.to_string(), t.replace("+#", "#").to_lowercase())) { return Some((id.clone(), value)); }
+            }
+            // "Leech Life 30% slower" is listed as "Leech Life #% faster", searched negative.
+            if t.contains("slower") {
+                if let Some(id) = self.by_text.get(&(k.to_string(), t.replace("slower", "faster").to_lowercase())) { return Some((id.clone(), -value)); }
+            }
+            // "-0.3 seconds to base Energy Shield Recharge delay" is listed as "-# second to …".
+            if t.contains("# seconds") {
+                if let Some(id) = self.by_text.get(&(k.to_string(), t.replace("# seconds", "# second").to_lowercase())) { return Some((id.clone(), value)); }
+            }
             if t.contains("reduced") {
                 let inc = t.replace("reduced", "increased");
                 if let Some(id) = self.by_text.get(&(k.to_string(), inc.to_lowercase())) { return Some((id.clone(), -value)); }
@@ -567,7 +582,10 @@ pub fn setup(text: &str, index: &StatIndex) -> Option<TradeSetup> {
             .filter(|_| local_first && local_fits(category(&item.item_class), &m.text));
         // Foulborn: its mutated mod first, then like any armour/weapon (the local version, 21 Nov: Foulborn Ghostwrithe's
         // "+183 to maximum Energy Shield" went to the global stat and found nothing).
-        let found = if foulborn { index.find(&ModLine { kind: "mutated".into(), ..m.clone() }).filter(|(id, _)| id.starts_with("mutated.")).or_else(local).or_else(|| index.find(m)) } else { local().or_else(|| index.find(m)) };
+        // Charms and flasks: "16% increased Duration" is the site's "#% increased Duration (Charm)" / "(Flask)".
+        let own = if item.item_class.contains("Charm") { Some("Charm") } else if item.item_class.contains("Flask") { Some("Flask") } else { None };
+        let tagged = own.and_then(|o| index.find(&ModLine { text: format!("{} ({o})", m.text), ..m.clone() }));
+        let found = if tagged.is_some() { tagged } else if foulborn { index.find(&ModLine { kind: "mutated".into(), ..m.clone() }).filter(|(id, _)| id.starts_with("mutated.")).or_else(local).or_else(|| index.find(m)) } else { local().or_else(|| index.find(m)) };
         // "Curse Enemies with Punishment on Hit" is the site's "#% chance to Curse Enemies with Punishment on Hit" at 100%
         // (21 Nov: Foulborn Asenath's Gentle Touch showed it as not searchable).
         // Same for map mods: "Monsters Hinder on Hit with Spells" is "Monsters have #% chance to Hinder on Hit with
@@ -1513,6 +1531,35 @@ mod tests {
     }
 
     #[test]
+    fn plus_one_poisons_is_searched() {
+        // His Prospero's Coin (17 Dec): the item says "+1 of your Poisons", the site lists "# of your Poisons".
+        let t = "Item Class: Coin\r\nRarity: Magic\r\nProspero's Coin - Overwhelming Toxicity\r\n--------\r\nItem Level: 73\r\n--------\r\n{ Suffix Modifier \"- Overwhelming Toxicity\" (Tier: 1) }\nTargets can be affected by +1 of your Poisons at the same time\n20(20-25)% less Poison Duration\r\n";
+        let idx = StatIndex::from_json(&json!({ "result": [ { "label": "Explicit", "entries": [
+            { "id": "explicit.stat_1755296234", "text": "Targets can be affected by # of your Poisons at the same time", "type": "explicit" },
+            { "id": "explicit.x", "text": "Gain +# to level of all Minion Skills", "type": "explicit" } ] } ] }));
+        let s = setup(t, &idx).unwrap();
+        let f = s.filters.iter().find(|f| f.id == "explicit.stat_1755296234").expect("poisons searchable");
+        assert!(f.enabled);
+        assert!(f.value == 1.0, "{f:?}");
+        // And the other way round: the site's "+#" mid-line finds an item line without the "+".
+        let m = ModLine { text: "Gain 2 to level of all Minion Skills".into(), kind: "explicit".into(), tier: None, values: vec![2.0], roll: None, range: None, affix: None, width: None, source: None };
+        assert_eq!(idx.find(&m).map(|x| x.0), Some("explicit.x".into()));
+    }
+
+    #[test]
+    fn charm_duration_and_slower_leech_are_searched() {
+        let t = "Item Class: Charms\r\nRarity: Magic\r\nStone Charm of the Test\r\n--------\r\nItem Level: 80\r\n--------\r\n{ Suffix Modifier \"\" (Tier: 1) }\n36(31-36)% increased Duration\r\n";
+        let idx = StatIndex::from_json(&json!({ "result": [ { "label": "Explicit", "entries": [
+            { "id": "explicit.flask", "text": "#% increased Duration (Flask)", "type": "explicit" },
+            { "id": "explicit.charm", "text": "#% increased Duration (Charm)", "type": "explicit" },
+            { "id": "explicit.leech", "text": "Leech Life #% faster", "type": "explicit" } ] } ] }));
+        let s = setup(t, &idx).unwrap();
+        assert!(s.filters.iter().any(|f| f.id == "explicit.charm"), "{:?}", s.filters);
+        let m = ModLine { text: "Leech Life 30% slower".into(), kind: "explicit".into(), tier: None, values: vec![30.0], roll: None, range: None, affix: None, width: None, source: None };
+        assert_eq!(idx.find(&m), Some(("explicit.leech".into(), -30.0)));
+    }
+
+    #[test]
     fn a_white_item_is_searched_as_white_only() {
         // His white Heavy Belt (14 Dec): it's chanced for a Headhunter, so only white ones are its price.
         let t = "Item Class: Belts\r\nRarity: Normal\r\nHeavy Belt\r\n--------\r\nRequires: Level 50\r\n--------\r\nItem Level: 65\r\n--------\r\n{ Implicit Modifier }\n24% increased Stun Threshold\r\n{ Implicit Modifier }\nHas 1(1-2) Charm Slot\r\n";
@@ -2176,5 +2223,23 @@ mod ultimatum_tests {
         let q = query(&s);
         assert_eq!(q["query"]["filters"]["ultimatum_filters"]["filters"]["ultimatum_input"]["option"], "Orb of Fusing");
         assert_eq!(q["query"]["filters"]["ultimatum_filters"]["filters"]["ultimatum_reward"]["option"], "DoubleCurrency");
+    }
+}
+
+#[cfg(test)]
+mod real_stats {
+    /// Every line in LINES (one per line) looked up in the live trade2 stats list STATS. Prints the misses.
+    #[test]
+    #[ignore]
+    fn lines_found() {
+        let stats: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(std::env::var("STATS").unwrap()).unwrap()).unwrap();
+        let idx = super::StatIndex::from_json(&stats);
+        let lines = std::fs::read_to_string(std::env::var("LINES").unwrap()).unwrap();
+        let (mut ok, mut miss) = (0, 0);
+        for l in lines.lines() {
+            let m = super::ModLine { text: l.into(), kind: "explicit".into(), tier: None, values: vec![], roll: None, range: None, affix: None, width: None, source: None };
+            if idx.find(&m).is_some() { ok += 1 } else { miss += 1; println!("MISS {l}") }
+        }
+        println!("found {ok}, missed {miss}");
     }
 }
