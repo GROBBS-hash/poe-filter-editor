@@ -146,64 +146,78 @@ export function GoldRaresCard() {
             keep his look; only the ones he'd hide show up in yours.</Tip></h2>
         <p className="muted">Yellow items worth picking up to sell at the end of a map, when you're short on gold.</p>
       </div>
-      <div className="gr-top">
-        <Switch big on={o.on} set={(v) => change({ on: v }, true)} label="Rares for gold" />
-        <div>
-          <div className="gr-state">Rares for gold is <b className={o.on ? "gr-on" : "gr-off"}>{o.on ? "on" : "off"}</b></div>
-          {st.key && <div className="muted small">In game: <kbd>{st.key}</kbd> turns it on or off and reloads your filter</div>}
-        </div>
-        <div className="gr-bag">
-          <span className="muted small">A full bag ({BAG} squares) at these settings</span>
-          <b><img src={COIN} alt="" /> {bag ? `about ${round(bag)} gold` : "nothing shows"}</b>
-        </div>
-      </div>
-
+      {/* 17 Dec 2026, his screenshot: "the layout looks a bit jank". Settings, then what they give you (the full bag and the
+          look on the ground) on the left; one line per item type on the right, so both columns end about level. */}
       <div className="gr-body">
-        <div className="gr-form">
-          <label className="gr-row"><span className="gr-label">At least</span>
-            <input type="range" min={200} max={2000} step={50} value={o.min_per_square} aria-label="Gold a bag square, at least"
-              onChange={(e) => change({ min_per_square: Number(e.target.value) })} />
-            <input type="number" className="text gr-num" min={50} max={5000} step={50} value={o.min_per_square}
-              onChange={(e) => change({ min_per_square: Math.max(50, Math.min(5000, Number(e.target.value) || 50)) })} />
-            <span className="muted">gold a bag square</span></label>
-          <div className="gr-row"><span className="gr-label">Item level</span>
-            <Switch on={o.min_ilvl > 0} set={(v) => change({ min_ilvl: v ? 75 : 0 })} label="Only from an item level" />
-            {o.min_ilvl > 0
-              ? <><span>at least</span><input type="number" className="text gr-num" min={1} max={100} value={o.min_ilvl}
-                  onChange={(e) => change({ min_ilvl: Math.max(1, Math.min(100, Number(e.target.value) || 1)) })} /></>
-              : <span className="muted">any</span>}
-            <span className="muted small">higher = better mods = more gold</span></div>
-          <div className="gr-row"><span className="gr-label">Biggest item</span>
-            <div className="seg gr-seg" role="group" aria-label="Biggest item">
-              {[[0, "Any size"], [2, "Up to 2×2"], [1, "1 square only"]].map(([v, name]) =>
-                <button key={v} type="button" className={o.max_size === v ? "on" : ""} aria-pressed={o.max_size === v} onClick={() => change({ max_size: v as number }, true)}>{name}</button>)}
-            </div></div>
-          <div className="gr-row"><span className="gr-label">Where</span>
-            <span className="gr-maps">In maps</span>
-            <label className="gr-check"><input type="checkbox" checked={o.campaign} onChange={(e) => change({ campaign: e.target.checked }, true)} /> Also in the campaign</label></div>
-          <div className="gr-row gr-looks"><span className="gr-label">Look</span>
-            <button type="button" className="gr-ground" title="Click to change how they look" onClick={() => setEditing(true)}>
-              {(samples.length ? samples : ["Gold Ring"]).map((n) => <span key={n} className="gr-drop"><img src={pic(n)} alt="" /><Preview s={look} text={n} /></span>)}
-            </button>
-            <button type="button" onClick={() => setEditing(true)}>Change look…</button>
-            {o.look && <button type="button" className="link small" onClick={() => change({ look: null }, true)}>Gold look</button>}
+        <div className="gr-left">
+          <div className="gr-top">
+            <Switch big on={o.on} set={(v) => change({ on: v }, true)} label="Rares for gold" />
+            <div>
+              <div className="gr-state">Rares for gold is <b className={o.on ? "gr-on" : "gr-off"}>{o.on ? "on" : "off"}</b></div>
+              {st.key && <div className="muted small">In game: <kbd>{st.key}</kbd> turns it on or off and reloads your filter</div>}
+            </div>
+          </div>
+
+          <div className="gr-form">
+            <label className="gr-row"><span className="gr-label">At least</span>
+              <input type="range" min={200} max={2000} step={50} value={o.min_per_square} aria-label="Gold a bag square, at least"
+                onChange={(e) => change({ min_per_square: Number(e.target.value) })} />
+              <input type="number" className="text gr-num" min={50} max={5000} step={50} value={o.min_per_square}
+                onChange={(e) => change({ min_per_square: Math.max(50, Math.min(5000, Number(e.target.value) || 50)) })} />
+              <span className="muted">gold a square</span></label>
+            <div className="gr-row"><span className="gr-label">Item level</span>
+              <Switch on={o.min_ilvl > 0} set={(v) => change({ min_ilvl: v ? 75 : 0 })} label="Only from an item level" />
+              {o.min_ilvl > 0
+                ? <><span>at least</span><input type="number" className="text gr-num" min={1} max={100} value={o.min_ilvl}
+                    onChange={(e) => change({ min_ilvl: Math.max(1, Math.min(100, Number(e.target.value) || 1)) })} /></>
+                : <span>Any</span>}
+              <span className="muted small">(higher pays more)</span></div>
+            <div className="gr-row"><span className="gr-label">Biggest item</span>
+              <div className="seg gr-seg" role="group" aria-label="Biggest item">
+                {[[0, "Any size"], [2, "Up to 2×2"], [1, "1 square only"]].map(([v, name]) =>
+                  <button key={v} type="button" className={o.max_size === v ? "on" : ""} aria-pressed={o.max_size === v} onClick={() => change({ max_size: v as number }, true)}>{name}</button>)}
+              </div></div>
+            <div className="gr-row"><span className="gr-label">Where</span>
+              <span className="gr-maps">In maps</span>
+              <label className="gr-check"><input type="checkbox" checked={o.campaign} onChange={(e) => change({ campaign: e.target.checked }, true)} /> Also in the campaign</label></div>
+          </div>
+
+          <div className="gr-sum">
+            <img src={COIN} alt="" />
+            <div>
+              <b>{bag ? `About ${round(bag)} gold` : "Nothing shows"}</b>
+              <span className="muted small">for a full bag ({BAG} squares) at these settings{picked.length > 0 && <> · {picked.length} kinds of rare show</>}</span>
+            </div>
+          </div>
+
+          <div className="gr-look">
+            <span className="muted small">How they look on the ground</span>
+            <div className="gr-look-row">
+              <button type="button" className="gr-ground" title="Click to change how they look" onClick={() => setEditing(true)}>
+                {(samples.length ? samples : ["Gold Ring"]).map((n) => <span key={n} className="gr-drop"><img src={pic(n)} alt="" /><Preview s={look} text={n} /></span>)}
+              </button>
+              <button type="button" onClick={() => setEditing(true)}>Change look…</button>
+              {o.look && <button type="button" className="link small" onClick={() => change({ look: null }, true)}>Gold look</button>}
+            </div>
           </div>
           {(msg || err) && <div className={err ? "error small" : "muted small"}>{err || msg}</div>}
         </div>
 
         <div className="gr-chart" aria-label={`Gold per bag square at item level ${lvl}`}>
-          <div className="gr-chart-head"><span>Gold per bag square <span className="muted">(identified, item level {lvl}, best base)</span></span>
-            <span className="gr-mark">{o.min_per_square}</span></div>
+          <div className="gr-chart-head">
+            <span>Gold per bag square<span className="muted small">identified, item level {lvl}, best base of each type</span></span>
+            <span className="gr-mark" title="Your line: everything right of it shows">your line {o.min_per_square}</span></div>
           {rows.map((r) => {
             const off = r.shown === 0;
             return <div key={r.name} className={`gr-bar-row ${off ? "off" : ""}`} title={r.best ? `Best: ${r.best[0]}` : undefined}>
               <span className="gr-ic">{r.best && pic(r.best[0]) && <img src={pic(r.best[0])} alt="" loading="lazy" />}</span>
-              <span className="gr-name">{r.name}<span className="muted small">{r.tooBig ? "too big" : off ? "none show" : r.shown === r.all ? "all show" : `${r.shown} of ${r.all} show`}</span></span>
+              <span className="gr-name">{r.name}</span>
+              <span className="gr-shown muted small">{r.tooBig ? "too big" : off ? "none show" : r.shown === r.all ? "all show" : `${r.shown} of ${r.all}`}</span>
               <span className="gr-track"><i style={{ width: `${Math.min(100, (r.gold / top) * 100)}%` }} /><em style={{ left: `${line}%` }} /></span>
               <span className="gr-val">{r.gold.toLocaleString()}</span>
             </div>;
           })}
-          <p className="muted small">Bars are the best base of each type. Older bases of a type pay less, so only some show: everything right of the red line does.</p>
+          <p className="muted small">Older bases of a type pay less, so only some of them show: everything right of the red line does.</p>
         </div>
       </div>
     </section>

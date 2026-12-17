@@ -3034,23 +3034,22 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .gr-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; }
 .gr-head p { margin: 4px 0 0; }
 .gr-new { font: 600 11px/1 var(--ui-font); letter-spacing: .06em; text-transform: uppercase; color: #1b1608; background: var(--gold); border-radius: 4px; padding: 3px 6px; }
-.gr-top { display: flex; align-items: center; gap: 14px; margin: 16px 0 6px; flex-wrap: wrap; }
+.gr-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .gr-switch.big { width: 64px; height: 34px; border-radius: 17px; }
 .gr-switch.big span { width: 26px; height: 26px; left: 4px; top: 4px; }
 .gr-switch.big.on span { left: 34px; }
 .gr-state { font-size: 16px; color: var(--text); }
 .gr-on { color: var(--green); font-weight: 600; }
 .gr-off { color: var(--muted); font-weight: 600; }
-.gr-bag { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-.gr-bag b { display: inline-flex; align-items: center; gap: 6px; color: var(--gold); font: 600 22px/1.2 var(--ec-display, serif); }
-.gr-bag img { width: 26px; height: 26px; }
-.gr-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 26px; margin-top: 10px; }
+/* 17 Dec 2026 ("looks a bit jank"): settings and what they give on the left, the chart on the right, both ending level. */
+.gr-body { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 32px; margin-top: 16px; align-items: start; }
 /* Side by side only when there is room for both (the card itself is the container). */
-@container (max-width: 1060px) { .gr-body { grid-template-columns: 1fr; } .gr-chart { max-width: 640px; } }
-.gr-form { display: flex; flex-direction: column; gap: 12px; }
-.gr-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--text-2); }
-.gr-label { width: 96px; flex: none; color: var(--text); }
-.gr-row input[type=range] { flex: 1 1 110px; min-width: 90px; max-width: 180px; accent-color: var(--gold); }
+@container (max-width: 1060px) { .gr-body { grid-template-columns: 1fr; } .gr-chart { max-width: 680px; } }
+.gr-left { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.gr-form { display: flex; flex-direction: column; gap: 16px; }
+.gr-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--text-2); min-height: 34px; }
+.gr-label { width: 104px; flex: none; color: var(--text); }
+.gr-row input[type=range] { flex: 1 1 110px; min-width: 90px; max-width: 200px; accent-color: var(--gold); }
 .gr-row > .muted { white-space: nowrap; }
 .gr-num { width: 74px; text-align: center; }
 .gr-seg button { padding: 5px 12px; font-size: 13px; }
@@ -3058,20 +3057,28 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .gr-maps::before { content: "✓"; color: var(--gold); margin-right: 5px; }
 .gr-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .gr-check input { accent-color: var(--gold); }
-.gr-looks { align-items: flex-start; }
-.gr-ground { display: flex; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 8px; border: 1px dashed var(--line-2); background: #0b0f14; cursor: pointer; }
+/* What the settings give you: the full bag, in the gold of the old corner number. */
+.gr-sum { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 8px; background: linear-gradient(90deg, #c39a5b24, #c39a5b08 70%, transparent); }
+.gr-sum img { width: 38px; height: 38px; flex: none; }
+.gr-sum > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gr-sum b { color: var(--gold); font: 600 24px/1.15 var(--ec-display, serif); }
+.gr-look { display: flex; flex-direction: column; gap: 8px; }
+.gr-look-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gr-ground { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: 8px; border: 1px dashed var(--line-2); background: #0b0f14; cursor: pointer; }
 .gr-ground:hover { border-color: #c39a5b; }
 .gr-drop { display: inline-flex; align-items: center; gap: 6px; }
 .gr-drop img { width: 24px; height: 24px; object-fit: contain; }
-.gr-chart { display: flex; flex-direction: column; gap: 5px; }
-.gr-chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; color: var(--text); margin-bottom: 4px; }
-.gr-mark { color: var(--red); font-weight: 600; }
+/* One line per item type: picture, name, how many show, the bar, the gold. */
+.gr-chart { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gr-chart-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; color: var(--text); padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.gr-chart-head > span:first-child { display: flex; flex-direction: column; gap: 2px; }
+.gr-mark { color: var(--red); font-weight: 600; font-size: 13px; white-space: nowrap; }
 .gr-mark::before { content: ""; display: inline-block; width: 2px; height: 12px; background: var(--red); margin-right: 6px; vertical-align: -1px; }
-.gr-bar-row { display: grid; grid-template-columns: 30px minmax(0, 1.3fr) minmax(70px, 1fr) 52px; align-items: center; gap: 8px; }
-.gr-ic { width: 30px; height: 30px; display: grid; place-items: center; }
-.gr-ic img { max-width: 30px; max-height: 30px; object-fit: contain; }
-.gr-name { display: flex; flex-direction: column; line-height: 1.2; color: var(--text); font-size: 14px; }
-.gr-name .small { font-size: 11.5px; }
+.gr-bar-row { display: grid; grid-template-columns: 28px minmax(0, 1.15fr) 72px minmax(80px, 1.35fr) 50px; align-items: center; gap: 10px; min-height: 28px; }
+.gr-ic { width: 28px; height: 28px; display: grid; place-items: center; }
+.gr-ic img { max-width: 28px; max-height: 28px; object-fit: contain; }
+.gr-name { color: var(--text); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gr-shown { white-space: nowrap; font-size: 11.5px; }
 .gr-track { position: relative; height: 12px; border-radius: 3px; background: var(--raised); }
 .gr-track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #8a6a33, var(--gold)); }
 .gr-track em { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--red); transform: translateX(-1px); }
@@ -3079,7 +3086,7 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .gr-bar-row.off .gr-name, .gr-bar-row.off .gr-val { color: var(--muted); }
 .gr-bar-row.off .gr-track i { background: #3a4552; }
 .gr-bar-row.off .gr-ic img { opacity: .5; filter: grayscale(.6); }
-.gr-chart > p { margin: 6px 0 0; }
+.gr-chart > p { margin: 8px 0 0; }
 /* Home: the switch on the banner, and the Quick access tile. */
 .ec-actions .gr-pill { display: inline-flex; align-items: center; gap: 10px; min-height: 37px; padding: 4px 8px 4px 12px; border-radius: 5px;
   background: #101821c9; border: 1px solid #c39a5b80; color: #f3e6cc; font-weight: 550; }
