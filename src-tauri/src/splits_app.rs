@@ -41,8 +41,14 @@ pub fn forget() {
 
 fn with<T>(app: &AppHandle, f: impl FnOnce(&mut Saved) -> T) -> T {
     let mut g = STATE.lock().unwrap();
+    let poe2 = crate::IN_POE2.load(std::sync::atomic::Ordering::Relaxed);
+    // Loaded for the other game (a game switch forgets these times a moment before it says which game it's in now):
+    // load the right game's instead, and have the log reader start over on that game's log.
+    if g.as_ref().is_some_and(|s| s.poe2 != poe2) {
+        *g = None;
+        GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
     let s = g.get_or_insert_with(|| {
-        let poe2 = crate::IN_POE2.load(std::sync::atomic::Ordering::Relaxed);
         let mut s: Saved = filter_core::keep::load(&path(app)).unwrap_or_default();
         s.poe2 = poe2;
         s.splits.poe2 = poe2;
@@ -80,10 +86,18 @@ pub fn start(app: AppHandle) {
                 if last_look.elapsed() < Duration::from_secs(30) { continue; }
                 last_look = Instant::now();
                 // The game the app is in: PoE 2 has its own log (a game switch bumps GEN, which starts over here).
-                log = filter_core::area::find_log(crate::IN_POE2.load(std::sync::atomic::Ordering::Relaxed), &[]);
+                log = filter_core::area::find_log(crate::IN_POE2.load(std::sync::atomic::Ordering::Relaxed), &[])
+                    // The whole log, not LatestClient.txt (this game session only, which PoE 2 writes beside it, and which
+                    // can be the newer of the two): past runs, and a run that goes on over several sessions, need it all.
+                    .map(|p| { let all = p.with_file_name("Client.txt"); if all.is_file() { all } else { p } });
                 let Some(p) = &log else { continue };
                 let p = p.to_string_lossy().to_string();
-                with(&app, |s| if s.log != p { *s = Saved { log: p, ..Default::default() }; });
+                // Another log: start again, for the same game (17 Dec: starting again said PoE 1, so PoE 2's timer showed
+                // PoE 1's ten acts and was never saved, which repeated at every start).
+                with(&app, |s| if s.log != p {
+                    let poe2 = s.poe2;
+                    *s = Saved { log: p, poe2, splits: Splits { poe2, ..Default::default() }, ..Default::default() };
+                });
             }
             let Some(p) = log.clone() else { continue };
             let Ok(len) = std::fs::metadata(&p).map(|m| m.len()) else { log = None; continue };

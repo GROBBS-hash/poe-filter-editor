@@ -4,6 +4,9 @@
 .bo.pw > .bo-body { display: block; overflow-y: auto; }
 .bo.pw > .bo-body.nt-body { display: flex; }
 .pw .bo-bar { padding: 7px 10px 7px 12px; }
+/* The compact title bar pulls itself out over a padded box's edge (Ctrl+D, trades, batch). The split timer, challenges and
+   Mercenary windows have it straight on the window's edge, where that pulled it 12px off the top (17 Dec: name cut off). */
+.bo.pw > .win-bar.compact { margin: 0; flex: none; }
 .pw .bo-bar .bo-title { font-size: 14px; }
 .pw-row { display: flex; align-items: center; gap: 8px; }
 .pw-row.between { justify-content: space-between; }

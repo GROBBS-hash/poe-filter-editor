@@ -97,6 +97,14 @@ export const splitsView = {
     { idx: 14, name: "AssIsAssInAss", class: "Shadow", started: 1773576222, acts: 10, time: bestRun[9], best: true, hidden: false }],
 };
 
+/** ?play=splits&new: a character just made, no finished run to race yet (&game=poe2: PoE 2's 6 acts). His 17 Dec screenshot. */
+const splitsNew = (poe2: boolean) => ({
+  name: "PeOoEe", class: "Ranger", level: 2, played: 7, live: true, done: false,
+  rows: Array.from({ length: poe2 ? 6 : 10 }, (_, i) => ({ label: !poe2 && (i === 4 || i === 9) ? `Act ${i + 1} · Kitava` : `Act ${i + 1}`,
+    mine: null, best: null, seg: null, best_seg: null, gold: false, level: null })),
+  best_name: null, best_total: null, sum_best: null, past: [],
+});
+
 /** The Mercenary check (?play=merc, ?play=merc&strip for the strip before any Ctrl+D). Example numbers. */
 export const mercView = {
   name: "Elvira Tarika", stage: "beaten", recruit_how: "trade", recruit: 35, recruit_listed: 7, divine: 150,
@@ -139,7 +147,7 @@ export function playMock(cmd: string, args?: unknown): unknown {
     case "play_prefs_get": return false;
     case "searches_get": return searchView;
     case "notes_get": return notesText;
-    case "splits_view": return splitsView;
+    case "splits_view": return location.search.includes("new") ? splitsNew(location.search.includes("game=poe2")) : splitsView;
     case "challenges_view": case "challenges_tick": case "challenges_clear_ticks":
       return location.search.includes("game=poe2") ? { league: "Conquerors of Wraeclast", starts: "11 Dec 2026, 11 am Pacific (19:00 UTC)", done: 0, of: 0, site_total: null, next_reward: null, read_at: null, list: [], plans: [], current: null, logged_in: true, poe2: true, setup: [], threads: [] } : challengesView;
     case "merc_view": return location.search.includes("strip") ? mercStrip : mercView;

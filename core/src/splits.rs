@@ -342,6 +342,7 @@ mod tests {
 }
 
 /// `SPLITS_LOG=<Client.txt> cargo test -p filter-core --lib real_log -- --ignored --nocapture`: every run in a real log.
+/// Add `SPLITS_POE2=1` for a PoE 2 log (6 acts).
 #[cfg(test)]
 #[test]
 #[ignore]
@@ -350,7 +351,7 @@ fn real_log() {
     let bytes = std::fs::read(path).unwrap();
     let text = String::from_utf8_lossy(&bytes);
     let t0 = std::time::Instant::now();
-    let mut s = Splits::default();
+    let mut s = Splits { poe2: std::env::var("SPLITS_POE2").is_ok(), ..Default::default() };
     for l in text.lines() { s.feed(l); }
     println!("read in {:?}", t0.elapsed());
     for r in &s.runs {

@@ -78,7 +78,7 @@ export function SplitsWindow() {
               title={r.seg != null ? `This act took ${clock(r.seg)}${r.best_seg != null ? ` · your fastest ever: ${clock(r.best_seg)}` : ""}${r.level ? ` · level ${r.level}` : ""}` : r.best_seg != null ? `Your fastest ever: ${clock(r.best_seg)}` : undefined}>
               <span className="sp-label">{r.label}</span>
               <span className={`sp-diff ${cls}`}>{d != null && (r.mine != null || (now_ && d > -120)) ? delta(d) : ""}</span>
-              <span className="sp-time">{r.mine != null ? clock(r.mine) : r.best != null ? clock(r.best) : "—"}</span>
+              <span className="sp-time">{r.mine != null ? clock(r.mine) : r.best != null ? clock(r.best) : <span className="sp-none">–</span>}</span>
             </div>
           );
         })}
@@ -89,7 +89,7 @@ export function SplitsWindow() {
         {curRow?.best_seg != null && <div className="sp-foot"><span>Best {curRow.label.split(" ·")[0].toLowerCase()} ever</span><span className="gold">{clock(curRow.best_seg)}</span></div>}
         {v.best_total != null && <div className="sp-foot" title={`Your fastest finished campaign: ${v.best_name}`}><span>Best run ({v.best_name})</span><span>{clock(v.best_total)}</span></div>}
         {v.sum_best != null && <div className="sp-foot"><span>Best possible</span><span>{clock(v.sum_best)}</span></div>}
-        {v.best_total == null && <div className="sp-foot"><span>No finished run yet: this one becomes the one to beat</span></div>}
+        {v.best_total == null && <div className="sp-foot first" title="When you finish the campaign, this run's times become the ones to beat"><span>No best run yet: this one sets it</span></div>}
       </div>
     </div>
   );
