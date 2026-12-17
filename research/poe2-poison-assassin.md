@@ -456,3 +456,13 @@ Plaguefinger (~7 ex), The Fall of the Axe (Onslaught, ~5 div), Bloodstone Amulet
 asc order Overwhelming Toxicity → Relentless Pursuit → Running Assault → Enduring Elixirs), BV swap checklist, endgame (Sleek Jacket ward body,
 Defiance of Destiny ~4 div, Shavronne's Satchel ~14 ex, Icefang Orbit, Komaki dagger, Heart of the Well ~2 div). Prices poe.ninja 17 Dec, 1 div = 214 ex.
 Ky warns Engulf in Darkness on a dagger "makes you lose your rage": flagged on the Assassin Komaki card too. Rune is "Rune of Accumulation" (not Acclimation).
+
+## PoE 2 1.0 campaign speed tips (17 Dec, three research agents + Redvile's twink guide)
+Now in the twink route (`src/kyRoute.ts`): one stage per act with do / skip / faster / level target, plus "Speed rules".
+- Sources: conquestcapped.com campaign-speedrun (13 Dec), leveling-tips and best-settings (11 Dec), league-quests (14 Dec), ranger-leveling (12 Dec);
+  maxroll comprehensive league-start levelling guide (11 Dec, preliminary); insanebuild 1.0 campaign guide (16 Dec); outputlag 1.0 changes (15 Dec);
+  Redvile "[1.0] NEW Fastest Twink Campaign ALL CLASSES" (mobalytics, 17 Dec, 3 h Act 1-6, ~5 div, crossbow; The Wanderer body, Blackheart x2, Midnight Braid, Surefooted Sigil, Thrillsteel, Greymake).
+- Level targets at act bosses: A1 13-14, A2 28-29, A3 ~41, A4 ~48, A5 54-55, A6 58+. XP penalty past 3/4/5 levels under area level (16+/32+). No XP loss on campaign deaths.
+- Uncertain: where Act 5's +5% life is; Act 3 fire-res boss name (Blackjaw vs Flame Core); Poison I-III supports said removed in 1.0 (Deadly Poison II still on poe2db).
+- No 1.0 route from a top speedrunner found; ExileCon 2026 race record Acts 1-4 1:51:32 (GuyThatDies, 0.5.5f).
+- Options not taken: Gas Arrow + Toxic Growth after the Act 2 trial (Conquest Capped); Lightning Arrow as the strongest 1.0 levelling skill; Quill Rain + Plaguefinger.
