@@ -11,12 +11,17 @@ function rowTip(r: RuneRow): string {
   if (r.gem) return r.value == null ? `${r.text}: no one is selling it on the trade site` : `${r.text}: trade site, 3rd cheapest seller`;
   return r.value == null ? `${r.text}: no price for this` : r.text;
 }
-export type RunePanel = { rows: RuneRow[]; divine: number | null };
+/** `ex_icon` / `div_icon`: the orbs' pictures, shown after each price instead of "ex" / "div" (17 Dec, he asked: "it
+ *  doesn't show the exalted orb icon or the chaos orb icon … it should probably show the icon of the currency"). */
+export type RunePanel = { rows: RuneRow[]; divine: number | null; ex_icon?: string | null; div_icon?: string | null };
+type Orbs = { divine: number | null; ex_icon?: string | null; div_icon?: string | null };
 
-/** Exalted, or divines once it's worth one. */
-function worth(v: number, divine: number | null): string {
-  if (divine && v >= divine) return `${(v / divine).toFixed(v / divine < 10 ? 1 : 0)} div`;
-  return `${v < 10 ? (Math.round(v * 10) / 10).toString() : Math.round(v)} ex`;
+/** Exalted, or divines once it's worth one: the number, then the orb's picture (its name when there's no picture). */
+function Worth({ v, o }: { v: number; o: Orbs }) {
+  const div = !!o.divine && v >= o.divine;
+  const n = div ? (v / o.divine!).toFixed(v / o.divine! < 10 ? 1 : 0) : v < 10 ? (Math.round(v * 10) / 10).toString() : Math.round(v).toString();
+  const icon = div ? o.div_icon : o.ex_icon;
+  return <>{n}{icon ? <img className="rs-cur" src={icon} alt={div ? " div" : " ex"} title={div ? "Divine Orb" : "Exalted Orb"} /> : div ? " div" : " ex"}</>;
 }
 /** Colour by worth, like RuneshapePriceChecker: grey < 0.5 ex, orange < 1, yellow < 5, green 5+. */
 const tier = (v: number) => v < 0.5 ? "low" : v < 1 ? "meh" : v < 5 ? "ok" : "good";
@@ -40,7 +45,7 @@ export function RuneshapeWindow({ start }: { start?: RunePanel }) {
         style={{ top: r.y * k, fontSize: size, ["--rs-h" as string]: `${size}px` }} title={rowTip(r)}>
         {r.best && <span className="rs-star" aria-label="Best pick">★</span>}
         {r.icon && <img src={r.icon} alt="" />}
-        <b>{r.pending ? "…" : r.value == null ? "?" : r.high != null ? `${worth(r.value, p.divine)} – ${worth(r.high, p.divine)}` : worth(r.value, p.divine)}</b>
+        <b>{r.pending ? "…" : r.value == null ? "?" : r.high != null ? <><Worth v={r.value} o={p} /> – <Worth v={r.high} o={p} /></> : <Worth v={r.value} o={p} />}</b>
         {r.gem && !r.pending && r.value != null && <span className="rs-src" title="Price from the trade site">trade</span>}
         {r.thin && <span className="rs-thin" title="Few sell each day: this price may be off">⚠</span>}
       </div>
@@ -49,12 +54,18 @@ export function RuneshapeWindow({ start }: { start?: RunePanel }) {
 }
 
 export type SpoilCell = { row: number; col: number; px: number[]; count: number | null };
-/** `value` -1: a thing with no price (waystones, uncut gems), so it isn't mistaken for a priced one. */
-export type SpoilsView = { cells: SpoilCell[]; pitch: number; size: number; cands: Candidate[]; divine: number | null };
-type Priced = { row: number; col: number; name: string; tiers: boolean; count: number | null; value: number; best: boolean; sure: boolean };
+/** A unique the app found by its picture (17 Dec): top left square, size in squares, price of the most-listed one;
+ *  `more`: one with the same picture (a Runemastered one) sells for this much. */
+export type SpoilUnique = { row: number; col: number; w: number; h: number; name: string; value: number; more: number | null; sure: boolean };
+/** `value` -1: a thing with no price (waystones, uncut gems), so it isn't mistaken for a priced one. `cells`: only
+ *  the filled squares no unique was found in. */
+export type SpoilsView = { cells: SpoilCell[]; pitch: number; size: number; cands: Candidate[]; divine: number | null;
+  cols?: number; rows?: number; uniques?: SpoilUnique[]; ex_icon?: string | null; div_icon?: string | null };
+type Priced = { row: number; col: number; w: number; h: number; name: string; tiers: boolean; more: number | null; count: number | null; value: number; best: boolean; sure: boolean };
 
 /** PoE 2 War Spoils ("Take 1 item", 15 Dec): each stack recognised by its picture and priced, the most worth framed
  *  in gold with a star. Greater/Perfect orbs share the plain orb's picture: priced as the plain one, marked "+".
+ *  A chest of gear (17 Dec): the app finds the uniques by their pictures; each gets a price, the same way.
  *  The window sits exactly over the grid, never takes clicks and never shows in screen reads. */
 export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
   const [v, setV] = useState<SpoilsView | null>(start ?? null);
@@ -69,7 +80,8 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
     preload(v.cands);
     (async () => {
       const value = new Map(v.cands.map((c) => [c.name, c.value]));
-      const out: Priced[] = [];
+      const out: Priced[] = (v.uniques ?? []).map((u) => ({ row: u.row, col: u.col, w: u.w, h: u.h, name: u.name, tiers: false, more: u.more,
+        count: 1, value: u.value, best: false, sure: u.sure }));
       for (const c of v.cells) {
         const f = fromBytes(c.px);
         if (!filled(f)) continue;
@@ -79,10 +91,10 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
         if (m.names.some((n) => (value.get(n) ?? 0) < 0)) continue;
         // Same picture: the cheapest (the plain orb) is what it most likely is.
         const name = m.names.reduce((a, b) => ((value.get(a) ?? 0) <= (value.get(b) ?? 0) ? a : b));
-        out.push({ row: c.row, col: c.col, name, tiers: m.names.length > 1, count: c.count, value: (value.get(name) ?? 0) * (c.count ?? 1), best: false, sure: m.d < 0.03 || m.margin > 0.02 });
+        out.push({ row: c.row, col: c.col, w: 1, h: 1, name, tiers: m.names.length > 1, more: null, count: c.count, value: (value.get(name) ?? 0) * (c.count ?? 1), best: false, sure: m.d < 0.03 || m.margin > 0.02 });
       }
       // Counts the reader missed: the most common count read (War Spoils stacks are usually all the same size).
-      const seen = out.map((p) => p.count).filter((n): n is number => n != null);
+      const seen = out.filter((p) => p.w * p.h === 1 && !p.more).map((p) => p.count).filter((n): n is number => n != null);
       const usual = seen.sort((a, b) => seen.filter((x) => x === b).length - seen.filter((x) => x === a).length)[0];
       for (const p of out) if (p.count == null && usual) { p.count = usual; p.value *= usual; }
       const top = out.reduce<Priced | null>((a, b) => (!a || b.value > a.value ? b : a), null);
@@ -96,11 +108,12 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
   const k = 1 / (window.devicePixelRatio || 1);
   const font = Math.max(11, Math.round(v.size * k * 0.2));
   return <div className="ws-grid">{priced.map((p) => (
-    <div key={`${p.row}-${p.col}`} className={`ws-cell ${p.best ? "best" : ""}`}
-      style={{ left: p.col * v.pitch * k, top: p.row * v.pitch * k, width: v.size * k, height: v.size * k }} title={p.name}>
+    <div key={`${p.row}-${p.col}`} className={`ws-cell ${p.best ? "best" : ""} ${p.w * p.h > 1 ? "big" : ""}`}
+      style={{ left: p.col * v.pitch * k, top: p.row * v.pitch * k, width: (p.w * v.pitch - (v.pitch - v.size)) * k, height: (p.h * v.pitch - (v.pitch - v.size)) * k }}
+      title={p.more ? `${p.name} (a Runemastered one: ${Math.round(p.more * 10) / 10} ex)` : p.name}>
       {p.best && <span className="ws-star" style={{ fontSize: font * 1.4 }}>★</span>}
-      <span className={`ws-price ${tier(p.value)}`} style={{ fontSize: font }}>
-        {worth(p.value, v.divine)}{p.tiers && <sup title="Greater and Perfect look the same: hover it to check">+</sup>}{!p.sure && "?"}
+      <span className={`ws-price ${tier(p.value)}`} style={{ fontSize: p.w * p.h > 1 ? font * 1.15 : font }}>
+        <Worth v={p.value} o={v} />{(p.tiers || p.more) && <sup title={p.more ? "A Runemastered one sells for more: hover it to check" : "Greater and Perfect look the same: hover it to check"}>+</sup>}{!p.sure && "?"}
         {p.count == null && <small className="ws-each"> each</small>}
       </span>
     </div>

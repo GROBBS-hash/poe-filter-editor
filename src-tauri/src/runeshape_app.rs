@@ -25,7 +25,7 @@ struct RowView {
 }
 
 #[derive(Serialize, Clone)]
-struct PanelView { rows: Vec<RowView>, divine: Option<f64> }
+struct PanelView { rows: Vec<RowView>, divine: Option<f64>, ex_icon: Option<String>, div_icon: Option<String> }
 
 // ---------- Gem rows ("Skill: Repulsion", 16 Dec): poe.ninja has no price for gems, so the trade site is asked ----------
 
@@ -179,6 +179,9 @@ fn show(w: &tauri::WebviewWindow, rows: &[Row], gx: i32, gy: i32, u: f32, divine
             gem: r.gem, pending: r.gem && g.is_none(),
         }).collect(),
         divine,
+        // The orbs' pictures after each price (17 Dec, he asked: "it should probably show the icon of the currency").
+        ex_icon: icons.get("Exalted Orb").cloned(),
+        div_icon: icons.get("Divine Orb").cloned(),
     };
     win_place::placing();
     let _ = w.set_size(tauri::PhysicalSize::new((0.17 * u) as u32, (bottom - top).max(20.0) as u32));
@@ -202,14 +205,265 @@ struct SpoilCell { row: u32, col: u32, px: Vec<u8>, count: Option<u32> }
 // count: the stack size. Windows' reader won't read the small lone number in the corner (tried 15 Dec: cut out, made
 // bigger, black on white, side by side: nothing), so it stays None for now and the window prices one of each.
 
+/// `cells`: the filled squares no unique was found in, for the window to match against stackables (only in a grid
+/// of 40 squares or fewer: a chest of gear has no stacks, and a rare's squares would be "recognised" as currency).
+/// `ex_icon` / `div_icon`: the orbs' pictures, shown after each price (17 Dec, he asked for the currency's icon).
 #[derive(Serialize, Clone)]
-struct SpoilsView { cells: Vec<SpoilCell>, pitch: f32, size: f32, cands: Vec<SpoilCand>, divine: Option<f64> }
+struct SpoilsView { cells: Vec<SpoilCell>, pitch: f32, size: f32, cands: Vec<SpoilCand>, divine: Option<f64>, cols: u32, rows: u32,
+    uniques: Vec<SpoilUnique>, ex_icon: Option<String>, div_icon: Option<String> }
 
 #[derive(Serialize, Clone)]
 struct SpoilCand { name: String, icon: String, value: f64 }
 
+/// A unique found in the grid by its picture: its top left square, size in squares, and price (the most-listed one of
+/// that name; `more`: another one with the same picture, a Runemastered one, sells for this much).
+#[derive(Serialize, Clone, Debug)]
+struct SpoilUnique { row: u32, col: u32, w: u32, h: u32, name: String, value: f64, more: Option<f64>, sure: bool }
+
+/// The grid's size when the close button isn't found (the 8 x 5 grid of stacks, as on his 15 Dec picture).
 const SPOIL_COLS: u32 = 8;
 const SPOIL_ROWS: u32 = 5;
+
+// ---------- War Spoils gear (17 Dec): uniques told apart by their picture ----------
+// He asked: "PoE2 has 3D art on each unique, it should be able to see which icon of the art there is, and it could show
+// us a price on each option". A chest of gear opens a bigger grid (12 x 12 on his screen) and each unique has a picture
+// of its own; poe.ninja's price list links GGG's pictures (47 px a square, so their size says the item's size).
+
+/// Pixels each way per square, for comparing pictures.
+const UN: usize = 10;
+
+/// A unique's picture shrunk to UN px a square, RGBA 0..1 (straight alpha).
+struct UniquePic { w: u32, h: u32, px: Vec<f32> }
+
+/// Every unique picture loaded so far, by address. The first War Spoils panel of a session loads them to one side
+/// (from disk, downloading any not saved yet), so the first time the prices come a moment later.
+fn unique_pics(data_dir: &Path, urls: &[String]) -> std::sync::Arc<std::collections::HashMap<String, UniquePic>> {
+    use std::sync::Arc;
+    static CACHE: Mutex<Option<Arc<std::collections::HashMap<String, UniquePic>>>> = Mutex::new(None);
+    static LOADING: AtomicBool = AtomicBool::new(false);
+    static TRIED: Mutex<Option<std::collections::HashSet<String>>> = Mutex::new(None);
+    let have = CACHE.lock().unwrap().clone().unwrap_or_default();
+    let missing: Vec<String> = {
+        let tried = TRIED.lock().unwrap();
+        urls.iter().filter(|u| !have.contains_key(*u) && !tried.as_ref().is_some_and(|t| t.contains(*u))).cloned().collect()
+    };
+    if !missing.is_empty() && !LOADING.swap(true, Ordering::SeqCst) {
+        let dir = data_dir.to_path_buf();
+        thread::spawn(move || {
+            let got = load_unique_pics(&dir, &missing);
+            TRIED.lock().unwrap().get_or_insert_with(Default::default).extend(missing);
+            let mut all: std::collections::HashMap<String, UniquePic> = std::collections::HashMap::new();
+            if let Some(old) = CACHE.lock().unwrap().as_ref() {
+                for (k, p) in old.iter() { all.insert(k.clone(), UniquePic { w: p.w, h: p.h, px: p.px.clone() }); }
+            }
+            all.extend(got);
+            *CACHE.lock().unwrap() = Some(Arc::new(all));
+            LOADING.store(false, Ordering::SeqCst);
+        });
+    }
+    have
+}
+
+/// The pictures at these addresses (GGG's CDN), saved in spoil_pictures/uniques the first time.
+fn load_unique_pics(data_dir: &Path, urls: &[String]) -> Vec<(String, UniquePic)> {
+    let dir = data_dir.join("spoil_pictures").join("uniques");
+    let _ = std::fs::create_dir_all(&dir);
+    let mut out = vec![];
+    let mut online = true;
+    for url in urls {
+        // ".../df89e6455f/RunicDiviner.png" → "df89e6455f-RunicDiviner.png"
+        let parts: Vec<&str> = url.rsplit('/').take(2).collect();
+        if parts.len() < 2 { continue; }
+        let name = format!("{}-{}", parts[1], parts[0]);
+        if !name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.%".contains(c)) || !name.ends_with(".png") { continue; }
+        let file = dir.join(&name);
+        if !file.is_file() {
+            if !online || !url.starts_with("https://") { continue; }
+            match ureq::get(url).set("User-Agent", crate::trade_api::UA).timeout(Duration::from_secs(10)).call() {
+                Ok(resp) => {
+                    let mut bytes = vec![];
+                    if std::io::Read::read_to_end(&mut resp.into_reader(), &mut bytes).is_err() || bytes.is_empty() { continue; }
+                    let _ = std::fs::write(&file, &bytes);
+                }
+                // Too many asks, or no internet: try again next session.
+                Err(ureq::Error::Status(429, _)) | Err(ureq::Error::Transport(_)) => { online = false; continue; }
+                Err(_) => continue,
+            }
+            thread::sleep(Duration::from_millis(80));
+        }
+        let Ok(bytes) = std::fs::read(&file) else { continue };
+        let Ok(img) = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png) else { continue };
+        let img = img.to_rgba8();
+        let (w, h) = (((img.width() as f32 / 47.0).round() as u32).max(1), ((img.height() as f32 / 47.0).round() as u32).max(1));
+        out.push((url.clone(), UniquePic { w, h, px: shrink_rgba(img.as_raw(), img.width() as usize, img.height() as usize, w as usize * UN, h as usize * UN) }));
+    }
+    out
+}
+
+/// A box filter: an RGBA picture as ow x oh RGBA 0..1, colour averaged by alpha (straight alpha out).
+fn shrink_rgba(px: &[u8], pw: usize, ph: usize, ow: usize, oh: usize) -> Vec<f32> {
+    let mut out = vec![0f32; ow * oh * 4];
+    for j in 0..oh {
+        for i in 0..ow {
+            let (x0, x1) = (pw * i / ow, (pw * (i + 1)).div_ceil(ow).max(pw * i / ow + 1).min(pw));
+            let (y0, y1) = (ph * j / oh, (ph * (j + 1)).div_ceil(oh).max(ph * j / oh + 1).min(ph));
+            let (mut s, mut a, mut n) = ([0f32; 3], 0f32, 0f32);
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let k = (y * pw + x) * 4;
+                    let al = px[k + 3] as f32 / 255.0;
+                    for c in 0..3 { s[c] += px[k + c] as f32 * al; }
+                    a += al;
+                    n += 1.0;
+                }
+            }
+            let o = (j * ow + i) * 4;
+            for c in 0..3 { out[o + c] = if a > 0.0 { s[c] / a / 255.0 } else { 0.0 }; }
+            out[o + 3] = a / n.max(1.0);
+        }
+    }
+    out
+}
+
+/// A box filter: the screen box (x, y, w, h) of a BGRA picture as ow x oh RGB 0..1.
+#[allow(clippy::too_many_arguments)]
+fn shrink_box(px: &[u8], pw: i32, ph: i32, x: f32, y: f32, w: f32, h: f32, ow: usize, oh: usize) -> Vec<f32> {
+    let mut out = vec![0f32; ow * oh * 3];
+    for j in 0..oh {
+        for i in 0..ow {
+            let (x0, x1) = (x + w * i as f32 / ow as f32, x + w * (i + 1) as f32 / ow as f32);
+            let (y0, y1) = (y + h * j as f32 / oh as f32, y + h * (j + 1) as f32 / oh as f32);
+            let (mut s, mut n) = ([0u32; 3], 0u32);
+            for yy in (y0 as i32)..(y1.ceil() as i32).max(y0 as i32 + 1) {
+                for xx in (x0 as i32)..(x1.ceil() as i32).max(x0 as i32 + 1) {
+                    if xx < 0 || yy < 0 || xx >= pw || yy >= ph { continue; }
+                    let k = ((yy * pw + xx) * 4) as usize;
+                    s[0] += px[k + 2] as u32; s[1] += px[k + 1] as u32; s[2] += px[k] as u32;
+                    n += 1;
+                }
+            }
+            for c in 0..3 { out[(j * ow + i) * 3 + c] = s[c] as f32 / n.max(1) as f32 / 255.0; }
+        }
+    }
+    out
+}
+
+/// How far a box of the screen (RGB) is from a picture (RGBA) laid over the box's background (its darkest corner),
+/// the picture brightened or darkened to fit first (the game draws some items lighter), as src/iconMatch.ts does.
+fn pic_distance(cell: &[f32], pic: &[f32], w: usize, h: usize) -> f32 {
+    let at = |x: usize, y: usize| { let i = (y * w + x) * 3; [cell[i], cell[i + 1], cell[i + 2]] };
+    let bg = [at(w - 1, h - 1), at(w - 1, 0), at(0, h - 1), at(0, 0)].into_iter()
+        .min_by(|a, b| (a[0] + a[1] + a[2]).total_cmp(&(b[0] + b[1] + b[2]))).unwrap();
+    let (mut num, mut den) = (0f32, 0f32);
+    for i in 0..w * h {
+        let a = pic[i * 4 + 3];
+        for k in 0..3 { let p = pic[i * 4 + k] * a; num += p * (cell[i * 3 + k] - bg[k] * (1.0 - a)); den += p * p; }
+    }
+    let g = if den > 0.0 { (num / den).clamp(0.6, 1.8) } else { 1.0 };
+    let mut s = 0f32;
+    for i in 0..w * h {
+        let a = pic[i * 4 + 3];
+        for k in 0..3 { s += (cell[i * 3 + k] - ((pic[i * 4 + k] * g).min(1.0) * a + bg[k] * (1.0 - a))).powi(2); }
+    }
+    s / (w * h) as f32
+}
+
+/// A War Spoils square with something in it (20 x 20 RGB from `shrink`): an empty one is dark grey; an item sits on
+/// a coloured square (blue, or red when he can't use it) or is bright itself.
+fn spoil_filled(c: &[u8]) -> bool {
+    let n = c.len() / 3;
+    let (mut br, mut sat, mut bright) = (0u32, 0u32, 0usize);
+    for p in c.chunks(3) {
+        let (r, g, b) = (p[0] as u32, p[1] as u32, p[2] as u32);
+        br += (r + g + b) / 3;
+        sat += r.max(g).max(b) - r.min(g).min(b);
+        if r + g + b > 306 { bright += 1; }
+    }
+    sat as f32 / n as f32 > 30.0 || bright * 100 > n * 8 || br as f32 / n as f32 > 51.0
+}
+
+/// Uniques found in the grid: column by column (the game fills it that way), each filled square no item has taken
+/// yet is the top left of an item; every unique picture whose size fits there (only filled, untaken squares) is laid
+/// over that box and the closest wins, when it is close enough and clearly closer than any other picture.
+/// Returns (row, col, which candidate, distance, lead over the next picture) for each, and the squares taken.
+#[allow(clippy::too_many_arguments)]
+fn find_uniques(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, pitch: f32, size: f32, cols: u32, rows: u32, filled: &[bool],
+    cands: &[&UniquePic]) -> (Vec<(u32, u32, usize, f32, f32)>, Vec<bool>) {
+    let mut taken = vec![false; (cols * rows) as usize];
+    let mut hits = vec![];
+    let free = |taken: &[bool], r: u32, c: u32| filled[(r * cols + c) as usize] && !taken[(r * cols + c) as usize];
+    for col in 0..cols {
+        for row in 0..rows {
+            if !free(&taken, row, col) { continue; }
+            let mut boxes: std::collections::HashMap<(u32, u32), Vec<f32>> = std::collections::HashMap::new();
+            let (mut best, mut best_d, mut next) = (usize::MAX, f32::MAX, f32::MAX);
+            for (k, p) in cands.iter().enumerate() {
+                if col + p.w > cols || row + p.h > rows { continue; }
+                if !(row..row + p.h).all(|r| (col..col + p.w).all(|c| free(&taken, r, c))) { continue; }
+                let b = boxes.entry((p.w, p.h)).or_insert_with(|| shrink_box(px, pw, ph, ox + col as f32 * pitch, oy + row as f32 * pitch,
+                    p.w as f32 * pitch - (pitch - size), p.h as f32 * pitch - (pitch - size), p.w as usize * UN, p.h as usize * UN));
+                let d = pic_distance(b, &p.px, p.w as usize * UN, p.h as usize * UN);
+                if d < best_d { next = best_d; best_d = d; best = k; } else if d < next { next = d; }
+            }
+            if best == usize::MAX { continue; }
+            let p = cands[best];
+            // Measured 17 Dec on his chest of six: the five uniques 0.009-0.043, each 0.035+ ahead (a narrow flask's picture
+            // fitting inside a helmet's box comes next) or over 2.5x closer; the rare boots' best was a belt at 0.098.
+            let (limit, lead) = if p.w * p.h == 1 { (0.04, 0.04) } else { (0.07, 0.03) };
+            if best_d < limit && (next - best_d > lead || next > 2.5 * best_d) {
+                for r in row..row + p.h { for c in col..col + p.w { taken[(r * cols + c) as usize] = true; } }
+                hits.push((row, col, best, best_d, next - best_d));
+            }
+        }
+    }
+    (hits, taken)
+}
+
+/// The grid's width: the panel's round red close button sits just right of its top right corner (his 4K pictures:
+/// 8 columns, button 462 px right of the title's middle; 12 columns, 670), so each width from 4 to 16 is tried and the
+/// one with the button where it should be wins. `sample` gives the colour at screen points.
+fn spoils_cols(tcx: f32, ty: f32, u: f32, sample: impl Fn(&[(i32, i32)]) -> Option<Vec<[u8; 3]>>) -> Option<u32> {
+    let (pitch, r) = (0.0492 * u, 0.008 * u);
+    let step = (r / 4.0).max(1.0);
+    let (mut pts, mut spans) = (vec![], vec![]);
+    for c in 4..=16u32 {
+        let (xc, yc) = (tcx + c as f32 * pitch / 2.0 + 0.0148 * u, ty + 0.02 * u);
+        let start = pts.len();
+        let mut dy = -r;
+        while dy <= r {
+            let mut dx = -r;
+            while dx <= r { if dx * dx + dy * dy <= r * r { pts.push(((xc + dx) as i32, (yc + dy) as i32)); } dx += step; }
+            dy += step;
+        }
+        spans.push((c, start, pts.len()));
+    }
+    let px = sample(&pts)?;
+    let red = |p: &[u8; 3]| p[0] > 140 && p[0] as i32 - p[1] as i32 > 60 && p[0] as i32 - p[2] as i32 > 80;
+    spans.iter().map(|&(c, a, b)| (c, px[a..b].iter().filter(|p| red(p)).count() as f32 / (b - a).max(1) as f32))
+        .filter(|&(_, f)| f > 0.4).max_by(|a, b| a.1.total_cmp(&b.1)).map(|(c, _)| c)
+}
+
+/// The grid's height from where "Take 1 item" is written under it (44 px under the last row at 4K): `take_top` is
+/// that line's top, `gy` the grid's top. Without it: the panel sits in the middle of the screen's height (his two
+/// 4K pictures), so the title's height says it.
+fn spoils_rows(take_top: Option<f32>, gy: f32, title_top: f32, u: f32) -> u32 {
+    let pitch = 0.0492 * u;
+    let h = match take_top { Some(t) => t - 0.0204 * u - gy, None => 2.0 * (0.4382 * u - title_top) - 0.0743 * u };
+    ((h / pitch).round() as i64).clamp(1, 20) as u32
+}
+
+/// The price file's uniques by picture: (picture address, [(name, value, listings)]). Several share a picture: the
+/// Runemastered ones (rare, worth more) and variants.
+fn unique_entries(file: &filter_core::prices::PriceFile, icons: &std::collections::HashMap<String, String>) -> Vec<(String, Vec<(String, f64, u32)>)> {
+    let mut by: Vec<(String, Vec<(String, f64, u32)>)> = vec![];
+    let mut at: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for i in file.items.iter().filter(|i| i.cat.starts_with("Unique")) {
+        let Some(icon) = icons.get(&i.name) else { continue };
+        let k = match at.get(icon) { Some(&k) => k, None => { by.push((icon.clone(), vec![])); at.insert(icon.clone(), by.len() - 1); by.len() - 1 } };
+        by[k].1.push((i.name.clone(), i.value, i.listings.unwrap_or(0)));
+    }
+    by
+}
 /// Kinds of stackable things War Spoils can hold (price-file groups).
 const SPOIL_CATS: [&str; 12] = ["Currency", "Fragments", "Essences", "SoulCores", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Abyss", "Idols"];
 
@@ -309,6 +563,10 @@ fn start_spoils(app: AppHandle) {
         let mut misses = 0u32;
         let mut shown = false;
         let mut last_full = Instant::now() - Duration::from_secs(10);
+        // The grid's size for the panel open now: (title middle, title top, columns, rows).
+        let mut layout: Option<(f32, f32, u32, u32)> = None;
+        // The last grid read and the uniques found in it, so an unchanged grid isn't compared again.
+        let mut last: Option<(u64, Vec<(u32, u32, usize, f32, f32)>, Vec<bool>, Vec<String>)> = None;
         loop {
             thread::sleep(Duration::from_millis(600));
             let Some(w) = app.get_webview_window("warspoils") else { continue };
@@ -316,48 +574,98 @@ fn start_spoils(app: AppHandle) {
             if !IN_POE2.load(Ordering::Relaxed) || !game_in_front() || !play_app::runeshape_on(&app) { if shown { hide(&w); shown = false; } continue; }
             let Some((x, y, cw, ch)) = game_client_rect() else { continue };
             let u = ch as f32;
-            // Its title sits about a quarter of the way down (4K: "WAR SPOILS" at 1146,600).
-            let (sx, sy) = (x + (0.2 * u) as i32, y + (0.24 * u) as i32);
-            let sw = ((0.8 * u) as i32).min(cw - (0.2 * u) as i32);
-            let found = screen::grab_and_read(sx, sy, sw, (0.08 * u) as i32).ok()
+            // Its title sits higher the more rows the grid has (the panel is centred on the screen's height): 4K
+            // "WAR SPOILS" at 1146,600 over 8 x 5 stacks, at 1145,232 over a 12 x 12 chest of gear (17 Dec). The strip is
+            // kept narrow: a wide, tall one of game ground made Windows' reader read nothing on his 8 x 5 picture.
+            let (sx, sy) = (x + (0.4 * u) as i32, y + (0.04 * u) as i32);
+            let sw = ((0.4 * u) as i32).min(cw - (0.4 * u) as i32);
+            let found = screen::grab_and_read(sx, sy, sw, (0.36 * u) as i32).ok()
                 .and_then(|g| g.lines.iter().find(|(t, _)| is_spoils_title(t)).map(|(_, b)| (g.x as f32 + b[0] + b[2] / 2.0, g.y as f32 + b[1])));
             let Some((tcx, ty)) = found else {
                 misses += 1;
-                if misses >= 2 && shown { hide(&w); shown = false; }
+                if misses >= 2 && shown { hide(&w); shown = false; layout = None; }
                 continue;
             };
             misses = 0;
             if shown && last_full.elapsed() < Duration::from_millis(2000) { continue; }
             last_full = Instant::now();
-            // The grid, measured on his 4K picture: 8 x 5 cells of 103 px every 106.3 px, its left edge 422 px left of the
-            // title's middle and its top 77 px under the title's top.
+            // Squares of 103 px every 106.3 px at 4K; the grid is centred under the title, its top 77 px under the title's top.
             let (pitch, size) = (0.0492 * u, 0.0477 * u);
-            let (gx, gy) = (tcx - 0.1954 * u, ty + 0.0356 * u);
-            let Ok(g) = screen::grab_and_read(gx as i32, gy as i32, (pitch * SPOIL_COLS as f32) as i32, (pitch * SPOIL_ROWS as f32) as i32) else { continue };
+            let gy = ty + 0.0356 * u;
+            let (cols, rows) = match layout {
+                Some((lx, ly, c, r)) if (lx - tcx).abs() < 6.0 && (ly - ty).abs() < 6.0 => (c, r),
+                _ => {
+                    let cols = spoils_cols(tcx, ty, u, |p| screen::sample_points(p).ok()).unwrap_or(SPOIL_COLS);
+                    let take = screen::grab_and_read((tcx - 0.09 * u) as i32, gy as i32, (0.18 * u) as i32, (y + ch) - gy as i32).ok()
+                        .and_then(|g| g.lines.iter().find(|(t, _)| t.to_lowercase().chars().filter(|c| c.is_alphabetic()).collect::<String>().starts_with("take"))
+                            .map(|(_, b)| g.y as f32 + b[1]));
+                    let rows = if take.is_none() && cols == SPOIL_COLS { SPOIL_ROWS } else { spoils_rows(take, gy, ty - y as f32, u) };
+                    layout = Some((tcx, ty, cols, rows));
+                    (cols, rows)
+                }
+            };
+            let gx = tcx - cols as f32 * pitch / 2.0 + 0.002 * u;
+            let (gw, gh) = ((pitch * cols as f32) as i32, (pitch * rows as f32) as i32);
+            let Ok(g) = screen::grab(gx as i32, gy as i32, gw, gh) else { continue };
             let (ox, oy) = (gx - g.x as f32, gy - g.y as f32);
             let mut cells = vec![];
-            for row in 0..SPOIL_ROWS {
-                for col in 0..SPOIL_COLS {
+            for row in 0..rows {
+                for col in 0..cols {
                     let (cx, cy) = (ox + col as f32 * pitch, oy + row as f32 * pitch);
                     cells.push(SpoilCell { row, col, px: shrink(&g.px, g.w, g.h, cx, cy, size), count: None });
                 }
             }
             let state = app.state::<AppState>();
             let icons = state.icons.lock().unwrap().get(&Game::Poe2).cloned().unwrap_or_default();
-            let (mut cands, divine, priced) = {
+            let (mut cands, divine, priced, uniq) = {
                 let prices = state.prices.lock().unwrap();
                 let Some(file) = prices.get(&Game::Poe2) else { continue };
                 (file.items.iter().filter(|i| SPOIL_CATS.contains(&i.cat.as_str()) && i.variant.is_none())
                     .filter_map(|i| icons.get(&i.name).map(|ic| SpoilCand { name: i.name.clone(), icon: ic.clone(), value: i.value })).collect::<Vec<_>>(),
                  file.items.iter().find(|i| i.name == "Divine Orb").map(|i| i.value),
-                 file.items.iter().map(|i| i.name.clone()).collect::<std::collections::HashSet<_>>())
+                 file.items.iter().map(|i| i.name.clone()).collect::<std::collections::HashSet<_>>(),
+                 unique_entries(file, &icons))
             };
-            cands.extend(spoil_unpriced(&state.data_dir, &priced));
+            // Uniques by picture (the pictures load to one side the first time: until then, none are found).
+            let urls: Vec<String> = uniq.iter().map(|u| u.0.clone()).collect();
+            let pics = unique_pics(&state.data_dir, &urls);
+            let have: Vec<usize> = (0..uniq.len()).filter(|&i| pics.contains_key(&uniq[i].0)).collect();
+            let filled: Vec<bool> = cells.iter().map(|c| spoil_filled(&c.px)).collect();
+            let key = {
+                use std::hash::{Hash, Hasher};
+                let mut hs = std::collections::hash_map::DefaultHasher::new();
+                (cols, rows, have.len()).hash(&mut hs);
+                for c in &cells { c.px.hash(&mut hs); }
+                hs.finish()
+            };
+            let (hits, taken, names) = match &last {
+                Some((k, h, t, n)) if *k == key => (h.clone(), t.clone(), n.clone()),
+                _ => {
+                    let refs: Vec<&UniquePic> = have.iter().map(|&i| &pics[&uniq[i].0]).collect();
+                    let (h, t) = find_uniques(&g.px, g.w, g.h, ox, oy, pitch, size, cols, rows, &filled, &refs);
+                    let n: Vec<String> = have.iter().map(|&i| uniq[i].0.clone()).collect();
+                    last = Some((key, h.clone(), t.clone(), n.clone()));
+                    (h, t, n)
+                }
+            };
+            let uniques: Vec<SpoilUnique> = hits.iter().filter_map(|&(row, col, k, d, lead)| {
+                let (_, entries) = uniq.iter().find(|u| u.0 == names[k])?;
+                let p = &pics[&names[k]];
+                let main = entries.iter().max_by_key(|e| e.2)?;
+                let more = entries.iter().map(|e| e.1).fold(0.0f64, f64::max);
+                Some(SpoilUnique { row, col, w: p.w, h: p.h, name: main.0.clone(), value: main.1,
+                    more: (more > main.1 * 1.5).then_some(more), sure: d < 0.035 && lead > 0.05 })
+            }).collect();
+            // Stacks are matched by the window, in grids of stacks only.
+            let small = cols * rows <= SPOIL_COLS * SPOIL_ROWS;
+            let cells: Vec<SpoilCell> = cells.into_iter().enumerate().filter(|(i, _)| small && filled[*i] && !taken[*i]).map(|(_, c)| c).collect();
+            if small { cands.extend(spoil_unpriced(&state.data_dir, &priced)); } else { cands.clear(); }
             win_place::placing();
-            let _ = w.set_size(tauri::PhysicalSize::new((pitch * SPOIL_COLS as f32) as u32, (pitch * SPOIL_ROWS as f32) as u32));
+            let _ = w.set_size(tauri::PhysicalSize::new(gw as u32, gh as u32));
             let _ = w.set_position(PhysicalPosition::new(gx as i32, gy as i32));
             let _ = w.set_ignore_cursor_events(true);
-            let _ = w.emit("warspoils-cells", SpoilsView { cells, pitch, size, cands, divine });
+            let _ = w.emit("warspoils-cells", SpoilsView { cells, pitch, size, cands, divine, cols, rows, uniques,
+                ex_icon: icons.get("Exalted Orb").cloned(), div_icon: icons.get("Divine Orb").cloned() });
             if !w.is_visible().unwrap_or(false) {
                 let front = game_in_front();
                 let _ = w.show();
@@ -442,7 +750,72 @@ mod tests {
         }
     }
 
-    /// His War Spoils picture: the title found in the strip the watcher reads, and the stack sizes in the grid.
+    /// His War Spoils picture read the way the watcher reads the screen: the title, the grid's size, the filled squares
+    /// and the uniques found by picture (from his app's saved pictures).
+    /// `SPOILS_BMP=<read-*.bmp> cargo test -p poe-filter-editor spoils_grid_shot -- --ignored --nocapture`
+    /// 17 Dec: read-1797493684 (8 x 5, six Precursor Tablets) and read-1797494194 (12 x 12, five uniques and rare boots).
+    #[test]
+    #[ignore]
+    #[cfg(windows)]
+    fn spoils_grid_shot() {
+        let Ok(path) = std::env::var("SPOILS_BMP") else { return };
+        let b = std::fs::read(path).unwrap();
+        let le = |i: usize| i32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
+        let (off, w, h) = (le(10) as usize, le(18), le(22));
+        let (hh, flip) = (h.abs(), h > 0);
+        let crop = |x: i32, y: i32, cw: i32, ch: i32| -> Vec<u8> {
+            let mut out = Vec::with_capacity((cw * ch * 4) as usize);
+            for row in y..y + ch {
+                let r = if flip { hh - 1 - row } else { row };
+                let s = off + ((r * w + x) * 4) as usize;
+                out.extend_from_slice(&b[s..s + (cw * 4) as usize]);
+            }
+            out
+        };
+        let px_at = |x: i32, y: i32| -> [u8; 3] {
+            let r = if flip { hh - 1 - y } else { y };
+            let s = off + ((r * w + x.clamp(0, w - 1)) * 4) as usize;
+            [b[s + 2], b[s + 1], b[s]]
+        };
+        let u = hh as f32;
+        let (sx, sy, sw, sh) = ((0.4 * u) as i32, (0.04 * u) as i32, (0.4 * u) as i32, (0.36 * u) as i32);
+        let strip = super::screen::imp::read_bgra(crop(sx, sy, sw, sh), sw, sh).unwrap();
+        println!("strip: {:?}", strip.iter().map(|l| &l.0).collect::<Vec<_>>());
+        let (_, t) = strip.iter().find(|(t, _)| super::is_spoils_title(t)).expect("title");
+        let (tcx, ty) = (sx as f32 + t[0] + t[2] / 2.0, sy as f32 + t[1]);
+        let (pitch, size) = (0.0492 * u, 0.0477 * u);
+        let gy = ty + 0.0356 * u;
+        let cols = super::spoils_cols(tcx, ty, u, |p| Some(p.iter().map(|&(x, y)| px_at(x, y)).collect())).expect("close button");
+        let (tx, tw) = ((tcx - 0.09 * u) as i32, (0.18 * u) as i32);
+        let below = super::screen::imp::read_bgra(crop(tx, gy as i32, tw, hh - gy as i32), tw, hh - gy as i32).unwrap();
+        let take = below.iter().find(|(t, _)| t.to_lowercase().chars().filter(|c| c.is_alphabetic()).collect::<String>().starts_with("take")).map(|(_, b)| gy as i32 as f32 + b[1]);
+        let rows = super::spoils_rows(take, gy, ty, u);
+        println!("title {tcx:.0},{ty:.0}; grid {cols} x {rows} (take line {take:?}; without it {})", super::spoils_rows(None, gy, ty, u));
+        let gx = tcx - cols as f32 * pitch / 2.0 + 0.002 * u;
+        let (gw, gh) = ((pitch * cols as f32) as i32, (pitch * rows as f32) as i32);
+        let px = crop(gx as i32, gy as i32, gw, gh);
+        let filled: Vec<bool> = (0..rows).flat_map(|r| (0..cols).map(move |c| (r, c)))
+            .map(|(r, c)| super::spoil_filled(&super::shrink(&px, gw, gh, c as f32 * pitch, r as f32 * pitch, size))).collect();
+        for r in 0..rows { println!("{}", (0..cols).map(|c| if filled[(r * cols + c) as usize] { '#' } else { '.' }).collect::<String>()); }
+        let dir = std::path::PathBuf::from(std::env::var("APPDATA").unwrap()).join("com.grobbs.poefiltereditor");
+        let file: filter_core::prices::PriceFile = serde_json::from_str(&std::fs::read_to_string(dir.join("prices_poe2.json")).unwrap()).unwrap();
+        let icons: std::collections::HashMap<String, String> = serde_json::from_str(&std::fs::read_to_string(dir.join("icons_poe2.json")).unwrap()).unwrap();
+        let uniq = super::unique_entries(&file, &icons);
+        let t0 = std::time::Instant::now();
+        let pics = super::load_unique_pics(&dir, &uniq.iter().map(|u| u.0.clone()).collect::<Vec<_>>());
+        println!("{} unique pictures loaded in {:?}", pics.len(), t0.elapsed());
+        let refs: Vec<&super::UniquePic> = pics.iter().map(|p| &p.1).collect();
+        let t0 = std::time::Instant::now();
+        let (hits, _) = super::find_uniques(&px, gw, gh, 0.0, 0.0, pitch, size, cols, rows, &filled, &refs);
+        println!("compared in {:?}", t0.elapsed());
+        for (r, c, k, d, lead) in &hits {
+            let names = &uniq.iter().find(|u| u.0 == pics[*k].0).unwrap().1;
+            println!("row {r} col {c} {}x{}: {:?}  d {d:.4} lead {lead:.4}", pics[*k].1.w, pics[*k].1.h, names);
+        }
+        if cols == 12 { assert_eq!(hits.len(), 5, "five uniques"); }
+    }
+
+    /// His 15 Dec War Spoils picture: the title found in the strip the watcher reads, and the stack sizes in the grid.
     /// `SPOILS_BMP=<read-*.bmp> cargo test -p poe-filter-editor spoils_shot -- --ignored --nocapture`
     #[test]
     #[ignore]

@@ -102,6 +102,12 @@ pub struct Grab {
     pub mouse: (i32, i32),
 }
 
+/// Grabs this box of the screen, without reading it (War Spoils pictures, 17 Dec).
+#[cfg(windows)]
+pub fn grab(x: i32, y: i32, w: i32, h: i32) -> Result<Grab, String> { imp::grab(x, y, w, h).map_err(|e| e.to_string()) }
+#[cfg(not(windows))]
+pub fn grab(_x: i32, _y: i32, _w: i32, _h: i32) -> Result<Grab, String> { Err("Reading the screen only works on Windows".into()) }
+
 /// Grabs this box of the screen and reads its text.
 #[cfg(windows)]
 pub fn grab_and_read(x: i32, y: i32, w: i32, h: i32) -> Result<Grab, String> { imp::grab_and_read(x, y, w, h).map_err(|e| e.to_string()) }
@@ -564,6 +570,13 @@ pub(crate) mod imp {
             out.push((t, place));
         }
         Ok(out)
+    }
+
+    /// The box [x, y, w, h] of the screen, not read.
+    pub fn grab(x: i32, y: i32, w: i32, h: i32) -> windows::core::Result<super::Grab> {
+        let (pic, mx, my) = capture(x + w / 2, y + h / 2, w, h)?;
+        let (ox, oy) = (x + w / 2 - mx, y + h / 2 - my);
+        Ok(super::Grab { w: pic.w, h: pic.h, x: ox, y: oy, mouse: (0, 0), px: pic.px, lines: vec![] })
     }
 
     /// The box [x, y, w, h] of the screen, its text read (made smaller first when over the reader's size limit).

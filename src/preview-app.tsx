@@ -610,12 +610,22 @@ function PlayPreview() { const W = PLAY_WINS[playWin ?? ""] ?? SheetWindow; if (
 // ?warspoils: the War Spoils prices over his 15 Dec screenshot (mockups/warspoils-shot.png, kept out of git): the cells
 // cut out here the way runeshape_app::start_spoils does (grid at 33,97 in that picture, 103 px cells every 106.3 px).
 // ?warspoils=waystones: his 15 Dec chest of three tier 10 waystones (not currency: nothing should be priced).
+// ?warspoils=gear: his 17 Dec chest of gear (12 x 12), with the five uniques the app's test found in it (spoils_grid_shot).
 const SPOILS_SHOT = `/mockups/warspoils-${new URLSearchParams(location.search).get("warspoils") || "shot"}.png`;
 function SpoilsPreview() {
   const [v, setV] = useStateWs<SpoilsView | null>(null);
+  const gear = SPOILS_SHOT.endsWith("gear.png");
   useEffectWs(() => { (async () => {
     const base = "https://raw.githubusercontent.com/GROBBS-hash/poe-filter-editor/prices/";
     const [prices, icons] = await Promise.all([fetch(base + "poe2.json").then((r) => r.json()), fetch(base + "poe2_icons.json").then((r) => r.json())]);
+    const orbs = { ex_icon: icons["Exalted Orb"] ?? null, div_icon: icons["Divine Orb"] ?? null };
+    const divine = prices.items.find((i: { name: string }) => i.name === "Divine Orb")?.value ?? null;
+    if (gear) {
+      const un = (row: number, col: number, w: number, h: number, name: string, value: number, more: number | null) => ({ row, col, w, h, name, value, more, sure: true });
+      setV({ cells: [], pitch: 106.3, size: 103, cands: [], divine, cols: 12, rows: 12, ...orbs, uniques: [un(0, 0, 2, 3, "Wandering Reliquary", 0.68, 6.73),
+        un(3, 0, 2, 2, "Ezomyte Peak", 0.95, 20.19), un(5, 0, 2, 2, "Luminous Pace", 0.95, null), un(7, 0, 2, 3, "Icetomb", 1.91, null), un(0, 2, 2, 2, "Crown of Thorns", 1.37, 13.46)] });
+      return;
+    }
     const CATS = ["Currency", "Fragments", "Essences", "SoulCores", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Abyss", "Idols"];
     const cands = (prices.items as { name: string; cat: string; value: number; variant?: string }[]).filter((i) => CATS.includes(i.cat) && !i.variant && icons[i.name]).map((i) => ({ name: i.name, icon: icons[i.name], value: i.value }));
     // Unpriced look-alikes, as the app adds them (mockups/spoil/, downloaded from the trade site's list).
@@ -630,10 +640,10 @@ function SpoilsPreview() {
       for (let i = 0; i < 400; i++) px.push(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
       cells.push({ row, col, px, count: null });
     }
-    setV({ cells, pitch: 106.3, size: 103, cands, divine: prices.items.find((i: { name: string }) => i.name === "Divine Orb")?.value ?? null });
+    setV({ cells, pitch: 106.3, size: 103, cands, divine, ...orbs });
   })(); }, []);
-  return <div style={{ width: 940, height: 640, position: "relative", background: `url(${SPOILS_SHOT})` }}>
-    {v && <div style={{ position: "absolute", left: 33, top: 97, width: 106.3 * 8, height: 106.3 * 5, transform: "translateZ(0)" }}><WarSpoilsWindow start={v} /></div>}
+  return <div style={{ width: 940, height: gear ? 1450 : 640, position: "relative", background: `url(${SPOILS_SHOT})` }}>
+    {v && <div style={{ position: "absolute", left: 33, top: 97, width: 106.3 * (v.cols ?? 8), height: 106.3 * (v.rows ?? 5), transform: "translateZ(0)" }}><WarSpoilsWindow start={v} /></div>}
   </div>;
 }
 // ?runeshape: the Runeshape prices over his 15 Dec screenshot (mockups/runeshape-shot.png, kept out of git), placed
@@ -646,7 +656,7 @@ function RunePreview() {
     ["1x Chaos Orb", 803, 5.34, "currencyrerollrare"], ["2x Exalted Orb", 898, 2, "currencyaddmodtorare"], ["1x Runic Alloy", 993, 2.23, "scrapverisium", true],
     ["1x Regal Orb", 1088, 0.52, "currencyupgrademagictorare"], ["1x Exalted Orb", 1183, 1, "currencyaddmodtorare"]];
   const u = 2160, top = 328 - 0.02 * u;
-  const panel: RunePanel = { divine: 147, rows: rows.map(([text, y, value, f, thin, best]) => ({ text, y: y + 18 - top, h: 0.016 * u, value, high: null, thin: !!thin, best: !!best, icon: ic(f) })) };
+  const panel: RunePanel = { divine: 147, ex_icon: ic("currencyaddmodtorare"), div_icon: ic("currencymodvalues"), rows: rows.map(([text, y, value, f, thin, best]) => ({ text, y: y + 18 - top, h: 0.016 * u, value, high: null, thin: !!thin, best: !!best, icon: ic(f) })) };
   return <div style={{ width: 1700, height: 1400, position: "relative", transform: "scale(.55)", transformOrigin: "0 0", background: "url(/mockups/runeshape-shot.png)" }}>
     <div style={{ position: "absolute", left: 1073 + 0.025 * u, top, width: 0.17 * u, height: 1256 - top, transform: "translateZ(0)" }}><RuneshapeWindow start={panel} /></div>
   </div>;
@@ -670,7 +680,8 @@ function RuneGemsPreview() {
   const best = waiting ? -1 : rows.reduce((b, r, i) => (r[2] ?? -1) > (rows[b][2] ?? -1) ? i : b, 0);
   // The window gets screen pixels and divides by the screen scale; this page is already in page pixels, so undo that.
   const d = window.devicePixelRatio || 1;
-  const panel: RunePanel = { divine: 147, rows: rows.map(([text, y, value, icon, isGem], i) => ({
+  const orb = (f: string) => `https://assets.poe.ninja/poe2/items/stackablecurrency/${f}.webp`;
+  const panel: RunePanel = { divine: 147, ex_icon: orb("currencyaddmodtorare"), div_icon: orb("currencymodvalues"), rows: rows.map(([text, y, value, icon, isGem], i) => ({
     text, y: (y + 18 - top) * d, h: 0.016 * u * d, value, high: null, thin: false, best: i === best, icon, gem: isGem, pending: waiting && isGem && value == null })) };
   return <div style={{ width: 1700, height: 1400, position: "relative", transform: "scale(.55)", transformOrigin: "0 0", background: "url(/mockups/runeshape-gems-shot.png)" }}>
     <div style={{ position: "absolute", left: 1073 + 0.025 * u, top, width: 0.17 * u, height: 1060 - top, transform: "translateZ(0)" }}><RuneshapeWindow start={panel} /></div>

@@ -2901,6 +2901,8 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
   box-shadow: 0 2px 6px rgba(0, 0, 0, .55); white-space: nowrap; line-height: 1.15; color: #e6e1d6; }
 .rs-tag img { width: calc(var(--rs-h) * 1.25); height: calc(var(--rs-h) * 1.25); object-fit: contain; filter: drop-shadow(0 1px 2px #000); }
 .rs-tag b { font-weight: 700; letter-spacing: .01em; }
+/* The orb after a price (17 Dec): Exalted, or Divine once it's worth one. */
+.rs-tag img.rs-cur, .ws-price img.rs-cur { width: 1.15em; height: 1.15em; margin-left: .12em; vertical-align: -.25em; object-fit: contain; filter: drop-shadow(0 1px 1px #000); }
 .rs-tag.low b { color: #9a958b; } .rs-tag.meh b { color: #f0a050; } .rs-tag.ok b { color: #f2d36b; } .rs-tag.good b { color: #6fe08a; }
 .rs-tag.range b { color: #e0a8ff; } .rs-tag.none b { color: #77736b; }
 .rs-tag.best { border: 2px solid #f2c45a; background: rgba(48, 36, 10, .94); box-shadow: 0 0 10px rgba(242, 196, 90, .55), 0 2px 6px rgba(0, 0, 0, .6); }

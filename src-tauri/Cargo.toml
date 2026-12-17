@@ -32,6 +32,9 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 fsbex = "0.3"
 # Deleting a filter sends its file to the Recycle Bin (15 Dec).
 trash = "5"
+# PoE 2 War Spoils (17 Dec): reading GGG's unique pictures to tell the uniques in the grid apart. Already built for
+# the clipboard plugin, so nothing new to download.
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(windows)'.dependencies]
 # One editor at a time (6 Dec): opening it again shows the one that is running.

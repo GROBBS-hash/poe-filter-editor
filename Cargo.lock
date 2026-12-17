@@ -3220,6 +3220,7 @@ dependencies = [
  "filter-core",
  "flate2",
  "fsbex",
+ "image",
  "libloading",
  "serde",
  "serde_json",
