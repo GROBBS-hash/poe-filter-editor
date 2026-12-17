@@ -552,20 +552,10 @@ fn build_gems(app: &AppHandle) -> (Vec<String>, Option<String>) {
 }
 
 fn step_view(r: &journey::Route, s: &journey::Step, class: &str, gems: &[String]) -> StepView {
-    let zone = |id: &str| r.areas.get(id).map(|z| z.n.clone()).unwrap_or_else(|| id.to_string());
     let mut rewards = vec![];
-    let parts = s.parts.iter().map(|(k, v)| {
-        let text = match k.as_str() {
-            "enter" => zone(v),
-            "waypoint" if !v.is_empty() => format!("Waypoint to {}", zone(v)),
-            "quest" => {
-                if let Some(q) = r.quests.get(v) { rewards.extend(journey::build_rewards(q, class, gems)); }
-                r.quests.get(v).map(|q| q.name.clone()).unwrap_or_else(|| v.clone())
-            }
-            "text" | "kill" | "quest_text" | "generic" | "arena" => v.clone(),
-            _ => journey::step_text(r, &journey::Step { act: s.act, parts: vec![(k.clone(), v.clone())], subs: vec![], cond: vec![] }),
-        };
-        (k.clone(), text)
+    let parts = s.parts.iter().enumerate().map(|(i, (k, v))| {
+        if k == "quest" { if let Some(q) = r.quests.get(v) { rewards.extend(journey::build_rewards(q, class, gems)); } }
+        (k.clone(), journey::part_text(r, s, i))
     }).collect();
     StepView { act: s.act, parts, subs: s.subs.clone(), rewards }
 }
