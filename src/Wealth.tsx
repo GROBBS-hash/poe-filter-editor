@@ -12,6 +12,7 @@ import Poe2Listed from "./Poe2Listed";
 import { inSmall, moneyShortText, moneyText, MoneyShort, SmallPrice, useSmall } from "./money";
 import SideList, { Part, useSidePart } from "./SideList";
 import KeepSpend from "./KeepSpend";
+import Convert from "./Convert";
 
 export type Tab = { index: number; name: string; kind: string; colour: string; id?: string };
 export type Snapshot = { time: number; league: string; total: number; divine: number | null; tabs: [string, number][]; profile?: string };
@@ -352,6 +353,7 @@ export default function Wealth() {
     <>
       {poe2 && <Poe2Listed account={v.account} divine={v.divine} />}
       {poe2 && <KeepSpend poe2 items={[]} divine={v.divine} keep={keep} setKeep={setKeep} />}
+      {poe2 && <Convert poe2 />}
       {!poe2 && (!connected || showSetup) && (
         <div className="card">
           <h2>Connect your stash</h2>
@@ -414,7 +416,7 @@ export default function Wealth() {
       )}
 
       {connected && <SideList page="wealth" label="Stash worth parts" part={part} onPick={pick}
-        parts={WEALTH_PARTS.map((x) => x.key === "sell" ? { ...x, badge: v.missed.length || undefined } : x.key === "keep" ? { ...x, hide: poe2 } : x)}>
+        parts={WEALTH_PARTS.map((x) => x.key === "sell" ? { ...x, badge: v.missed.length || undefined } : x.key === "keep" || x.key === "convert" ? { ...x, hide: poe2 } : x)}>
       {part === "worth" && (
         <div className="card">
           <div className="row-between">
@@ -496,6 +498,7 @@ export default function Wealth() {
       {part === "sell" && (v.reprice?.length ?? 0) > 0 && <RepriceCard list={v.reprice!} divine={v.divine} />}
       {part === "sell" && (v.cards?.length ?? 0) > 0 && <CardSets list={v.cards!} divine={v.divine} />}
       {part === "alerts" && <PriceAlerts divine={v.divine} />}
+      {part === "convert" && !poe2 && <Convert poe2={false} />}
       {part === "keep" && !poe2 && <KeepSpend poe2={false} items={v.last_items ?? []} divine={v.divine} keep={keep} setKeep={setKeep} />}
 
       {part === "earn" && (
@@ -577,6 +580,7 @@ const WEALTH_PARTS: Part[] = [
   { key: "find", name: "Find and tabs", icon: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5" },
   { key: "keep", name: "Keep or spend", icon: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4" },
   { key: "sell", name: "To sell", icon: "M20 12l-8 8-9-9V3h8zM7.5 7.5h.01" },
+  { key: "convert", name: "Convert", icon: "M4 8h13l-3-3M20 16H7l3 3" },
   { key: "earn", name: "Earnings", icon: "M4 19V5M4 19h16M8 15l4-4 3 3 5-6" },
   { key: "alerts", name: "Price alerts", icon: "M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4" },
 ];

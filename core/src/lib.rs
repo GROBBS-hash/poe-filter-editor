@@ -14,6 +14,7 @@ pub mod compare;
 pub mod conds;
 pub mod choices;
 pub mod craft;
+pub mod exchange;
 pub mod ask;
 pub mod deaths;
 pub mod dust;

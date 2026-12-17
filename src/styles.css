@@ -3004,3 +3004,12 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 /* Trades pop-up › Travel to Hideout (17 Dec, from Arbiter) */
 .th-live-row button.th-demand { border-color: var(--gold, #dcb25a); color: var(--gold, #dcb25a); }
 .th-trip-note { margin: -2px 0 4px; }
+
+/* Stash worth › Convert (17 Dec, from Arbiter) */
+.cv-form { gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.cv-pick { display: inline-flex; align-items: center; gap: 6px; }
+.cv-pick input { width: 190px; }
+.cv-tip { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: rgba(220,178,90,0.07); border: 1px solid rgba(220,178,90,0.22); }
+.cv-chain { white-space: nowrap; display: flex; align-items: center; gap: 4px; }
+.cv-out { text-align: right; white-space: nowrap; }
+.cv-best td { background: rgba(111,207,142,0.05); }

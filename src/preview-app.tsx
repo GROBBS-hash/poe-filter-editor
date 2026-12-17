@@ -349,6 +349,13 @@ mockIPC((cmd, args) => {
   if (cmd === "saved_live") { const a = args as { id: number; on: boolean }; savedSearches = savedSearches.map((s) => s.id === a.id ? { ...s, live: a.on } : s); return savedSearches; }
   if (cmd === "saved_delete") { const a = args as { id: number }; savedSearches = savedSearches.filter((s) => s.id !== a.id); return savedSearches; }
   { const p = playMock(cmd, args); if (p !== undefined) return p; }
+  if (cmd === "exchange_items") return { names: ["Divine Orb", "Chaos Orb", "Exalted Orb", "Orb of Annulment", "Omen of Light", "Orb of Chance"], newest: Date.now() / 1000 - 5400, hours: 3 };
+  if (cmd === "exchange_convert") {
+    const st = (from: string, to: string, rate: number) => ({ from, to, rate, traded_from: 1000, traded_to: 1000 * rate });
+    return { hubs: ["Divine Orb", "Chaos Orb", "Exalted Orb"], newest: Date.now() / 1000 - 5400, hours: 3,
+      direct: { steps: [st("Chaos Orb", "Divine Orb", 0.03188)], out: 3.19 },
+      routes: [{ steps: [st("Chaos Orb", "Exalted Orb", 7.063), st("Exalted Orb", "Divine Orb", 0.004776)], out: 3.37 }, { steps: [st("Chaos Orb", "Divine Orb", 0.03188)], out: 3.19 }] };
+  }
   if (cmd === "price_movers") {
     const r = (name: string, cat: string, each: number, change: number) => ({ name, cat, each, change,
       points: [0, change * 0.2, change * 0.35, change * 0.5, change * 0.8, change] });
