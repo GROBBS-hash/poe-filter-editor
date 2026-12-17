@@ -116,15 +116,24 @@ export default function MyBuild() {
         {" "}<button className="link small" onClick={okChange}>OK</button></span>
     : watch.error ? <span className="gw-bad" title={watch.error.replace(/^Error: /, "")}>couldn't check for changes</span>
     : watch.checked ? <span><span className="gw-ok">✓ up to date</span> (checked {ago(watch.checked)})</span> : null;
-  const switcher = (
-    <Menu label="Switch guide ▾" items={[
-      ...guides.list.map((x) => ({ label: `${x.asc || x.cls ? `${x.asc || x.cls}: ` : ""}${x.title}`, on: x.url === activeUrl, onClick: () => putGuides({ ...guides, active: x.url }) })),
-      { sep: true },
-      { label: "Add a guide from its link…", onClick: () => setAdding(true) },
-      { label: "Find a guide on Mobalytics", hint: "Browse guides inside Lodestone, then press Add this guide there", onClick: findGuide },
-      guides.list.some((x) => x.game === "Poe2") && !guides.list.some((x) => x.url === RAGE_URL)
-        && { label: "Make our own Rage poison Assassin", hint: "One build put together from Blakeu, Spud and Uncovering, with a tree you plan here", onClick: makeOwn },
-    ]} />
+  // The guides as tabs you can see (17 Dec 2026): in a "Switch guide" menu he couldn't find Ky's guide.
+  const shortTitle = (s: string) => s.replace(/^\s*\[[^\]]*\]\s*/, "").replace(/\s+level\s+1\s+to\s+endgame$/i, "").trim();
+  const guideTabs = (
+    <div className="gw-guides" role="tablist" aria-label="Your build guides">
+      {guides.list.map((x) => (
+        <button key={x.url} role="tab" aria-selected={x.url === activeUrl} className={`gw-guide ${x.url === activeUrl ? "on" : ""}`} title={x.title}
+          onClick={() => putGuides({ ...guides, active: x.url })}>
+          {(x.asc || x.cls) && <span className="gw-guide-asc">{x.asc || x.cls}</span>}
+          <span className="gw-guide-name">{shortTitle(x.title)}</span>
+        </button>
+      ))}
+      <Menu label="+ Add a guide" className="gw-guide gw-guide-add" items={[
+        { label: "Add a guide from its link…", onClick: () => setAdding(true) },
+        { label: "Find a guide on Mobalytics", hint: "Browse guides inside Lodestone, then press Add this guide there", onClick: findGuide },
+        guides.list.some((x) => x.game === "Poe2") && !guides.list.some((x) => x.url === RAGE_URL)
+          && { label: "Make our own Rage poison Assassin", hint: "One build put together from Blakeu, Spud and Uncovering, with a tree you plan here", onClick: makeOwn },
+      ]} />
+    </div>
   );
   const menu = [
     !activeOwn && { label: busy === "guide" ? "Checking…" : "Check for changes now", hint: "Lodestone also checks by itself every 3 minutes while it's open", disabled: !!busy, onClick: checkNow },
@@ -148,8 +157,9 @@ export default function MyBuild() {
   const notice = guideMsg && <div className="note gw-notice">{guideMsg} <button className="link small" onClick={() => setGuideMsg("")}>OK</button></div>;
   const guidePage = guides.list.length > 0
     ? <>
+        {guideTabs}
         {adding && addRow}
-        <GuideView store={guides} setStore={putGuides} level={level} steps={{ status, switcher, menu, notice }} />
+        <GuideView store={guides} setStore={putGuides} level={level} steps={{ status, menu, notice }} />
       </>
     : <>{notice}{addRow}</>;
 

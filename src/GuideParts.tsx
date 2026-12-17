@@ -238,5 +238,5 @@ export function Notes({ lines, pics, tick }: { lines: Line[]; pics: Pics; tick?:
     }
     push(i, l, <p key={i} className={`gp-text ${li(l)}`}><Parts parts={l.parts} pics={pics} /></p>);
   });
-  return <div className={`gp-notes ${tick ? "ticks" : ""}`}>{out}</div>;
+  return <div className={`gp-notes ${tick ? "gp-ticks" : ""}`}>{out}</div>;
 }

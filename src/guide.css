@@ -279,15 +279,15 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .gw-search .gd-search code { font-size: 12.5px; }
 
 /* The writer's lines with tick boxes. */
-.gp-notes.ticks { gap: 0; font-size: 14px; }
+.gp-notes.gp-ticks { gap: 0; font-size: 14px; }
 .gp-tick { display: flex; align-items: flex-start; gap: 11px; padding: 7px 0; border-top: 1px solid var(--line); cursor: pointer; }
-.gp-notes.ticks > .gp-tick:first-child, .gp-notes.ticks > .gp-head + .gp-tick { border-top: 0; }
+.gp-notes.gp-ticks > .gp-tick:first-child, .gp-notes.gp-ticks > .gp-head + .gp-tick { border-top: 0; }
 .gp-tick > input { flex: none; width: 17px; height: 17px; margin: 2px 0 0; cursor: pointer; }
 .gp-tick-body { flex: 1; min-width: 0; }
 .gp-tick-body .gp-text, .gp-tick-body .gp-combo, .gp-tick-body .gp-where { padding: 0; margin: 0; }
 .gp-tick.done .gp-tick-body { opacity: .5; text-decoration: line-through; }
-.gp-notes.ticks > .gp-head { margin-top: 12px; padding-top: 10px; }
-.gp-notes.ticks > .gp-head:first-child { margin-top: 0; padding-top: 0; }
+.gp-notes.gp-ticks > .gp-head { margin-top: 12px; padding-top: 10px; }
+.gp-notes.gp-ticks > .gp-head:first-child { margin-top: 0; padding-top: 0; }
 
 /* Passive points: the notables in order, side by side. */
 .gw-picks .gd-tree-side { max-height: none; overflow: visible; }
@@ -331,3 +331,13 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .gw-menu-tick { width: 14px; flex: none; }
 .gw-menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }
 .gw-add h2 { margin-bottom: 4px; }
+
+/* My build's guides as tabs you can see (17 Dec 2026): Ky's guide was lost inside the "Switch guide" menu. */
+.gw-guides { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
+.gw-guides .gw-menu { display: inline-flex; }
+.gw-guide { display: inline-flex; align-items: center; gap: 8px; max-width: 360px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text-2); font-size: 13px; font-weight: 550; cursor: pointer; }
+.gw-guide:hover:not(:disabled) { border-color: var(--line-2); color: var(--text); background: var(--raised); }
+.gw-guide.on, .gw-guide.on:hover:not(:disabled) { border-color: var(--gold); background: var(--gold-bg); color: var(--text); }
+.gw-guide-asc { flex: none; color: var(--gold); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+.gw-guide-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gw-guide-add { color: var(--muted); border-style: dashed; background: none; }
