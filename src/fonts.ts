@@ -6,7 +6,10 @@
 export const FONT_KEY = "app.font";
 /** "0": the windows over the game keep the Eclipse font whatever the main window uses. */
 export const FONT_INGAME_KEY = "app.font.ingame";
-export const DEFAULT_FONT = "eclipse";
+/** He picked the trade-site look as the default (17 Dec, mock-up B). */
+export const DEFAULT_FONT = "trade";
+/** What the windows over the game use when "in game too" is off. */
+const PLAIN_FONT = "eclipse";
 
 const INTER = `"Inter Variable", "Segoe UI", sans-serif`;
 const CINZEL = `"Cinzel", Georgia, serif`;
@@ -32,7 +35,7 @@ export const fontInGame = () => read(FONT_INGAME_KEY) !== "0";
 /** Puts the picked font on this window (a window over the game keeps Eclipse when "in game too" is off). */
 export function applyFont() {
   const overGame = document.body.classList.contains("overlay");
-  const id = overGame && !fontInGame() ? DEFAULT_FONT : currentFont();
+  const id = overGame && !fontInGame() ? PLAIN_FONT : currentFont();
   const f = FONTS.find((x) => x.id === id) ?? FONTS[0];
   const root = document.documentElement;
   root.dataset.font = f.id;
