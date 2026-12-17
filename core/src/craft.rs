@@ -146,7 +146,7 @@ pub struct Way {
 }
 
 /// "+(15-25)% to Fire Resistance" / "+56 to Intelligence" -> "+#% to fire resistance" / "+# to intelligence".
-fn shape(text: &str) -> String {
+pub(crate) fn shape(text: &str) -> String {
     // Item lines can carry their affix ("prefix|+21% to Item Rarity", see `start`).
     let text = shape_strip(text);
     let mut out = String::new();
@@ -173,7 +173,7 @@ fn shape_strip(mut t: &str) -> &str {
 }
 
 /// The top of a mod's first number ("+(15-25)% …" -> 25, "+56 …" -> 56).
-fn first_top(text: &str) -> Option<f64> {
+pub(crate) fn first_top(text: &str) -> Option<f64> {
     let t = text.trim_start_matches(['+', '-']);
     if let Some(r) = t.strip_prefix('(') {
         let inner = r.split(')').next()?;
@@ -183,7 +183,7 @@ fn first_top(text: &str) -> Option<f64> {
     let n: String = t.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
     n.parse().ok()
 }
-fn first_bottom(text: &str) -> Option<f64> {
+pub(crate) fn first_bottom(text: &str) -> Option<f64> {
     let t = text.trim_start_matches(['+', '-']);
     if let Some(r) = t.strip_prefix('(') {
         let inner = r.split(')').next()?;

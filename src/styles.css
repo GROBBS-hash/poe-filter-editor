@@ -3013,3 +3013,16 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .cv-chain { white-space: nowrap; display: flex; align-items: center; gap: 4px; }
 .cv-out { text-align: right; white-space: nowrap; }
 .cv-best td { background: rgba(111,207,142,0.05); }
+
+/* Crafting for PoE 2 (17 Dec, from Arbiter) */
+.cr2-base { display: inline-flex; align-items: center; gap: 6px; }
+.cr2-omens h3 { margin: 0 0 6px; }
+.cr2-omen-tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.cr2-omen-tabs button { padding: 3px 6px; opacity: 0.55; }
+.cr2-omen-tabs button.on { opacity: 1; border-color: rgba(220,178,90,0.55); }
+.cr2-omen { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid rgba(255,255,255,0.05); }
+.cr2-orbs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); }
+.cr2-orbs span { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
+.cr2-have .cr-text { text-decoration: line-through; opacity: 0.55; }
+.cr2-est { margin-top: 10px; }
+.cr2-omen-ico { width: 26px; height: 26px; display: inline-flex; }

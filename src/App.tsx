@@ -34,6 +34,7 @@ import Bulk from "./Bulk";
 import PlayTools from "./Play";
 import Atlas from "./Atlas";
 import Craft from "./Craft";
+import Craft2 from "./Craft2";
 import Home from "./Home";
 import Search from "./Search";
 import PriceCheck from "./PriceCheck";
@@ -639,7 +640,7 @@ export default function App() {
       {tab === "runs" && <PlayTools view="maps" />}
       {tab === "challenges" && <Challenges key={game} />}
       {WEB_TOOLS.filter((w) => w.id === tab).map((w) => <WebToolPage key={w.id} tool={w} covered={searching} game={game} />)}
-      {tab === "craft" && game !== "Poe2" && <Craft />}
+      {tab === "craft" && (game === "Poe2" ? <Craft2 /> : <Craft />)}
       {tab === "tiers" && active && <Tiers profile={active} onChange={refresh} focus={focus?.kind === "neversink" || (focus?.kind === "price" && focus.section) ? focus : null} />}
       {tab === "presets" && active && <Find key="presets" view="presets" onChange={refresh} />}
       {tab === "batch" && active && <Batch on={ov.batch_on} onChange={refresh} />}
@@ -680,10 +681,10 @@ function LoadingShell() {
 }
 
 /** Pages for PoE 1 only, hidden in PoE 2 (7 Dec: "nothing for PoE 1 should work in PoE 2 unless it's a crossover"):
- *  the atlas tree (PoE 1's atlas), map mods (PoE 1's map mods) and crafting (PoE 1's mod data). The rest works in both,
+ *  the atlas tree (PoE 1's atlas) and map mods (PoE 1's map mods). Crafting has its own PoE 2 page (17 Dec). The rest works in both,
  *  each game with its own saved data. */
 // Unique finder ("gear"): PoE 1's uniques, levels and trade site.
-const POE1_ONLY: string[] = ["atlas", "maps", "craft", "gear"];
+const POE1_ONLY: string[] = ["atlas", "maps", "gear"];
 
 /** The loot filter pages that need a filter of the game the app is in. */
 const FILTER_TABS: string[] = ["compare", "profiles", "presets", "themes", "tiers", "prices", "edits", "batch", "find"];

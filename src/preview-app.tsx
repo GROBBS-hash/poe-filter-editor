@@ -420,6 +420,11 @@ mockIPC((cmd, args) => {
   if (cmd === "sound_sets") return [{ name: "Diablo 2 sounds", files: ["OnlineFilters/charm.wav", "OnlineFilters/identify.wav", "OnlineFilters/rare.wav"] }];
   if (cmd === "list_sounds") return ["Take it boy.mp3", "OnlineFilters/amulet.wav", "OnlineFilters/charm.wav", "OnlineFilters/identify.wav", "OnlineFilters/rare.wav", "OnlineFilters/levelup.wav"];
   // Crafting page: public/_craft_pool.json / _craft_ways.json when present (cargo run --example craftof with CRAFT_JSON=public).
+  // PoE 2 Crafting: public/_craft2_*.json (CRAFT2_JSON=public cargo test -p filter-core --lib craft2::show -- --ignored).
+  if (cmd === "craft2_bases") return ["Hexer's Robe", "Expert Hexer's Robe", "Expert Leather Vest"];
+  if (cmd === "craft2_pool") return fetch("/_craft2_pool.json").then((r) => r.ok ? r.json() : null).catch(() => null);
+  if (cmd === "craft2_ways") return fetch("/_craft2_ways.json").then((r) => r.ok ? r.json() : []).catch(() => []);
+  if (cmd === "craft2_start") return { base: "Hexer's Robe", ilvl: 82, have: ["prefix|+184 to maximum Life", "suffix|+38% to Fire Resistance", "suffix|+29 to Intelligence"], name: "Doom Wrap", rarity: "Rare", corrupted: false };
   if (cmd === "craft_bases") return ["Eternal Burgonet", "Hubris Circlet", "Vaal Regalia", "Unset Ring", "Paladin Boots"];
   if (cmd === "craft_pool") return fetch("/_craft_pool.json").then((r) => r.ok ? r.json() : null).catch(() => null);
   if (cmd === "craft_ways") return fetch("/_craft_ways.json").then((r) => r.ok ? r.json() : []).catch(() => []);

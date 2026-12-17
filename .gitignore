@@ -8,6 +8,7 @@ public/_craft_pool.json
 public/_craft_ways.json
 public/_craft_start.json
 public/_craft_routes.json
+public/_craft2_*.json
 
 # impeccable design plugin: per-machine files
 .impeccable/config.local.json

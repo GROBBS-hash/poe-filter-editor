@@ -30,7 +30,7 @@ export const CRAFT_ITEM_KEY = "craft.item";
 export const CRAFT_PLAN_MARK = "[plan]\n";
 
 /** "1 in 12" / "always" / "can't roll". */
-function odds(p: number) {
+export function odds(p: number) {
   if (p >= 0.995) return "always";
   if (p <= 0) return "can't roll";
   const n = 1 / p;
@@ -44,7 +44,7 @@ function InfIcon({ name, size = 16 }: { name: string; size?: number }) {
   return <span className="cr-inf-ico" title={`${name} influence`}><ItemIcon name={`${name}'s Exalted Orb`} size={size} /></span>;
 }
 /** Pictures for a method: each fossil of a pair, the essence, the orb. */
-function MethodIcons({ method }: { method: string }) {
+export function MethodIcons({ method }: { method: string }) {
   if (method === "Crafting bench") return <span className="cr-bench-ico" aria-hidden>⚒</span>;
   // Route steps: bench locks and meta-crafts cost Divines; "Bench filler + Exalted Orb" shows the orb.
   if (method.startsWith("Bench: lock") || method.startsWith("Bench: Prefix") || method.startsWith("Bench: Suffix") || method === "Bench: Can have up to 3 Crafted Modifiers")

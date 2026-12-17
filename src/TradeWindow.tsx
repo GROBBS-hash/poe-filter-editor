@@ -1245,7 +1245,7 @@ export default function TradeWindow() {
       {awk ? (
       <div className="tw-foot tw-awk-foot">
         {(res?.url || bulk?.url) && <button className="link small" onClick={() => invoke("open_url", { url: res?.url || bulk?.url })}><FootIco k="site" />Trade site</button>}
-        {!poe2 && check.setup?.raw && check.setup.item.rarity !== "Unique" && /^(armour|weapon|accessory)\./.test(check.setup.category ?? "") && (
+        {check.setup?.raw && check.setup.item.rarity !== "Unique" && /^(armour|weapon|accessory)\./.test(check.setup.category ?? "") && (
           <button className="link small" title="See what else can roll on it and the cheapest way to get a mod"
             onClick={() => { try { localStorage.setItem(CRAFT_ITEM_KEY, check.setup?.raw ?? ""); } catch { /* not passed */ } invoke("open_editor", { tab: "craft" }); }}>
             <FootIco k="craft" />Craft</button>)}
@@ -1264,7 +1264,7 @@ export default function TradeWindow() {
       <div className="tw-foot">
       {res && res.url && <button className="link small tw-open-site" onClick={() => invoke("open_url", { url: res.url })}>Open on the trade site</button>}
       {/* Gear you can craft on: open the Crafting page with this item (shared localStorage, see Craft.tsx). */}
-      {!poe2 && check.setup?.raw && check.setup.item.rarity !== "Unique" && /^(armour|weapon|accessory)\./.test(check.setup.category ?? "") && (
+      {check.setup?.raw && check.setup.item.rarity !== "Unique" && /^(armour|weapon|accessory)\./.test(check.setup.category ?? "") && (
         <button className="link small tw-open-site" title="See what else can roll on it and the cheapest way to get a mod"
           onClick={() => { try { localStorage.setItem(CRAFT_ITEM_KEY, check.setup?.raw ?? ""); } catch { /* not passed */ } invoke("open_editor", { tab: "craft" }); }}>
           Craft this</button>)}

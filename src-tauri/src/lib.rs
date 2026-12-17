@@ -3986,6 +3986,25 @@ fn related_items(state: State<AppState>, name: String) -> Option<filter_core::re
 #[tauri::command]
 fn craft_bases() -> Vec<String> { filter_core::craft::base_names() }
 
+/// PoE 2 Crafting page (17 Dec, idea from Arbiter): base names, a copied item, what can roll and the ways to a mod.
+/// Prices in exalted (PoE 2's price file).
+#[tauri::command]
+fn craft2_bases() -> Vec<String> { filter_core::craft2::base_names() }
+#[tauri::command]
+fn craft2_start(text: String) -> Option<filter_core::craft2::Start> { filter_core::craft2::start(&text) }
+#[tauri::command]
+async fn craft2_pool(state: State<'_, AppState>, base: String, ilvl: u32, have: Vec<String>, rarity: String) -> Result<Option<filter_core::craft2::Pool>, String> {
+    let f = state.prices.lock().unwrap().get(&Game::Poe2).cloned();
+    let price = move |n: &str| f.as_ref().and_then(|f| price_of(f, None, n, ""));
+    tauri::async_runtime::spawn_blocking(move || filter_core::craft2::pool(&base, ilvl, &have, &rarity, &price)).await.map_err(|e| e.to_string())
+}
+#[tauri::command]
+async fn craft2_ways(state: State<'_, AppState>, base: String, ilvl: u32, key: String, min_tier: u32, have: Vec<String>, rarity: String) -> Result<Vec<filter_core::craft::Way>, String> {
+    let f = state.prices.lock().unwrap().get(&Game::Poe2).cloned();
+    let price = move |n: &str| f.as_ref().and_then(|f| price_of(f, None, n, ""));
+    tauri::async_runtime::spawn_blocking(move || filter_core::craft2::ways(&base, ilvl, &key, min_tier, &have, &rarity, &price)).await.map_err(|e| e.to_string())
+}
+
 /// Crafting page: a copied item's base, item level, influences and mods.
 #[tauri::command]
 fn craft_start(text: String) -> Option<filter_core::craft::Start> { filter_core::craft::start(&text) }
@@ -4733,7 +4752,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            price_build_item, buy_build_item, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_close_enough, poe2_waystone_trade, live_feed::trade_travel, exchange_app::exchange_items, exchange_app::exchange_convert, trade_dear_count, trade_hidden, overview,
+            price_build_item, buy_build_item, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_close_enough, poe2_waystone_trade, live_feed::trade_travel, exchange_app::exchange_items, exchange_app::exchange_convert, craft2_bases, craft2_start, craft2_pool, craft2_ways, trade_dear_count, trade_hidden, overview,
             craft_bases, craft_start, craft_pool, craft_ways, craft_plan, craft_routes, craft_now, craft_buy, craft_search, craft_buy_plan, jewel_mods,
             create_profile,
             list_filters,
