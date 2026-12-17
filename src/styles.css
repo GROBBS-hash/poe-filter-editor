@@ -2990,3 +2990,13 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .mv-tools { gap: 6px; align-items: center; margin-bottom: 6px; }
 .mv-tools input { flex: 1; }
 @media (max-width: 760px) { .mv-cols { grid-template-columns: 1fr; } }
+
+/* Map tracker › Costs per map (17 Dec, from Arbiter) */
+.mc-presets, .mc-meta, .mc-add { gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+.mc-meta .text { max-width: 240px; }
+.mc-count { width: 64px; }
+.mc-total td { border-top: 1px solid var(--line); }
+.mc-sum { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin-top: 10px; padding: 10px 12px; border-radius: 8px;
+  background: rgba(220,178,90,0.07); border: 1px solid rgba(220,178,90,0.22); }
+.mc-pph { margin-left: auto; color: var(--gold, #dcb25a); }
+.mc-h3 { margin: 16px 0 4px; }

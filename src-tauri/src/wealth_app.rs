@@ -353,12 +353,14 @@ pub fn wealth_get(app: AppHandle) -> WealthView { view(&app) }
 #[derive(Serialize)]
 pub struct KindRow { name: String, each: f64, cat: String }
 
-/// PoE 2 kinds you hold in stacks, for the "What you hold" list's Add box (PoE 2's stash can't be read).
+/// Kinds you hold in stacks, for the Add boxes ("What you hold" in PoE 2, the map tracker's costs per map).
+const HOLD_CATS1: &[&str] = &["Currency", "Fragment", "Map", "Thread", "Essence", "Fossil", "Resonator", "Oil", "DeliriumOrb", "Omen",
+    "Invitation", "Astrolabe", "Tattoo", "AllflameEmber", "Artifact"];
 const HOLD_CATS: &[&str] = &["Currency", "Ritual", "Breach", "Delirium", "Abyss", "Expedition", "Essences", "Runes", "SoulCores",
     "Fragments", "Verisium", "Idols", "UncutGems"];
 
 /// "Keep or spend" (17 Dec, from Arbiter): each name's chaos price and kind, from the active game's poe.ninja file.
-/// With names: those (a unique as "Name Base" too). Without: every PoE 2 stackable kind, for the Add box.
+/// With names: those (a unique as "Name Base" too). Without: every stackable kind of the game, for the Add boxes.
 #[tauri::command]
 pub fn price_kinds(app: AppHandle, names: Option<Vec<String>>) -> Vec<KindRow> {
     let state = app.state::<AppState>();
@@ -377,7 +379,10 @@ pub fn price_kinds(app: AppHandle, names: Option<Vec<String>>) -> Vec<KindRow> {
             if names.iter().any(|n| n == &i.name) { add(i.name.clone(), i); }
             if i.cat.starts_with("Unique") && names.iter().any(|n| n == &full) { add(full, i); }
         },
-        None => for i in f.items.iter().filter(|i| HOLD_CATS.contains(&i.cat.as_str())) { add(i.name.clone(), i); },
+        None => {
+            let cats = if game == Game::Poe2 { HOLD_CATS } else { HOLD_CATS1 };
+            for i in f.items.iter().filter(|i| cats.contains(&i.cat.as_str())) { add(i.name.clone(), i); }
+        }
     }
     if let Some(c) = out.iter_mut().find(|r| r.name == "Chaos Orb") { c.each = 1.0; }
     out

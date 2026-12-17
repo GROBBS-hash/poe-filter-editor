@@ -7,7 +7,8 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { createContext, Fragment, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { currentMonitor, getCurrentWindow, LogicalSize, PhysicalPosition } from "@tauri-apps/api/window";
 import SideList, { type Part as SidePart, useSidePart } from "./SideList";
-import { ResizeGrips, WinBar, useFitHeight } from "./WinFrame";
+import { ResizeGrips, WinBar, useFitHeight, useIsPoe2 } from "./WinFrame";
+import { CostsCard, profitPerHour, useMapCost } from "./MapCosts";
 import { CurrencyIcon, ItemIcon } from "./icons";
 import { ErrNote, PoeLogin, needsLogin } from "./LoginNeeded";
 import syndicate from "./data/syndicate.json";
@@ -65,12 +66,16 @@ export const chaosOrDiv = (c: number, div: number | null) => div && c >= div ? `
 /** The end-of-session card: what tonight added up to. */
 function SessionCard({ s, compact, divine }: { s: SessionSummary; compact?: boolean; divine?: number | null }) {
   const ph = lootPerHour(s, divine ?? null);
+  // Real profit after what each map costs (17 Dec, from Arbiter): PoE 2, Map tracker › Costs per map; PoE 1, Atlas › Farm this.
+  const { cost, from } = useMapCost(useIsPoe2());
+  const pph = cost > 0 ? profitPerHour(s, cost) : null;
   const items: [string, string][] = [
     ["Played", mmss(s.played)],
     ["Maps", s.maps ? `${s.maps}${s.per_hour ? ` · ${s.per_hour.toFixed(1)}/h` : ""}` : "none"],
     ...(s.made != null ? [["Made", `≈ ${Math.round(s.made)}c`] as [string, string]] : []),
     ...(s.loot_maps > 0 && !compact ? [["Loot", `${Math.round(s.loot_value).toLocaleString()}c`] as [string, string], ["A map", `${Math.round(s.loot_value / s.loot_maps)}c`] as [string, string]] : []),
     ...(ph && !compact ? [["Per hour", ph] as [string, string]] : []),
+    ...(pph != null ? [[`After ${from} costs`, `${chaosOrDiv(pph, divine ?? null)} / hour`] as [string, string]] : []),
     ...(s.levels ? [["Levels", `+${s.levels}`] as [string, string]] : []),
     ["Deaths", String(s.deaths)],
   ];
@@ -771,6 +776,7 @@ function LootBlock({ id, label, loot, p, divine }: { id: string; label: string; 
 
 /** The loot block in the tracker window: this map, the whole session, or both (look C). */
 function TrackerLoot({ v }: { v: TrackerView }) {
+  const { cost, from } = useMapCost(useIsPoe2());
   const [view, setView] = useState(() => kept("trk.lootview", "map"));
   const p = v.loot_prefs;
   if (!p.on) return null;
@@ -797,7 +803,8 @@ function TrackerLoot({ v }: { v: TrackerView }) {
       {pick !== "map" && s && <LootBlock id="session" label={`Session · ${s.loot_maps} map${s.loot_maps > 1 ? "s" : ""}`} loot={s.loot} p={p} divine={v.divine} />}
       {s && s.loot_maps > 0 && <div className="pw-small" style={{ marginTop: 5 }}>This session: <b style={{ color: "var(--text)" }}>{s.loot_maps} map{s.loot_maps > 1 ? "s" : ""} · {Math.round(s.loot_value).toLocaleString()}c</b>
         {v.divine ? ` (≈ ${(s.loot_value / v.divine).toFixed(1)} div)` : ""} · {Math.round(s.loot_value / s.loot_maps)}c a map
-        {lootPerHour(s, v.divine) && <> · <b style={{ color: "var(--gold)" }}>{lootPerHour(s, v.divine)}</b></>}</div>}
+        {lootPerHour(s, v.divine) && <> · <b style={{ color: "var(--gold)" }}>{lootPerHour(s, v.divine)}</b></>}
+        {cost > 0 && profitPerHour(s, cost) != null && <> · <span title={`Loot per hour minus what each map costs (${from})`}>after costs <b style={{ color: "var(--text)" }}>{chaosOrDiv(profitPerHour(s, cost)!, v.divine)} / hour</b></span></>}</div>}
     </div>
   );
 }
@@ -890,6 +897,7 @@ export default function PlayTools({ view = "tools" }: { view?: "tools" | "maps" 
   const [divine, setDivine] = useState<number | null>(null);
   const [openRun, setOpenRun] = useState<number | null>(null);
   const [strats, setStrats] = useState<[number, string][]>([]);
+  const poe2 = useIsPoe2();
   // Maps ticked to say which strategy they were really run on ("area start" keys).
   const [picked, setPicked] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -970,6 +978,10 @@ export default function PlayTools({ view = "tools" }: { view?: "tools" | "maps" 
         <p className="muted small">Started {new Date(session.start * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. A new session starts after 30 minutes without playing.</p>
         <SessionCard s={session} divine={divine} />
       </div>}
+      {p === "maps" && poe2 && <CostsCard poe2 session={session} divine={divine} />}
+      {p === "maps" && !poe2 && <div className="card"><h2>Costs per map</h2>
+        <p className="muted small">In PoE 1 they come from <b>Atlas › Farm this</b>: the map, Threads and rolls for the farm you picked. Once a farm is set up,
+          this session and the F9 tracker show your loot per hour after those costs.</p></div>}
 
       {p === "level" && lv && <div className="card">
         <h2>Levelling route</h2>
