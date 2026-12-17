@@ -25,6 +25,7 @@ import Tiers from "./Tiers";
 import Gear from "./Gear";
 import MyBuild from "./MyBuild";
 import Wishlist from "./Wishlist";
+import Resell from "./Resell";
 import Tests from "./Tests";
 import Maps from "./Maps";
 import StashSearches from "./StashSearches";
@@ -47,7 +48,7 @@ import { HOTKEYS, keyOf, pressed } from "./hotkeys";
 /** Where the main window's look is kept (Settings writes it too). */
 export const APP_LOOK_KEY = "app.look";
 
-type Tab = "compare" | "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "wishlist" | "tests" | "maps" | "searches" | "atlas" | "wealth" | "bulk" | "pricecheck" | "craft" | "play" | "runs" | "challenges" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings" | WebToolId;
+type Tab = "compare" | "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "wishlist" | "tests" | "maps" | "searches" | "atlas" | "wealth" | "bulk" | "resell" | "pricecheck" | "craft" | "play" | "runs" | "challenges" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings" | WebToolId;
 
 /** Small line icons for the side menu. */
 /** Each page's colour: a tinted tile behind its menu icon (and page title) so the menu is easy to scan. */
@@ -55,7 +56,7 @@ const COLOURS: Record<Tab, string> = {
   compare: "#eab975", find: "#6aa8ff", tiers: "#ff8a65", presets: "#b48cff", themes: "#ff7eb6", prices: "#5fd38a",
   edits: "#4fd1c5", batch: "#ffa95a",
   build: "#7ad0ff", wishlist: "#7ad0ff", tests: "#7ad0ff", gear: "#f0b45a",
-  maps: "#8bd67a", searches: "#8bd67a", atlas: "#a78bfa", wealth: "#f5c542", bulk: "#f5c542", pricecheck: "#f5c542", craft: "#ff9f6b", play: "#6fd0a6", runs: "#8bd67a", challenges: "#e9b46a",
+  maps: "#8bd67a", searches: "#8bd67a", atlas: "#a78bfa", wealth: "#f5c542", bulk: "#f5c542", resell: "#f5c542", pricecheck: "#f5c542", craft: "#ff9f6b", play: "#6fd0a6", runs: "#8bd67a", challenges: "#e9b46a",
   profiles: "#9fb0c8", settings: "#9fb0c8", help: "#6aa8ff", home: "#e2b96f",
   solvedexile: "#6fc6d8",
   mobalytics: "#6fc6d8", trade: "#6fc6d8",
@@ -83,6 +84,8 @@ const ICONS: Record<Tab, string> = {
   wealth: "M4 7h16v12H4zM4 7l2-3h12l2 3M9 12h6",
   pricecheck: "M3 12V4h8l10 10-8 8zM7.5 7.5h.01",
   bulk: "M4 9h16l-1.5 11h-13zM8 9l4-5 4 5M9 13v4M15 13v4",
+  // A shop bag with an arrow going out: selling back what you bought.
+  resell: "M5 8h14l-1.2 12H6.2zM9 8V6a3 3 0 0 1 6 0v2M12 17.5v-5.5M9.8 14.2L12 12l2.2 2.2",
   play: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
   craft: "M14 4l6 6-3 3-6-6zM11 7L4 14l2 2 7-7M6 16l-2 4 4-2M15 15l5 5",
   profiles: "M3 7h6l2 2h10v10H3zM3 7v12",
@@ -138,6 +141,7 @@ const MENU: { group: string; sub?: string; colour?: string; items: MenuItem[] }[
     { id: "pricecheck", name: "Price check", hint: "What an item sells for: hover it in game and press Ctrl+D. Plus your saved and live searches" },
     { id: "wealth", name: "Stash worth", hint: "What your stash is worth, what to sell, and what each farming strategy earns" },
     { id: "bulk", name: "Sell in bulk", hint: "Sell lots of one kind (currency, essences, cards, lifeforce…): the price to type in game, the total and a Discord post" },
+    { id: "resell", name: "Resell", hint: "Gear you bought to use for a while, like twink levelling gear: what you paid, what it sells for now, and one click to sell it" },
   ] },
   // Fan websites shown inside Lodestone (11 Dec 2026, he asked: dock every web tool he uses, Solved Exile first).
   { group: "Web tools", sub: "Fan websites you use next to the game, right here so you don't alt-tab out", colour: G_WEB,
@@ -636,6 +640,7 @@ export default function App() {
       {tab === "atlas" && game !== "Poe2" && <Atlas go={(t) => setTab(t as Tab)} />}
       {tab === "wealth" && <Wealth />}
       {tab === "bulk" && <Bulk />}
+      {tab === "resell" && game && <Resell key={game} game={game} />}
       {tab === "pricecheck" && <PriceCheck keys={keys} />}
       {tab === "play" && <PlayTools />}
       {tab === "runs" && <PlayTools view="maps" />}

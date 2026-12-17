@@ -1,0 +1,50 @@
+/* Resell page (17 Dec 2026, mock-up A) and the orb buttons it shares with the wishlist's "What did you pay?". */
+.orb-pick { display: inline-flex; border: 1px solid var(--line-2); border-radius: 7px; overflow: hidden; flex: none; }
+.orb-pick button { display: flex; align-items: center; gap: 5px; padding: 4px 10px; border: 0; border-right: 1px solid var(--line-2);
+  border-radius: 0; background: none; color: var(--muted); font-size: 12.5px; }
+.orb-pick button:last-child { border-right: 0; }
+.orb-pick button:hover:not(:disabled) { background: var(--raised); color: var(--text); }
+.orb-pick button.on, .orb-pick button.on:hover:not(:disabled) { background: var(--gold-bg); color: var(--gold); }
+.orb-pick .cur-icon { width: 18px; height: 18px; }
+
+.rs { max-width: 1080px; }
+.rs-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.rs-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; display: grid; gap: 2px; align-content: start; }
+.rs-tile b { font-size: 26px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.rs-tile b .cur-icon { width: 24px; height: 24px; vertical-align: -4px; margin-left: 4px; }
+.rs-up { color: var(--green) !important; } .rs-down { color: var(--red) !important; }
+.rs-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.rs-bar-end { margin-left: auto; }
+
+.rs-list { padding: 4px 0 2px; }
+.rs-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 90px 116px 84px auto; gap: 10px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); }
+.rs-row.rs-head { color: var(--muted); font-size: 12px; border-top: 0; padding-top: 4px; padding-bottom: 4px; }
+.rs-row .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rs-row .cur-icon { width: 18px; height: 18px; vertical-align: -4px; margin-left: 3px; }
+.rs-row > .item-icon { justify-self: center; }
+.rs-name { min-width: 0; }
+.rs-name .wish-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.rs-paid { background: none; border: 1px solid transparent; padding: 2px 6px; margin-right: -6px; border-radius: 6px; font: inherit; color: var(--text); cursor: pointer; }
+button.rs-paid:hover:not(:disabled) { border-color: var(--line-2); background: none; }
+.rs-acts { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.rs-acts button.small { font-size: 12px; padding: 4px 10px; }
+.rs-sold-btn { border-color: var(--gold) !important; color: var(--gold) !important; background: none; }
+.rs-sold-btn.on { background: var(--gold) !important; color: #1a0f0b !important; }
+.rs-open { background: color-mix(in srgb, var(--gold) 4%, transparent); }
+.rs-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 14px 10px 64px; padding: 9px 12px;
+  background: var(--raised); border: 1px solid var(--line-2); border-radius: 8px; }
+.rs-box > b { font-family: var(--game-font); font-weight: 600; }
+.rs .rs-n { width: 76px; margin: 0; text-align: right; font-size: 15px; border-color: var(--gold); }
+.rs-remove { margin-left: auto; }
+.rs-none { font-style: italic; }
+.rs-sold-head { padding: 10px 14px 4px; border-top: 1px dashed var(--line-2); text-transform: uppercase; letter-spacing: .07em; }
+.rs-row.rs-sold { opacity: .62; border-top: 0; }
+.rs-empty h3 { margin: 0 0 4px; }
+.rs-add-btn { margin-top: 12px; }
+.rs-addcard { margin-top: 12px; display: grid; gap: 8px; }
+.rs-addcard h3 { margin: 0; }
+.rs-addcard .rs-box { margin: 0; }
+.rs-foot { margin: 10px 2px 0; }
+.rs-foot b { color: var(--text-2); }
+.rs-pic { width: 36px; height: 36px; display: grid; place-items: center; justify-self: center; }
+.rs-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
