@@ -2,6 +2,7 @@
  *  Fireball Gladiator (3.30), the budget ladder in tools/sebk_fireball (every choice checked in Path of Building,
  *  trade prices from 29 Nov 2026). A guide's items live here, not in the saved list, so fixes reach old lists too. */
 
+import { gemArt } from "./gemInfo";
 import TENDRILS_MD from "./data/guides/mastert-tendrils-crafting.md?raw";
 import CHECK_MD from "./data/guides/nerfdis-build-check.md?raw";
 import NEXT_MD from "./data/guides/nerfdis-next-steps.md?raw";
@@ -38,7 +39,13 @@ export type WishItem = {
   art?: string;
   /** Trade searches for the Buy button(s). Guides write `{buy: Name}` (see parseBuys). */
   buy?: Buy[];
+  /** Gems drawn as pictures under the row: each skill with its supports (PoE 2; pictures and hover text in gemInfo.ts). */
+  gems?: GemLink[];
+  /** The gems are in the order to get them: number them. */
+  gemsInOrder?: boolean;
 };
+/** One skill gem and the supports linked to it. */
+export type GemLink = { skill: string; sups: string[]; note?: string };
 /** One Buy button: its words and the trade site search (the "query" part). */
 export type Buy = { label: string; q?: Record<string, unknown>; /** Bulk exchange id (currency is sold in bulk, not as single listings). */ ex?: string };
 
@@ -2162,8 +2169,16 @@ const KY_PF: Guide = {
           rolls: ["Prefixes (damage): Magnitude of Poison, Magnitude of Ailments, Projectile Damage, Damage with Bows, Attack Damage", "Suffixes: Attack Speed, Damaging Ailments deal damage (4-6)% faster, Poison Duration (6-9)%", "Jewel mods have no level requirement, so even the best rolls work at level 1."],
           buy: [{ label: "3 damage mods", q: {"type":"Emerald","stats":[{"type":"count","value":{"min":3},"filters":[{"id":"explicit.stat_2487305362"},{"id":"explicit.stat_1303248024"},{"id":"explicit.stat_1839076647"},{"id":"explicit.stat_4188894176"},{"id":"explicit.stat_2843214518"},{"id":"explicit.stat_681332047"},{"id":"explicit.stat_538241406"},{"id":"explicit.stat_2011656677"}]}]} }, { label: "Poison + ailment", q: { type: "Emerald", stats: [{ type: "and", filters: [{ id: "explicit.stat_2487305362" }, { id: "explicit.stat_1303248024" }] }] } }] },
       ] }, { name: "6. Twink gems", items: [
-        { id: "twink-gems", icon: "", name: "**Twink gems (in order):** Poisonburst Arrow, Toxic Growth, Acidic Concoction, Vine Arrow, Plague Bearer, Herald of Plague", kind: "gem", md: true, cost: "uncut gems", div: 0,
-          what: "Poisonburst Arrow: Pierce III, Deadly Poison II, Escalating Poison, Swift Affliction II. Toxic Growth: Concentrated Area, Deadly Poison II, Escalating Poison, Swift Affliction II. Acidic Concoction (Pathfinder's skill: turns poisons Necrotic): Prolonged Duration III, Magnified Area II, Rapid Attacks II. Vine Arrow: Multishot II, Swift Affliction II, Prolonged Duration III. Plague Bearer and Herald of Plague for Spirit." },
+        { id: "twink-gems", icon: "", art: gemArt("Poisonburst Arrow"), name: "**Twink gems, in order**", kind: "gem", md: true, cost: "uncut gems", div: 0,
+          what: "Cut each one as you level, with the supports beside it. Hover a gem to see what it does.", gemsInOrder: true,
+          gems: [
+            { skill: "Poisonburst Arrow", sups: ["Pierce III", "Deadly Poison II", "Escalating Poison", "Swift Affliction II"] },
+            { skill: "Toxic Growth", sups: ["Concentrated Area", "Deadly Poison II", "Escalating Poison", "Swift Affliction II"] },
+            { skill: "Acidic Concoction", sups: ["Prolonged Duration III", "Magnified Area II", "Rapid Attacks II"], note: "turns poisons Necrotic" },
+            { skill: "Vine Arrow", sups: ["Multishot II", "Swift Affliction II", "Prolonged Duration III"] },
+            { skill: "Plague Bearer", sups: [], note: "uses Spirit (Act 3)" },
+            { skill: "Herald of Plague", sups: [], note: "uses Spirit (Act 3)" },
+          ] },
       ] }] },
     { id: "campaign", title: "Campaign (league start, no twink gear)", sub: "Viper Strike to maps, Pathfinder points in order",
       note: "On a normal start Ky levels with daggers and Viper Strike. The full act-by-act steps are in his guide: add it in My build → Build guides.",
@@ -2174,8 +2189,17 @@ const KY_PF: Guide = {
           what: "Without Beguiling Shades, dashing into monsters breaks Stealth straight away. In Act 3 cut Beguiling Shades with your first tier 3 uncut support and put it on Shroud: after that you can dash in freely." },
         { id: "asc", icon: "", name: "**Pathfinder points in order:** Overwhelming Toxicity → Relentless Pursuit → Running Assault → Enduring Elixirs", kind: "normal", md: true, cost: "trials", div: 0,
           what: "Overwhelming Toxicity: twice as many of your poisons on a target at once (50% shorter). Relentless Pursuit: slows don't affect you. Running Assault: 40% less slow-down from skills while moving, and no heavy stun while sprinting. Enduring Elixirs: your life flask keeps running even at full life (with Shavronne's Satchel later, that's the huge recovery)." },
-        { id: "campaign-gems", icon: "", name: "**Gems leaving the campaign:** Viper Strike, Acidic Concoction, Ethereal Knives, Shroud, Whispers of the Damned", kind: "gem", md: true, cost: "uncut gems", div: 0,
-          what: "Viper Strike: Escalating Poison, Deadly Poison II, Magnified Area II, Chaos Attunement. Acidic Concoction: Multishot I, Rapid Attacks II, Bursting Plague. Ethereal Knives: Ricochet II, Chain III, Impale. Shroud: Beguiling Shades, Second Wind I, Deatheater, Cooldown Recovery II. Whispers of the Damned: Echoing Cry, Tireless, Raging Cry, Magnified Area II. Spirit: Herald of Plague, Jagged Edge.",
+        { id: "campaign-gems", icon: "", art: gemArt("Viper Strike"), name: "**Gems leaving the campaign**", kind: "gem", md: true, cost: "uncut gems", div: 0,
+          what: "Each skill with the supports beside it. Hover a gem to see what it does.",
+          gems: [
+            { skill: "Viper Strike", sups: ["Escalating Poison", "Deadly Poison II", "Magnified Area II", "Chaos Attunement"] },
+            { skill: "Acidic Concoction", sups: ["Multishot I", "Rapid Attacks II", "Bursting Plague"] },
+            { skill: "Ethereal Knives", sups: ["Ricochet II", "Chain III", "Impale"] },
+            { skill: "Shroud", sups: ["Beguiling Shades", "Second Wind I", "Deatheater", "Cooldown Recovery II"] },
+            { skill: "Whispers of the Damned", sups: ["Echoing Cry", "Tireless", "Raging Cry", "Magnified Area II"] },
+            { skill: "Herald of Plague", sups: [], note: "uses Spirit" },
+            { skill: "Jagged Edge", sups: [], note: "uses Spirit" },
+          ],
           rolls: ["Boss fights: Shroud, Ethereal Knives twice, Whispers of the Damned, then Viper Strike until full poison, Acidic Concoction to turn them Necrotic, repeat."] },
         { id: "campaign-gear", icon: "", name: "**Campaign gear:** high physical daggers, flat damage on rings and gloves, resistances", kind: "normal", md: true, cost: "vendors", div: 0,
           what: "Weapons matter most, then resistances (75% each; fire, cold, lightning before chaos). Sell items to vendors for gold instead of disenchanting, and check vendors often: they're the best source of gear in the campaign." },
@@ -2183,8 +2207,9 @@ const KY_PF: Guide = {
     { id: "bv-swap", title: "Swap to Blade Vortex", sub: "Early in maps: what you need before you switch",
       note: "Ky's checklist. Save a little currency after the campaign, then swap once you have all of it.",
       groups: [{ items: [
-        { id: "bv-gem", icon: "", name: "**Blade Vortex gem with 4+ sockets and 20% quality**", kind: "gem", md: true, cost: "Greater Jeweller's Orbs", div: 0.3,
-          what: "Links: Excision, Durability II, Deadly Poison II, Tacati's Ire, Brutality II. Excision pulls one more impale per blade (each extra impale = 100% more blade damage); Durability II gives blades 3 more hits." },
+        { id: "bv-gem", icon: "", art: gemArt("Blade Vortex"), name: "**Blade Vortex gem with 4+ sockets and 20% quality**", kind: "gem", md: true, cost: "Greater Jeweller's Orbs", div: 0.3,
+          gems: [{ skill: "Blade Vortex", sups: ["Excision", "Durability II", "Deadly Poison II", "Tacati's Ire", "Brutality II"] }],
+          what: "Excision pulls one more impale per blade (each extra impale = 100% more blade damage); Durability II gives blades 3 more hits." },
         { id: "cinquedea", icon: "Cinquedea", name: "Two Cinquedea daggers, about 170-180 physical DPS", kind: "rare", n: 2, cost: "cheap", div: 0.1,
           what: "Level 61 base that extracts 1 more impale on hit: two of them = 200% more Blade Vortex damage. Then flat and % physical, attack speed, crit, life per enemy hit.",
           warn: "NeverSink's default filter puts Cinquedea in its lowest tier, so many filters hide it. Make sure yours shows it.",
@@ -2192,15 +2217,26 @@ const KY_PF: Guide = {
         { id: "life-on-hit", icon: "", name: "**Life gained on hit:** Rune of Accumulation in your gloves", kind: "currency", md: true, cost: "cheap", div: 0.01,
           what: "Gain 3 life and 1 mana per enemy hit with attacks. Blade Vortex hits so often that this alone fixes Ky's mana. Life per enemy hit on the gloves or daggers works too.",
           buy: [{ label: "Rune of Accumulation", q: { type: "Rune of Accumulation" } }] },
-        { id: "repulsion", icon: "", name: "**Repulsion in Blasphemy, with Impale**", kind: "gem", md: true, cost: "trade only", div: 0.2,
-          what: "Repulsion can't be cut from an uncut gem: buy it on trade (a lower-level one is much cheaper; one player paid about 20 chaos for level 16). Blasphemy links: Repulsion, Magnified Area II, Cooldown Recovery II, Impale. Hitting cursed enemies triggers physical explosions that impale everything for Blade Vortex.",
+        { id: "repulsion", icon: "", art: gemArt("Repulsion"), name: "**Repulsion in Blasphemy, with Impale**", kind: "gem", md: true, cost: "trade only", div: 0.2,
+          gems: [{ skill: "Blasphemy", sups: ["Repulsion", "Magnified Area II", "Cooldown Recovery II", "Impale"] }],
+          what: "Repulsion can't be cut from an uncut gem: buy it on trade (a lower-level one is much cheaper; one player paid about 20 chaos for level 16). Hitting cursed enemies triggers physical explosions that impale everything for Blade Vortex.",
           buy: [{ label: "Repulsion", q: { type: "Repulsion" } }] },
         { id: "ward", icon: "", name: "**About 600 Runic Ward:** runeforge your gear at the Verisium Anvil", kind: "normal", md: true, cost: "Verisium", div: 0,
           what: "Repulsion and Verisium Manifestations spend Runic Ward. Place the Verisium Anvil from your hideout decorations; if it isn't there, do the Act 4 treasure map island quest first." },
-        { id: "swarm", icon: "", name: "**Ravenous Swarm with Impale** (and Verisium Manifestations)", kind: "gem", md: true, cost: "cheap", div: 0,
-          what: "Ravenous Swarm: Impale, Escalating Poison, Rapid Attacks II, Corrosion. Its insects poison monsters as you walk in, which starts the Blade Vortex loop with no button. Verisium Manifestations: Impale, Rapid Attacks II, Chain II, Multishot II, Projectile Acceleration. Remnants of Kalguur (Ward back on kills): Abundant Remnants II, Harmonic Remnants II, Remnant Potency, Precision I." },
-        { id: "bite", icon: "", name: "**Viper's Bite on set 2:** Deadly Poison II, Rage III, Rapid Attacks II, Impale, Arakaali's Lust", kind: "gem", md: true, cost: "cheap", div: 0,
-          what: "Spam it on bosses while the blades spin: it turns every poison Necrotic. Also use it to dash between packs: Rage III builds the Rage that Tacati's Ire on Blade Vortex needs. Whispers of the Damned: Echoing Cry, Mobility, Raging Cry, Magnified Area II. Shroud: Beguiling Shades, Second Wind II, Cooldown Recovery II, Deatheater.",
+        { id: "swarm", icon: "", art: gemArt("Ravenous Swarm"), name: "**Ravenous Swarm with Impale** (and Verisium Manifestations)", kind: "gem", md: true, cost: "cheap", div: 0,
+          what: "Ravenous Swarm's insects poison monsters as you walk in, which starts the Blade Vortex loop with no button.",
+          gems: [
+            { skill: "Ravenous Swarm", sups: ["Impale", "Escalating Poison", "Rapid Attacks II", "Corrosion"] },
+            { skill: "Verisium Manifestations", sups: ["Impale", "Rapid Attacks II", "Chain II", "Multishot II", "Projectile Acceleration"] },
+            { skill: "Remnants of Kalguur", sups: ["Abundant Remnants II", "Harmonic Remnants II", "Remnant Potency", "Precision I"] },
+          ] },
+        { id: "bite", icon: "", art: gemArt("Viper's Bite"), name: "**Viper's Bite on weapon set 2** (and Whispers, Shroud)", kind: "gem", md: true, cost: "cheap", div: 0,
+          what: "Spam Viper's Bite on bosses while the blades spin: it turns every poison Necrotic. Also use it to dash between packs: Rage III builds the Rage that Tacati's Ire on Blade Vortex needs.",
+          gems: [
+            { skill: "Viper's Bite", sups: ["Deadly Poison II", "Rage III", "Rapid Attacks II", "Impale", "Arakaali's Lust"], note: "weapon set 2" },
+            { skill: "Whispers of the Damned", sups: ["Echoing Cry", "Mobility", "Raging Cry", "Magnified Area II"] },
+            { skill: "Shroud", sups: ["Beguiling Shades", "Second Wind II", "Cooldown Recovery II", "Deatheater"] },
+          ],
           rolls: ["Play: walk into a map, Swarm poisons, channel Blade Vortex to start the loop, keep walking. On a boss, spam Viper's Bite; when blades run out and the boss has about 22 impales, channel Blade Vortex again."] },
       ] }] },
     { id: "as-assassin", title: "Playing it as an Assassin", sub: "Your plan (17 Dec): the same build on Assassin, Lethal Venom later",

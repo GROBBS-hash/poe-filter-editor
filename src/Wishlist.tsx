@@ -8,6 +8,7 @@ import { bestCur, plainName, ratesOf, resellKey, tidy, type Bought, type Cur, ty
 import { OrbPick } from "./Resell";
 import type { WealthView, Snapshot } from "./Wealth";
 import "./wishlist.css";
+import WishGems from "./WishGems";
 
 /** Wishlist (30 Nov 2026): checklists towards the next build, a craft or a purchase. Each list is a goal; a list made
  *  from a guide keeps the guide's phases and craft steps. A savings bar on top compares your stash worth with what is
@@ -417,6 +418,7 @@ function Row({ it, on, stash, toggle, found, league, poe2, live, canPrice, remov
         <div className="wish-grow">
           <div className={it.md ? "wish-md" : `wish-nm ${KIND_CLASS[it.kind]}`}>{it.md ? <Md text={it.name} /> : it.name}{n > 1 && <span className="muted small"> {done} of {n}</span>}</div>
           {it.what && <div className="muted small">{it.what}</div>}
+          {it.gems && <WishGems gems={it.gems} ordered={it.gemsInOrder} />}
           {it.rolls && <ul className="wish-rolls">{it.rolls.map((r, i) => <li key={i}>{r}</li>)}</ul>}
         </div>
         {found > 0 ? <span className="wish-tag green" title="The last stash scan found this many">In your stash{found > 1 ? ` ×${found}` : ""}</span>
