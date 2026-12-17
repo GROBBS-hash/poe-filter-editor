@@ -754,31 +754,39 @@ pub fn advance(r: &Route, visible: &[usize], pos: usize, area: &str) -> Option<u
     Some((found + 1).min(visible.len().saturating_sub(1)))
 }
 
-/// A step written out in plain words (zone ids replaced by their names).
-pub fn step_text(r: &Route, s: &Step) -> String {
-    let mut out = String::new();
-    for (k, v) in &s.parts {
-        let zone = |id: &str| r.areas.get(id).map(|z| z.n.clone()).unwrap_or_else(|| id.to_string());
-        match k.as_str() {
-            "text" => out.push_str(v),
-            "enter" => out.push_str(&zone(v)),
-            "waypoint" => out.push_str(&if v.is_empty() { "Waypoint".into() } else { format!("Waypoint to {}", zone(v)) }),
-            "waypoint_get" => out.push_str("the waypoint"),
-            "quest" => out.push_str(&r.quests.get(v).map(|q| q.name.clone()).unwrap_or_else(|| v.clone())),
-            "logout" => out.push_str("Log out (back to town)"),
-            "trial" => out.push_str("the Trial of Ascendancy"),
-            "crafting" => out.push_str("the crafting recipe"),
-            "ascend" => out.push_str(&format!("Do the {} Labyrinth", if v.is_empty() { "normal" } else { v })),
-            "portal" => out.push_str(if v == "set" { "a portal" } else { "your portal" }),
-            "dir" => {
-                let d: i32 = v.parse().unwrap_or(0);
-                const N: [&str; 8] = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
-                out.push_str(N[(((d % 360 + 360) % 360 + 22) / 45 % 8) as usize]);
-            }
-            _ => out.push_str(v),
+/// Part `i` of a step in plain words (zone ids replaced by their names). The levelling window shows each part in its
+/// own colour; `step_text` joins them.
+pub fn part_text(r: &Route, s: &Step, i: usize) -> String {
+    let (k, v) = &s.parts[i];
+    let zone = |id: &str| r.areas.get(id).map(|z| z.n.clone()).unwrap_or_else(|| id.to_string());
+    match k.as_str() {
+        "enter" => zone(v),
+        "waypoint" if v.is_empty() => "Waypoint".into(),
+        // "Waypoint to The Grelwood" on its own; "Kill Zicoatl, then waypoint to Jungle Ruins" after other words.
+        "waypoint" => {
+            let first = s.parts[..i].iter().all(|(k, v)| k == "text" && v.trim().is_empty());
+            format!("{} to {}", if first { "Waypoint" } else { "waypoint" }, zone(v))
         }
+        "waypoint_get" => "the waypoint".into(),
+        "quest" => r.quests.get(v).map(|q| q.name.clone()).unwrap_or_else(|| v.clone()),
+        "logout" => "Log out (back to town)".into(),
+        "trial" => "the Trial of Ascendancy".into(),
+        "crafting" => "the crafting recipe".into(),
+        "ascend" => format!("Do the {} Labyrinth", if v.is_empty() { "normal" } else { v }),
+        "portal" => (if v == "set" { "a portal" } else { "your portal" }).into(),
+        "dir" => {
+            let d: i32 = v.parse().unwrap_or(0);
+            const N: [&str; 8] = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+            N[(((d % 360 + 360) % 360 + 22) / 45 % 8) as usize].into()
+        }
+        // "text", "kill", "quest_text", "generic", "arena": already words.
+        _ => v.clone(),
     }
-    out.trim().to_string()
+}
+
+/// A step written out in plain words.
+pub fn step_text(r: &Route, s: &Step) -> String {
+    (0..s.parts.len()).map(|i| part_text(r, s, i)).collect::<String>().trim().to_string()
 }
 
 /// Quest gems from your build that this quest offers your class: (gem, true = a reward you pick, false = buy after).
@@ -1173,6 +1181,69 @@ mod tests {
         let p = advance(r, &vis, 0, &area_key(true, "G1_2")).expect("Clearfell");
         assert!(p > 0);
         assert!(r.areas.contains_key("g1_town"));
+    }
+
+    /// 17 Dec: his F8 window in Clearfell read "renly: skill gem · enter Clearfell", "optional: league: ?? / trans · skill
+    /// gem in checkpoint camp", "optional: skill gem arena:devourer in Mud Burrow", "kill checkpoint beira · enter
+    /// Grelwood": Exile UI's guide markup half turned into words. `tools/build_levelling_poe2.mjs` now writes it out.
+    #[test]
+    fn poe2_act1_reads_as_plain_english() {
+        let r = route_poe2();
+        let act1: Vec<String> = r.steps.iter().filter(|s| s.act == 1).map(|s| step_text(r, s)).collect();
+        for want in [
+            "Kill the Bloated Miller",
+            "Talk to Renly for a skill gem, then enter Clearfell",
+            "Optional: Orb of Transmutation from the league mechanic · skill gem in the campfire",
+            "Optional: skill gem from the Devourer in Mud Burrow",
+            "Kill Beira, then enter The Grelwood",
+            "Optional: Orb of Transmutation from the league mechanic · skill gem from the Bramble boss (tanky)",
+            "Optional: flasks and a support gem in the witch's hut",
+            // It said "waypoint to Waypoint to The Grelwood": the window adds "Waypoint to" itself.
+            "Waypoint to The Grelwood",
+            "Use a checkpoint to travel to The Grim Tangle",
+            "Talk to Una about the Hooded One",
+            "Optional: skill gem from the league mechanic · support gem from the Rotten Druid",
+            "Kill Asinia for the key piece",
+            "Clear the boss ritual for the skull",
+            "Find and kill the Executioner",
+        ] {
+            assert!(act1.iter().any(|t| t == want), "no step reads {want:?}; act 1 is:\n{}", act1.join("\n"));
+        }
+        // Bosses are their own (red) part, the zone it takes you to is the last.
+        let beira = r.steps.iter().find(|s| step_text(r, s) == "Kill Beira, then enter The Grelwood").unwrap();
+        assert_eq!(beira.parts, [("text", "Kill "), ("kill", "Beira"), ("text", ", then enter "), ("enter", "g1_4")].map(|(k, v)| (k.to_string(), v.to_string())));
+        let renly = r.steps.iter().find(|s| step_text(r, s).starts_with("Talk to Renly for a skill gem")).unwrap();
+        assert!(step_enters(r, renly, "g1_2"));
+        // A waypoint after other words is "then waypoint to …", not "then Waypoint to …".
+        let all: Vec<String> = r.steps.iter().map(|s| step_text(r, s)).collect();
+        assert!(all.iter().any(|t| t == "Kill Zicoatl, then waypoint to Jungle Ruins"), "{}", all.join("\n"));
+    }
+
+    /// Every PoE 2 step and hint, all six acts: no guide markup or placeholders left, each starts with a capital.
+    #[test]
+    fn poe2_route_reads_as_plain_english() {
+        let r = route_poe2();
+        assert_eq!(r.steps.iter().map(|s| s.act).max(), Some(6), "Exile UI's guide covers Acts 1-6");
+        let bad = ["??", "(img", "(color", "(quest", "(hint", "arena:", "areaid", ";;", "<", ">", "_", "||", "  ", " ,", " :",
+            "checkpoint -travel", "Waypoint to Waypoint", "waypoint to Waypoint", "league:", " the the ", "Talk to talk", "..."];
+        let mut problems = vec![];
+        for (i, s) in r.steps.iter().enumerate() {
+            let text = step_text(r, s);
+            for t in std::iter::once(&text).chain(&s.subs) {
+                if let Some(b) = bad.iter().find(|b| t.contains(*b)) { problems.push(format!("step {i}: {t:?} has {b:?}")); }
+                if t.chars().any(|c| ('\u{E000}'..='\u{F8FF}').contains(&c) || c.is_control()) { problems.push(format!("step {i}: {t:?} has a marker left in")); }
+                if !t.starts_with(|c: char| c.is_uppercase() || c.is_ascii_digit()) { problems.push(format!("step {i}: {t:?} starts in lower case")); }
+            }
+            for (k, v) in &s.parts {
+                if (k == "enter" || k == "waypoint") && !r.areas.contains_key(v) { problems.push(format!("step {i}: unknown zone {v}")); }
+            }
+            if text.is_empty() { problems.push(format!("step {i} is empty")); }
+        }
+        // Zone names are written out in full ("Manor Ramparts", not the guide's "manor ramp.").
+        for (id, z) in &r.areas {
+            if z.n.ends_with('.') { problems.push(format!("zone {id} is shortened: {}", z.n)); }
+        }
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
     }
 
     #[test]

@@ -324,14 +324,18 @@ mockIPC((cmd, args) => {
       choices: ["Covens", "Hardcore Covens", "Standard", "Hardcore"].map((id) => ({ id, name: id, file: "" })) }];
   }
   if (cmd === "get_settings") return { key_atlas:"F7", key_quick_edit:"F2",key_batch:"F3",key_reload:"F4",key_cycle:"F5",key_build:"F6",cycle_enabled:true, fallback_area_level:83,claude_api_key:"" };
-  // ?play=level: the F8 window with his 17 Dec screenshot's steps (Clearfell, Act 1), to check resizing and see-through.
+  // ?play=level: the F8 window at his 17 Dec screenshot's place (Clearfell, Act 1), to check resizing and see-through.
+  // The words are what Rust sends now (core/data/levelling_poe2.json, written out by tools/build_levelling_poe2.mjs).
   if (cmd === "level_view" || cmd === "level_move") {
-    const st = (act: number, parts: [string, string][]) => ({ act, parts, subs: [], rewards: [] });
-    return { pos: 5, total: 270, current: 1, zone: "Clearfell", zone_id: null, zone_level: 2, char_level: 2, class: null, xp_keep: 1, gem_search: "", gems_left_out: [],
+    const st = (act: number, parts: [string, string][], subs: string[] = []) => ({ act, parts, subs, rewards: [] });
+    return { pos: 3, total: 300, current: 1, zone: "Clearfell", zone_id: null, zone_level: 2, char_level: 2, class: null, xp_keep: 1, gem_search: "", gems_left_out: [],
       options: { league_start: false, bandit: "", library: false }, manual: false, credit: "", trials: [], res_penalty: 0, poe2: true,
-      steps: [st(1, [["generic", "Skill gem · "], ["enter", "Clearfell"]]), st(1, [["generic", "Optional: skill gem in checkpoint camp"]]),
-        st(1, [["generic", "Optional: skill gem Arena: Devourer in "], ["enter", "Mud Burrow"]]), st(1, [["kill", "Kill Beira"], ["generic", " · enter "], ["enter", "Grelwood"]]),
-        st(1, [["generic", "Optional: skill gem Arena: Bramble"]]), st(1, [["generic", "Optional: flasks + support gem, Witch in checkpoint hut"]])] };
+      steps: [st(1, [["text", "Talk to Renly for a skill gem, then enter "], ["enter", "Clearfell"]]),
+        st(1, [["text", "Optional: Orb of Transmutation from the league mechanic · skill gem in the campfire"]]),
+        st(1, [["text", "Optional: skill gem from the "], ["kill", "Devourer"], ["text", " in "], ["enter", "Mud Burrow"]], ["Support gem from Renly (reward)"]),
+        st(1, [["text", "Kill "], ["kill", "Beira"], ["text", ", then enter "], ["enter", "The Grelwood"]]),
+        st(1, [["text", "Optional: Orb of Transmutation from the league mechanic · skill gem from the "], ["kill", "Bramble boss"], ["text", " (tanky)"]]),
+        st(1, [["text", "Optional: flasks and a support gem in the witch's hut"]])] };
   }
   if (cmd === "list_level_presets") {
     const p2 = previewGame.game === "Poe2";
