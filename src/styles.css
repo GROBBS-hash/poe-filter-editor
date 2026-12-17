@@ -3000,3 +3000,7 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
   background: rgba(220,178,90,0.07); border: 1px solid rgba(220,178,90,0.22); }
 .mc-pph { margin-left: auto; color: var(--gold, #dcb25a); }
 .mc-h3 { margin: 16px 0 4px; }
+
+/* Trades pop-up › Travel to Hideout (17 Dec, from Arbiter) */
+.th-live-row button.th-demand { border-color: var(--gold, #dcb25a); color: var(--gold, #dcb25a); }
+.th-trip-note { margin: -2px 0 4px; }

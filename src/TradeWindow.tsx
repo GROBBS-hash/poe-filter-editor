@@ -145,7 +145,7 @@ const ilvlBand = (l: number): [number, number | null] => l <= 67 ? [1, 67] : l <
 /** "73–74" or "86+": this item's level up to the top of its band. */
 const ilvlText = (l: number) => { const top = ilvlBand(l)[1]; return top == null ? `${l}+` : top === l ? `${l}` : `${l}–${top}`; };
 
-type Saved = { id: number; name: string; live: boolean; setup: Setup };
+type Saved = { id: number; name: string; live: boolean; setup: Setup; instant?: boolean };
 
 /** Saved searches: run again, or turn on live (pops up new listings while you play). */
 function SavedPanel({ list, setList, onRun }: { list: Saved[]; setList: (l: Saved[]) => void; onRun: (s: Saved) => void }) {
@@ -154,14 +154,16 @@ function SavedPanel({ list, setList, onRun }: { list: Saved[]; setList: (l: Save
   if (list.length === 0) return <div className="muted small tw-saved">No saved searches yet: price check an item, then press Save search.</div>;
   return (
     <div className="tw-saved">
-      <div className="muted small">Live searches check the trade site every 90 seconds and pop up new listings.</div>
+      <div className="muted small">Live searches pop up new listings while you play: the moment they're listed when you're logged in to
+        pathofexile.com (Settings, the Stash worth login), otherwise every 90 seconds.</div>
       <ul className="tw-list">
         {list.map((x) => (
           <li key={x.id}>
             <span className="tw-saved-name" title={x.setup.filters.filter((f) => f.enabled).map((f) => f.label).join("\n")}>{x.name}</span>
             <button className="link small" onClick={() => onRun(x)}>Run</button>
             <button className={`link small ${x.live ? "tw-live-on" : ""}`} onClick={() => call("saved_live", { id: x.id, on: !x.live })}
-              title={x.live ? "Live: on (click to stop)" : "Pop up new listings while you play"}>{x.live ? "● Live" : "Live"}</button>
+              title={x.live ? (x.instant ? "Live and instant: the trade site's own live feed is open (click to stop)" : "Live: checks every 90 seconds (click to stop)")
+                : "Pop up new listings while you play"}>{x.live ? (x.instant ? "● Live · instant" : "● Live") : "Live"}</button>
             <button className="link small" onClick={() => call("saved_delete", { id: x.id })} title="Delete">×</button>
           </li>
         ))}

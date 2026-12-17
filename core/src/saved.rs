@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-/// Live searches running at once (each one re-checks the trade site every ~90s).
+/// Live searches running at once (each one has the trade site's live feed open, or re-checks every ~90s).
 pub const MAX_LIVE: usize = 3;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -66,6 +66,15 @@ impl Saved {
         seen.extend(new.iter().cloned());
         if first { vec![] } else { new }
     }
+
+    /// The live feed's listings not seen before (17 Dec): the feed only sends new ones, so nothing is held back the
+    /// first time; this just keeps a reconnect, or the 90-second check taking over, from showing one twice.
+    pub fn unseen(&mut self, id: u64, ids: &[String]) -> Vec<String> {
+        let seen = self.seen.entry(id).or_default();
+        let new: Vec<String> = ids.iter().filter(|x| !seen.contains(*x)).cloned().collect();
+        seen.extend(new.iter().cloned());
+        new
+    }
 }
 
 #[cfg(test)]
@@ -87,6 +96,7 @@ mod tests {
         s.set_live(a, true).unwrap();
         assert!(s.fresh(a, &["x".into(), "y".into()]).is_empty(), "first look only remembers");
         assert_eq!(s.fresh(a, &["x".into(), "z".into()]), ["z"]);
+        assert_eq!(s.unseen(a, &["z".into(), "w".into()]), ["w"], "the feed shows only what wasn't seen");
         for i in 0..MAX_LIVE { let id = s.add("", setup()); if i < MAX_LIVE - 1 { s.set_live(id, true).unwrap(); } }
         assert!(s.set_live(b, true).is_err());
         s.remove(a);

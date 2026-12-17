@@ -53,6 +53,8 @@ fn default_rules(kind: &str) -> Vec<(u32, u64)> {
         // Character lists and a character's items (checked live 22 Nov: 10/60s + 50/30min, and 30/60s + 100/30min).
         "chars" => vec![(10, 60), (50, 1800)],
         "items" => vec![(30, 60), (100, 1800)],
+        // Travel to Hideout: one per click, so a gentle guess.
+        "whisper" => vec![(5, 10), (20, 60)],
         _ => vec![(8, 4), (12, 10)],
     }
 }
@@ -75,7 +77,10 @@ fn wait_turn(kind: &'static str) -> Result<(), String> {
         }
         let rules = l.rules.get(kind).cloned().unwrap_or_else(|| default_rules(kind));
         let sent = l.sent.entry(kind).or_default();
-        sent.retain(|t| now.duration_since(*t) < Duration::from_secs(1800));
+        // Kept as long as the longest limit (the site's 6-hour one: 600 searches in 21600s), so it's counted too
+        // (17 Dec: only 30 minutes were kept, and three live searches could use up the 6 hours unseen).
+        let longest = rules.iter().map(|r| r.1).max().unwrap_or(1800).max(1800);
+        sent.retain(|t| now.duration_since(*t) < Duration::from_secs(longest));
         let mut wait = Duration::ZERO;
         for (max, window) in rules {
             let win = Duration::from_secs(window);
@@ -108,7 +113,9 @@ pub fn has_room(kind: &'static str, spare: usize) -> bool {
     rules.iter().all(|(max, window)| {
         let recent = sent.iter().filter(|t| now.duration_since(**t) < Duration::from_secs(*window)).count();
         let allowed = (*max as usize).saturating_sub(1);
-        recent + spare.min(allowed / 2) < allowed
+        // Limits of an hour or more (a 1-hour lockout if broken): background checks use at most half, the rest is yours.
+        let keep = if *window >= 3600 { allowed / 2 } else { spare.min(allowed / 2) };
+        recent + keep < allowed
     })
 }
 
@@ -203,6 +210,24 @@ pub fn fetch_logged_in(poe2: bool, ids: &[String], search_id: &str, sessid: &str
     if ids.is_empty() { return Ok(serde_json::json!({ "result": [] })); }
     let url = format!("{}/fetch/{}?query={}", api_base(poe2), ids[..ids.len().min(10)].join(","), search_id);
     call("fetch", ureq::get(&url).set("Cookie", &format!("POESESSID={}", sessid.trim())), None)
+}
+
+/// The trade site's live feed for a search (a websocket; needs the website login).
+pub fn live_url(poe2: bool, league: &str, id: &str) -> String {
+    if poe2 { format!("wss://www.pathofexile.com/api/trade2/live/poe2/{}/{id}", enc(league)) }
+    else { format!("wss://www.pathofexile.com/api/trade/live/{}/{id}", enc(league)) }
+}
+
+/// Travel to Hideout (17 Dec, from Arbiter): the trade site's own button for an instant buyout, one press per click.
+/// `token` is the listing's hideout token; when the site says the item is in demand it answers with a `continue`
+/// token, sent back with a second click to go anyway.
+pub fn travel(poe2: bool, token: &str, cont: Option<&str>, referer: &str, sessid: &str) -> Result<Value, String> {
+    let url = format!("{}/whisper", api_base(poe2));
+    let mut body = serde_json::json!({ "token": token });
+    if let Some(c) = cont { body["continue"] = serde_json::json!(c); }
+    let req = ureq::post(&url).set("Cookie", &format!("POESESSID={}", sessid.trim())).set("X-Requested-With", "XMLHttpRequest")
+        .set("Origin", "https://www.pathofexile.com").set("Referer", referer);
+    call("whisper", req, Some(&body))
 }
 
 /// Details (price, seller…) for up to 10 listings.

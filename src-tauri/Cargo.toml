@@ -23,6 +23,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.23.1"
 ureq = { version = "2", features = ["json"] }
+# Instant live searches (17 Dec, from Arbiter): the trade site's live feed is a websocket.
+tungstenite = { version = "0.27", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 tauri-plugin-updater = "2"
 # Web tools (11 Dec 2026): unpacking browser extensions (.zip and Chrome .crx files).
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }

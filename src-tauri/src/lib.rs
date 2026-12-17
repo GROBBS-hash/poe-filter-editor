@@ -29,6 +29,7 @@ mod pob_worker;
 mod gains_app;
 mod tests_app;
 mod runeshape_app;
+mod live_feed;
 
 use filter_core::{
     evaluate::{status_with_fallback, Status},
@@ -1534,10 +1535,13 @@ fn trade_close_enough(app: AppHandle, setup: filter_core::trade::TradeSetup) -> 
 // ---------- saved & live searches ----------
 
 #[derive(Serialize)]
-struct SavedInfo { id: u64, name: String, live: bool, setup: filter_core::trade::TradeSetup }
+struct SavedInfo { id: u64, name: String, live: bool, setup: filter_core::trade::TradeSetup,
+    /// Its trade site live feed is open: new listings show the moment they're listed (otherwise every 90 seconds).
+    instant: bool }
 
 fn saved_infos(state: &AppState) -> Vec<SavedInfo> {
-    state.saved.lock().unwrap().list.iter().map(|s| SavedInfo { id: s.id, name: s.name.clone(), live: s.live, setup: s.setup.clone() }).collect()
+    state.saved.lock().unwrap().list.iter().map(|s| SavedInfo { id: s.id, name: s.name.clone(), live: s.live, setup: s.setup.clone(),
+        instant: s.live && live_feed::is_open(s.id) }).collect()
 }
 
 fn saved_store(state: &AppState) -> Result<Vec<SavedInfo>, String> {
@@ -1595,8 +1599,12 @@ fn start_live_searches(app: AppHandle) {
             let live: Vec<(u64, String, filter_core::trade::TradeSetup)> = state.saved.lock().unwrap().list.iter()
                 .filter(|s| s.live).map(|s| (s.id, s.name.clone(), s.setup.clone())).collect();
             due.retain(|id, _| live.iter().any(|l| l.0 == *id));
+            // Logged in: each live search gets the trade site's live feed (instant); the check below covers the rest.
+            live_feed::drop_others(&live.iter().map(|l| l.0).collect::<Vec<_>>());
+            live_feed::keep_feeds(&app, &live);
             let now = std::time::Instant::now();
             for (id, name, setup) in live {
+                if live_feed::is_open(id) { due.insert(id, now + Duration::from_secs(90)); continue; }
                 if due.get(&id).map(|t| *t > now).unwrap_or(false) { continue; }
                 if LAST_MANUAL.lock().unwrap().map(|t| t.elapsed() < Duration::from_secs(20)).unwrap_or(false) { break; }
                 if !trade_api::has_room("search", 3) || !trade_api::has_room("fetch", 3) { break; }
@@ -4724,7 +4732,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            price_build_item, buy_build_item, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_close_enough, poe2_waystone_trade, trade_dear_count, trade_hidden, overview,
+            price_build_item, buy_build_item, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_close_enough, poe2_waystone_trade, live_feed::trade_travel, trade_dear_count, trade_hidden, overview,
             craft_bases, craft_start, craft_pool, craft_ways, craft_plan, craft_routes, craft_now, craft_buy, craft_search, craft_buy_plan, jewel_mods,
             create_profile,
             list_filters,

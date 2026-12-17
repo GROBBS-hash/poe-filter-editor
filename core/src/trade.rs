@@ -1120,6 +1120,10 @@ pub struct Listing {
     pub others: Option<u32>,
     #[serde(default)]
     pub same: bool,
+    /// Travel to Hideout (17 Dec, from Arbiter): the listing's token, for the trade site's own button. Only instant
+    /// buyouts have one, and only in a fetch made logged in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub travel: Option<String>,
 }
 
 /// Reads the trade site's fetch answer.
@@ -1143,6 +1147,7 @@ pub fn listings(fetched: &Value, rates: &HashMap<String, f64>) -> Vec<Listing> {
             indexed: l["indexed"].as_str().unwrap_or("").to_string(),
             whisper: l["whisper"].as_str().unwrap_or("").to_string(),
             ilvl: r["item"]["ilvl"].as_u64().map(|v| v as u32),
+            travel: l["hideout_token"].as_str().filter(|t| !t.is_empty()).map(String::from),
             instant: l.get("fee").is_some() || l["whisper"].as_str().map(str::is_empty).unwrap_or(true),
             mods: ["implicitMods", "fracturedMods", "explicitMods", "craftedMods"].iter()
                 .flat_map(|k| r["item"][*k].as_array().into_iter().flatten()
@@ -2205,7 +2210,7 @@ Right click this item to view Mercenary details.
         assert_eq!(summary(&ls), Some((50.0, 200.0)));
         // One price fixer listing six cheap copies counts once: the typical price comes from the real sellers.
         let l = |acc: &str, c: f64| Listing { amount: c, currency: "chaos".into(), chaos: Some(c), account: acc.into(), indexed: String::new(),
-            whisper: String::new(), ilvl: None, instant: false, mods: vec![], monsters: vec![], others: None, same: false };
+            whisper: String::new(), ilvl: None, instant: false, mods: vec![], monsters: vec![], others: None, same: false, travel: None };
         let mut fixed: Vec<Listing> = (0..6).map(|_| l("fixer", 0.1)).collect();
         fixed.extend([l("a", 3.0), l("b", 3.0), l("c", 4.0), l("d", 5.0)]);
         assert_eq!(summary(&fixed), Some((0.1, 3.0)));

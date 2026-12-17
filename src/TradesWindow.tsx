@@ -10,7 +10,9 @@ type Whisper = { time: string; from: string; message: string; item: string | nul
 type LogEvent = ({ kind: "whisper" } & Whisper) | { kind: "joined"; name: string } | { kind: "left"; name: string };
 type PriceCheck = { asking: number; worth: number; verdict: "low" | "fair" | "high" };
 type Entry = { id: number; w: Whisper; here: boolean; pressed: string[]; at: number; check?: PriceCheck | null };
-type Listing = { amount: number; currency: string; chaos: number | null; account: string; indexed: string; whisper: string; instant?: boolean; ilvl: number | null };
+type Listing = { amount: number; currency: string; chaos: number | null; account: string; indexed: string; whisper: string; instant?: boolean; ilvl: number | null; travel?: string };
+/** Travel to Hideout on one listing: going, gone, or "in demand: click again" with the site's continue token. */
+type Trip = { busy?: boolean; ok?: boolean; cont?: string; note?: string };
 type Hit = { id: number; search: string; listings: Listing[]; url: string; at: number; sent: number[] };
 
 const BUTTONS: [string, string, string][] = [
@@ -77,6 +79,16 @@ export default function TradesWindow() {
     } catch (e) { setErr(friendly(e)); }
   };
 
+  // Travel to Hideout (17 Dec, from Arbiter): the trade site's own button for an instant buyout, one press per click.
+  const [trips, setTrips] = useState<Record<string, Trip>>({});
+  const travel = async (h: Hit, i: number) => {
+    const k = `${h.id}.${i}`, t = trips[k];
+    setTrips((x) => ({ ...x, [k]: { ...t, busy: true } }));
+    try {
+      const r = await invoke<{ ok: boolean; cont: string | null; note: string | null }>("trade_travel", { token: h.listings[i].travel, cont: t?.cont ?? null, url: h.url });
+      setTrips((x) => ({ ...x, [k]: { ok: r.ok, cont: r.cont ?? undefined, note: r.note ?? undefined } }));
+    } catch (e) { setTrips((x) => ({ ...x, [k]: { note: friendly(e) } })); }
+  };
   const whisper = async (h: Hit, i: number) => {
     setErr("");
     try { await invoke("send_whisper", { text: h.listings[i].whisper }); setHits((hs) => hs.map((y) => (y.id === h.id ? { ...y, sent: [...y.sent, i] } : y))); }
@@ -102,13 +114,18 @@ export default function TradesWindow() {
             <b className="th-item">● New on “{h.search}”</b>
             <button className="th-x" onClick={() => setHits((hs) => hs.filter((y) => y.id !== h.id))} title="Dismiss">×</button>
           </div>
-          {h.listings.slice(0, 5).map((l, i) => (
-            <div key={i} className="th-live-row">
+          {h.listings.slice(0, 5).map((l, i) => (<div key={i}>
+            <div className="th-live-row">
               <span className="th-price">{+l.amount.toFixed(2)} {l.currency}</span>
               <span className="muted small">{l.account}</span>
-              {l.instant ? <span className="tw-instant">Instant</span> : l.whisper && <button className={h.sent.includes(i) ? "done" : ""} onClick={() => whisper(h, i)} title="Send the seller the trade whisper in game">Whisper</button>}
+              {l.travel ? (() => { const t = trips[`${h.id}.${i}`]; return (
+                <button className={t?.ok ? "done" : t?.cont ? "th-demand" : ""} disabled={t?.busy || t?.ok} onClick={() => travel(h, i)}
+                  title={t?.note ?? "Go to the seller's hideout and buy it there (the trade site's Travel to Hideout)"}>
+                  {t?.busy ? "Going…" : t?.ok ? "On the way" : t?.cont ? "Go anyway" : "Travel"}</button>); })()
+                : l.instant ? <span className="tw-instant">Instant</span> : l.whisper && <button className={h.sent.includes(i) ? "done" : ""} onClick={() => whisper(h, i)} title="Send the seller the trade whisper in game">Whisper</button>}
             </div>
-          ))}
+            {trips[`${h.id}.${i}`]?.note && !trips[`${h.id}.${i}`]?.ok && <div className="muted small th-trip-note">{trips[`${h.id}.${i}`]!.note}</div>}
+          </div>))}
           <div className="muted small">{since(h.at, now)} · <button className="link small" onClick={() => invoke("open_url", { url: h.url })}>Open on the trade site</button></div>
         </div>
       ))}
