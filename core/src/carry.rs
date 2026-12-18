@@ -233,7 +233,13 @@ fn by_items(b: &Block, new: &[Segment], mine: &[String], r: &mut SoundCarry) -> 
         if sound_lines(nb) == mine { continue; }
         let label = if items.len() > 2 { format!("{}, {}…", items[0], items[1]) } else { items.join(", ") };
         let list = items.iter().map(|n| format!("\"{n}\"")).collect::<Vec<_>>().join(" ");
-        r.rules.push(Rule::Override { label: format!("Sound: {label}"), show: true, conditions: vec![format!("BaseType == {list}")],
+        // Keep the old block's other conditions (18 Dec: a chancing tier's "Rarity Normal" was dropped, so magic
+        // Heavy Belts lit up like chance bases). Only its item list is swapped for the items found.
+        let mut conditions: Vec<String> = b.lines.iter().map(|l| l.trim().to_string())
+            .filter(|l| !l.is_empty() && !l.starts_with('#') && !LOOK_KEYS.contains(&key(l)) && key(l) != "Continue"
+                && key(l) != "BaseType").collect();
+        conditions.push(format!("BaseType == {list}"));
+        r.rules.push(Rule::Override { label: format!("Sound: {label}"), show: true, conditions,
             actions: with_sound(nb, mine), off: false, look: None });
         r.kept += 1;
     }
@@ -381,6 +387,18 @@ Show # $type->currency $tier->t2\n\tBaseType == \"Chaos Orb\"\n\tPlayAlertSound 
             && !a.iter().any(|l| l.starts_with("PlayAlertSound"))));
         assert!(matches!(&r.rules[1], Rule::Override { conditions, actions, .. }
             if conditions.len() == 2 && actions.contains(&"PlayAlertSound ShMirror 300".to_string())));
+    }
+
+    #[test]
+    fn named_items_keep_their_conditions() {
+        // 18 Dec: a chancing tier NeverSink 1.0 renamed; the sound moved to "Heavy Belt" but lost "Rarity Normal".
+        let old = parse_filter("Show # $type->chancing $tier->chancea\n\tMirrored False\n\tRarity Normal\n\tBaseType == \"Heavy Belt\"\n\tCustomAlertSound \"belt.wav\" 300\n\n");
+        let new = parse_filter("Show # $type->chancing $tier->chanceb\n\tRarity Normal\n\tBaseType == \"Heavy Belt\" \"Utility Belt\"\n\tPlayAlertSound 1 300\n\n");
+        let r = sounds(&old, &new);
+        assert_eq!(r.kept, 1);
+        assert!(matches!(&r.rules[0], Rule::Override { conditions, .. }
+            if conditions.contains(&"Rarity Normal".to_string()) && conditions.contains(&"Mirrored False".to_string())
+            && conditions.last().map(|s| s.as_str()) == Some("BaseType == \"Heavy Belt\"")));
     }
 }
 
