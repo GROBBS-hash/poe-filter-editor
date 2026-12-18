@@ -531,6 +531,8 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
                         onSave={(s) => { setEditing(null); styleTier(t, s); }} />
                     </div>
                   )}
+                  {/* 18 Dec: conditions and items share a line (Gold rows took three lines for one chip). */}
+                  <div className="tier-body">
                   {t.conds && <StepConds conds={t.conds.filter((c) => !(c.key === "StackSize" && t.min_stack != null) && !(c.key === "UnidentifiedItemTier" && t.min_item_tier != null))} changed={t.changed ?? []} menu={menuFor(section)}
                     onSet={(set, undo, m) => setConds(t, set, undo, m)} />}
                   <div className="tier-items">
@@ -554,6 +556,7 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
                       </button>
                     )}
                     {!section.shared_bases && t.bases.length > 0 && <AddItem onAdd={(b) => addTo(t, b)} />}
+                  </div>
                   </div>
                   {opened && opened.sec === section.type_path.join(">") && opened.tier === key && (
                     <div className="find-panel qm tier-item">

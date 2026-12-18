@@ -3133,3 +3133,10 @@ html.see-through-lots .bo-body { text-shadow: 0 0 2px #000, 0 1px 3px #000, 0 0 
 .win-fade-pop input[type=range] { width: 100%; accent-color: var(--gold); }
 .win-fade-ends { display: flex; justify-content: space-between; font-size: 11px; }
 .win-fade-pop .link { align-self: flex-start; }
+
+/* 18 Dec: Tiers › Gold looked cramped. The Rares for gold card sits inside the section card, and `.card .card` took its
+   padding away, so its text touched its gold border; and each pile row spent three lines on one "Gold" chip. */
+.card .card.gr-card { padding: 18px 22px; border-radius: 10px; margin: 12px 0 16px; }
+.tier-body { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 6px; }
+.tier-body > .tier-items { margin-top: 0; }
+.tier-body:empty { display: none; }
