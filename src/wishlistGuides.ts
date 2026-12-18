@@ -49,7 +49,8 @@ export type WishItem = {
 /** One skill gem and the supports linked to it. */
 export type GemLink = { skill: string; sups: string[]; note?: string };
 /** One Buy button: its words and the trade site search (the "query" part). */
-export type Buy = { label: string; q?: Record<string, unknown>; /** Bulk exchange id (currency is sold in bulk, not as single listings). */ ex?: string };
+export type Buy = { label: string; q?: Record<string, unknown>; /** Bulk exchange id (currency is sold in bulk, not as single listings). */ ex?: string;
+  /** Trade sort, when cheapest first isn't the point (18 Dec: levelling bows by damage, e.g. { dps: "desc" }). */ sort?: Record<string, string> };
 
 /** Pulls the `{buy: ...}` markers out of a guide line. Forms:
  *  `{buy: The Wise Oak}` searches with the site's own search box (uniques, bases, gems, currency, beasts);
@@ -101,7 +102,7 @@ function poe2Filters(q: Record<string, any> | undefined): Record<string, any> | 
 }
 /** The search a Buy button runs (instant buyout, cheapest first); the wishlist's live prices run the same one. */
 export function tradeQuery(b: Buy, poe2 = false) {
-  return { query: { status: { option: "securable" }, ...(poe2 ? poe2Filters(b.q) : b.q) }, sort: { price: "asc" } };
+  return { query: { status: { option: "securable" }, ...(poe2 ? poe2Filters(b.q) : b.q) }, sort: b.sort ?? { price: "asc" } };
 }
 /** The trade site with the search filled in (instant buyout, cheapest first). */
 export function tradeUrl(league: string, b: Buy, poe2 = false): string {
@@ -2068,6 +2069,27 @@ const RAGE_ASSASSIN: Guide = {
  *  Conquerors of Wraeclast. Gear and gems from his guide's build variants; item text from poe2db; prices poe.ninja 17 Dec
  *  (1 divine = about 214 exalted). Not checked in Path of Building. Twink group 4 (17 Dec evening, his pick from a shortlist):
  *  cheap uniques from Redvile's 1.0 twink guide, Maxroll's bow twink guide and poe-vault's 1.0 poison Pathfinder levelling. */
+/** Levelling upgrades for Ky's twink (18 Dec 2026, "put this in the app with tick boxes for every couple of levels"): wearable
+ *  by `lvl`, instant buyout, at most `ex` exalted. Plaguefinger makes all hit damage count for poison, so bows sort by total DPS
+ *  (a physical-only button is there for when the gloves come off); rings want two flat attack damage mods, quivers one, cheapest
+ *  first (the trade site can only sort by a single stat without logging in). Searches tested on trade2 18 Dec. */
+const lvlQ = (category: string, lvl: number, ex: number, stats?: unknown[]) => ({
+  filters: { type_filters: { filters: { category: { option: category }, rarity: { option: "nonunique" } } },
+    req_filters: { filters: { lvl: { max: lvl } } }, trade_filters: { filters: { price: { max: ex, option: "exalted" } } } },
+  ...(stats ? { stats } : {}),
+});
+const flatCount = (min: number) => [{ type: "count", value: { min }, filters: P2FLAT_ATTACKS.map((id) => ({ id })) }];
+const LEVEL_UPS: WishItem[] = [16, 18, 20, 22, 24, 26, 28, 30].map((lvl): WishItem => {
+  const ex = lvl <= 22 ? 5 : 10;
+  return { id: `lvl-up-${lvl}`, icon: "Recurve Bow", name: `Level ${lvl}: bow, rings and quiver`, kind: "rare" as Kind, cost: `up to ${ex} ex each`, div: 0,
+    what: lvl === 16 ? "Tick it once you've checked. Bow: biggest damage first. With Plaguefinger on, every kind of hit damage counts for poison, so total DPS is right. Took the gloves off? Use \"Bow (physical)\": then only physical and chaos make poison." : "Same searches, a couple of levels on.",
+    buy: [
+      { label: "Bow (all damage)", q: lvlQ("weapon.bow", lvl, ex), sort: { dps: "desc" } },
+      { label: "Bow (physical)", q: lvlQ("weapon.bow", lvl, ex), sort: { pdps: "desc" } },
+      { label: "Rings", q: lvlQ("accessory.ring", lvl, ex, flatCount(2)) },
+      { label: "Quiver", q: lvlQ("armour.quiver", lvl, ex, flatCount(1)) },
+    ] };
+});
 const KY_PF: Guide = {
   id: "ky-bv-pathfinder",
   poe2: true,
@@ -2184,6 +2206,9 @@ const KY_PF: Guide = {
             { skill: "Herald of Plague", sups: [], note: "uses Spirit (Act 3)" },
           ] },
       ] }] },
+    { id: "level-ups", title: "Levelling upgrades, every two levels", sub: "Tick each one off as you check it: wearable by that level, instant buyout, cheap",
+      note: "Bow searches put the most damage first and stop at 5 exalted (10 from level 24). Rings and quivers show the cheapest with flat damage to attacks: pick the one with the biggest numbers. Check your Dexterity and Intelligence before buying.",
+      groups: [{ items: LEVEL_UPS }] },
     { id: "campaign", title: "Campaign (league start, no twink gear)", sub: "Viper Strike to maps, Pathfinder points in order",
       note: "On a normal start Ky levels with daggers and Viper Strike. The full act-by-act steps are in his guide: add it in My build → Build guides.",
       groups: [{ items: [
