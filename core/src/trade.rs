@@ -233,7 +233,10 @@ impl StatIndex {
     pub fn find(&self, m: &ModLine) -> Option<(String, f64)> {
         let (t, vals) = template(&m.text);
         let value = if vals.len() == 2 && t.to_lowercase().contains("# to #") { (vals[0] + vals[1]) / 2.0 } else { vals.first().copied().unwrap_or(0.0) };
-        let kinds = [m.kind.as_str(), "explicit"];
+        // PoE 2's "Grants Skill: Level 11 Thunderous Impact" is on the site's own "Skill" list ("Grants Skill: Level #
+        // Thunderous Impact", skill.triggered_thunderous_impact), not under explicit (19 Dec: Thunderstep showed it as not
+        // searchable). Wands, staves and sceptres grant theirs the same way.
+        let kinds: &[&str] = if m.text.starts_with("Grants Skill:") { &[m.kind.as_str(), "explicit", "skill"] } else { &[m.kind.as_str(), "explicit"] };
         // Some are listed word for word, numbers and all ("1 Added Passive Skill is Overshock"): no value to search.
         for k in kinds {
             if let Some(id) = self.by_text.get(&(k.to_string(), m.text.to_lowercase())) { return Some((id.clone(), f64::NAN)); }
@@ -651,6 +654,9 @@ pub fn setup(text: &str, index: &StatIndex) -> Option<TradeSetup> {
         // PoE 2 belts: how many charm slots it has is a big part of the price (14 Dec: his Utility Belt's "Has 2 Charm
         // Slots" was left out as not searchable). Ticked, at least yours.
         if t.starts_with("Has # Charm Slot") && !whole { enabled = true; min = Some(value); }
+        // A unique's granted skill level differs between copies (Thunderstep: level 8 on poe2db, 11 on his item level 44
+        // pair, 19 Dec) but shows no range: ticked like a roll, at least yours.
+        if unique && t.starts_with("Grants Skill: Level #") && !whole { enabled = true; min = Some(value); }
         // Wickerman body parts: the one mod is what you pay for.
         if item.item_class == "Viscera" { enabled = true; }
         filters.push(StatFilter { id, label: m.text.clone(), value, min, max, enabled, kind, tier: m.tier, junk, roll: m.roll, range: m.range.clone(), affix: m.affix.clone(), source: m.source.clone() });
@@ -1691,6 +1697,23 @@ mod tests {
         let s82 = setup(&t.replace("Item Level: 58", "Item Level: 82"), &idx).unwrap();
         assert_eq!((s82.ilvl_min, s82.ilvl_max), (Some(82), Some(83)));
         assert_eq!(query(&s82)["query"]["filters"]["misc_filters"]["filters"]["ilvl"], json!({ "min": 82, "max": 83 }));
+    }
+
+    #[test]
+    fn granted_skill_level_is_searched() {
+        // PoE 2 Thunderstep (19 Dec): "Grants Skill: Level 11 Thunderous Impact" is on the site's "Skill" list.
+        let t = "Item Class: Boots\r\nRarity: Unique\r\nThunderstep\r\nStudded Boots\r\n--------\r\nEvasion Rating: 192 (augmented)\r\n--------\r\nRequires: Level 28, 39 Dex\r\n--------\r\nItem Level: 44\r\n--------\r\nGrants Skill: Level 11 Thunderous Impact\r\n--------\r\n{ Unique Modifier \u{2014} Speed }\n17(15-25)% increased Movement Speed\r\n{ Unique Modifier }\nSkills which leap into the air Trigger Thunderous Impact when you land \u{2014} Unscalable Value\r\n--------\r\nRadya descended upon them, a raging tempest.\r\n";
+        let idx = StatIndex::from_json(&json!({ "result": [
+            { "label": "Explicit", "entries": [ { "id": "explicit.stat_2250533757", "text": "#% increased Movement Speed", "type": "explicit" },
+                { "id": "explicit.stat_3799657280", "text": "Skills which leap into the air Trigger Thunderous Impact when you land", "type": "explicit" } ] },
+            { "label": "Skill", "entries": [ { "id": "skill.triggered_thunderous_impact", "text": "Grants Skill: Level # Thunderous Impact", "type": "skill" } ] } ] }));
+        let s = setup(t, &idx).unwrap();
+        assert!(s.unknown.is_empty(), "{:?}", s.unknown);
+        let f = s.filters.iter().find(|f| f.id == "skill.triggered_thunderous_impact").unwrap();
+        assert!(f.enabled);
+        assert_eq!(f.min, Some(11.0));
+        let stats = &query(&s)["query"]["stats"][0]["filters"];
+        assert!(stats.as_array().unwrap().iter().any(|x| x["id"] == "skill.triggered_thunderous_impact" && x["value"]["min"] == 11.0), "{stats}");
     }
 
     #[test]
