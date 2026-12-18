@@ -98,6 +98,13 @@ export const GEM_INFO: Record<string, GemInfo> = {
   "Projectile Acceleration III": { art: G + "New/NewSupport/FasterProjectilesSupportGem" + W, support: true, does: "A higher tier of Projectile Acceleration: the skill's projectiles travel faster. (Name as the guide writes it; poe2db doesn't list it.)" },
   "Rapid Attacks III": { art: G + "New/NewSupport/FasterAttackSupportGem" + W, support: true, does: "A higher tier of Rapid Attacks: the skill attacks faster. (Name as the guide writes it; poe2db doesn't list it.)" },
   "Blind II": { art: G + "New/NewSupport/BlindSupportGem" + W, support: true, does: "Makes the skill's hits Blind enemies. (Name as the guide writes it; poe2db doesn't list it.)" },
+  // Acolyte of Chayula decay list (18 Dec 2026). No picture checked yet, so these show a dot.
+  "Whirling Blades": { art: "", does: "Dive through enemies with your daggers. In this build it bounces between enemies dozens of times, and every hit adds Decay through Herald of Chayula." },
+  "Herald of Chayula": { art: "", does: "Acolyte of Chayula's own skill (from Herald of the Dreamer). Your attack hits put Decay on enemies; killing one makes the Decay explode on the enemies near it.", lines: ["Uses Spirit"] },
+  "Dreamer's Wrath": { art: "", does: "Acolyte of Chayula's own skill. Sets off all the Decay on a target at once: the boss button.", lines: ["Weapon set 2 in the guides"] },
+  "Eclipse": { art: "", does: "While it's up, all your attacks count as if you were in Stealth. Whirling Blades from Stealth fires a projectile for each Darkness it spends: lots of extra hits on a boss." },
+  "Into the Breach": { art: "", does: "Acolyte of Chayula's skill (from Waking Dream): picking up Chayula's purple flames gives you buffs." },
+  "Archon of Chayula": { art: "", does: "Acolyte of Chayula's Archon. Only unlocks after the Breach quest line, so you won't have it in the campaign. Not needed." },
 };
 
 /** PoE 1 (the older lists), by the names the lists use ("Spell Echo" finds Spell Echo Support). */
