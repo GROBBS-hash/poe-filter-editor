@@ -50,6 +50,7 @@ function SourceTag({ s }: { s: string }) {
   return <span className={`tw-src tw-src-${s}`} title={x[2]}>{x[1] && <img src={`/mod-icons/${x[1]}.png`} alt="" width={16} height={16} />}{x[0]}</span>;
 }
 type Setup = { buyout?: boolean | null; item: Item; filters: StatFilter[]; unknown_kinds?: string[]; base_only: boolean; ilvl_min: number | null; ilvl_max?: number | null; links_min: number | null;
+  /** "Requires: Level N" and the twink limit (18 Dec): search only gear wearable by req_max or lower. */ req_level?: number | null; req_max?: number | null;
   gem_level: number | null; unknown: string[]; category: string | null; raw?: string; misc?: string[]; base?: string; affix_max?: [number, number] | null;
   /** Awakened-style "search as a base": why it's a crafting base, which mods to keep, item level, influences. */
   base_item?: { why: string[]; ids: string[]; ilvl_min: number | null; misc: string[] } | null;
@@ -138,7 +139,7 @@ const needsTrade = (c: Check) => {
     || (!c.setup.category && !c.map && it.item_class !== "Maps");
 };
 /** What a search depends on: when this changes after a search, the old prices no longer match the filters. */
-const searchKey = (s: Setup) => JSON.stringify([s.filters.map((f) => [f.enabled, f.min, f.max ?? null]), s.base_only, s.ilvl_min, s.ilvl_max ?? null, s.links_min, s.misc ?? [], s.corrupted ?? null, s.buyout ?? null]);
+const searchKey = (s: Setup) => JSON.stringify([s.filters.map((f) => [f.enabled, f.min, f.max ?? null]), s.base_only, s.ilvl_min, s.ilvl_max ?? null, s.req_max ?? null, s.links_min, s.misc ?? [], s.corrupted ?? null, s.buyout ?? null]);
 
 /** Item-level band where base prices jump (75, 82, 84, 86 unlock better mod tiers): [low, high or null]. */
 const ilvlBand = (l: number): [number, number | null] => l <= 67 ? [1, 67] : l <= 74 ? [68, 74] : l <= 81 ? [75, 81] : l <= 83 ? [82, 83] : l <= 85 ? [84, 85] : [86, null];
@@ -928,6 +929,11 @@ export default function TradeWindow() {
               onClick={() => { const on = setup.ilvl_min == null; setSetup({ ...setup, ilvl_min: on ? it.item_level ?? null : null, ilvl_max: on && it.item_level ? ilvlBand(it.item_level)[1] : null }); }}>
               ilvl {ilvlText(it.item_level)}</button>
           )}
+          {setup.req_level != null && setup.category && it.rarity !== "Unique" && (
+            <button className={`tw-chip ${setup.req_max != null ? "on" : ""}`} title="Only gear you can wear by this level: low-level gear sells to people levelling twinks"
+              onClick={() => setSetup({ ...setup, req_max: setup.req_max != null ? null : setup.req_level })}>
+              level {setup.req_level} or lower</button>
+          )}
           {it.rarity === "Unique" && (
             <button className={`tw-chip ${setup.corrupted != null ? "on" : ""}`} title="A corrupted unique can't be changed any more, and its corruption implicit is part of its price"
               onClick={() => setSetup({ ...setup, corrupted: setup.corrupted != null ? null : it.corrupted })}>
@@ -1026,7 +1032,7 @@ export default function TradeWindow() {
       })()}
       {asBase && (
         <div className="tw-base-sum">
-          <b>Searching for:</b> {[setup.base || it.base_type, setup.ilvl_min ? `item level ${setup.ilvl_min}+` : null,
+          <b>Searching for:</b> {[setup.base || it.base_type, setup.ilvl_min ? `item level ${setup.ilvl_min}+` : null, setup.req_max != null ? `wearable by level ${setup.req_max}` : null,
             ...(setup.misc ?? []).map((m) => m.replace("_item", "").replace(/^./, (c) => c.toUpperCase())),
             ...setup.filters.filter((f) => f.enabled).map((f) => f.label)].filter(Boolean).join(" · ")}
           {!setup.filters.some((f) => f.enabled) && <span className="muted"> (no mods: just the base)</span>}
@@ -1127,6 +1133,10 @@ export default function TradeWindow() {
         {!awk && it.item_level != null && it.rarity !== "Unique" && setup.category && (
           <label title="Bases in the same item-level band: better mod tiers unlock at 75, 82, 84 and 86"><input type="checkbox" checked={setup.ilvl_min != null}
             onChange={(e) => setSetup({ ...setup, ilvl_min: e.target.checked ? it.item_level ?? null : null, ilvl_max: e.target.checked && it.item_level ? ilvlBand(it.item_level)[1] : null })} /> ilvl {ilvlText(it.item_level)}</label>
+        )}
+        {!awk && setup.req_level != null && setup.category && it.rarity !== "Unique" && (
+          <label title="Only gear you can wear by this level: low-level gear sells to people levelling twinks"><input type="checkbox" checked={setup.req_max != null}
+            onChange={(e) => setSetup({ ...setup, req_max: e.target.checked ? setup.req_level ?? null : null })} /> level {setup.req_level} or lower</label>
         )}
         <span className="tw-actions">
         {!awk && saveBtn}

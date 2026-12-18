@@ -145,6 +145,13 @@ pub struct TradeSetup {
     /// Instant buyout only (Some(true)) or any listing (Some(false)) for this search; None = your Settings choice.
     #[serde(default)]
     pub buyout: Option<bool>,
+    /// The item's "Requires: Level N" (18 Dec: low-level gear sells to twink levellers, so it's priced against gear
+    /// wearable at that level or lower).
+    #[serde(default)]
+    pub req_level: Option<u32>,
+    /// Search only items wearable by this level or lower (None = any level).
+    #[serde(default)]
+    pub req_max: Option<u32>,
 }
 
 /// How to price an item as a crafting base (Awakened PoE Trade's "base item" preset): same base, at least this
@@ -720,7 +727,13 @@ pub fn setup(text: &str, index: &StatIndex) -> Option<TradeSetup> {
         if let Some(q) = item.quality.filter(|q| *q > 0) { rows.push(StatFilter { id: "prop.quality".into(), label: format!("Quality: {q}%"), value: q as f64, min: Some(q as f64), enabled: true, kind: "property".into(), ..Default::default() }); }
         filters.splice(0..0, rows);
     }
+    // "Requires: Level 8, 21 Dex": gear for twinks sells on its low level (his ilvl 8 Doom Guide bow, 18 Dec).
+    let req_level: Option<u32> = text.lines().find_map(|l| l.trim().strip_prefix("Requires: Level ").or_else(|| l.trim().strip_prefix("Requires Level ")))
+        .and_then(|r| r.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok());
+    let twink = gear && item.rarity != "Unique" && req_level.is_some_and(|l| l <= TWINK_LEVEL);
     Some(TradeSetup {
+        req_level,
+        req_max: if twink { req_level } else { None },
         category: category(&item.item_class).map(|c| if item.base_type.ends_with("Cluster Jewel") { "jewel.cluster" } else { c }).map(String::from),
         // Flasks and tinctures: a Quicksilver Flask's price has nothing to do with a Diamond Flask's, so always this base.
         base_only: !matches!(item.rarity.as_str(), "Rare" | "Magic") || !gear || nothing_picked || flask || heist_mission,
@@ -930,6 +943,9 @@ fn unique_name(n: &str) -> &str {
     }
 }
 
+/// Gear needing this level or less is priced as twink gear by default ("wearable by level N or lower").
+pub const TWINK_LEVEL: u32 = 30;
+
 /// The search to send to the trade site.
 pub fn query(s: &TradeSetup) -> Value {
     let it = &s.item;
@@ -971,6 +987,7 @@ pub fn query(s: &TradeSetup) -> Value {
         misc["corrupted"] = json!({ "option": if it.corrupted { "true" } else { "false" } });
     }
     if misc.as_object().map(|o| !o.is_empty()).unwrap_or(false) { filters["misc_filters"] = json!({ "filters": misc }); }
+    if let Some(l) = s.req_max { filters["req_filters"] = json!({ "filters": { "lvl": { "max": l } } }); }
     if let Some(n) = s.links_min { filters["socket_filters"] = json!({ "filters": { "links": { "min": n } } }); }
     // "Map (Tier 2)" is listed as "Map" with the tier as a filter.
     if is_map(it) && it.rarity != "Unique" {
@@ -1616,6 +1633,20 @@ mod tests {
         assert!(s.filters.iter().any(|f| f.id == "explicit.charm"), "{:?}", s.filters);
         let m = ModLine { text: "Leech Life 30% slower".into(), kind: "explicit".into(), tier: None, values: vec![30.0], roll: None, range: None, affix: None, width: None, source: None };
         assert_eq!(idx.find(&m), Some(("explicit.leech".into(), -30.0)));
+    }
+
+    #[test]
+    fn low_level_gear_is_priced_as_twink_gear() {
+        // His Doom Guide Shortbow (18 Dec): needs level 8, so it's worth what level 8-or-lower bows sell for.
+        let t = "Item Class: Bows\r\nRarity: Rare\r\nDoom Guide\r\nShortbow\r\n--------\r\nRequires: Level 8, 21 Dex\r\n--------\r\nItem Level: 8\r\n--------\r\n{ Suffix Modifier \"of Ease\" (Tier: 4) }\n10(8-10)% increased Attack Speed\r\n";
+        let idx = StatIndex::from_json(&json!({ "result": [] }));
+        let s = setup(t, &idx).unwrap();
+        assert_eq!((s.req_level, s.req_max), (Some(8), Some(8)));
+        assert_eq!(query(&s)["query"]["filters"]["req_filters"]["filters"]["lvl"]["max"], json!(8));
+        // Endgame gear isn't limited.
+        let t = t.replace("Requires: Level 8", "Requires: Level 65");
+        let s = setup(&t, &idx).unwrap();
+        assert_eq!((s.req_level, s.req_max), (Some(65), None));
     }
 
     #[test]

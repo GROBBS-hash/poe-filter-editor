@@ -2079,6 +2079,9 @@ const lvlQ = (category: string, lvl: number, ex: number, stats?: unknown[]) => (
   ...(stats ? { stats } : {}),
 });
 const flatCount = (min: number) => [{ type: "count", value: { min }, filters: P2FLAT_ATTACKS.map((id) => ({ id })) }];
+/** All four flat attack damage mods added up, biggest total first (18 Dec: PoE 2's trade site has no damage pseudo stat).
+ *  The trade site only runs weighted sums when you're logged in there. */
+const flatSum = [{ type: "weight", value: { min: 1 }, filters: P2FLAT_ATTACKS.map((id) => ({ id, value: { weight: 1 } })) }];
 const LEVEL_UPS: WishItem[] = [16, 18, 20, 22, 24, 26, 28, 30].map((lvl): WishItem => {
   const ex = lvl <= 22 ? 5 : 10;
   return { id: `lvl-up-${lvl}`, icon: "Recurve Bow", name: `Level ${lvl}: bow, rings and quiver`, kind: "rare" as Kind, cost: `up to ${ex} ex each`, div: 0,
@@ -2087,7 +2090,9 @@ const LEVEL_UPS: WishItem[] = [16, 18, 20, 22, 24, 26, 28, 30].map((lvl): WishIt
       { label: "Bow (all damage)", q: lvlQ("weapon.bow", lvl, ex), sort: { dps: "desc" } },
       { label: "Bow (physical)", q: lvlQ("weapon.bow", lvl, ex), sort: { pdps: "desc" } },
       { label: "Rings", q: lvlQ("accessory.ring", lvl, ex, flatCount(2)) },
+      { label: "Rings (most damage)", q: lvlQ("accessory.ring", lvl, ex, flatSum), sort: { "statgroup.0": "desc" } },
       { label: "Quiver", q: lvlQ("armour.quiver", lvl, ex, flatCount(1)) },
+      { label: "Quiver (most damage)", q: lvlQ("armour.quiver", lvl, ex, flatSum), sort: { "statgroup.0": "desc" } },
     ] };
 });
 const KY_PF: Guide = {
@@ -2207,7 +2212,7 @@ const KY_PF: Guide = {
           ] },
       ] }] },
     { id: "level-ups", title: "Levelling upgrades, every two levels", sub: "Tick each one off as you check it: wearable by that level, instant buyout, cheap",
-      note: "Bow searches put the most damage first and stop at 5 exalted (10 from level 24). Rings and quivers show the cheapest with flat damage to attacks: pick the one with the biggest numbers. Check your Dexterity and Intelligence before buying.",
+      note: "Bow searches put the most damage first and stop at 5 exalted (10 from level 24). Rings and quivers: \"most damage\" adds up all their flat damage to attacks (fire, cold, lightning and physical) and puts the biggest total first; it only works when you're logged in on the trade site (PoE 2's site has no total-damage stat to search). The plain buttons show the cheapest with flat damage instead. Check your Dexterity and Intelligence before buying.",
       groups: [{ items: LEVEL_UPS }] },
     { id: "campaign", title: "Campaign (league start, no twink gear)", sub: "Viper Strike to maps, Pathfinder points in order",
       note: "On a normal start Ky levels with daggers and Viper Strike. The full act-by-act steps are in his guide: add it in My build → Build guides.",
