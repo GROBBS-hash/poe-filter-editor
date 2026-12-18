@@ -308,7 +308,10 @@ div.tiers { display: grid; grid-template-columns: 190px 1fr; gap: 12px; align-it
 .tier-edit { margin-top: 8px; }
 @media (max-width: 640px) { .tiers { grid-template-columns: 1fr; } .tiers-nav { position: static; max-height: none; } }
 .stackbox { font-size: 12px; color: var(--muted); white-space: nowrap; }
-.stackbox input { width: 64px; margin: 0 3px; padding: 2px 4px; background: var(--input); border: 1px solid var(--line); color: var(--text); border-radius: 4px; }
+.stackbox input { width: 64px; margin: 0 3px; padding: 2px 6px; background: var(--input); border: 1px solid var(--line); color: var(--text); border-radius: 4px; font-variant-numeric: tabular-nums; text-align: right; }
+/* 18 Dec: "5000" showed as "500(" — the spinner arrows ate the box. The box now grows with the number instead. */
+.stackbox input::-webkit-inner-spin-button, .stackbox input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.stackbox input { -moz-appearance: textfield; appearance: textfield; }
 .tier-tools { display: flex; gap: 6px; }
 .lvl-tile:disabled { opacity: .35; cursor: default; }
 

@@ -167,6 +167,7 @@ function StackBox({ value, onSave, label = "stacks of", title = "Smallest stack 
   return (
     <span className="stackbox" title={title}>
       {label} <input type="number" min={1} value={v} onChange={(e) => setV(e.target.value)} onBlur={save}
+        style={{ width: `calc(${Math.max(3, v.length)}ch + 14px)` }}
         onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />+
     </span>
   );
