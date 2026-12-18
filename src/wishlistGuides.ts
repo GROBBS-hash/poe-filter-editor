@@ -2361,7 +2361,7 @@ const CHAYULA_DECAY: Guide = {
         { id: "ch-goldrim", icon: "", art: CHAYULA_ART.goldrim, name: "Goldrim (helmet): +25-35% to all elemental resistances", kind: "unique", cost: "~34 ex", div: 0.137,
           what: "Level 10. Covers most of your resistances for the whole campaign.",
           buy: [{ label: "Goldrim", q: uq("Goldrim", "Felt Cap") }] },
-        { id: "ch-tabula", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL1RhYnVsYVJhc2EiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8b21a046ec/TabulaRasa.png", name: "Tabula Rasa (body armour): 6 jewel sockets at level 1", kind: "unique", cost: "~1.3 div", div: 1.3,
+        { id: "ch-tabula", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL1RhYnVsYVJhc2EiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8b21a046ec/TabulaRasa.png", name: "Tabula Rasa (body armour): 6 jewel sockets at level 1", kind: "unique", cost: "~0.7 div (17 Dec)", div: 0.68,
           what: "Not from a decay guide: Ky's twink uses it, and it works the same here. If you already bought one for the Pathfinder, use it. Fill it with Emeralds (Dexterity jewels) with movement speed, attack speed and attack or melee damage. Attack speed is extra good on this build: more Whirling Blades dashes a second means more ground covered and more Decay.",
           rolls: ["Speed jewel: (1-2)% movement speed + attack speed", "Jewel mods have no level requirement, so the best rolls work at level 1."],
           find: "Tabula Rasa",
