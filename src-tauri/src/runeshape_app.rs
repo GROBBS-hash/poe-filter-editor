@@ -496,7 +496,12 @@ fn find_uniques(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, pitch: f32, size:
             // size, since a bigger box over a faded neighbour can come close (Midnight Braid 0.040, the next belt 0.133,
             // but a 2 x 4 sword over the belt and the faded shield under it 0.054); another size must still be 1.2x off.
             let (limit, lead) = if p.w * p.h == 1 { (0.04, 0.04) } else { (0.07, 0.03) };
-            if best_d < limit && (same - best_d > lead || same > 2.5 * best_d) && other > 1.2 * best_d {
+            // Faded (an item his tribute can't pay for yet), the picture is faint and every picture its size comes closer:
+            // 19 Dec, his read-1797678788: Heatshiver 0.021, the next helmet 0.038; Lifesprig 0.0034, the next 0.0066. He
+            // found out by deferring the cap ("it showed it and its price") and asked for every item priced. So a close
+            // one well ahead (1.6x) counts too, on items of more than one square; its tag gets a "?" (not sure).
+            let faint = p.w * p.h > 1 && best_d < 0.035 && same > 1.6 * best_d;
+            if best_d < limit && (same - best_d > lead || same > 2.5 * best_d || faint) && other > 1.2 * best_d {
                 for r in row..row + p.h { for c in col..col + p.w { taken[(r * cols + c) as usize] = true; } }
                 hits.push((row, col, best, best_d, same));
             }
@@ -652,7 +657,8 @@ fn start_spoils(app: AppHandle) {
         // The grid's size for the panel open now: (title middle, title top, columns, rows).
         let mut layout: Option<(f32, f32, u32, u32)> = None;
         // The last grid read and the uniques found in it, so an unchanged grid isn't compared again.
-        let mut last: Option<(u64, Vec<(u32, u32, usize, f32, f32)>, Vec<bool>, Vec<String>)> = None;
+        let mut last: Option<GridSeen> = None;
+        let mut pic: Option<GridPic> = None;
         loop {
             thread::sleep(Duration::from_millis(600));
             let Some(w) = app.get_webview_window("warspoils") else { continue };
@@ -669,7 +675,10 @@ fn start_spoils(app: AppHandle) {
                 .and_then(|g| g.lines.iter().find(|(t, _)| is_spoils_title(t)).map(|(_, b)| (g.x as f32 + b[0] + b[2] / 2.0, g.y as f32 + b[1])));
             let Some((tcx, ty)) = found else {
                 misses += 1;
-                if misses >= 2 && shown { hide(&w); shown = false; layout = None; }
+                if misses >= 2 && shown {
+                    if hold(&app, "War Spoils", misses, pic.as_ref()) { continue; }
+                    hide(&w); shown = false; layout = None;
+                }
                 continue;
             };
             misses = 0;
@@ -693,7 +702,7 @@ fn start_spoils(app: AppHandle) {
             let gx = tcx - cols as f32 * pitch / 2.0 + 0.002 * u;
             // Stacks are matched by the window, in grids of stacks only.
             let small = cols * rows <= SPOIL_COLS * SPOIL_ROWS;
-            if !price_grid(&app, &w, Grid { gx, gy, pitch, size, cols, rows, stacks: small, favours: false }, &mut last) { continue; }
+            if !price_grid(&app, &w, Grid { gx, gy, pitch, size, cols, rows, stacks: small, favours: false }, &mut last, &mut pic) { continue; }
             shown = true;
         }
     });
@@ -706,10 +715,58 @@ struct Grid { gx: f32, gy: f32, pitch: f32, size: f32, cols: u32, rows: u32, sta
 /// The last grid read and the uniques found in it, so an unchanged grid isn't compared again.
 type GridSeen = (u64, Vec<(u32, u32, usize, f32, f32)>, Vec<bool>, Vec<String>);
 
+/// The grid as last priced: where it is and its squares (20 x 20 each), to tell a title the reader missed from a window
+/// that closed.
+struct GridPic { gx: f32, gy: f32, pitch: f32, size: f32, cols: u32, rows: u32, px: Vec<Vec<u8>> }
+
+/// The title wasn't read `misses` times in a row while the tags are up: keep them if the grid is still on screen.
+/// 19 Dec, he saw the Ritual and War Spoils prices "coming up, going away": they hid after two missed reads of the
+/// title, which an item's box or the price window covers (his read-1797676099: "FAVOURS" half under the price window)
+/// and the reader sometimes misses anyway. Up to about 6 s; a hide is noted in overlays.log.
+fn hold(app: &AppHandle, what: &str, misses: u32, pic: Option<&GridPic>) -> bool {
+    let there = misses < 10 && pic.is_some_and(grid_still_there);
+    if !there { overlay_log(app, &format!("{what} prices hidden: title not read {misses} times in a row, grid {}", if misses < 10 { "gone" } else { "kept too long" })); }
+    there
+}
+
+fn grid_still_there(p: &GridPic) -> bool {
+    let (gw, gh) = ((p.pitch * p.cols as f32) as i32, (p.pitch * p.rows as f32) as i32);
+    let Ok(g) = screen::grab(p.gx as i32, p.gy as i32, gw, gh) else { return false };
+    same_grid(&g.px, g.w, g.h, p.gx - g.x as f32, p.gy - g.y as f32, p)
+}
+
+/// Do the grid's squares still look as they did? Measured 19 Dec on his Ritual pictures (squares within 12 of 255 on
+/// average): the same window 0.97 of them, 0.58 with the price window over a third of it, another page 0.74 (its empty
+/// squares); game ground and other screens at most 0.06. Four in ten is the line.
+fn same_grid(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, p: &GridPic) -> bool {
+    let mut same = 0;
+    for row in 0..p.rows {
+        for col in 0..p.cols {
+            let Some(old) = p.px.get((row * p.cols + col) as usize) else { continue };
+            let now = shrink(px, pw, ph, ox + col as f32 * p.pitch, oy + row as f32 * p.pitch, p.size);
+            let d = now.iter().zip(old).map(|(a, b)| (*a as i32 - *b as i32).unsigned_abs()).sum::<u32>() as f32 / now.len().max(1) as f32;
+            if d < 12.0 { same += 1; }
+        }
+    }
+    same * 10 >= p.px.len() * 4
+}
+
+/// A line in overlays.log (the app's data folder; the last 200 kept), to see afterwards why tags went away.
+fn overlay_log(app: &AppHandle, what: &str) {
+    let path = app.state::<AppState>().data_dir.join("overlays.log");
+    let old = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut lines: Vec<&str> = old.lines().collect();
+    if lines.len() > 200 { lines.drain(..lines.len() - 200); }
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) + crate::play_app::utc_offset();
+    let now = format!("{:02}:{:02}:{:02}", t / 3600 % 24, t / 60 % 60, t % 60);
+    let text = format!("{}{now} {what}\n", lines.iter().map(|l| format!("{l}\n")).collect::<String>());
+    let _ = std::fs::write(&path, text);
+}
+
 /// Cuts the grid into squares, finds the uniques in it by picture, puts the window over it and sends both (the window
 /// matches the other filled squares against stackables, src/Runeshape.tsx). War Spoils and the Ritual window both
 /// come here. False when the screen couldn't be read or there are no prices yet.
-fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Option<GridSeen>) -> bool {
+fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Option<GridSeen>, pic: &mut Option<GridPic>) -> bool {
     let Grid { gx, gy, pitch, size, cols, rows, stacks, favours } = gr;
     let (gw, gh) = ((pitch * cols as f32) as i32, (pitch * rows as f32) as i32);
     let Ok(g) = screen::grab(gx as i32, gy as i32, gw, gh) else { return false };
@@ -750,8 +807,26 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
         _ => {
             let refs: Vec<&UniquePic> = have.iter().map(|&i| &pics[&uniq[i].0]).collect();
             let marked: Vec<bool> = cells.iter().map(|c| c.deferred).collect();
-            let (h, t) = find_uniques(&g.px, g.w, g.h, ox, oy, pitch, size, cols, rows, &filled, &marked, &refs);
+            let (mut h, mut t) = find_uniques(&g.px, g.w, g.h, ox, oy, pitch, size, cols, rows, &filled, &marked, &refs);
             let n: Vec<String> = have.iter().map(|&i| uniq[i].0.clone()).collect();
+            // A unique found last time and missed now stays while its box still looks like it, by a looser measure (19 Dec:
+            // he saw tags come and go; the light changes, and the mouse over an item lights its box).
+            if let Some((_, ph, _, pn)) = last.as_ref() {
+                for &(row, col, k, d0, same) in ph {
+                    let Some(nk) = n.iter().position(|x| *x == pn[k]) else { continue };
+                    let p = refs[nk];
+                    if h.iter().any(|x| x.0 == row && x.1 == col) || col + p.w > cols || row + p.h > rows { continue; }
+                    if (row..row + p.h).any(|r| (col..col + p.w).any(|c| t[(r * cols + c) as usize])) { continue; }
+                    let b = shrink_box(&g.px, g.w, g.h, ox + col as f32 * pitch, oy + row as f32 * pitch,
+                        p.w as f32 * pitch - (pitch - size), p.h as f32 * pitch - (pitch - size), p.w as usize * UN, p.h as usize * UN);
+                    let mark = marked[((row + p.h - 1) * cols + col + p.w - 1) as usize];
+                    let limit = if p.w * p.h == 1 { 0.04 } else { 0.07 };
+                    if pic_distance(&b, &p.px, p.w as usize * UN, p.h as usize * UN, mark) < 1.5 * limit {
+                        for r in row..row + p.h { for c in col..col + p.w { t[(r * cols + c) as usize] = true; } }
+                        h.push((row, col, nk, d0, same));
+                    }
+                }
+            }
             *last = Some((key, h.clone(), t.clone(), n.clone()));
             (h, t, n)
         }
@@ -766,6 +841,7 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
             fell: main.3.filter(|c| *c <= FELL), deferred: cells[((row + p.h - 1) * cols + col + p.w - 1) as usize].deferred })
     }).collect();
     let deferred: Vec<(u32, u32)> = cells.iter().filter(|c| c.deferred).map(|c| (c.row, c.col)).collect();
+    *pic = Some(GridPic { gx, gy, pitch, size, cols, rows, px: cells.iter().map(|c| c.px.clone()).collect() });
     let checked = if favours { fav_checked(&uniques) } else { vec![] };
     let cells: Vec<SpoilCell> = cells.into_iter().enumerate().filter(|(i, _)| stacks && filled[*i] && !taken[*i]).map(|(_, c)| c).collect();
     if stacks { cands.extend(spoil_unpriced(&state.data_dir, &priced)); } else { cands.clear(); }
@@ -841,6 +917,7 @@ fn start_favours(app: AppHandle) {
         // Where the title was last read (middle, top).
         let mut at: Option<(f32, f32)> = None;
         let mut last: Option<GridSeen> = None;
+        let mut pic: Option<GridPic> = None;
         loop {
             thread::sleep(Duration::from_millis(600));
             let Some(w) = app.get_webview_window("warspoils") else { continue };
@@ -860,7 +937,10 @@ fn start_favours(app: AppHandle) {
             let title = found.or_else(|| at.filter(|&(tcx, ty)| favours_lines(tcx, ty, u, |p| screen::sample_points(p).ok())));
             let Some((tcx, ty)) = title else {
                 misses += 1;
-                if misses >= 2 && shown { hide(&w); shown = false; at = None; }
+                if misses >= 2 && shown {
+                    if hold(&app, "Ritual", misses, pic.as_ref()) { continue; }
+                    hide(&w); shown = false; at = None;
+                }
                 // Gone for about 4 s with the game in front (not just hidden for a moment under an item's box or the
                 // price window): the Ctrl+D prices were for that window's items.
                 if misses == 7 { *FAV_GRID.lock().unwrap() = None; FAV_CHECKED.lock().unwrap().clear(); }
@@ -873,7 +953,7 @@ fn start_favours(app: AppHandle) {
             let gr = Grid { gx: tcx - FAV_LEFT * u, gy: ty + FAV_TOP * u, pitch: FAV_PITCH * u, size: FAV_SIZE * u,
                 cols: FAV_COLS, rows: FAV_ROWS, stacks: true, favours: true };
             let grid = (gr.gx, gr.gy, gr.pitch);
-            if !price_grid(&app, &w, gr, &mut last) { continue; }
+            if !price_grid(&app, &w, gr, &mut last, &mut pic) { continue; }
             *FAV_GRID.lock().unwrap() = Some(grid);
             shown = true;
         }
@@ -1197,10 +1277,44 @@ mod tests {
         }
         // 19 Dec, read-1797677519: two Greentusks, one deferred (ritual mark and white frame) and one deferred since
         // (mark only), and a deferred stack. Before, the framed one wasn't found.
+        // 19 Dec, read-1797678788 (3,030 tribute): a Heatshiver and a Lifesprig he couldn't pay for yet, drawn grey and
+        // faint. Before, neither was found (too little ahead of the next picture).
+        if path.contains("1797678788") {
+            assert!(found.contains(&(7, 0, "Heatshiver".to_string())) && found.contains(&(2, 2, "Lifesprig".to_string())), "{found:?}");
+        }
         if path.contains("1797677519") {
             assert_eq!(deferred, vec![(2, 1), (3, 0), (6, 1)]);
             assert!(found.contains(&(0, 0, "Greentusk".to_string())) && found.contains(&(4, 0, "Greentusk".to_string())), "{found:?}");
         }
+    }
+
+    /// The grid check that keeps the tags up through a missed title (19 Dec), on his pictures: the same Ritual window
+    /// again, the same with the price window over part of it, and screens without it.
+    #[test]
+    fn grid_still_there_on_his_pictures() {
+        let dir = std::path::PathBuf::from(std::env::var("USERPROFILE").unwrap()).join("Documents/My Games/Path of Exile 2/ReaderSnapshots");
+        let load = |n: &str| -> Option<(Vec<u8>, i32, i32)> {
+            let b = std::fs::read(dir.join(format!("read-{n}.bmp"))).ok()?;
+            let le = |i: usize| i32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
+            let (off, w, h) = (le(10) as usize, le(18), le(22));
+            let (hh, flip) = (h.abs(), h > 0);
+            let mut px = Vec::with_capacity((w * hh * 4) as usize);
+            for row in 0..hh {
+                let r = if flip { hh - 1 - row } else { row };
+                let s = off + (r * w * 4) as usize;
+                px.extend_from_slice(&b[s..s + (w * 4) as usize]);
+            }
+            Some((px, w, hh))
+        };
+        let (gx, gy, pitch, size) = (615.0, 534.5, 105.36, 102.86);
+        let pic_of = |n: &str| load(n).map(|(px, w, h)| super::GridPic { gx, gy, pitch, size, cols: 12, rows: 10,
+            px: (0..10).flat_map(|r| (0..12).map(move |c| (r, c))).map(|(r, c)| super::shrink(&px, w, h, gx + c as f32 * pitch, gy + r as f32 * pitch, size)).collect() });
+        let same = |a: &str, b: &str| -> Option<bool> { let p = pic_of(a)?; let (px, w, h) = load(b)?; Some(super::same_grid(&px, w, h, gx, gy, &p)) };
+        let Some(s) = same("1797677489", "1797677519") else { return };
+        assert!(s, "same window");
+        assert_eq!(same("1797676105", "1797676099"), Some(true), "price window over part of it");
+        assert_eq!(same("1797677519", "1797678179"), Some(false), "game ground");
+        assert_eq!(same("1797677519", "1797663110"), Some(false), "another screen");
     }
 
 }

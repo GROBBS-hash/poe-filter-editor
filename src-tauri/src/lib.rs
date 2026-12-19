@@ -4866,7 +4866,8 @@ fn load_state() -> AppState {
             cached.insert(g, f);
         }
     }
-    let store = Store::load(&store_path);
+    let mut store = Store::load(&store_path);
+    if store.repair_old_edits() { let _ = store.save(&store_path); }
     let history_path = data.join("history.json");
     let mut icons = std::collections::HashMap::new();
     for g in [Game::Poe1, Game::Poe2] {

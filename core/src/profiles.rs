@@ -204,6 +204,30 @@ impl Store {
         crate::keep::load(path).unwrap_or_default()
     }
 
+    /// Edits older versions saved wrong, put right on load. True when one changed (then save the store; the filter is
+    /// rebuilt by the start-up check for filters that aren't what the editor would build now).
+    /// - A Diablo 2 sound moved onto named items lost its tier's "Rarity Normal" (`carry::by_items`, fixed 18 Dec for new
+    ///   ones), so his "Sound: Heavy Belt" lit up magic Heavy Belts as chance bases (19 Dec: "you can't chance a magic
+    ///   item"). A sound edit naming only chance bases, with nothing but the names, gets the chancing tier's conditions.
+    pub fn repair_old_edits(&mut self) -> bool {
+        const CHANCE: [&str; 2] = ["Heavy Belt", "Utility Belt"];
+        let mut changed = false;
+        for p in self.profiles.values_mut() {
+            for r in p.rules.iter_mut() {
+                let Rule::Override { label, conditions, .. } = r else { continue };
+                if !label.starts_with("Sound: ") || conditions.is_empty()
+                    || !conditions.iter().all(|c| c.trim_start().starts_with("BaseType")) { continue; }
+                let names: Vec<String> = conditions.iter().flat_map(|c| crate::filter::quoted_values(c)).collect();
+                if names.is_empty() || !names.iter().all(|n| CHANCE.contains(&n.as_str())) { continue; }
+                let mut c = vec!["Mirrored False".to_string(), "Corrupted False".into(), "Rarity Normal".into()];
+                c.append(conditions);
+                *conditions = c;
+                changed = true;
+            }
+        }
+        changed
+    }
+
     /// Writes to a temp file then swaps it in, so a crash never leaves a half file.
     pub fn save(&self, path: &Path) -> io::Result<()> {
         crate::keep::save(path, self, true)
@@ -601,5 +625,27 @@ mod gone_bases_tests {
         assert_eq!(n, ["Expert Altar Robe", "Advanced Altar Robe", "Distilled Ire", "Precursor"]);
         assert!(out.contains("\"Mine Tablet\""), "own section untouched");
         assert!(out.contains("\tBaseType == \"Chiming Staff\"\n\tBaseType \"Wand\""));
+    }
+}
+
+#[cfg(test)]
+mod repair_tests {
+    use super::*;
+    #[test]
+    fn old_chance_base_sound_gets_its_conditions_back() {
+        let mut s = Store::default();
+        let id = s.create("Red maps - Uber - D2", Game::Poe2, "x.filter");
+        let sound = |label: &str, cond: &str| Rule::Override { label: label.into(), show: true, conditions: vec![cond.into()],
+            actions: vec!["CustomAlertSound \"belt.wav\" 300".into()], off: false, look: None };
+        s.profiles.get_mut(&id).unwrap().rules = vec![sound("Sound: Heavy Belt", "BaseType == \"Heavy Belt\""),
+            sound("Sound: Soul Core of Azcapa", "BaseType == \"Soul Core of Azcapa\"")];
+        assert!(s.repair_old_edits());
+        let r = &s.profiles[&id].rules;
+        let Rule::Override { conditions, .. } = &r[0] else { panic!() };
+        assert_eq!(conditions, &["Mirrored False", "Corrupted False", "Rarity Normal", "BaseType == \"Heavy Belt\""]);
+        let Rule::Override { conditions, .. } = &r[1] else { panic!() };
+        assert_eq!(conditions, &["BaseType == \"Soul Core of Azcapa\""]);
+        // Once is enough.
+        assert!(!s.repair_old_edits());
     }
 }

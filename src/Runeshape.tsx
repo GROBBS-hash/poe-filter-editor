@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { bestMatch, filled, fromBytes, preload, type Candidate } from "./iconMatch";
 
@@ -89,6 +89,9 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
   const [v, setV] = useState<SpoilsView | null>(start ?? null);
   const [priced, setPriced] = useState<Priced[]>([]);
   const [loose, setLoose] = useState<[number, number][]>([]);
+  // What each square was matched as last time ("row,col" → name), so a tag doesn't come and go (19 Dec, he saw them
+  // flicker): a square seen as something before keeps it while its best match is still that, by a looser measure.
+  const before = useRef(new Map<string, string>());
   useEffect(() => {
     const un = listen<SpoilsView>("warspoils-cells", (e) => setV(e.payload));
     return () => { un.then((f) => f()); };
@@ -109,7 +112,9 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
         // The Ritual window mixes gear with stacks: a rare's square must not pass for currency, so only sure matches
         // (19 Dec, his picture: Omen of Resurgence d 0.042 and 0.025 ahead, Omen of Gambling d 0.025).
         const sure = m.d < 0.03 || m.margin > 0.02;
-        if (v.favours && (!sure || m.d > 0.06)) continue;
+        const was = before.current.get(`${c.row},${c.col}`);
+        const held = !!was && m.names.includes(was) && m.d < 0.08;
+        if (v.favours && !held && (!sure || m.d > 0.06)) continue;
         // Looks most like something with no price (a waystone, an uncut gem): no price rather than a wrong one.
         if (m.names.some((n) => (value.get(n) ?? 0) < 0)) continue;
         // Same picture: the cheapest (the plain orb) is what it most likely is.
@@ -133,7 +138,10 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
       if (top && out.length > 1) top.best = true;
       // Deferred items with no price (rares, or one the app didn't know): the badge alone, on the square with the mark.
       const loose = (v.deferred ?? []).filter(([r, c]) => !out.some((p) => r >= p.row && r < p.row + p.h && c >= p.col && c < p.col + p.w));
-      if (!gone) { setPriced(out); setLoose(loose); }
+      if (!gone) {
+        before.current = new Map(out.filter((p) => p.w * p.h === 1 && !p.checked).map((p) => [`${p.row},${p.col}`, p.name]));
+        setPriced(out); setLoose(loose);
+      }
     })();
     return () => { gone = true; };
   }, [v]);
