@@ -14,7 +14,7 @@
   border-radius: 8px; overflow: hidden; }
 .twish-head { padding: 10px 10px 8px; border-bottom: 1px solid var(--line); display: grid; gap: 5px; }
 .twish-pick { width: 100%; font-weight: 600; }
-.twish-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 6px 8px; scrollbar-width: thin; }
+.twish-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 6px 8px; scrollbar-width: thin; }
 .twish-phase + .twish-phase { border-top: 1px solid var(--line); }
 .twish-ph { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: transparent; padding: 8px 4px 6px;
   color: var(--text-2); text-align: left; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; }

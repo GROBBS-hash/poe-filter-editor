@@ -134,8 +134,11 @@ export default function WebToolPage({ tool, covered, game, pin }: { tool: WebToo
     const measure = () => {
       const el = area.current, sp = split.current;
       if (!el || !sp) return;
-      // The row (side list, tabs and site) fills the window below the bars; the site takes what's left of it.
-      sp.style.height = `${Math.max(220, window.innerHeight - sp.getBoundingClientRect().top - 10)}px`;
+      // The row (side list, tabs and site) fills the window below the bars; the site takes what's left of it. Whole
+      // pixels, from the window's real inside height, and back at the top if the window was ever scrolled (it can't be
+      // now: see eclipse.css), so the site stays exactly over its place.
+      if (window.scrollY) window.scrollTo(0, 0);
+      sp.style.height = `${Math.max(220, Math.floor(document.documentElement.clientHeight - sp.getBoundingClientRect().top - 10))}px`;
       const r = el.getBoundingClientRect();
       const a = { x: r.left, y: r.top, w: r.width, h: r.height };
       const key = [a.x, a.y, a.w, a.h].map(Math.round).join(",");
