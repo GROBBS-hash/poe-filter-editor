@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isLocked, lockLine } from "./treeLocks";
 
 // x, y, kind, name, stats, ascendancy, and (PoE 2 class start areas) the passive it is for some classes instead.
 type NodeData = [number, number, number, string, string[], string, Record<string, [string, string[]]>?];
-export type TreeData = { bounds: [number, number, number, number]; nodes: Record<string, NodeData>; edges: number[][]; effects?: Record<string, string> };
+export type TreeData = {
+  bounds: [number, number, number, number]; nodes: Record<string, NodeData>; edges: number[][]; effects?: Record<string, string>;
+  /** PoE 2: passives the game hides until every passive listed is taken (see treeLocks.ts). */
+  locks?: Record<string, number[]>;
+};
 
 const cache: Record<string, Promise<TreeData>> = {};
 /** PoE 1: tools/build_tree_data.py; PoE 2: tools/build_tree_data_poe2.py (from Path of Building's PoE 2 tree). */
@@ -46,7 +51,8 @@ export function Ascendancy({ tree, name, have, added }: { tree: TreeData; name: 
     <div className="tv-ascbox">
       <div className="tv-asc-head">{name}{majors.length > 0 && <span className="muted small"> · {majors.map(([, n]) => n[3]).join(" · ")}</span>}</div>
       <svg className="tv-asc-svg" viewBox={vb}>
-        {tree.edges.filter((e) => ids.has(String(e[0])) && ids.has(String(e[1]))).map((e, i) => {
+        {/* No line to a passive the game still hides (Spirit Walker's Sacred Unity until all three are taken). */}
+        {tree.edges.filter((e) => ids.has(String(e[0])) && ids.has(String(e[1])) && !isLocked(tree, e[0], have) && !isLocked(tree, e[1], have)).map((e, i) => {
           const a = tree.nodes[String(e[0])], b = tree.nodes[String(e[1])];
           const on = have.has(String(e[0])) && have.has(String(e[1]));
           if (e.length === 5) {
@@ -62,7 +68,7 @@ export function Ascendancy({ tree, name, have, added }: { tree: TreeData; name: 
           const state = have.has(id) ? (added.has(id) ? "new" : "on") : "";
           return (
             <g key={id} onMouseEnter={(e) => setTip({ id, x: e.clientX, y: e.clientY })} onMouseLeave={() => setTip(null)}>
-              <circle cx={n[0]} cy={n[1]} r={start ? 50 : major ? 54 : 22} className={`${major ? "k1" : start ? "k5" : "k0"} ${state}`} />
+              <circle cx={n[0]} cy={n[1]} r={start ? 50 : major ? 54 : 22} className={`${major ? "k1" : start ? "k5" : "k0"} ${state} ${isLocked(tree, id, have) ? "locked" : ""}`} />
               {major && state && (() => {
                 // Beside the node, pointing away from the ascendancy's centre, so neighbours don't overlap.
                 const dx = centre ? n[0] - centre[0] : 0;
@@ -78,6 +84,7 @@ export function Ascendancy({ tree, name, have, added }: { tree: TreeData; name: 
       {t && tip && (
         <div className="tv-tip" style={{ left: tip.x + 14, top: tip.y + 14 }}>
           <b>{t[3]}</b>{t[4].map((x, i) => <div key={i}>{x}</div>)}
+          {lockLine(tree, tip.id) && <div className="muted">{lockLine(tree, tip.id)}</div>}
         </div>
       )}
     </div>

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { loadTree, forClass, type TreeData } from "./TreeView";
 import { lineSet } from "./treeSets";
+import { ascOnly, isLocked, keysOf, lockLine } from "./treeLocks";
 
 /** GGG's own tree pictures (tools/build_tree_art_poe2.py): node icons and frames. */
 type Art = { scale: number; icons: Record<string, [number, number, number]>; frames: Record<string, [number, number, number, number]> };
@@ -30,6 +31,16 @@ const FRAME: Record<number, [string, string]> = {
   2: ["KeystoneFrameUnallocated", "KeystoneFrameAllocated"], 4: ["JewelFrameUnallocated", "JewelFrameAllocated"],
 };
 const HIT = [55, 85, 120, 50, 85, 90, 60];
+const LOCK_COL = "#c9ccd6";
+
+/** A small padlock in a dark disc: a passive the game hides until the passives it needs are taken. */
+function padlock(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, col: string) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = "#1b1d22"; ctx.fill();
+  ctx.lineWidth = r * 0.14; ctx.strokeStyle = col; ctx.stroke();
+  const s = r * 0.5;
+  ctx.beginPath(); ctx.arc(x, y - s * 0.2, s * 0.5, Math.PI, 0); ctx.lineWidth = s * 0.28; ctx.stroke(); // shackle
+  ctx.fillStyle = col; ctx.fillRect(x - s * 0.72, y - s * 0.2, s * 1.44, s * 1.05); // body
+}
 
 type View = { x: number; y: number; s: number }; // tree point at the centre, tree units per screen pixel
 
@@ -70,11 +81,22 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
   const added = useMemo(() => new Set([...have].filter((n) => previous && !before.has(n))), [have, before, previous]);
   const removed = useMemo(() => new Set([...before].filter((n) => !have.has(n))), [have, before]);
   const adding = useMemo(() => new Set(preview ?? []), [preview]);
+  // Passives the game hides right now (treeLocks.ts, 19 Dec 2026: Viridi's Boon only appears once you have Spring Forest
+  // and Autumn Forest). `ghost`: drawn faint with a dashed ring and no lines. `hide`: only an ascendancy passive you don't
+  // have unlocks it (The Unseen Path), so it isn't on your tree at all.
+  const { ghost, hide } = useMemo(() => {
+    const ghost = new Set<string>(), hide = new Set<string>();
+    if (tree?.locks) for (const id of Object.keys(tree.locks)) if (tree.nodes[id] && isLocked(tree, id, have)) (ascOnly(tree, id) ? hide : ghost).add(id);
+    return { ghost, hide };
+  }, [tree, have]);
+  /** A locked passive is taken or next to your points: the legend explains the padlock. */
+  const lockNear = useMemo(() => !!tree?.locks && Object.keys(tree.locks).some((id) => tree.nodes[id] && !tree.nodes[id][5] && !hide.has(id)
+    && (have.has(id) || keysOf(tree, id)!.some((k) => have.has(String(k))))), [tree, have, hide]);
   const needle = q.trim().toLowerCase();
   const found = useMemo(() => {
     if (!tree || needle.length < 3) return new Set<string>();
-    return new Set(Object.entries(tree.nodes).filter(([, n]) => !n[5] && (n[3].toLowerCase().includes(needle) || n[4].some((s) => s.toLowerCase().includes(needle)))).map(([id]) => id));
-  }, [tree, needle]);
+    return new Set(Object.entries(tree.nodes).filter(([id, n]) => !n[5] && !hide.has(id) && (n[3].toLowerCase().includes(needle) || n[4].some((s) => s.toLowerCase().includes(needle)))).map(([id]) => id));
+  }, [tree, needle, hide]);
 
   const schedule = () => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => draw.current()); };
   /** Fits a box of the tree into the canvas. */
@@ -182,6 +204,7 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
       const na = tree.nodes[a], nb = tree.nodes[b];
       if (!na || !nb || na[5] || nb[5]) continue;
       if (!inView(na) && !inView(nb)) continue;
+      if (ghost.has(a) || ghost.has(b) || hide.has(a) || hide.has(b)) continue; // the game draws no line to a hidden passive
       const ls = lineSet(a, b, have, sets);
       if (ls === 1 || ls === 2) { lines[ls === 1 ? "s1" : "s2"].push(e); continue; }
       if (ls === "split") { lines.off.push(e); continue; }
@@ -220,9 +243,12 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
     const small = 34 * SIZE / v.s < 5; // too small on screen for pictures: dots
     const labels: [number, number, string, string][] = [];
     const setTags: [number, number, 1 | 2][] = [];
+    const lockTags: [number, number, string][] = [];
     for (const [id, n] of Object.entries(tree.nodes)) {
-      if (n[5] || !inView(n)) continue;
+      if (n[5] || !inView(n) || hide.has(id)) continue;
       const on = have.has(id), isNew = added.has(id), gone = removed.has(id);
+      const faint = ghost.has(id) && !on && !adding.has(id);
+      if (faint && small && !found.has(id)) continue; // zoomed far out: hidden passives are left out
       const set = on ? sets?.[id] : undefined;
       const kind = n[2];
       const fade = only && set !== only ? (on && !set ? 0.55 : 0.18) : 1;
@@ -236,7 +262,7 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
         const ic = art.art.icons[id];
         const fr = FRAME[kind] ?? FRAME[0];
         const f = art.art.frames[fr[on ? 1 : 0]];
-        ctx.globalAlpha = (on || found.has(id) ? 1 : 0.6) * fade;
+        ctx.globalAlpha = (on || found.has(id) ? 1 : faint ? 0.22 : 0.6) * fade;
         if (ic) {
           const s = ic[2] * SIZE;
           ctx.save(); ctx.beginPath(); ctx.arc(n[0], n[1], s / 2, 0, Math.PI * 2); ctx.clip();
@@ -254,6 +280,12 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
         ctx.beginPath(); ctx.arc(n[0], n[1], R + (isNew ? 30 : 8), 0, Math.PI * 2); ctx.strokeStyle = SET_COL[set]; ctx.lineWidth = Math.max(14, px(2.5)); ctx.stroke();
         if (!small && (!only || only === set)) setTags.push([n[0] - R * 0.95, n[1] + R * 0.95, set]);
       }
+      if (faint) {
+        ctx.setLineDash([px(4), px(3)]);
+        ctx.beginPath(); ctx.arc(n[0], n[1], R + 6, 0, Math.PI * 2); ctx.strokeStyle = "rgba(201,204,214,0.6)"; ctx.lineWidth = Math.max(8, px(1.5)); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (keysOf(tree, id) && !small) lockTags.push([n[0] - R * 0.95, n[1] - R * 0.95, on ? (isNew ? GREEN : GOLD) : LOCK_COL]);
       if (isNew || gone) { ctx.beginPath(); ctx.arc(n[0], n[1], R + 6, 0, Math.PI * 2); ctx.strokeStyle = isNew ? GREEN : RED; ctx.lineWidth = Math.max(10, px(2)); ctx.stroke(); }
       if (adding.has(id)) { ctx.beginPath(); ctx.arc(n[0], n[1], R + 14, 0, Math.PI * 2); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = Math.max(10, px(2)); ctx.stroke(); }
       if (found.has(id)) { ctx.beginPath(); ctx.arc(n[0], n[1], R + 26, 0, Math.PI * 2); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = Math.max(12, px(2.5)); ctx.stroke(); }
@@ -261,6 +293,8 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
       if (only ? set === only : on && (kind === 1 || kind === 2)) labels.push([n[0], n[1] + R + 20, n[3], set ? SET_COL[set] : isNew ? GREEN : GOLD]);
     }
 
+    // Padlocks on passives the game hides until others are taken.
+    for (const [x, y, col] of lockTags) padlock(ctx, x, y, Math.max(34, px(7)), col);
     // "I" / "II" on weapon set passives.
     for (const [x, y, set] of setTags) {
       const r = Math.max(34, px(7));
@@ -289,7 +323,7 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
     // The writer's order.
     if (badges) for (const [id, num] of Object.entries(badges)) {
       const n = tree.nodes[id];
-      if (!n || n[5] || !inView(n)) continue;
+      if (!n || n[5] || !inView(n) || hide.has(id)) continue;
       const r = Math.max(50, px(9)), bx = n[0] + Math.max(85, px(11)), by = n[1] - Math.max(85, px(11));
       ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fillStyle = "#1b1d22"; ctx.fill();
       ctx.lineWidth = Math.max(6, px(1.4)); ctx.strokeStyle = added.has(id) ? GREEN : GOLD; ctx.stroke();
@@ -312,7 +346,7 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
     const x = v.x + (cx - r.left - r.width / 2) * v.s, y = v.y + (cy - r.top - r.height / 2) * v.s;
     let best: string | null = null, bd = Infinity;
     for (const [id, n] of Object.entries(tree!.nodes)) {
-      if (n[5]) continue;
+      if (n[5] || hide.has(id)) continue;
       const dd = Math.hypot(n[0] - x, n[1] - y);
       const lim = Math.max(HIT[n[2]] ?? 40, 8 * v.s);
       if (dd < lim && dd < bd) { bd = dd; best = id; }
@@ -358,6 +392,7 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
         {previous && removed.size > 0 && <span><i className="dot" style={{ background: RED }} /> take back ({removed.size})</span>}
         {attrs && Object.keys(attrs).length > 0 && <span className="tc-attrs">attribute to pick: <b style={{ background: ATTR_COL.str }}>S</b><b style={{ background: ATTR_COL.dex }}>D</b><b style={{ background: ATTR_COL.int }}>I</b></span>}
         {badges && Object.keys(badges).length > 0 && <span><i className="tc-num">1</i> take in this order</span>}
+        {lockNear && <span title="The game hides these passives until you have the passives they need (hover one to see which)"><LockIcon /> hidden in game until its neighbours are taken</span>}
         <span className="muted">scroll to zoom · drag to move</span>
       </div>
       <div ref={wrap} className="tc-wrap" style={{ minHeight }}>
@@ -389,9 +424,20 @@ export default function TreeCanvas({ nodes, previous, cls, badges, extra, attrs,
         lines={[
           attrs?.[hover.id] ? `Pick: ${{ str: "Strength", dex: "Dexterity", int: "Intelligence" }[attrs[hover.id]]}` : "",
           extra?.[hover.id] ?? "", badges?.[hover.id] ? `Take this ${ordinal(badges[hover.id])}` : "",
+          tree ? lockLine(tree, hover.id) : "",
         ].filter(Boolean)}
         tag={added.has(hover.id) ? ["New this stage", GREEN] : removed.has(hover.id) ? ["Take this back this stage", RED] : null} />, document.body)}
     </div>
+  );
+}
+
+/** The padlock as a little picture, for legends and lists. */
+export function LockIcon({ size = 12, colour = LOCK_COL }: { size?: number; colour?: string }) {
+  return (
+    <svg className="tc-lock" width={size} height={size} viewBox="0 0 12 12" aria-hidden="true">
+      <path d="M3.6 5.4V4a2.4 2.4 0 0 1 4.8 0v1.4" fill="none" stroke={colour} strokeWidth="1.5" />
+      <rect x="2.2" y="5.3" width="7.6" height="5.6" rx="1" fill={colour} />
+    </svg>
   );
 }
 

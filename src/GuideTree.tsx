@@ -3,7 +3,8 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { friendly } from "./errors";
 import { canPob, guidePobCode } from "./guidePob";
-import TreeCanvas, { NodeTip, type Attr } from "./TreeCanvas";
+import TreeCanvas, { LockIcon, NodeTip, type Attr } from "./TreeCanvas";
+import { keysOf, lockLine, lockOrder } from "./treeLocks";
 import TreeView, { Ascendancy, loadTree, forClass, type TreeData } from "./TreeView";
 import { setPlan } from "./treeSets";
 import { cleanSets, type Guide, type GuideTree } from "./mobaGuide";
@@ -26,14 +27,23 @@ export function TreeFallbackNote({ g, stage }: { g: Guide; stage: number }) {
   return <p className="gd-tree-fallback small">{g.author || "The writer"} hasn't added a tree for this stage yet: showing <b>{g.stages[from].title}</b>'s tree.</p>;
 }
 
-/** What a stage's tree shows: its points, what's new since the last stage with a tree, the writer's order. */
-function stageTree(g: Guide, stage: number) {
+/** The guide's tree data (cached), for the class's start passives and which passives the game hides. */
+function useGuideTree(g: Guide) {
+  const [tree, setTree] = useState<TreeData | null>(null);
+  useEffect(() => { loadTree(g.game).then((x) => setTree(forClass(x, g.cls || undefined))).catch(() => setTree(null)); }, [g.game, g.cls]);
+  return tree;
+}
+
+/** What a stage's tree shows: its points, what's new since the last stage with a tree, the writer's order (a passive
+ *  the game hides until others are taken moved after them, 19 Dec 2026). */
+function stageTree(g: Guide, stage: number, tree: TreeData | null) {
   const raw = g.stages[stage]?.tree;
   if (!raw) return null;
   const t = cleanSets(raw);
   const before = g.stages.slice(0, stage).reverse().find((x) => x.tree)?.tree ?? null;
   const prev = before ? new Set(all(before)) : null;
-  const order = t.order.filter((p) => t.nodes.includes(p.id) || t.set1.includes(p.id) || t.set2.includes(p.id));
+  const inTree = t.order.filter((p) => t.nodes.includes(p.id) || t.set1.includes(p.id) || t.set2.includes(p.id));
+  const order = tree ? lockOrder(tree, inTree, (p) => p.id) : inTree;
   const badges = Object.fromEntries(order.map((p, i) => [String(p.id), i + 1]));
   const extra: Record<string, string> = {};
   t.set1.forEach((id) => { extra[String(id)] = "Weapon set I point: only while you use weapon set I"; });
@@ -63,7 +73,7 @@ export async function sendToSolvedExile(g: Guide, stage: number) {
 /** The tree itself, with the game's art, and the buttons that take the build elsewhere. */
 export function GuideTreeMap({ g, stage, focus, minHeight = 320, popped, onEdit }: { g: Guide; stage: number; focus?: TreeFocus; minHeight?: number; popped?: boolean; onEdit?: () => void }) {
   const [msg, setMsg] = useState("");
-  const st = stageTree(g, stage);
+  const st = stageTree(g, stage, useGuideTree(g));
   if (!st) return <p className="muted small">This stage has no passive tree in the guide.</p>;
   const { t, before, badges, extra, attrs, prev, newCount, sets } = st;
   const toSe = () => { setMsg(""); sendToSolvedExile(g, stage).catch((e) => setMsg(friendly(e))); };
@@ -103,13 +113,12 @@ function smallNames(ids: number[], tree: TreeData) {
  *  weapon set notable says which set it goes on and names the small passives of the same set joined to it, and set
  *  smalls joined to no notable are listed after (12 Dec 2026: "it's confusing to understand visually"). */
 export function GuideNotables({ g, stage, onPick }: { g: Guide; stage: number; onPick?: (id: number) => void }) {
-  const [tree, setTree] = useState<TreeData | null>(null);
+  const tree = useGuideTree(g);
   // 17 Dec 2026, "when I mouse over the ascendancy in this order, or click them, they do nothing and don't tell me what
   // they are": hovering a row shows the passive's box, as on the tree, and clicking an ascendancy point opens its stats.
   const [tip, setTip] = useState<{ id: number; x: number; y: number } | null>(null);
   const [open, setOpen] = useState<Set<number>>(new Set());
-  useEffect(() => { loadTree(g.game).then((x) => setTree(forClass(x, g.cls || undefined))).catch(() => setTree(null)); }, [g.game, g.cls]);
-  const st = stageTree(g, stage);
+  const st = stageTree(g, stage, tree);
   if (!st) return null;
   const { t, order, isNew, setOf } = st;
   const kind = (id: number) => tree?.nodes[String(id)]?.[2];
@@ -160,6 +169,7 @@ export function GuideNotables({ g, stage, onPick }: { g: Guide; stage: number; o
           {isNew(p.id) && <span className="gd-new">new</span>}
         </button>
         {asc && open.has(p.id) && <div className="gd-pick-stats">{stats(p.id).map((s, k) => <div key={k}>{s}</div>)}</div>}
+        {tree && keysOf(tree, p.id) && <div className="gd-pick-lock"><LockIcon />{lockLine(tree, p.id, true)}</div>}
         {!asc && via(p.id)}
       </div>
     );
@@ -168,7 +178,7 @@ export function GuideNotables({ g, stage, onPick }: { g: Guide; stage: number; o
     <div className="gd-tree-side">
       {tip && tipNode && createPortal(<NodeTip key={tip.id} x={tip.x} y={tip.y} kind={tipNode[2]} name={tipNode[3]} stats={tipNode[4]}
         taken set={setOf(tip.id)}
-        lines={[tipN >= 0 ? `Take this ${ordinal(tipN + 1)}` : "", tipAsc ? (open.has(tip.id) ? "Click to close" : "Click to keep this open") : onPick ? "Click to see it on the tree" : ""].filter(Boolean)}
+        lines={[tipN >= 0 ? `Take this ${ordinal(tipN + 1)}` : "", tree ? lockLine(tree, tip.id) : "", tipAsc ? (open.has(tip.id) ? "Click to close" : "Click to keep this open") : onPick ? "Click to see it on the tree" : ""].filter(Boolean)}
         tag={isNew(tip.id) ? ["New this stage", "#45d0ff"] : null} />, document.body)}
       {t.ascOrder.length > 0 && <>
         <div className="gd-tree-sub">Ascendancy, in this order{t.ascOrder.some((p) => stats(p.id).length > 0) && <span className="muted"> · click one to see what it does</span>}</div>
@@ -192,9 +202,8 @@ export function GuideNotables({ g, stage, onPick }: { g: Guide; stage: number; o
 
 /** The ascendancy drawn on its own, taken points gold. */
 export function GuideAscendancy({ g, stage }: { g: Guide; stage: number }) {
-  const [tree, setTree] = useState<TreeData | null>(null);
-  useEffect(() => { loadTree(g.game).then((x) => setTree(forClass(x, g.cls || undefined))).catch(() => setTree(null)); }, [g.game, g.cls]);
-  const st = stageTree(g, stage);
+  const tree = useGuideTree(g);
+  const st = stageTree(g, stage, tree);
   if (!st || !g.asc || !tree) return null;
   const have = new Set(all(st.t).map(String));
   const added = new Set([...have].filter((id) => st.prev && !st.prev.has(Number(id))));

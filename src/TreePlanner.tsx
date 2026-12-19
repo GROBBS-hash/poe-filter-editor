@@ -6,6 +6,7 @@ import TreeCanvas, { type Attr } from "./TreeCanvas";
 import { loadTree, forClass, type TreeData } from "./TreeView";
 import { cleanSets, type Guide, type GuideTree } from "./mobaGuide";
 import { addPreview, addTo, emptyTree, pointCount, removeFrom, routeOf, treeAll, treeFromPob, type RouteStep } from "./ownTree";
+import { lockOrder } from "./treeLocks";
 
 const SET = ["Shared", "Weapon set I", "Weapon set II"];
 
@@ -41,7 +42,7 @@ export default function TreePlanner({ g, stage, guides, onSave, onClose }: {
     return o;
   }, [t]);
   const attrs = useMemo(() => Object.fromEntries(t.attrs.filter((a) => /^(str|dex|int)$/.test(a.attr)).map((a) => [String(a.id), a.attr as Attr])), [t]);
-  const badges = useMemo(() => Object.fromEntries(t.order.filter((o) => have.has(String(o.id))).map((o, i) => [String(o.id), i + 1])), [t, have]);
+  const badges = useMemo(() => (tree ? Object.fromEntries(lockOrder(tree, t.order.filter((o) => have.has(String(o.id))), (o) => o.id).map((o, i) => [String(o.id), i + 1])) : {}), [tree, t, have]);
   const extra = useMemo(() => {
     const o: Record<string, string> = {};
     if (hover) o[hover] = have.has(hover) ? "Click: take it back (and what hangs off it)" : preview.length ? `Click: take it, ${preview.length} point${preview.length > 1 ? "s" : ""}${set ? ` on ${SET[set]}` : ""}` : "";
@@ -94,7 +95,8 @@ export default function TreePlanner({ g, stage, guides, onSave, onClose }: {
       )}
       <p className="muted small tp-help">Click a passive to take it: the shortest way there is added (shown in white first). Click one you have to take it back. {set ? `New points go on ${SET[set]}.` : "Pick a weapon set above for points that only work on that set."}</p>
       {msg && <p className="note small">{msg}</p>}
-      <TreeCanvas nodes={treeAll(t)} previous={before ? treeAll(before) : undefined} cls={g.cls || undefined} sets={sets} attrs={attrs} badges={badges} extra={extra}
+      {/* Ascendancy points ride along so the tree knows what they unlock (The Unseen Path); they aren't drawn here. */}
+      <TreeCanvas nodes={[...treeAll(t), ...(t.asc ?? [])]} previous={before ? [...treeAll(before), ...(before.asc ?? [])] : undefined} cls={g.cls || undefined} sets={sets} attrs={attrs} badges={badges} extra={extra}
         minHeight={420} onPick={pick} onHoverNode={setHover} preview={preview} />
     </div>
   );

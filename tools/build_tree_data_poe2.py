@@ -7,6 +7,7 @@
       "edges": [[a, b] | [a, b, cx, cy, r]],   # with a centre + radius when the line is an arc
     }
     kind: 0 small, 1 notable, 2 keystone, 3 (unused), 4 jewel socket, 5 class start, 6 ascendancy start
+    "locks": {id: [ids]}: passives hidden in game until every passive listed is taken (PoB's unlockConstraint)
 
 Source: Path of Building (PoE 2)'s tree, src/TreeData/<version>/tree.lua in
 https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2 (a Lua table; read here without Lua).
@@ -78,6 +79,12 @@ def read_lua(text):
     return val()
 
 
+def lines(v):
+    """A list of stat lines (an empty Lua table reads as {}; older trees kept two lines in one with a newline)."""
+    v = v if isinstance(v, list) else list(v.values()) if isinstance(v, dict) else []
+    return [x for s in v for x in str(s).split("\n")]
+
+
 def main(src, out):
     d = read_lua(open(src, encoding="utf-8").read())
     radii = d["constants"]["orbitRadii"]
@@ -94,9 +101,9 @@ def main(src, out):
         x, y = g["x"] + r * math.sin(a), g["y"] - r * math.cos(a)
         kind = (6 if n.get("isAscendancyStart") else 5 if n.get("classesStart") else 2 if n.get("isKeystone")
                 else 4 if n.get("isJewelSocket") else 1 if n.get("isNotable") else 0)
-        nodes[nid] = [round(x, 1), round(y, 1), kind, n.get("name", ""), n.get("stats", []), n.get("ascendancyName", "")]
+        nodes[nid] = [round(x, 1), round(y, 1), kind, n.get("name", ""), lines(n.get("stats")), n.get("ascendancyName", "")]
         if isinstance(n.get("options"), dict):  # the class start areas: some passives are another passive for some classes
-            nodes[nid].append({c: [o.get("name", ""), o.get("stats", [])] for c, o in n["options"].items()})
+            nodes[nid].append({c: [o.get("name", ""), lines(o.get("stats"))] for c, o in n["options"].items()})
         info[nid] = (n["group"], n["orbit"], n.get("ascendancyName", ""), kind)
 
     edges, seen = [], set()
@@ -119,10 +126,15 @@ def main(src, out):
             else:
                 edges.append([int(nid), int(o)])
 
+    # Passives the game hides until others are taken (19 Dec 2026: Viridi's Boon only appears once you have Spring
+    # Forest and Autumn Forest; ~200 passives exist only for an Oracle with The Unseen Path).
+    locks = {nid: n["unlockConstraint"]["nodes"] for nid, n in d["nodes"].items()
+             if nid in nodes and isinstance(n.get("unlockConstraint"), dict) and n["unlockConstraint"].get("nodes")}
+
     xs = [v[0] for v in nodes.values() if not v[5]]
     ys = [v[1] for v in nodes.values() if not v[5]]
     data = {"bounds": [min(xs), min(ys), max(xs), max(ys)], "nodes": nodes, "edges": edges,
-            "classes": [c["name"] for c in d["classes"]]}
+            "classes": [c["name"] for c in d["classes"]], "locks": locks}
     json.dump(data, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(len(nodes), "nodes,", len(edges), "edges")
 

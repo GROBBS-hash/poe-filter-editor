@@ -3,6 +3,7 @@
  *  Also the route to a planned tree (which points to take next, in order) and reading a tree out of a PoB code. */
 import type { TreeData } from "./TreeView";
 import { cleanSets, type GuideTree } from "./mobaGuide";
+import { isLocked, keysOf, lockOrder } from "./treeLocks";
 
 /** Which start each class shares (the tree's six class starts are named after the old classes). */
 const START: Record<string, string> = {
@@ -37,8 +38,10 @@ function graph(tree: TreeData): Graph {
   return g;
 }
 
-/** The shortest way from what you have (`from`) to `to`: the new passives, `to` last. Empty when there's no way. */
-export function pathTo(tree: TreeData, from: Set<string>, to: string): string[] {
+/** The shortest way from what you have (`from`) to `to`: the new passives, `to` last. Empty when there's no way.
+ *  Never through a passive the game still hides (treeLocks.ts): `owned` is what counts as taken for that (default `from`;
+ *  add your ascendancy points, since The Unseen Path unlocks passives on the main tree). */
+export function pathTo(tree: TreeData, from: Set<string>, to: string, owned: Set<string> = from): string[] {
   if (from.has(to)) return [];
   const g = graph(tree);
   const back = new Map<string, string>();
@@ -47,7 +50,7 @@ export function pathTo(tree: TreeData, from: Set<string>, to: string): string[] 
   while (queue.length) {
     const at = queue.shift()!;
     for (const nb of g.get(at) ?? []) {
-      if (seen.has(nb) || tree.nodes[nb]?.[2] === 5) continue;
+      if (seen.has(nb) || tree.nodes[nb]?.[2] === 5 || isLocked(tree, nb, owned)) continue;
       seen.add(nb); back.set(nb, at);
       if (nb === to) {
         const out = [nb];
@@ -68,7 +71,22 @@ export function addPreview(tree: TreeData, cls: string, t: GuideTree, to: string
   const from = new Set([...t.nodes, ...(set === 1 ? t.set1 : set === 2 ? t.set2 : [])].map(String));
   if (start) from.add(start);
   if (from.has(to) || treeAll(t).map(String).includes(to)) return [];
-  return pathTo(tree, from, to);
+  const owned = new Set([...from, ...(t.asc ?? []).map(String)]);
+  const keys = keysOf(tree, to);
+  if (keys && isLocked(tree, to, owned)) {
+    // Hidden in game until other passives are taken (Viridi's Boon: Spring Forest and Autumn Forest): the way to each of
+    // those first, then it. No way when one is an ascendancy passive you don't have.
+    const have = new Set(from), own = new Set(owned), out: string[] = [];
+    for (const k of keys.map(String)) {
+      if (own.has(k)) continue;
+      const p = pathTo(tree, have, k, own);
+      if (!p.length) return [];
+      p.forEach((x) => { have.add(x); own.add(x); out.push(x); });
+    }
+    const last = pathTo(tree, have, to, own);
+    return last.length ? [...out, ...last] : [];
+  }
+  return pathTo(tree, from, to, owned);
 }
 
 const isBig = (tree: TreeData, id: string | number) => { const k = tree.nodes[String(id)]?.[2]; return k === 1 || k === 2; };
@@ -87,11 +105,19 @@ export function addTo(tree: TreeData, cls: string, t: GuideTree, to: string, set
 export function removeFrom(tree: TreeData, cls: string, t: GuideTree, id: string): GuideTree {
   const start = startOf(tree, cls);
   const g = graph(tree);
+  const asc = (t.asc ?? []).map(String);
   const reach = (have: Set<string>, base: Set<string>) => {
-    const ok = new Set<string>(), queue = [...base].filter((x) => have.has(x) || x === start);
-    queue.forEach((x) => ok.add(x));
-    while (queue.length) { const at = queue.shift()!; for (const nb of g.get(at) ?? []) if (have.has(nb) && !ok.has(nb)) { ok.add(nb); queue.push(nb); } }
-    return ok;
+    // A passive the game hides until others are taken goes too once one of those goes (and what hung off it).
+    const pool = new Set(have);
+    for (;;) {
+      const ok = new Set<string>(), queue = [...base].filter((x) => pool.has(x) || x === start);
+      queue.forEach((x) => ok.add(x));
+      while (queue.length) { const at = queue.shift()!; for (const nb of g.get(at) ?? []) if (pool.has(nb) && !ok.has(nb)) { ok.add(nb); queue.push(nb); } }
+      const own = new Set([...ok, ...asc]);
+      const shut = [...ok].filter((x) => isLocked(tree, x, own));
+      if (!shut.length) return ok;
+      shut.forEach((x) => pool.delete(x));
+    }
   };
   const drop = (list: number[]) => list.map(String).filter((x) => x !== id);
   const main = new Set(drop(t.nodes));
@@ -122,13 +148,15 @@ export function routeOf(tree: TreeData, cls: string, before: GuideTree | null, t
   const have = new Set([...was].filter((x) => goal.has(x)));
   if (start) have.add(start);
   const g = graph(tree);
-  /** Shortest way inside the planned tree only. */
+  const asc = (target.asc ?? []).map(String);
+  /** Shortest way inside the planned tree only, never through a passive the game still hides. */
   const inside = (to: string) => {
     const backp = new Map<string, string>(), queue = [...have], seen = new Set(have);
+    const own = new Set([...have, ...asc]);
     while (queue.length) {
       const at = queue.shift()!;
       for (const nb of g.get(at) ?? []) {
-        if (seen.has(nb) || !goal.has(nb)) continue;
+        if (seen.has(nb) || !goal.has(nb) || isLocked(tree, nb, own)) continue;
         seen.add(nb); backp.set(nb, at);
         if (nb === to) { const out = [nb]; let p = at; while (!have.has(p)) { out.unshift(p); p = backp.get(p)!; } return out; }
         queue.push(nb);
@@ -140,7 +168,8 @@ export function routeOf(tree: TreeData, cls: string, before: GuideTree | null, t
   const todo = target.order.map((o) => String(o.id)).filter((id) => goal.has(id) && !have.has(id));
   // Notables not in the order list still get a step, closest first.
   const rest = [...goal.keys()].filter((id) => isBig(tree, id) && !have.has(id) && !todo.includes(id));
-  for (const id of [...todo, ...rest]) {
+  // A hidden passive comes after the passives that make the game show it.
+  for (const id of lockOrder(tree, [...todo, ...rest], (x) => x)) {
     if (have.has(id)) continue;
     const p = inside(id);
     if (!p) continue;

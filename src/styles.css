@@ -489,6 +489,7 @@ div.tiers { display: grid; grid-template-columns: 190px 1fr; gap: 12px; align-it
 .tv-asc-head { color: var(--text); margin-bottom: 4px; }
 .tv-asc-svg { width: 100%; max-height: 300px; display: block; }
 .tv-asc-svg .e-off, .tv-asc-svg .e-on { fill: none; stroke-width: 10; }
+.tv-asc-svg circle.locked { opacity: .35; stroke-dasharray: 10 8; }
 .tv-asc-svg circle { fill: #1c1915; stroke: #4a4337; stroke-width: 7; }
 .tv-asc-svg circle.k1 { stroke: #8a7a55; stroke-width: 10; }
 .tv-asc-svg circle.on { fill: var(--gold); stroke: #fff1c4; }
