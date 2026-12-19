@@ -41,7 +41,7 @@ PoE Trade Extension (formerly TFT), TierFill, Poe Trade Plus, PoE2 Trade Compare
      speed vs your Seven-League Step".
    - A gold edge on listings that meet a wishlist item's stats.
    - Later: a "good enough tier" for his build, not always T1.
-3. **Buttons on each listing**
+3. **Buttons on each listing** (BUILT 19 Dec, waiting for his check. The ignore list and pins live in Lodestone, so step 4's tabs can show them)
    - Pin; + Wishlist; Copy for Path of Building; wiki and PoEDB links.
    - On a listing's mod: add it to the search, leave it out, or set its minimum, then search again.
    - Ignore this seller.

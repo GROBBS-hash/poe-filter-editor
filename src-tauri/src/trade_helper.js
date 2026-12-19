@@ -5,7 +5,10 @@
 //   - for uniques poe.ninja prices, the market price and cheap / pricey;
 //   - the mods you searched for, lit up;
 //   - each mod's tier and how high it rolled;
-//   - each listing against the gear you wear (or your build's), and a gold edge when it meets a wishlist item.
+//   - each listing against the gear you wear (or your build's), and a gold edge when it meets a wishlist item;
+//   - buttons on each listing (pin, + wishlist, copy for Path of Building, ignore the seller, wiki, PoEDB), + and −
+//     on each mod to search again with it or without it, one seller's copies of the same item folded into one row,
+//     and a "new" badge on listings under 5 minutes old.
 // Lodestone pushes its data in with window.__lodestone.set({...}) after each page load. For the comparisons it
 // collects the listings with drain() (about once a second, while the tab is on screen) and answers with answer({...}).
 (() => {
@@ -17,11 +20,18 @@
     answers: new Map(),    // listing id -> { vs, wish } from Lodestone
     queue: new Set(),      // listings on screen still to be answered
     asked: new Map(),      // listing id -> when Lodestone took it (asked again after 15 s without an answer)
+    marks: { pins: [], ignored: [] }, // kept by Lodestone (trade_marks.json)
+    events: [],            // what the buttons ask Lodestone to do: { t: 'pin' | 'unpin' | 'ignore' | 'unignore' | 'wish' | 'open', ... }
+    query: null,           // the last search's body ({ query, sort }), for the mod buttons
+    showIgnored: false,
+    unfolded: new Set(),   // folded groups he opened
     stats: { rows: 0, done: 0, errors: 0, last: '', answered: 0 },
-    set(d) { this.data = d; soon(); },
-    // Up to 20 listings for Lodestone: { id, item } (the site's own item data).
+    set(d) { this.data = d; if (d && d.marks) this.marks = d.marks; soon(); },
+    setMarks(m) { this.marks = m && m.pins ? m : { pins: [], ignored: [] }; soon(); },
+    // For Lodestone: up to 20 listings ({ id, item }, the site's own item data) and what the buttons asked for.
     drain() {
-      const out = [];
+      const out = [], events = this.events;
+      this.events = [];
       for (const id of this.queue) {
         if (out.length >= 20) break;
         this.queue.delete(id);
@@ -30,7 +40,7 @@
         this.asked.set(id, Date.now());
         out.push({ id, item: r.item });
       }
-      return out;
+      return { items: out, events };
     },
     answer(m) {
       for (const id of Object.keys(m || {})) { this.answers.set(id, m[id]); this.asked.delete(id); this.stats.answered++; }
@@ -44,7 +54,9 @@
   // ---- what the page fetches ----
   function noteQuery(body) {
     try {
-      const q = (typeof body === 'string' ? JSON.parse(body) : body).query || {};
+      const b = typeof body === 'string' ? JSON.parse(body) : body;
+      const q = b.query || {};
+      if (b.query) L.query = { query: b.query, sort: b.sort };
       const ids = new Set();
       for (const g of q.stats || []) {
         if (g.disabled) continue;
@@ -114,6 +126,25 @@
 .ls-wish{box-shadow:inset 3px 0 0 #c8a24a;outline:1px solid #8a6a2a;outline-offset:-1px}
 .ls-wishtag{display:flex;align-items:center;gap:5px;margin-top:5px;color:#e2c27a;font-size:13px}
 .ls-wishtag img{width:22px;height:auto}
+.ls-acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.ls-btn{font:12px/18px Verdana,sans-serif;padding:1px 7px;color:#ddd;background:#222;border:1px solid #444;border-radius:2px;cursor:pointer;white-space:nowrap}
+.ls-btn:hover{background:#090909;border-color:#252525}
+.ls-btn.on{color:#e2c27a;border-color:#7a5a12}
+.ls-modbtns{position:absolute;top:50%;right:40px;transform:translateY(-50%);display:none;gap:2px}
+.ls-host:hover .ls-modbtns{display:inline-flex}
+.ls-modbtns .ls-btn{padding:0 5px;font-size:11px;line-height:15px}
+.ls-new{display:inline-block;margin-left:6px;padding:0 4px;font:10px/15px Verdana,sans-serif;color:#ffe9a8;background:#7a5a12;border-radius:2px;vertical-align:2px}
+.ls-fold{margin-top:5px;font-size:12px;color:#a38d6d;font-family:Verdana,sans-serif}
+.ls-fold .ls-two{color:#e0a060}
+.ls-link{color:#c9a882;cursor:pointer;text-decoration:underline}
+.ls-folded,.ls-ignored{display:none!important}
+.ls-ignored-shown{opacity:.45}
+.ls-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 10px;margin:0 0 6px;border:1px solid #3a3326;background:#0d0b08;font:12px Verdana,sans-serif;color:#a38d6d}
+.ls-pin{display:inline-flex;align-items:center;gap:5px;padding:1px 6px;border:1px solid #4d4230;background:#14110c;color:#e8dfe2;cursor:pointer}
+.ls-pin img{width:20px;height:auto}
+.ls-pin .ls-x{color:#8a8a8a;margin-left:2px}
+.ls-pin .ls-x:hover{color:#e06a5a}
+.ls-flash{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;padding:6px 12px;background:#14110c;border:1px solid #7a5a12;color:#e8dfe2;font:13px Verdana,sans-serif}
 `;
   function addStyle() {
     if (document.getElementById('ls-style') || !document.head) return;
@@ -272,17 +303,260 @@
     if (price) price.insertAdjacentElement('afterend', tag); else (row.querySelector('.right') || row).appendChild(tag);
   }
 
+  // ---- step 3: buttons on each listing ----
+  const POE2 = /(^|\.)pathofexile2\.com$/.test(location.hostname) || location.pathname.startsWith('/trade2');
+  const SHORT = { exalted: 'ex', divine: 'div', chaos: 'c' };
+  function plain(t) { return String(t || '').replace(/\[(?:[^|\]]*\|)?([^\]]*)\]/g, '$1'); }
+  function priceText(p) { return p && p.amount ? p.amount + ' ' + (SHORT[p.currency] || p.currency) : ''; }
+  function modTexts(it) {
+    const out = [];
+    for (const k of ['implicitMods', 'fracturedMods', 'explicitMods', 'desecratedMods', 'craftedMods', 'runeMods', 'enchantMods'])
+      for (const m of it[k] || []) { const t = typeof m === 'string' ? m : m && m.description; if (t) out.push(plain(t)); }
+    return out;
+  }
+  function seller(r) { return (r.listing && r.listing.account && r.listing.account.name) || ''; }
+  function isUnique(it) { return it.rarity === 'Unique' || it.frameType === 3; }
+  function flash(text) {
+    const f = el('div', 'ls-flash', text);
+    document.body.appendChild(f);
+    setTimeout(() => f.remove(), 2200);
+  }
+  function btn(text, title, onClick, cls) {
+    const b = el('button', 'ls-btn' + (cls ? ' ' + cls : ''), text);
+    b.type = 'button'; b.title = title;
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); onClick(b); });
+    return b;
+  }
+  function copy(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).catch(() => copyOld(text));
+    copyOld(text); return Promise.resolve();
+  }
+  function copyOld(text) {
+    const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) { /* nothing */ } t.remove();
+  }
+  function pinOf(r) {
+    const it = r.item || {};
+    return { id: r.id, name: plain(it.name) || plain(it.typeLine), base: it.baseType || it.typeLine || '', price: priceText(r.listing && r.listing.price),
+      seller: seller(r), art: it.icon || '', url: location.href, mods: modTexts(it).slice(0, 16), at: Date.now() };
+  }
+  // The search without the parts the site fills in itself.
+  function bare(q) { const c = JSON.parse(JSON.stringify(q || {})); delete c.status; return c; }
+  function wishItem(r) {
+    const it = r.item || {}, p = r.listing && r.listing.price, d = L.data;
+    const base = it.baseType || it.typeLine || '';
+    const worth = d && p && d.rates[p.currency] ? p.amount * d.rates[p.currency] : 0;
+    const u = isUnique(it);
+    const q = u ? { name: plain(it.name), type: base } : L.query && L.query.query ? bare(L.query.query) : { type: base };
+    return { id: 'trade-' + String(r.id).slice(0, 12), icon: base, art: it.icon || undefined, name: u ? plain(it.name) : base + ': like ' + plain(it.name || base),
+      kind: u ? 'unique' : String(it.rarity || 'rare').toLowerCase(), cost: priceText(p), div: d && d.divine ? Math.round((worth / d.divine) * 100) / 100 : 0,
+      what: modTexts(it).slice(0, 8).join(' · '), buy: [{ label: u ? 'Buy' : 'Like this', q }] };
+  }
+  function pages(it) {
+    const name = isUnique(it) ? plain(it.name) : (it.baseType || it.typeLine || '');
+    const wiki = name.replace(/ /g, '_'), db = name.replace(/'/g, '').replace(/ /g, '_');
+    return POE2 ? { wiki: 'https://www.poe2wiki.net/wiki/' + encodeURIComponent(wiki), db: 'https://poe2db.tw/us/' + encodeURIComponent(db) }
+      : { wiki: 'https://www.poewiki.net/wiki/' + encodeURIComponent(wiki), db: 'https://poedb.tw/us/' + encodeURIComponent(db) };
+  }
+
+  function actions(row, r) {
+    const id = r.id, it = r.item || {}, who = seller(r);
+    const pinned = L.marks.pins.some((x) => x.id === id);
+    const ignored = L.marks.ignored.some((x) => x.account === who);
+    const box = row.querySelector('.ls-acts');
+    const sig = (pinned ? 'p' : '') + (ignored ? 'i' : '');
+    if (box && box.dataset.sig === sig) return;
+    if (box) box.remove();
+    const b = el('div', 'ls-acts'); b.dataset.sig = sig;
+    b.append(btn(pinned ? '★ Pinned' : '☆ Pin', pinned ? 'Unpin it' : 'Keep it at the top of the trade page, whatever you search next', () => {
+      if (pinned) { L.marks.pins = L.marks.pins.filter((x) => x.id !== id); L.events.push({ t: 'unpin', id }); }
+      else { const p = pinOf(r); L.marks.pins = [p, ...L.marks.pins]; L.events.push({ t: 'pin', pin: p }); }
+      soon();
+    }, pinned ? 'on' : ''));
+    b.append(btn('+ Wishlist', 'Add it to the wishlist shown beside the trade site', (x) => {
+      L.events.push({ t: 'wish', item: wishItem(r) }); x.textContent = '✓ Added'; x.classList.add('on');
+    }));
+    b.append(btn('Copy for PoB', 'Copy the item, to paste into Path of Building (Items, Create custom, Ctrl+V)', (x) => {
+      const a = L.answers.get(id);
+      if (!a || !a.text) { flash('One moment: Lodestone is still reading this listing'); return; }
+      copy(a.text).then(() => { x.textContent = '✓ Copied'; setTimeout(() => { x.textContent = 'Copy for PoB'; }, 1800); });
+    }));
+    if (who) b.append(btn(ignored ? 'Stop ignoring' : '⦸ Seller', ignored ? 'Show ' + who + "'s listings again" : 'Hide every listing from ' + who, () => {
+      if (ignored) { L.marks.ignored = L.marks.ignored.filter((x) => x.account !== who); L.events.push({ t: 'unignore', account: who }); }
+      else { L.marks.ignored = [{ account: who, at: Date.now() / 1000 }, ...L.marks.ignored]; L.events.push({ t: 'ignore', account: who }); flash('Hidden: listings from ' + who); }
+      soon();
+    }));
+    const pg = pages(it);
+    b.append(btn('Wiki', 'Open its wiki page in your browser', () => L.events.push({ t: 'open', url: pg.wiki })));
+    b.append(btn('PoEDB', 'Open its PoEDB page in your browser', () => L.events.push({ t: 'open', url: pg.db })));
+    (row.querySelector('.right') || row).appendChild(b);
+  }
+
+  // "Listed 3 minutes ago": a small "new" next to the price.
+  function newBadge(row, r) {
+    const t = Date.parse((r.listing && r.listing.indexed) || '');
+    const box = row.querySelector('[data-field="price"]') || row.querySelector('.price');
+    const old = box && box.querySelector('.ls-new');
+    const fresh = isFinite(t) && Date.now() - t < 5 * 60 * 1000;
+    if (old && !fresh) old.remove();
+    if (!box || old || !fresh) return;
+    const n = el('span', 'ls-new', 'new'); n.title = 'Listed in the last 5 minutes';
+    const first = box.querySelector('br');
+    if (first) box.insertBefore(n, first); else box.appendChild(n);
+  }
+
+  // + and − on each mod: search again with this mod (at least this roll), or without it.
+  function value(text) {
+    const n = numbers(text);
+    // A minus mod ("-10% to Cold Resistance") has no sensible "at least".
+    if (!n.length || n[0] < 0) return null;
+    const v = n.map(Math.abs);
+    return Math.floor(/\d+(?:\.\d+)? to [+-]?\d/.test(text) && v.length >= 2 ? (v[0] + v[1]) / 2 : v[0]);
+  }
+  async function unpack(state) {
+    const b64 = state.replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(b64 + '==='.slice((b64.length + 3) % 4)), (c) => c.charCodeAt(0));
+    return JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+  }
+  async function pack(v) {
+    const gz = new Blob([JSON.stringify(v)]).stream().pipeThrough(new CompressionStream('gzip'));
+    const bytes = new Uint8Array(await new Response(gz).arrayBuffer());
+    let bin = ''; for (const x of bytes) bin += String.fromCharCode(x);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  // The new PoE 2 site keeps the search in its address: /trade/search/poe2/<league>/<packed query>.
+  async function currentQuery() {
+    if (L.query && L.query.query) return JSON.parse(JSON.stringify(L.query));
+    const parts = location.pathname.split('/');
+    if (/pathofexile2\.com$/.test(location.hostname) && parts[2] === 'search' && parts[5]) {
+      try { return { query: await unpack(parts[5]) }; } catch (e) { return null; }
+    }
+    return null;
+  }
+  async function searchAgain(id, more, v) {
+    const body = await currentQuery();
+    if (!body || !body.query) { flash('Search once with the Search button first'); return; }
+    const q = body.query;
+    q.stats = q.stats || [];
+    let and = q.stats.find((g) => (g.type || 'and') === 'and' && !g.disabled);
+    const has = and && (and.filters || []).find((f) => f.id === id);
+    if (more) {
+      if (!and) { and = { type: 'and', filters: [] }; q.stats.unshift(and); }
+      if (has) { has.value = Object.assign({}, has.value, v != null ? { min: v } : {}); has.disabled = false; }
+      else and.filters.push(v != null ? { id, value: { min: v }, disabled: false } : { id, disabled: false });
+    } else if (has) and.filters = and.filters.filter((f) => f.id !== id);
+    else {
+      let not = q.stats.find((g) => g.type === 'not' && !g.disabled);
+      if (!not) { not = { type: 'not', filters: [] }; q.stats.push(not); }
+      if (!not.filters.some((f) => f.id === id)) not.filters.push({ id });
+    }
+    const parts = location.pathname.split('/');
+    let url = null;
+    if (/pathofexile2\.com$/.test(location.hostname) && parts[2] === 'search' && parts[4]) url = '/trade/search/' + parts[3] + '/' + parts[4] + '/' + await pack(q);
+    else if (parts[1] === 'trade2' && parts[4]) url = '/trade2/search/' + parts[3] + '/' + parts[4] + '?q=' + encodeURIComponent(JSON.stringify(body));
+    else if (parts[1] === 'trade' && parts[3]) url = '/trade/search/' + parts[3] + '?q=' + encodeURIComponent(JSON.stringify(body));
+    if (!url) { flash("Couldn't make that search here"); return; }
+    location.href = url;
+  }
+  function modButtons(row) {
+    for (const { line, id, text } of modLines(row)) {
+      if (!id || line.querySelector('.ls-modbtns')) continue;
+      const sid = id.replace(/^(fractured|desecrated)\./, 'explicit.');
+      const v = value(text);
+      line.classList.add('ls-host');
+      const g = el('span', 'ls-modbtns');
+      g.append(btn('+', v != null ? 'Search again for items with this, at least ' + v : 'Search again for items with this', () => searchAgain(sid, true, v)));
+      g.append(btn('−', L.searched.has(sid) ? 'Search again without this mod' : 'Search again for items without this mod', () => searchAgain(sid, false, null)));
+      line.appendChild(g);
+    }
+  }
+
+  // One seller's copies of the same item: the first stays, the rest fold under it ("2 more at 5 ex, 6 ex").
+  function sameItem(r) {
+    const it = r.item || {};
+    return seller(r) + '|' + (it.name || '') + '|' + (it.typeLine || '') + '|' + modTexts(it).join('|');
+  }
+  function fold(rows) {
+    const groups = new Map();
+    for (const { row, r } of rows) {
+      const k = sameItem(r);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push({ row, r });
+    }
+    for (const [k, g] of groups) {
+      const first = g[0].row;
+      let note = first.querySelector('.ls-fold');
+      const open = L.unfolded.has(k);
+      g.forEach(({ row }, i) => row.classList.toggle('ls-folded', i > 0 && !open));
+      const prices = g.slice(1).map(({ r }) => priceText(r.listing && r.listing.price)).filter(Boolean);
+      const sig = g.length + '|' + open + '|' + prices.join(',');
+      if (note && note.dataset.sig === sig) continue;
+      if (note) note.remove();
+      if (g.length < 2) continue;
+      note = el('div', 'ls-fold'); note.dataset.sig = sig;
+      const two = new Set([priceText(g[0].r.listing && g[0].r.listing.price), ...prices]).size > 1;
+      note.append(el('span', two ? 'ls-two' : '', 'Same seller, same item: ' + (g.length - 1) + ' more' + (prices.length ? ' at ' + prices.join(', ') : '') + (two ? ' (two prices)' : '') + ' · '));
+      const t = el('span', 'ls-link', open ? 'fold them' : 'show them');
+      t.addEventListener('click', (e) => { e.stopPropagation(); if (open) L.unfolded.delete(k); else L.unfolded.add(k); soon(); });
+      note.append(t);
+      (first.querySelector('.right') || first).appendChild(note);
+    }
+  }
+
+  // Above the results: what you pinned, and how many listings your ignore list hid.
+  function topBar(hidden) {
+    const rs = document.querySelector('.resultset');
+    if (!rs || !rs.parentNode) return;
+    let bar = rs.parentNode.querySelector(':scope > .ls-top');
+    const pins = L.marks.pins || [];
+    const sig = pins.map((p) => p.id).join(',') + '|' + hidden + '|' + L.showIgnored + '|' + L.marks.ignored.length;
+    if (bar && bar.dataset.sig === sig && bar.nextSibling === rs) return;
+    if (bar) bar.remove();
+    if (!pins.length && !hidden && !L.showIgnored) return;
+    bar = el('div', 'ls-top'); bar.dataset.sig = sig;
+    if (pins.length) {
+      bar.append(el('span', null, '★ Pinned (' + pins.length + '):'));
+      for (const p of pins.slice(0, 12)) {
+        const c = el('span', 'ls-pin');
+        c.title = [p.name + (p.base && p.base !== p.name ? ', ' + p.base : ''), ...(p.mods || []), p.seller ? 'Seller: ' + p.seller : '', 'Click: back to the search it came from'].filter(Boolean).join('\n');
+        if (p.art) c.append(img(p.art));
+        c.append(el('span', null, p.name + (p.price ? ' · ' + p.price : '')));
+        const x = el('span', 'ls-x', '×'); x.title = 'Unpin';
+        x.addEventListener('click', (e) => { e.stopPropagation(); L.marks.pins = L.marks.pins.filter((y) => y.id !== p.id); L.events.push({ t: 'unpin', id: p.id }); soon(); });
+        c.append(x);
+        c.addEventListener('click', () => { if (p.url && p.url !== location.href) location.href = p.url; });
+        bar.append(c);
+      }
+    }
+    if (hidden || L.showIgnored) {
+      const h = el('span', null, L.showIgnored ? 'Showing sellers you ignore (dimmed) · ' : 'Hidden: ' + hidden + ' from sellers you ignore · ');
+      const t = el('span', 'ls-link', L.showIgnored ? 'hide them' : 'show them');
+      t.addEventListener('click', () => { L.showIgnored = !L.showIgnored; soon(); });
+      h.append(t);
+      h.style.marginLeft = 'auto';
+      bar.append(h);
+    }
+    rs.parentNode.insertBefore(bar, rs);
+  }
+
   function draw() {
     addStyle();
     const rows = document.querySelectorAll('.resultset > div.row[data-id]');
     L.stats.rows = rows.length;
-    let done = 0;
+    let done = 0, hidden = 0;
+    const shown = [];
+    const ignored = new Set((L.marks.ignored || []).map((x) => x.account));
     rows.forEach((row) => {
       if (row.classList.contains('exchange')) return;
       const r = L.items.get(row.getAttribute('data-id'));
       if (!r) return;
       try {
-        priceLine(row, r); mods(row, r);
+        const off = ignored.has(seller(r));
+        row.classList.toggle('ls-ignored', off && !L.showIgnored);
+        row.classList.toggle('ls-ignored-shown', off && L.showIgnored);
+        if (off && !L.showIgnored) hidden++;
+        if (!off) shown.push({ row, r });
+        priceLine(row, r); mods(row, r); modButtons(row); actions(row, r); newBadge(row, r);
         const id = row.getAttribute('data-id'), a = L.answers.get(id);
         if (a) { versus(row, a); wish(row, a); }
         else {
@@ -293,7 +567,9 @@
         done++;
       } catch (e) { L.stats.errors++; L.stats.last = String(e && e.message || e); }
     });
+    try { fold(shown); topBar(hidden); } catch (e) { L.stats.errors++; L.stats.last = String(e && e.message || e); }
     L.stats.done = done;
+    L.stats.hidden = hidden;
   }
   // The site redraws its results (new pages, "load more", sorting): draw again after each change.
   const watch = () => new MutationObserver((ms) => { if (ms.some((m) => m.addedNodes.length)) soon(); }).observe(document.documentElement, { childList: true, subtree: true });

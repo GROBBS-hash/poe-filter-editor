@@ -6,7 +6,8 @@ import { friendly } from "./errors";
 import { addGuideFromPage, loadGuides } from "./GuideView";
 import { ItemIcon } from "./icons";
 import type { WebTool } from "./webTools";
-import TradeWish, { useTradeTabs, type TradeTabsState } from "./TradeWish";
+import TradeWish, { addToWishlist, useTradeTabs, type TradeTabsState } from "./TradeWish";
+import type { WishItem } from "./wishlistGuides";
 import { usePersist } from "./usePersist";
 import "./web-tools.css";
 
@@ -116,6 +117,17 @@ export default function WebToolPage({ tool, covered, game, pin }: { tool: WebToo
   const [exts, setExts] = useState(false);
   const [gearOpen, setGearOpen] = useState(false);
   const [gearRev, setGearRev] = useState(0);
+  // "+ Wishlist" on a trade listing (trade_helper.js -> trade_helper.rs): the wishlist column takes it when it's
+  // open (it holds the lists), otherwise it goes straight into the saved list.
+  useEffect(() => {
+    if (tool.id !== "trade") return;
+    const un = listen<{ poe2: boolean; item: WishItem }>("trade-wish-add", (e) => {
+      const detail = { ...e.payload, handled: false };
+      window.dispatchEvent(new CustomEvent("trade-wish-add", { detail }));
+      if (!detail.handled) addToWishlist(detail.poe2, detail.item);
+    });
+    return () => { un.then((f) => f()).catch(() => {}); };
+  }, [tool.id]);
   const [added, setAdded] = useState("");
   const [adding, setAdding] = useState(false);
   const addGuide = async () => {

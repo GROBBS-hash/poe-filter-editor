@@ -27,6 +27,31 @@ export function useTradeTabs(on: boolean) {
   return t;
 }
 
+/** A trade listing's item, checked: only what a wishlist row needs (it comes from the trade site's page). */
+function fromListing(x: WishItem): WishItem | null {
+  if (!x || typeof x.name !== "string" || !x.name.trim() || typeof x.id !== "string") return null;
+  const str = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
+  const kinds = ["unique", "rare", "magic", "normal", "gem", "currency"] as const;
+  const buy = Array.isArray(x.buy) ? x.buy.filter((b) => b && typeof b.q === "object").slice(0, 2).map((b) => ({ label: str(b.label, 40) || "Buy", q: b.q })) : [];
+  return {
+    id: str(x.id, 40), icon: str(x.icon, 120), name: str(x.name, 160), kind: kinds.includes(x.kind) ? x.kind : "rare", cost: str(x.cost, 40),
+    div: Number.isFinite(x.div) ? x.div : 0, what: str(x.what, 600), art: /^https:\/\//.test(x.art ?? "") ? str(x.art, 600) : undefined, buy,
+  };
+}
+
+/** "+ Wishlist" when the wishlist column isn't open: straight into the list it shows (the same saved lists). */
+export function addToWishlist(poe2: boolean, item: WishItem) {
+  const it = fromListing(item);
+  if (!it) return;
+  const sfx = poe2 ? ".poe2" : "";
+  try {
+    const lists = JSON.parse(localStorage.getItem(`wishlists${sfx}`) ?? "null") as SavedList[] | null ?? (poe2 ? START_POE2 : START_POE1);
+    const active = JSON.parse(localStorage.getItem(`wishlist.active${sfx}`) ?? "null") as string | null;
+    const id = lists.some((l) => l.id === active) ? active : lists[0]?.id;
+    localStorage.setItem(`wishlists${sfx}`, JSON.stringify(lists.map((l) => (l.id === id ? { ...l, extra: [...l.extra.filter((x) => x.id !== it.id), it] } : l))));
+  } catch { /* not kept */ }
+}
+
 /** "Seven-League Step (boots): 40% movement speed from level 1" → the name, and the words after it for the second line. */
 function split(name: string): [string, string] {
   const i = name.indexOf(": ");
@@ -85,6 +110,19 @@ export default function TradeWish({ game, tabs }: { game: "Poe1" | "Poe2"; tabs:
     })();
     return () => { live = false; };
   }, [items]);
+
+  // "+ Wishlist" on a trade listing: into the list shown here (WebToolPage passes it on).
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent<{ poe2: boolean; item: WishItem; handled: boolean }>).detail;
+      if (d.poe2 !== p2 || !list) return;
+      const it = fromListing(d.item);
+      d.handled = true;
+      if (it) setLists((ls) => ls.map((l) => (l.id === list.id ? { ...l, extra: [...l.extra.filter((x) => x.id !== it.id), it] } : l)));
+    };
+    window.addEventListener("trade-wish-add", h);
+    return () => window.removeEventListener("trade-wish-add", h);
+  }, [list, p2, setLists]);
 
   // The items still to get, for the trade page itself: listings that meet one get a gold edge (trade_helper.rs).
   useEffect(() => {

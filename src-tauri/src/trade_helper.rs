@@ -60,7 +60,8 @@ pub fn push(app: &AppHandle, w: &tauri::WebviewWindow, url: &tauri::Url) {
         let state = app.state::<AppState>();
         let Ok(statics) = crate::trade_api::static_data(&state.data_dir, poe2) else { return };
         let icons = state.icons.lock().unwrap().get(&game).cloned().unwrap_or_default();
-        let d = { let prices = state.prices.lock().unwrap(); let Some(file) = prices.get(&game) else { return }; data(file, &statics, &icons) };
+        let mut d = { let prices = state.prices.lock().unwrap(); let Some(file) = prices.get(&game) else { return }; data(file, &statics, &icons) };
+        d["marks"] = json!(marks_for(&state, poe2));
         let _ = w.eval(&format!("window.__lodestone && window.__lodestone.set({d})"));
     });
 }
@@ -460,9 +461,98 @@ fn answer_with(list: &[Value], mine: &Mine, wishes: &[Wish], icons: &HashMap<Str
         let totals = compare::totals(&lines);
         let wish = wishes.iter().find(|w| w.q.iter().any(|q| meets(q, item, cat.as_deref(), &totals)))
             .map(|w| json!({ "name": w.name, "art": w.art.clone().or_else(|| w.icon.as_ref().and_then(|i| icons.get(i).cloned())) }));
-        out.insert(id.into(), json!({ "vs": vs, "wish": wish }));
+        out.insert(id.into(), json!({ "vs": vs, "wish": wish, "text": text }));
     }
     Value::Object(out)
+}
+
+// ---- Step 3: the buttons on each listing (19 Dec 2026). Pins and ignored sellers are kept by Lodestone
+// (trade_marks.json, one set per game; the side list's tabs will show them too) and handed to every trade window;
+// "+ Wishlist" goes to the wishlist, wiki and PoEDB links open in your browser. Copy for Path of Building, the mod
+// buttons and folding happen in the page itself.
+
+#[derive(Debug, Clone, Default, Serialize, serde::Deserialize)]
+struct Marks {
+    #[serde(default)]
+    pins: Vec<Value>,
+    #[serde(default)]
+    ignored: Vec<Value>,
+}
+#[derive(Debug, Default, Serialize, serde::Deserialize)]
+struct AllMarks {
+    #[serde(default)]
+    poe1: Marks,
+    #[serde(default)]
+    poe2: Marks,
+}
+
+fn marks_path(st: &AppState) -> std::path::PathBuf { st.data_dir.join("trade_marks.json") }
+fn load_marks(st: &AppState) -> AllMarks { std::fs::read_to_string(marks_path(st)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default() }
+fn marks_for(st: &AppState, poe2: bool) -> Marks { let a = load_marks(st); if poe2 { a.poe2 } else { a.poe1 } }
+
+/// Only what a pin needs, each piece cut to a sane length (the page is someone else's site: its data isn't trusted).
+fn clean_pin(p: &Value) -> Option<Value> {
+    let s = |k: &str, max: usize| -> Value { json!(p[k].as_str().unwrap_or("").chars().take(max).collect::<String>()) };
+    let id = p["id"].as_str().filter(|i| !i.is_empty() && i.len() <= 100)?;
+    let url = p["url"].as_str().filter(|u| u.starts_with("https://")).unwrap_or("");
+    let art = p["art"].as_str().filter(|u| u.starts_with("https://")).unwrap_or("");
+    let mods: Vec<String> = p["mods"].as_array().into_iter().flatten().filter_map(|m| m.as_str()).take(16).map(|m| m.chars().take(200).collect()).collect();
+    Some(json!({ "id": id, "name": s("name", 120), "base": s("base", 120), "price": s("price", 60), "seller": s("seller", 80),
+        "art": art.chars().take(600).collect::<String>(), "url": url.chars().take(6000).collect::<String>(), "mods": mods,
+        "at": p["at"].as_f64().unwrap_or(0.0) }))
+}
+
+/// Wiki and PoEDB pages open in your browser; nothing else may (the page can't send you anywhere).
+fn may_open(url: &str) -> bool {
+    url.parse::<tauri::Url>().is_ok_and(|u| u.scheme() == "https" && u.host_str().is_some_and(|h|
+        ["poe2db.tw", "poedb.tw", "www.poewiki.net", "poewiki.net", "www.poe2wiki.net", "poe2wiki.net"].contains(&h)))
+}
+
+/// Gives every trade window its game's pins and ignored sellers.
+fn push_marks(app: &AppHandle) {
+    let st = app.state::<AppState>();
+    let all = load_marks(&st);
+    for (label, w) in app.webview_windows() {
+        if !label.starts_with("webtool-trade") { continue; }
+        let Ok(url) = w.url() else { continue };
+        let poe2 = url.host_str().is_some_and(|h| h.ends_with("pathofexile2.com")) || url.path().starts_with("/trade2");
+        let m = json!(if poe2 { &all.poe2 } else { &all.poe1 });
+        let _ = w.eval(&format!("window.__lodestone && window.__lodestone.setMarks({m})"));
+    }
+}
+
+/// What the listing buttons asked for since the last look: pin / unpin, ignore / unignore a seller, add to the
+/// wishlist, open a wiki page.
+fn handle(app: &AppHandle, poe2: bool, events: &[Value]) {
+    let st = app.state::<AppState>();
+    let mut all = load_marks(&st);
+    let m = if poe2 { &mut all.poe2 } else { &mut all.poe1 };
+    let mut changed = false;
+    for e in events {
+        match e["t"].as_str().unwrap_or("") {
+            "pin" => if let Some(p) = clean_pin(&e["pin"]) {
+                m.pins.retain(|x| x["id"] != p["id"]);
+                m.pins.insert(0, p);
+                m.pins.truncate(60);
+                changed = true;
+            },
+            "unpin" => { let n = m.pins.len(); m.pins.retain(|x| x["id"] != e["id"]); changed |= n != m.pins.len(); }
+            "ignore" => if let Some(a) = e["account"].as_str().filter(|a| !a.is_empty() && a.len() <= 80) {
+                if !m.ignored.iter().any(|x| x["account"] == a) {
+                    m.ignored.insert(0, json!({ "account": a, "at": unix_now() }));
+                    changed = true;
+                }
+            },
+            "unignore" => { let n = m.ignored.len(); m.ignored.retain(|x| x["account"] != e["account"]); changed |= n != m.ignored.len(); }
+            "wish" => { let _ = app.emit("trade-wish-add", json!({ "poe2": poe2, "item": e["item"] })); }
+            "open" => if let Some(u) = e["url"].as_str().filter(|u| may_open(u)) { let _ = in_browser(u); },
+            _ => {}
+        }
+    }
+    if changed {
+        if let Ok(t) = serde_json::to_string(&all) { let _ = std::fs::write(marks_path(&st), t); }
+        push_marks(app);
+    }
 }
 
 static WATCHED: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -485,8 +575,9 @@ fn watch(app: &AppHandle, label: String) {
                 if !seen.is_empty() { let _ = crate::webtools::eval_json(&w, "window.__lodestone ? (window.__lodestone.resend(), 1) : 0"); }
                 seen = fp;
             }
-            let Ok(v) = crate::webtools::eval_json(&w, "window.__lodestone ? window.__lodestone.drain() : []") else { continue };
-            let Some(list) = v.as_array().filter(|l| !l.is_empty()) else { continue };
+            let Ok(v) = crate::webtools::eval_json(&w, "window.__lodestone ? window.__lodestone.drain() : {}") else { continue };
+            if let Some(ev) = v["events"].as_array().filter(|e| !e.is_empty()) { handle(&app, poe2, ev); }
+            let Some(list) = v["items"].as_array().filter(|l| !l.is_empty()) else { continue };
             let a = answer(&app, poe2, list);
             let _ = w.eval(&format!("window.__lodestone && window.__lodestone.answer({a})"));
         }
@@ -625,6 +716,18 @@ mod tests {
         let a = answer_with(fetch["result"].as_array().unwrap(), &mine, &wishes, &HashMap::new(), true);
         println!("{}", serde_json::to_string_pretty(&a).unwrap());
         std::fs::write(std::env::var("TRADE_OUT").unwrap(), a.to_string()).unwrap();
+    }
+
+    #[test]
+    fn listing_buttons_are_kept_in_bounds() {
+        assert!(may_open("https://poe2db.tw/us/Dragonscale_Boots") && may_open("https://www.poewiki.net/wiki/Seven-League_Step"));
+        assert!(!may_open("https://evil.example/poe2db.tw") && !may_open("http://poe2db.tw/us/x") && !may_open("file:///C:/x"));
+        let p = clean_pin(&json!({ "id": "abc", "name": "Wrath Tread", "url": "javascript:alert(1)", "art": "https://web.poecdn.com/x.png",
+            "mods": ["+78 to maximum Life"], "extra": "dropped" })).unwrap();
+        assert_eq!(p["url"], "", "only web links");
+        assert_eq!(p["art"], "https://web.poecdn.com/x.png");
+        assert!(p.get("extra").is_none());
+        assert!(clean_pin(&json!({ "name": "no id" })).is_none());
     }
 
     #[test]
