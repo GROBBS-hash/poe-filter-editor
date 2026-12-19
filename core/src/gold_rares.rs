@@ -6,11 +6,13 @@
 //! per mod, doubled once identified, times 11%. Size doesn't count, so small items pay most per square. The endgame
 //! vendor identifies the whole bag in one click (he said, 17 Dec), so every number here is for an identified rare.
 //!
-//! The blocks go just above the first block of the filter that would hide those rares (NeverSink's "hidelayer
-//! raresendgame"), not at the top: rares NeverSink already shows keep his look, and only the ones he'd hide show up.
+//! The blocks go at the very top, above your own rules too (19 Dec 2026, he asked: a switch for one job, like needing
+//! gold, "should overwrite everything else until it's ticked off"). Until then they went just above the first block
+//! that would hide those rares, so NeverSink's shown rares kept his look and his levelling rule "other weapons hidden"
+//! still hid a rare Medallion Trap worth ~500 a square. Now every rare worth selling has your look while it's on.
 //! PoE 1 vendors pay shards, not gold, so this is PoE 2 only.
 
-use crate::filter::{Block, Segment};
+use crate::filter::Segment;
 use crate::rules::{style_actions, CustomStyle, Minimap, Sound};
 use serde::{Deserialize, Serialize};
 
@@ -131,82 +133,38 @@ fn blocks_for(o: &GoldRares, picked: &[(&str, u32)], nl: &str, campaign: bool) -
     out
 }
 
-/// One "Key op values" line of a block, split up.
-fn cond<'a>(b: &'a Block, key: &str) -> Option<(String, Vec<String>, &'a str)> {
-    let line = b.lines.iter().map(|l| l.trim()).find(|l| {
-        !l.starts_with('#') && l.split_whitespace().next().is_some_and(|k| k.eq_ignore_ascii_case(key))
-    })?;
-    let rest = line[key.len()..].trim_start();
-    let op: String = rest.chars().take_while(|c| matches!(c, '=' | '!' | '<' | '>')).collect();
-    let vals = rest[op.len()..].trim();
-    let quoted = crate::filter::quoted_values(line);
-    let list = if quoted.is_empty() { vals.split_whitespace().map(str::to_string).collect() } else { quoted };
-    Some((op, list, line))
-}
-
-fn num_ok(op: &str, have: i64, want: i64) -> bool {
-    match op { "<" => have < want, "<=" => have <= want, ">" => have > want, ">=" => have >= want, "!" | "!=" => have != want, _ => have == want }
-}
-
-/// Could this block hide a rare we want to show? A Hide (or Minimal) block whose rarity takes rares, whose class or
-/// name list (if any) takes one of ours, and whose area level can be one we show in (`areas`). Other conditions are
-/// ignored, so in doubt it counts (our blocks then sit a little higher, which is safe).
-fn hides_ours(b: &Block, names: &[&str], classes: &[&str], areas: std::ops::RangeInclusive<u32>) -> bool {
-    let kw = b.visibility.as_str();
-    if kw != "Hide" && kw != "Minimal" { return false; }
-    if let Some((op, vals, _)) = cond(b, "Rarity") {
-        let rank = |v: &str| ["normal", "magic", "rare", "unique"].iter().position(|x| x.eq_ignore_ascii_case(v)).map(|x| x as i64);
-        let rare = 2;
-        let ok = if op.is_empty() || op == "==" || op == "=" { vals.iter().any(|v| rank(v) == Some(rare)) }
-            else { vals.iter().filter_map(|v| rank(v)).any(|w| num_ok(&op, rare, w)) };
-        if !ok { return false; }
-    }
-    let takes = |key: &str, ours: &[&str]| -> bool {
-        let Some((op, vals, _)) = cond(b, key) else { return true };
-        if op.starts_with('!') { return true; }
-        let exact = op == "==";
-        ours.iter().any(|o| vals.iter().any(|v| if exact { v.eq_ignore_ascii_case(o) } else { o.to_lowercase().contains(&v.to_lowercase()) }))
-    };
-    if !takes("Class", classes) || !takes("BaseType", names) { return false; }
-    if let Some((op, vals, _)) = cond(b, "AreaLevel") {
-        let Some(want) = vals.first().and_then(|v| v.parse::<i64>().ok()) else { return true };
-        // Any area level we show in that passes?
-        if !areas.clone().any(|a| num_ok(&op, a as i64, want)) { return false; }
-    }
-    true
-}
-
-/// Puts the blocks in: each base just above the first block that would hide it, so a base NeverSink shows (rare jewels,
-/// good rings) keeps his look and only the ones he'd hide show up in yours. Returns how many bases went in (0 when it's
-/// off, nothing makes the cut, or nothing hides them).
+/// Puts the blocks in at the top of the filter, above the editor's own section (your edits) and everything else, so
+/// while it's on every rare that makes the cut has your look, whatever any other rule would do with it. Returns how many
+/// bases went in (0 when it's off or nothing makes the cut).
 pub fn insert(segs: &mut Vec<Segment>, o: &GoldRares, known: &dyn Fn(&str) -> bool, nl: &str) -> usize {
     if !o.on { return 0; }
-    let class_of = |n: &str| table().bases.iter().find(|b| b.name() == n).map(|b| b.class()).unwrap_or("");
+    let mut text = String::new();
     let mut count = 0;
     // The campaign's set, then the maps' (each with its own number and area levels; they never both take an item).
     for campaign in [true, false] {
         let picked = picks_in(o, known, campaign);
         if picked.is_empty() { continue; }
-        let names: Vec<&str> = picked.iter().map(|(n, _)| *n).collect();
-        let mut classes: Vec<&str> = names.iter().map(|n| class_of(n)).collect();
-        classes.sort();
-        classes.dedup();
-        let areas = if campaign { 1..=MAPS_FROM - 1 } else { MAPS_FROM..=100 };
-        // After the editor's own section (your edits win over this).
-        let start = segs.iter().position(|s| matches!(s, Segment::Raw(r) if r.contains(crate::rules::END))).map(|i| i + 1).unwrap_or(0);
-        // The blocks that could hide any of them, then for each base the first of those that hides it.
-        let hides: Vec<usize> = (start..segs.len()).filter(|&i| matches!(&segs[i], Segment::Block(b) if hides_ours(b, &names, &classes, areas.clone()))).collect();
-        let mut at: std::collections::BTreeMap<usize, Vec<(&str, u32)>> = Default::default();
-        for (n, lvl) in &picked {
-            let first = hides.iter().copied().find(|&i| matches!(&segs[i], Segment::Block(b) if hides_ours(b, &[n], &[class_of(n)], areas.clone())));
-            if let Some(i) = first { at.entry(i).or_default().push((n, *lvl)); }
-        }
-        count += at.values().map(Vec::len).sum::<usize>();
-        // From the bottom up, so the places found stay right.
-        for (i, group) in at.into_iter().rev() {
-            segs.insert(i, Segment::Raw(blocks_for(o, &group, nl, campaign)));
-        }
+        count += picked.len();
+        text.push_str(&blocks_for(o, &picked, nl, campaign));
     }
+    if count == 0 { return 0; }
+    // Just above the editor's own section, else above the first block (the file's header notes stay on top).
+    let start = crate::rules::START;
+    let at = match segs.iter().position(|s| matches!(s, Segment::Raw(r) if r.contains(start))) {
+        Some(i) => {
+            // Notes above the section's first line stay above.
+            let Segment::Raw(r) = &segs[i] else { unreachable!() };
+            let cut = r.find(start).unwrap_or(0);
+            if cut > 0 {
+                let (head, tail) = (r[..cut].to_string(), r[cut..].to_string());
+                segs[i] = Segment::Raw(head);
+                segs.insert(i + 1, Segment::Raw(tail));
+                i + 1
+            } else { i }
+        }
+        None => segs.iter().position(|s| matches!(s, Segment::Block(_))).unwrap_or(segs.len()),
+    };
+    segs.insert(at, Segment::Raw(text));
     count
 }
 
@@ -264,64 +222,38 @@ mod tests {
         assert!(picks(&GoldRares { min_per_square: 1200, ..o.clone() }, &any).len() < p.len());
     }
 
-    const NS: &str = "Show # $type->ut->rare $tier->j5a\n\tRarity Rare\n\tBaseType == \"Solar Amulet\"\n\tAreaLevel >= 65\n\tSetFontSize 40\n\n\
-Show # $type->decorators->rareeg $tier->basicraredecorator\n\tRarity Rare\n\tAreaLevel >= 65\n\tSetFontSize 30\n\tContinue\n\n\
-Hide # $type->hidelayer $tier->outdatedlevelflaska\n\tQuality 0\n\tClass == \"Life Flasks\"\n\tAreaLevel >= 15\n\n\
-Hide # $type->hidelayer $tier->raresendgame\n\tRarity Rare\n\tClass == \"Amulets\" \"Rings\" \"Body Armours\"\n\tAreaLevel >= 65\n\tSetFontSize 18\n\n\
-Hide # $type->leveling->rare->remaining $tier->any\n\tRarity Rare\n\tAreaLevel <= 64\n\n";
-
     #[test]
-    fn goes_above_the_rare_hide_not_the_top() {
+    fn goes_above_everything_your_edits_too() {
+        // 19 Dec: his "Levelling (Custom): other weapons hidden" rule hid a rare Medallion Trap worth ~500 a square, and
+        // NeverSink's shown rares kept his look. While it's on, gold comes first.
+        let f = format!("# NeverSink's header\n\n{}\nHide # Levelling (Custom): other weapons hidden\n\tClass == \"Traps\" \"Rings\"\n\tAreaLevel < 65\n\n{}\n\
+Show # $type->ut->rare $tier->j5a\n\tRarity Rare\n\tBaseType == \"Solar Amulet\"\n\tAreaLevel >= 65\n\tSetFontSize 40\n\n\
+Hide # $type->hidelayer $tier->raresendgame\n\tRarity Rare\n\tAreaLevel >= 65\n\n", crate::rules::START, crate::rules::END);
         let o = GoldRares { on: true, ..GoldRares::default() };
-        let mut segs = parse_filter(NS);
-        assert!(insert(&mut segs, &o, &any, "\n") > 0);
+        let mut segs = parse_filter(&f);
+        assert!(insert(&mut segs, &o, &any, "\n") > 10);
         let text = render_filter(&segs);
         let gold = text.find("Show # Rares for gold").unwrap();
-        assert!(gold > text.find("basicraredecorator").unwrap(), "NeverSink's earlier rares keep their look");
-        assert!(gold > text.find("outdatedlevelflaska").unwrap(), "a flask hide isn't a rare hide");
-        assert!(gold < text.find("raresendgame").unwrap());
+        assert!(gold > text.find("NeverSink's header").unwrap(), "the file's header notes stay on top");
+        assert!(gold < text.find(crate::rules::START).unwrap(), "above your own rules");
         assert!(text.contains("    Rarity Rare\n    BaseType == "));
         assert!(text.contains("SetTextColor 232 182 84 255"));
-        // Maps' blocks say so; the campaign's are further down, above the levelling hide (19 Dec: two numbers).
-        let maps = text.find("gold a square in maps").unwrap();
-        assert!(text[maps..text.find("raresendgame").unwrap()].contains("AreaLevel >= 65"));
+        // Both sets up there, each for its own area levels; the amulet NeverSink shows gets your look in maps.
         let camp = text.find("gold a square in the campaign").unwrap();
-        assert!(camp > text.find("raresendgame").unwrap() && camp < text.find("leveling->rare->remaining").unwrap());
-        assert!(text[camp..].contains("AreaLevel < 65"));
+        let maps = text.find("gold a square in maps").unwrap();
+        assert!(camp < text.find(crate::rules::START).unwrap() && maps < text.find(crate::rules::START).unwrap());
+        assert!(text[camp..maps].contains("AreaLevel < 65") && text[maps..].contains("AreaLevel >= 65"));
+        assert!(text[..text.find(crate::rules::START).unwrap()].contains("\"Solar Amulet\""));
         // Off: nothing changes.
-        let mut segs = parse_filter(NS);
+        let mut segs = parse_filter(&f);
         assert_eq!(insert(&mut segs, &GoldRares::default(), &any, "\n"), 0);
-        assert_eq!(render_filter(&segs), NS);
-    }
-
-    #[test]
-    fn bases_neversink_shows_keep_his_look() {
-        // Rare jewels aren't in his rare hide; they're shown further down and only the last "final" hide takes them.
-        let f = "Hide # $type->hidelayer $tier->raresendgame\n\tRarity Rare\n\tClass == \"Rings\" \"Daggers\"\n\tAreaLevel >= 65\n\n\
-Show # $type->jewels->generic $tier->anyrare\n\tRarity Rare\n\tClass == \"Jewels\"\n\n\
-Hide # $type->hidelayer $tier->final\n\tClass == \"Rings\" \"Daggers\" \"Jewels\"\n\n";
-        let mut segs = parse_filter(f);
-        let n = insert(&mut segs, &GoldRares { on: true, ..GoldRares::default() }, &any, "\n");
+        assert_eq!(render_filter(&segs), f);
+        // No editor section: above the first block.
+        let plain = "# header\n\nHide\n\tRarity Rare\n\n";
+        let mut segs = parse_filter(plain);
+        insert(&mut segs, &o, &any, "\n");
         let text = render_filter(&segs);
-        let end = text.find("raresendgame").unwrap();
-        let first = &text[..end];
-        assert!(first.contains("\"Gold Ring\"") && first.contains("\"Ritual Dagger\"") && !first.contains("\"Emerald\""));
-        // Jewels go above the final hide, where NeverSink's own jewel block has already shown them.
-        let fin = text.find("$tier->final").unwrap();
-        assert!(text[text.find("anyrare").unwrap()..fin].contains("\"Emerald\""));
-        assert!(n > 10);
-    }
-
-    #[test]
-    fn campaign_hides_count_too() {
-        // Everywhere since 19 Dec: the campaign's rare hide is the first that can hide the campaign's set.
-        let f = "Hide # $type->leveling->rare->remaining $tier->any\n\tRarity Rare\n\tAreaLevel <= 64\n\n\
-Hide # $type->hidelayer $tier->raresendgame\n\tRarity Rare\n\tAreaLevel >= 65\n\n";
-        let mut segs = parse_filter(f);
-        assert!(insert(&mut segs, &GoldRares { on: true, ..GoldRares::default() }, &any, "\n") > 0);
-        let text = render_filter(&segs);
-        assert!(text.find("in the campaign").unwrap() < text.find("remaining").unwrap());
-        assert!(text.find("in maps").unwrap() > text.find("remaining").unwrap() && text.find("in maps").unwrap() < text.find("raresendgame").unwrap());
+        assert!(text.find("# header").unwrap() < text.find("Rares for gold").unwrap() && text.find("Rares for gold").unwrap() < text.find("Hide\n").unwrap());
     }
 
     #[test]
@@ -338,26 +270,6 @@ Hide # $type->hidelayer $tier->raresendgame\n\tRarity Rare\n\tAreaLevel >= 65\n\
         assert!(picks_in(&o, &any, false).iter().all(|(n, _)| *n != "Felt Cap"));
         // A higher campaign number shows fewer.
         assert!(picks_in(&GoldRares { min_campaign: 150, ..o.clone() }, &any, true).len() < camp.len());
-    }
-
-    #[test]
-    fn rarity_and_class_checks() {
-        let one = |s: &str| match parse_filter(s).into_iter().find(|x| matches!(x, Segment::Block(_))) { Some(Segment::Block(b)) => b, _ => panic!() };
-        let n = ["Gold Ring"];
-        let c = ["Rings"];
-        let m = || 65..=100;
-        assert!(hides_ours(&one("Hide\n\tRarity <= Rare\n\n"), &n, &c, m()));
-        assert!(!hides_ours(&one("Hide\n\tRarity Normal Magic\n\n"), &n, &c, m()));
-        assert!(!hides_ours(&one("Hide\n\tRarity < Rare\n\n"), &n, &c, m()));
-        assert!(!hides_ours(&one("Hide\n\tClass == \"Boots\"\n\n"), &n, &c, m()));
-        assert!(hides_ours(&one("Hide\n\tClass \"Ring\"\n\n"), &n, &c, m()));
-        assert!(!hides_ours(&one("Show\n\tRarity Rare\n\n"), &n, &c, m()));
-        assert!(hides_ours(&one("Minimal\n\tRarity Rare\n\n"), &n, &c, m()));
-        assert!(!hides_ours(&one("Hide\n\tBaseType == \"Iron Ring\"\n\n"), &n, &c, m()));
-        // Area levels: a campaign hide doesn't count for maps, and the other way round.
-        assert!(!hides_ours(&one("Hide\n\tRarity Rare\n\tAreaLevel <= 64\n\n"), &n, &c, m()));
-        assert!(hides_ours(&one("Hide\n\tRarity Rare\n\tAreaLevel <= 64\n\n"), &n, &c, 1..=64));
-        assert!(!hides_ours(&one("Hide\n\tRarity Rare\n\tAreaLevel >= 65\n\n"), &n, &c, 1..=64));
     }
 
     #[test]

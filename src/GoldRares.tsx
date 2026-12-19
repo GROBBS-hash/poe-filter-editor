@@ -142,8 +142,8 @@ export function GoldRaresCard() {
       <div className="gr-head">
         <h2>Rares for gold <span className="gr-new">New</span>
           <Tip>Vendors pay for an item's type and its mods, not its size, so small items pay most per bag square. The numbers are
-            for identified rares: the vendor in your hideout identifies the whole bag in one click. Rares NeverSink already shows
-            keep his look; only the ones he'd hide show up in yours.</Tip></h2>
+            for identified rares: the vendor in your hideout identifies the whole bag in one click. While it's on, every rare worth
+            selling gets this look, above every other rule (yours too); switch it off and they go back to normal.</Tip></h2>
         <p className="muted">Yellow items worth picking up to sell at the end of a map, when you're short on gold.</p>
       </div>
       {/* 17 Dec 2026, his screenshot: "the layout looks a bit jank". Settings, then what they give you (the full bag and the

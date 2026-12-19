@@ -353,8 +353,7 @@ pub fn render_profile(store: &Store, id: &str, filter_dir: &Path, prices: Option
         _ => extra,
     };
     let mut warnings = apply_with_extra(&mut segs, &rules, &extra, nl);
-    // PoE 2 Rares for gold: just above the first block that would hide those rares (after your edits are in, so a
-    // tier you hid counts too).
+    // PoE 2 Rares for gold: at the top, above your own rules too, while it's on (19 Dec: a switch for one job wins).
     if p.game == Game::Poe2 && store.settings.gold_rares.on {
         crate::gold_rares::insert(&mut segs, &store.settings.gold_rares, &poe2_has_base, nl);
     }
