@@ -352,6 +352,76 @@ fn rebuild_priced(app: &AppHandle, games: &[Game]) {
     }
 }
 
+// ---------- his auto-clicker (AutoHotkey) ----------
+
+/// The clicker script: the one set in Settings, else autoclick-all.ahk on the Desktop. None when it isn't there.
+fn clicker_script(s: &filter_core::profiles::Settings) -> Option<std::path::PathBuf> {
+    let p = if s.clicker_script.trim().is_empty() { dirs::desktop_dir()?.join("autoclick-all.ahk") } else { std::path::PathBuf::from(s.clicker_script.trim()) };
+    p.is_file().then_some(p)
+}
+
+/// Is that script running? AutoHotkey gives every script a hidden window (class "AutoHotkey") titled with its full path.
+#[cfg(windows)]
+fn clicker_running(path: &std::path::Path) -> bool {
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{HWND, LPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClassNameW, GetWindowTextW};
+    struct Look { want: String, found: bool }
+    unsafe extern "system" fn each(h: HWND, l: LPARAM) -> BOOL {
+        let look = unsafe { &mut *(l.0 as *mut Look) };
+        let mut buf = [0u16; 512];
+        let n = unsafe { GetClassNameW(h, &mut buf) }.max(0) as usize;
+        if String::from_utf16_lossy(&buf[..n]) == "AutoHotkey" {
+            let n = unsafe { GetWindowTextW(h, &mut buf) }.max(0) as usize;
+            if String::from_utf16_lossy(&buf[..n]).to_lowercase().contains(&look.want) { look.found = true; return BOOL(0); }
+        }
+        BOOL(1)
+    }
+    let mut look = Look { want: path.to_string_lossy().to_lowercase(), found: false };
+    unsafe { let _ = EnumWindows(Some(each), LPARAM(&mut look as *mut Look as isize)); }
+    look.found
+}
+#[cfg(not(windows))]
+fn clicker_running(_path: &std::path::Path) -> bool { false }
+
+/// Starts the script through Explorer, as if he'd double-clicked it: it runs on its own, so it keeps going when the
+/// editor restarts or closes.
+fn launch_clicker(path: &std::path::Path) -> Result<(), String> {
+    std::process::Command::new("explorer.exe").arg(path).spawn().map(|_| ()).map_err(err)
+}
+
+/// A few seconds after Lodestone starts: the clicker, if it's switched on, there, and not running yet.
+fn start_clicker(app: AppHandle) {
+    thread::spawn(move || {
+        thread::sleep(Duration::from_secs(3));
+        let s = app.state::<AppState>().store.lock().unwrap().settings.clone();
+        if !s.clicker_autostart { return; }
+        let Some(p) = clicker_script(&s) else { return };
+        if !clicker_running(&p) { let _ = launch_clicker(&p); }
+    });
+}
+
+#[derive(Serialize)]
+struct ClickerStatus { path: Option<String>, running: bool, default_path: String }
+
+/// For Settings: which script it would start and whether it's running.
+#[tauri::command(async)]
+fn clicker_status(state: State<AppState>) -> ClickerStatus {
+    let s = state.store.lock().unwrap().settings.clone();
+    let p = clicker_script(&s);
+    ClickerStatus { running: p.as_deref().is_some_and(clicker_running), path: p.map(|p| p.to_string_lossy().into_owned()),
+        default_path: dirs::desktop_dir().map(|d| d.join("autoclick-all.ahk").to_string_lossy().into_owned()).unwrap_or_default() }
+}
+
+/// Settings' "Start it now".
+#[tauri::command(async)]
+fn clicker_start(state: State<AppState>) -> Result<(), String> {
+    let s = state.store.lock().unwrap().settings.clone();
+    let p = clicker_script(&s).ok_or("No clicker script found")?;
+    if clicker_running(&p) { return Ok(()); }
+    launch_clicker(&p)
+}
+
 /// Filters rebuilt because an app update changed how they're built (their names, for the main window's note).
 static REBUILT: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
@@ -4857,6 +4927,7 @@ pub fn run() {
             start_price_updates(app.handle().clone());
             price_tick::start(app.handle().clone());
             start_rebuild_old(app.handle().clone());
+            start_clicker(app.handle().clone());
             start_poe2_launch_rebuild(app.handle().clone());
             let _ = active_game(&app.state::<AppState>()); // sets IN_POE2 for the key list
             // Started in PoE 2: its own saved trade searches (the store was made with PoE 1's).
@@ -5002,7 +5073,7 @@ pub fn run() {
             list_farm_presets,
             apply_farm_preset,
             list_level_presets,
-            get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, wealth_app::price_kinds, price_movers, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
+            get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, wealth_app::price_kinds, price_movers, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, clicker_status, clicker_start, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
             move_tier_item,
             stack_choices,
             gear_setup,

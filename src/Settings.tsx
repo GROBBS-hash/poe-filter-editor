@@ -18,6 +18,7 @@ type Settings = {
   trade_helper?: boolean; thanks_message?: string; chat_keys?: { key: string; command: string }[];
   price_compare?: boolean; price_rolls?: boolean; price_instant_all?: boolean; price_buyout_only?: boolean; price_challenges?: boolean; build_with_tree?: boolean; key_tree?: string;
   key_level?: string; key_tracker?: string; key_searches?: string; key_sheet?: string; key_notes?: string; key_splits?: string; key_challenges?: string; key_wiki?: string; key_read?: string; key_find?: string; key_editor?: string; key_gold?: string;
+  clicker_autostart?: boolean; clicker_script?: string;
   hide_guard_chaos?: number;
   hide_guard_unit?: string;
   hide_guard_poe2?: number;
@@ -149,6 +150,8 @@ export default function SettingsPage() {
         </div>
       </div>}
 
+      {sec === "keys" && <ClickerCard s={s} set={set} />}
+
       {sec === "price" && <><LeaguePicker /><div className="card">
         <h2>Safety net for things you hid</h2>
         <p className="muted small">If you hid an item by name and it becomes valuable, it shows again and the editor tells you why.
@@ -235,6 +238,30 @@ export default function SettingsPage() {
 
 
 /** The font for the whole app, each choice shown in its own lettering (17 Dec 2026, he asked for the trade site's font). */
+/** His AutoHotkey auto-clicker starts with Lodestone (19 Dec 2026, he asked). Shows which script and whether it runs. */
+function ClickerCard({ s, set }: { s: Settings; set: (p: Partial<Settings>) => void }) {
+  const [st, setSt] = useState<{ path: string | null; running: boolean; default_path: string } | null>(null);
+  const look = () => invoke<{ path: string | null; running: boolean; default_path: string }>("clicker_status").then(setSt).catch(() => {});
+  useEffect(() => { look(); const t = window.setInterval(look, 3000); return () => window.clearInterval(t); }, [s.clicker_script]);
+  return (
+    <div className="card">
+      <h2>Auto-clicker</h2>
+      <label className="check"><input type="checkbox" checked={s.clicker_autostart ?? true} onChange={(e) => set({ clicker_autostart: e.target.checked })} />
+        <span>Start the auto-clicker when Lodestone starts
+          <span className="muted small" style={{ display: "block" }}>Your AutoHotkey script (needs AutoHotkey installed). If it's already running, it's left alone.</span></span></label>
+      <div className="set-grid" style={{ marginTop: 8 }}>
+        <span className="key-label"><b>Script</b><span>Empty = autoclick-all.ahk on your Desktop</span></span>
+        <input type="text" value={s.clicker_script ?? ""} placeholder={st?.default_path || "autoclick-all.ahk on the Desktop"}
+          onChange={(e) => set({ clicker_script: e.target.value })} />
+      </div>
+      <p className="muted small" style={{ marginTop: 8 }}>
+        {!st ? "Looking…" : !st.path ? "No script found there, so nothing starts." : st.running ? <>Running: {st.path}</> : <>Found, not running: {st.path}{" "}
+          <button className="link" onClick={() => invoke("clicker_start").then(() => window.setTimeout(look, 1500)).catch(() => {})}>Start it now</button></>}
+      </p>
+    </div>
+  );
+}
+
 function FontPick() {
   const [v, setV] = useState(currentFont);
   const [inGame, setInGame] = useState(fontInGame);
