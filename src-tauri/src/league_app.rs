@@ -77,9 +77,37 @@ fn lists(state: &AppState) -> Lists {
         std::fs::read_to_string(path(state)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()).clone()
 }
 
+/// PoE 2's item names from its trade site (api/trade2/data/items), kept in the data folder and fetched again once a day
+/// (19 Dec 2026). NeverSink's filter doesn't name every base (Rawhide Boots, Felt Cap and 280 others: his levelling
+/// rules go by class), so with only his names the builder left real bases out (Rares for gold showed none of them).
+/// The trade site lists every base the game has, so a name on it is safe in a filter. Returns true when it changed.
+pub(crate) fn refresh_poe2_items(app: &AppHandle) -> bool {
+    let state = app.state::<AppState>();
+    let file = state.data_dir.join("poe2_trade_items.json");
+    let fresh = std::fs::metadata(&file).and_then(|m| m.modified()).ok()
+        .and_then(|t| t.elapsed().ok()).is_some_and(|age| age < Duration::from_secs(24 * 3600));
+    if fresh { return false; }
+    let Some(v) = ureq::get("https://www.pathofexile.com/api/trade2/data/items").set("User-Agent", crate::trade_api::UA)
+        .timeout(Duration::from_secs(20)).call().ok().and_then(|r| r.into_json::<serde_json::Value>().ok()) else { return false };
+    let mut names: Vec<String> = v["result"].as_array().into_iter().flatten()
+        .flat_map(|c| c["entries"].as_array().into_iter().flatten())
+        .filter_map(|e| e["type"].as_str().map(String::from)).collect();
+    names.sort();
+    names.dedup();
+    if names.len() < 500 { return false; } // not the list we expect: keep the old one
+    let text = serde_json::to_string(&names).unwrap_or_default();
+    let before = std::fs::read_to_string(&file).unwrap_or_default();
+    let _ = std::fs::write(&file, &text);
+    before != text
+}
+
 /// Reads the list of leagues with prices again (the last one kept when it can't be read).
 pub(crate) fn refresh(app: &AppHandle) {
     refresh_current(app);
+    // New item names: rebuild the PoE 2 filters while Rares for gold is on, so its new bases go in.
+    if refresh_poe2_items(app) && app.state::<AppState>().store.lock().unwrap().settings.gold_rares.on {
+        crate::rebuild_all_poe2(app);
+    }
     let state = app.state::<AppState>();
     let Some(text) = ureq::get(&format!("{PRICE_URL}/leagues.json")).set("User-Agent", "poe-filter-editor").timeout(Duration::from_secs(20))
         .call().ok().and_then(|r| r.into_string().ok()) else { return };

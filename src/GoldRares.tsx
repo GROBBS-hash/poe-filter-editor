@@ -11,7 +11,7 @@ import art from "./poe2Art.json";
  *  picked): when he's short on gold, show the rares that sell to a vendor for the most gold per bag square. The endgame
  *  vendor identifies the whole bag in one click, so every number is for an identified rare. */
 
-export type GoldSettings = { on: boolean; min_per_square: number; min_ilvl: number; max_size: number; campaign: boolean; look: CustomStyle | null };
+export type GoldSettings = { on: boolean; min_per_square: number; min_campaign?: number; min_ilvl: number; max_size: number; campaign: boolean; look: CustomStyle | null };
 /** name, class, width, height, average gold at each item level band */
 type GoldBase = [string, string, number, number, number[]];
 type GoldState = { poe2: boolean; settings: GoldSettings; default_look: CustomStyle; bands: number[]; bases: GoldBase[] };
@@ -159,12 +159,21 @@ export function GoldRaresCard() {
           </div>
 
           <div className="gr-form">
-            <label className="gr-row"><span className="gr-label">At least</span>
-              <input type="range" min={200} max={2000} step={50} value={o.min_per_square} aria-label="Gold a bag square, at least"
+            <label className="gr-row"><span className="gr-label">In maps</span>
+              <input type="range" min={200} max={2000} step={50} value={o.min_per_square} aria-label="Gold a bag square in maps, at least"
                 onChange={(e) => change({ min_per_square: Number(e.target.value) })} />
               <input type="number" className="text gr-num" min={50} max={5000} step={50} value={o.min_per_square}
                 onChange={(e) => change({ min_per_square: Math.max(50, Math.min(5000, Number(e.target.value) || 50)) })} />
               <span className="muted">gold a square</span></label>
+            {/* 19 Dec 2026: the campaign has its own number. Levelling rares sell for far less, so at the maps' 450
+                nothing but rings and amulets showed while he levelled ("I hold Alt and there's lots of rares"). */}
+            <label className="gr-row"><span className="gr-label">In the campaign</span>
+              <input type="range" min={20} max={300} step={10} value={o.min_campaign ?? 60} aria-label="Gold a bag square in the campaign, at least"
+                onChange={(e) => change({ min_campaign: Number(e.target.value) })} />
+              <input type="number" className="text gr-num" min={10} max={5000} step={10} value={o.min_campaign ?? 60}
+                onChange={(e) => change({ min_campaign: Math.max(10, Math.min(5000, Number(e.target.value) || 10)) })} />
+              <span className="muted">gold a square</span>
+              <span className="muted small">(levelling rares sell for less: boots and helmets about 60-140 a square)</span></label>
             <div className="gr-row"><span className="gr-label">Item level</span>
               <Switch on={o.min_ilvl > 0} set={(v) => change({ min_ilvl: v ? 75 : 0 })} label="Only from an item level" />
               {o.min_ilvl > 0
@@ -177,8 +186,6 @@ export function GoldRaresCard() {
                 {[[0, "Any size"], [2, "Up to 2×2"], [1, "1 square only"]].map(([v, name]) =>
                   <button key={v} type="button" className={o.max_size === v ? "on" : ""} aria-pressed={o.max_size === v} onClick={() => change({ max_size: v as number }, true)}>{name}</button>)}
               </div></div>
-            <div className="gr-row"><span className="gr-label">Where</span>
-              <span className="gr-maps">Everywhere: the campaign and maps</span></div>
           </div>
 
           <div className="gr-sum">
@@ -229,7 +236,7 @@ export function GoldSwitch({ settings: openSettings }: { settings: () => void })
   if (!st || !st.poe2) return null;
   const o = st.settings;
   return (
-    <span className={`gr-pill ${o.on ? "on" : ""}`} title={err || `Show the rares that sell for ${o.min_per_square}+ gold a bag square. Press F4 in game after switching`}>
+    <span className={`gr-pill ${o.on ? "on" : ""}`} title={err || `Show the rares that sell for ${o.min_per_square}+ gold a bag square in maps, ${o.min_campaign ?? 60}+ in the campaign. Press F4 in game after switching`}>
       <img src={COIN} alt="" />
       <span>Rares for gold</span>
       <Switch on={o.on} set={(v) => save({ ...o, on: v })} label="Rares for gold" />

@@ -163,7 +163,7 @@ const relook = () => { rules = rules.map((r) => r.look ? edit(r.detail.base_type
 // ?game=poe2 starts the preview in PoE 2 (switching later only recolours: the fake has no events).
 let previewGame = new URLSearchParams(location.search).get("game") === "poe2" ? { game: "Poe2", auto: true, has_filter: false } : { game: "Poe1", auto: true, has_filter: true };
 let fresh = new URLSearchParams(location.search).has("setup");
-let goldSettings: Record<string, unknown> = { on: location.search.includes("gold=on"), min_per_square: 600, min_ilvl: 0, max_size: 0, campaign: false, look: null };
+let goldSettings: Record<string, unknown> = { on: location.search.includes("gold=on"), min_per_square: 600, min_campaign: 60, min_ilvl: 0, max_size: 0, campaign: false, look: null };
 let created: {game:string; name:string; strictness:number | null} | undefined;
 mockIPC((cmd, args) => {
   if (cmd === "overview" && fresh) return { profiles: [], poe1_dir:"", poe2_dir:"", batch_on:false };

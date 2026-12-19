@@ -21,6 +21,10 @@ fn main() {
         let t = std::fs::read_to_string(e.path()).unwrap();
         names.extend(filter_core::rules::known_bases(&parse_filter(&t)));
     }
+    // Plus the trade site's names, like the app (league_app::refresh_poe2_items).
+    if let Some(more) = std::fs::read_to_string(data.join("poe2_trade_items.json")).ok().and_then(|t| serde_json::from_str::<Vec<String>>(&t).ok()) {
+        names.extend(more);
+    }
     filter_core::profiles::set_poe2_known(names);
     let mut store = Store::load(&data.join("profiles.json"));
     let prices = std::fs::read_to_string(data.join("prices_poe2.json")).ok().and_then(|t| serde_json::from_str(&t).ok());
@@ -30,6 +34,10 @@ fn main() {
         (rare("Rings", "Gold Ring", 80), 80), (rare("Amulets", "Solar Amulet", 79), 79), (rare("Daggers", "Ritual Dagger", 81), 81),
         (rare("Belts", "Fine Belt", 82), 82), (rare("Body Armours", "Assassin Garb", 82), 82), (rare("Two Hand Maces", "Ruination Maul", 82), 82),
         (rare("Sceptres", "Shrine Sceptre", 82), 82), (rare("Rings", "Gold Ring", 40), 40), (rare("Jewels", "Emerald", 80), 80),
+        // Levelling (19 Dec: "no rares showing" in the campaign at 450 a square).
+        (rare("Rings", "Iron Ring", 30), 30), (rare("Amulets", "Bloodstone Amulet", 33), 33), (rare("Body Armours", "Leather Vest", 30), 30),
+        (rare("Boots", "Rawhide Boots", 31), 31), (rare("Bows", "Recurve Bow", 34), 34), (rare("Daggers", "Simple Dagger", 32), 32),
+        (rare("Spears", "Hunting Spear", 35), 35), (rare("Helmets", "Felt Cap", 36), 36),
     ];
     let ids: Vec<String> = store.profiles.values().filter(|p| p.game == Game::Poe2).map(|p| p.id.clone()).collect();
     for id in ids {

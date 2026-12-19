@@ -3119,7 +3119,12 @@ fn load_poe2_known(state: &AppState) {
         names.extend(known_bases(&segs));
         classes.extend(filter_core::rules::known_classes(&segs));
     }
-    if !names.is_empty() { filter_core::profiles::set_poe2_known(names); }
+    if !names.is_empty() {
+        // Plus every name on PoE 2's trade site (league_app::refresh_poe2_items): NeverSink doesn't name every base.
+        if let Some(more) = std::fs::read_to_string(state.data_dir.join("poe2_trade_items.json")).ok()
+            .and_then(|t| serde_json::from_str::<Vec<String>>(&t).ok()) { names.extend(more); }
+        filter_core::profiles::set_poe2_known(names);
+    }
     if !classes.is_empty() { filter_core::profiles::set_poe2_classes(classes); }
 }
 
@@ -4710,7 +4715,7 @@ fn set_gold_rares(app: AppHandle, state: State<AppState>, settings: filter_core:
     use filter_core::gold_rares::GoldRares;
     let warnings = {
         let mut store = state.store.lock().unwrap();
-        store.settings.gold_rares = GoldRares { min_per_square: settings.min_per_square.clamp(50, 5000),
+        store.settings.gold_rares = GoldRares { min_per_square: settings.min_per_square.clamp(50, 5000), min_campaign: settings.min_campaign.clamp(10, 5000),
             min_ilvl: settings.min_ilvl.min(100), max_size: settings.max_size.min(4), ..settings };
         store.save(&state.store_path).map_err(err)?;
         match poe2_filter(&store) { Some(id) => save_and_build(&state, &store, &id)?, None => vec![] }
@@ -4718,6 +4723,16 @@ fn set_gold_rares(app: AppHandle, state: State<AppState>, settings: filter_core:
     rebuild_other_poe2(&app);
     let _ = app.emit("gold-rares-changed", ());
     Ok(warnings)
+}
+
+/// Every PoE 2 filter built again (the one you're on first), e.g. when the game's item names changed.
+pub(crate) fn rebuild_all_poe2(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    {
+        let store = state.store.lock().unwrap();
+        if let Some(id) = poe2_filter(&store) { let _ = save_and_build(&state, &store, &id); }
+    }
+    rebuild_other_poe2(app);
 }
 
 static GOLD_GEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
