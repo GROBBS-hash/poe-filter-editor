@@ -644,18 +644,20 @@ fn lists_view(st: &AppState, poe2: bool) -> Value {
     json!({ "pins": m.pins, "ignored": m.ignored, "recent": strip(&m.recent), "saved": strip(&m.saved), "live": live })
 }
 
-#[tauri::command]
+// The side list's commands run off the main thread (`async`): `handle` waits on the trade windows (`push_marks`), and
+// a page's watch loop can be in `handle` waiting on the main thread at the same moment (19 Dec: Buy froze the editor).
+#[tauri::command(async)]
 pub fn trade_lists(app: AppHandle, poe2: bool) -> Value { lists_view(&app.state::<AppState>(), poe2) }
 
 /// What the side list's tabs change: unpin, stop ignoring, save / unsave / rename / move a search, clear a list.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn trade_lists_edit(app: AppHandle, poe2: bool, op: Value) -> Value {
     handle(&app, poe2, "", std::slice::from_ref(&op));
     lists_view(&app.state::<AppState>(), poe2)
 }
 
 /// A recent or saved search's link (opened by the side list in a trade tab). `league`: the one he plays now.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn trade_search_url(app: AppHandle, poe2: bool, id: String, league: Option<String>) -> Result<String, String> {
     let m = marks_for(&app.state::<AppState>(), poe2);
     let e = m.saved.iter().chain(m.recent.iter()).find(|x| x["id"] == id.as_str()).ok_or("That search isn't kept any more")?;
@@ -680,7 +682,8 @@ fn push_marks(app: &AppHandle) {
 /// `label`: the trade window it came from ("" for the side list).
 fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
     let st = app.state::<AppState>();
-    let _lock = MARKS_LOCK.lock().unwrap();
+    // Held only while the file is read and written: never while waiting on a window (push_marks), see below.
+    let lock = MARKS_LOCK.lock().unwrap();
     let mut all = load_marks(&st);
     let m = if poe2 { &mut all.poe2 } else { &mut all.poe1 };
     let mut changed = false; // pins or ignore list: the pages need them
@@ -768,8 +771,11 @@ fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
         if !(lists && !changed && events.iter().all(|e| e["t"] == "live" || e["t"] == "clear_live")) {
             if let Ok(t) = serde_json::to_string(&all) { let _ = std::fs::write(marks_path(&st), t); }
         }
-        let _ = app.emit("trade-lists", json!({ "poe2": poe2 }));
     }
+    // Let go before telling the windows: push_marks waits on each trade window (the main thread), and a side-list
+    // command waiting for this lock on the main thread would then wait for ever.
+    drop(lock);
+    if changed || lists { let _ = app.emit("trade-lists", json!({ "poe2": poe2 })); }
     if changed { push_marks(app); }
 }
 

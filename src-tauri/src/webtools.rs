@@ -168,6 +168,7 @@ pub fn open_trade_tab(app: &AppHandle, url: String, title: Option<String>, icon:
     let to: tauri::Url = url.parse().map_err(err)?;
     let title = title.map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).unwrap_or_else(|| trade_title(&url));
     let key = NEXT_TAB.fetch_add(1, Ordering::Relaxed);
+    crate::freeze_watch::note(format!("open_trade_tab t{key}"));
     edit_tabs(|t| { t.tabs.push(TradeTab { key, title, icon }); t.active = key; });
     tabs_changed(app);
     let app2 = app.clone();
@@ -175,14 +176,17 @@ pub fn open_trade_tab(app: &AppHandle, url: String, title: Option<String>, icon:
     tauri::async_runtime::spawn(async move {
         let _ = window_at(&app2, "trade", active_game(&app2.state::<AppState>()), tab_label(key), Some(to));
         place(&app2);
+        crate::freeze_watch::note(format!("open_trade_tab t{key}: placed"));
     });
     open_editor(app.clone(), Some("trade".into()));
+    crate::freeze_watch::note(format!("open_trade_tab t{key}: editor up"));
     Ok(())
 }
 
 /// The trade page's side wishlist (19 Dec 2026): its item in a new tab, whatever "Buy links open" says (you're on the
-/// trade page already).
-#[tauri::command]
+/// trade page already). Off the main thread (`async`): a plain command runs inside the page's request on the main
+/// thread, and the editor froze there on Buy (19 Dec, 5:10 pm, "Not Responding" for good).
+#[tauri::command(async)]
 pub fn webtool_tab_open(app: AppHandle, url: String, title: Option<String>, icon: Option<String>) -> Result<(), String> {
     if !is_trade_link(&url) { return Err("Not a trade site link".into()); }
     open_trade_tab(&app, url, title, icon)
@@ -306,11 +310,14 @@ fn window_at(app: &AppHandle, id: &str, game: Game, lbl: String, start: Option<t
     }
     // Lodestone's own trade helper (prices in exalted, tiers, searched mods): before the site's own script.
     if s.id == "trade" { b = b.initialization_script(crate::trade_helper::SCRIPT); }
+    crate::freeze_watch::note(format!("window_at {lbl}: building"));
     let w = b.build().map_err(err)?;
+    crate::freeze_watch::note(format!("window_at {lbl}: built"));
     remember_passwords(&w);
     if s.own_browser {
         clear_copied_poe2(app, &w);
         copy_login(app, &w, false);
+        crate::freeze_watch::note(format!("window_at {lbl}: logins copied"));
         sync_extensions(app, &w, false);
         let _ = w.navigate(match start { Some(u) => u, None => home(s, game).parse().map_err(err)? });
     }

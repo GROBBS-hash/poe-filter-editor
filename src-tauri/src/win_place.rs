@@ -75,6 +75,10 @@ struct MainPlace { l: i32, t: i32, r: i32, b: i32, max: bool }
 
 fn main_path(app: &AppHandle) -> PathBuf { app.state::<AppState>().data_dir.join("main_window.json") }
 
+/// Smaller than the main window can really be (its least is 760 x 520 at 100%): not a place to keep or go back to.
+/// (19 Dec: 284 x 248 got saved around the Buy freeze, and every restart opened the editor that small.)
+fn too_small(p: &MainPlace) -> bool { p.r - p.l < 600 || p.b - p.t < 400 }
+
 /// The main window's place, saved now. Windows' own placement (GetWindowPlacement) keeps the normal rectangle even
 /// while the window is maximised or minimised, so a window maximised on the other screen comes back there (10 Dec:
 /// the window-state plugin put it back on his main screen after updates, as it only saves on a normal quit and loses
@@ -82,7 +86,7 @@ fn main_path(app: &AppHandle) -> PathBuf { app.state::<AppState>().data_dir.join
 pub fn save_main(app: &AppHandle) {
     let Some(w) = app.get_webview_window("main") else { return };
     let Some(p) = read_main(&w) else { return };
-    if p.r - p.l < 200 || p.b - p.t < 150 { return; }
+    if too_small(&p) { return; }
     if let Ok(t) = serde_json::to_string(&p) { let _ = std::fs::write(main_path(app), t); }
 }
 
@@ -112,7 +116,7 @@ fn restore_main(app: &AppHandle, w: &tauri::WebviewWindow) -> bool {
             let (x, y) = if max { (m["prev_x"].as_i64().unwrap_or(x as i64) as i32, m["prev_y"].as_i64().unwrap_or(y as i64) as i32) } else { (x, y) };
             Some(MainPlace { l: x, t: y, r: x + wd, b: y + ht, max })
         });
-    let Some(p) = saved else { return false };
+    let Some(p) = saved.filter(|p| !too_small(p)) else { return false };
     // Only onto a screen that's still there (a monitor unplugged: let it open as usual).
     let on_screen = w.available_monitors().unwrap_or_default().iter().any(|m| {
         let (mx, my) = (m.position().x, m.position().y);

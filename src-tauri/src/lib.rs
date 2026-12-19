@@ -32,6 +32,7 @@ mod tests_app;
 mod runeshape_app;
 mod live_feed;
 mod exchange_app;
+mod freeze_watch;
 
 use filter_core::{
     evaluate::{status_with_fallback, Status},
@@ -2511,7 +2512,8 @@ fn gear_picks(state: State<AppState>, level: u32, ahead: u32, wanted: Vec<String
 /// Opens a web page in your normal browser. Trade site links open in a tab of Lodestone's own trade page instead
 /// (19 Dec 2026, he asked: "can we make our buy links open tabs in our Lodestone?"), unless he switched that off on
 /// the trade page ("Buy links open: In your browser"). `title` and `icon` name the tab (else it's read from the link).
-#[tauri::command]
+/// Off the main thread (`async`), like the trade page's own Buy (see `webtool_tab_open`: it froze the editor).
+#[tauri::command(async)]
 fn open_url(url: String, title: Option<String>, icon: Option<String>) -> Result<(), String> {
     if !url.starts_with("https://") { return Err("Only web links".into()); }
     if let Some(app) = APP.get() {
@@ -4917,6 +4919,7 @@ pub fn run() {
             let settings = app.state::<AppState>().store.lock().unwrap().settings.clone();
             start_price_updates(app.handle().clone());
             price_tick::start(app.handle().clone());
+            freeze_watch::start(app.handle().clone());
             start_rebuild_old(app.handle().clone());
             start_clicker(app.handle().clone());
             start_poe2_launch_rebuild(app.handle().clone());
