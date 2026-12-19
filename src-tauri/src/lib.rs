@@ -1107,7 +1107,7 @@ fn buy_build_item(app: AppHandle, text: String, stage: Option<String>) -> Result
             if t2 > 0 { (id, total, of, need, any_level) = (id2, t2, of0, of0, true); }
         }
     }
-    open_url(trade_api::site_url(poe2, &league, &id))?;
+    open_url(trade_api::site_url(poe2, &league, &id), None, None)?;
     Ok(BuyResult { total, of, need, level, any_level, base_level, swapped })
 }
 
@@ -1169,7 +1169,7 @@ fn buy_build_merc(app: AppHandle, groups: Vec<filter_core::pob::Group>) -> Resul
 fn buy_merc_from(app: AppHandle, query: serde_json::Value, seller: String) -> Result<(), String> {
     let (poe2, league) = trade_league(&app);
     let (id, _, _) = trade_api::search(poe2, &league, &filter_core::merc::for_seller(&query, &seller))?;
-    open_url(trade_api::site_url(poe2, &league, &id))
+    open_url(trade_api::site_url(poe2, &league, &id), None, None)
 }
 
 /// "Buy" on a Wickerman body part the guide asks for: that part and version, instant buyout, cheapest first.
@@ -1177,7 +1177,7 @@ fn buy_merc_from(app: AppHandle, query: serde_json::Value, seller: String) -> Re
 fn buy_wicker_part(app: AppHandle, query: serde_json::Value) -> Result<u64, String> {
     let (poe2, league) = trade_league(&app);
     let (id, _, total) = trade_api::search(poe2, &league, &query)?;
-    open_url(trade_api::site_url(poe2, &league, &id))?;
+    open_url(trade_api::site_url(poe2, &league, &id), None, None)?;
     Ok(total)
 }
 
@@ -1206,7 +1206,7 @@ fn buy_base_item(app: AppHandle, text: String) -> Result<BaseResult, String> {
     let (mut q, ilvl, notables) = filter_core::trade::cluster_base_query(&text, &index).ok_or("Only cluster jewels have a base to buy here")?;
     if let Ok(t) = trade_api::item_types(&dir, poe2) { t.fix_query(&mut q); }
     let (id, _, total) = trade_api::search(poe2, &league, &q)?;
-    open_url(trade_api::site_url(poe2, &league, &id))?;
+    open_url(trade_api::site_url(poe2, &league, &id), None, None)?;
     Ok(BaseResult { total, ilvl, notables })
 }
 
@@ -1888,7 +1888,7 @@ fn poe2_waystone_trade(app: AppHandle, ask: filter_core::poe2search::WaystoneTra
     let (poe2, league) = trade_league(&app);
     if !poe2 { return Err("Switch the title bar to PoE 2 first".into()); }
     let (id, _, total) = trade_api::search(true, &league, &q)?;
-    open_url(trade_api::site_url(true, &league, &id))?;
+    open_url(trade_api::site_url(true, &league, &id), None, None)?;
     Ok(WaystoneTradeOpened { total, missing })
 }
 
@@ -2406,14 +2406,31 @@ fn gear_picks(state: State<AppState>, level: u32, ahead: u32, wanted: Vec<String
     }).collect()
 }
 
-/// Opens a web page (trade links) in your normal browser.
+/// Opens a web page in your normal browser. Trade site links open in a tab of Lodestone's own trade page instead
+/// (19 Dec 2026, he asked: "can we make our buy links open tabs in our Lodestone?"), unless he switched that off on
+/// the trade page ("Buy links open: In your browser"). `title` and `icon` name the tab (else it's read from the link).
 #[tauri::command]
-fn open_url(url: String) -> Result<(), String> {
+fn open_url(url: String, title: Option<String>, icon: Option<String>) -> Result<(), String> {
     if !url.starts_with("https://") { return Err("Only web links".into()); }
+    if let Some(app) = APP.get() {
+        let here = app.state::<AppState>().store.lock().unwrap().settings.trade_links_here;
+        if here && webtools::is_trade_link(&url) { return webtools::open_trade_tab(app, url, title, icon); }
+    }
+    in_browser(&url)
+}
+
+/// Always your normal browser (the trade page's "Open in browser").
+#[tauri::command]
+fn open_in_browser(url: String) -> Result<(), String> {
+    if !url.starts_with("https://") { return Err("Only web links".into()); }
+    in_browser(&url)
+}
+
+fn in_browser(url: &str) -> Result<(), String> {
     #[cfg(windows)]
-    let r = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn();
+    let r = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
     #[cfg(not(windows))]
-    let r = std::process::Command::new("xdg-open").arg(&url).spawn();
+    let r = std::process::Command::new("xdg-open").arg(url).spawn();
     r.map(|_| ()).map_err(err)
 }
 
@@ -4976,10 +4993,11 @@ pub fn run() {
             play_app::searches_save, play_app::search_type, stash_price_list, guides_app::guides_get, guides_app::guides_save, guides_app::guide_tree_window, play_app::stash_highlight, play_app::sheets_list, play_app::sheets_add, play_app::lab_layout, play_app::show_lab,
             play_app::sheets_remove, play_app::notes_get, play_app::notes_save, play_app::play_toggle, play_app::play_windows_state, play_app::play_hide,
             play_app::trade_price_check, play_app::show_stash_spot, play_app::hide_stash_spot, play_app::alerts_get, play_app::alerts_save, play_app::play_prefs, play_app::play_prefs_get, play_app::altar_auto_get, play_app::altar_auto_set, play_app::runeshape_auto_get, play_app::runeshape_auto_set, play_app::price_names,
-            play_app::chat_prefs, play_app::chat_get, splits_app::splits_view, splits_app::splits_hide, challenges_app::challenges_view, challenges_app::challenges_tick, challenges_app::challenges_clear_ticks, challenges_app::challenges_read, webtools::webtool_show, webtools::webtool_hide, webtools::webtool_nav, webtools::webtool_url, webtools::webtool_relogin, webtools::webtool_go, webtools::webtool_read_guide, webtools::webtool_fetch_guide, webtools::webtool_ext_list, webtools::webtool_ext_add_folder, webtools::webtool_ext_add_file, webtools::webtool_ext_add_store, webtools::webtool_ext_set, webtools::webtool_ext_remove, merc_app::merc_view, merc_app::merc_remove, merc_app::merc_details, merc_app::merc_recruit_details, merc_app::merc_hide, phone_app::phone_get, phone_app::phone_save, phone_app::phone_test, phone_app::phone_check_shop, phone_app::phone_new_key, play_app::pause_setup, play_app::pause_prefs, play_app::tracker_over_panels, play_app::tracker_use_atlas, play_app::tracker_set_tracking, play_app::maps_set_atlas, play_app::loot_prefs_save, wealth_app::poe_login,
+            play_app::chat_prefs, play_app::chat_get, splits_app::splits_view, splits_app::splits_hide, challenges_app::challenges_view, challenges_app::challenges_tick, challenges_app::challenges_clear_ticks, challenges_app::challenges_read, webtools::webtool_show, webtools::webtool_tabs, webtools::webtool_tab_select, webtools::webtool_tab_new, webtools::webtool_tab_close, webtools::webtool_hide, webtools::webtool_nav, webtools::webtool_url, webtools::webtool_relogin, webtools::webtool_go, webtools::webtool_read_guide, webtools::webtool_fetch_guide, webtools::webtool_ext_list, webtools::webtool_ext_add_folder, webtools::webtool_ext_add_file, webtools::webtool_ext_add_store, webtools::webtool_ext_set, webtools::webtool_ext_remove, merc_app::merc_view, merc_app::merc_remove, merc_app::merc_details, merc_app::merc_recruit_details, merc_app::merc_hide, phone_app::phone_get, phone_app::phone_save, phone_app::phone_test, phone_app::phone_check_shop, phone_app::phone_new_key, play_app::pause_setup, play_app::pause_prefs, play_app::tracker_over_panels, play_app::tracker_use_atlas, play_app::tracker_set_tracking, play_app::maps_set_atlas, play_app::loot_prefs_save, wealth_app::poe_login,
             open_rule,
             gear_picks,
             open_url,
+            open_in_browser,
             set_stack_tier,
             set_tier,
             set_tier_conds,

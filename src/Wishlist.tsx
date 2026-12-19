@@ -460,7 +460,7 @@ function Row({ it, on, stash, toggle, found, league, poe2, live, canPrice, remov
           : paidTag && (all || !buys.length) ? paidTag
           : buys.length ? <span className="wish-buys">{paidTag}{buys.map((b, i) => (
             <button key={i} className="wish-tag gold wish-buy" title={`Open the trade site: ${b.label}, instant buyout, ${b.sort ? "biggest first" : "cheapest first"}`}
-              onClick={() => tradeUrl(league, b, poe2).then((url) => invoke("open_url", { url })).catch(() => {})}>Buy{buys.length > 1 ? ` ${b.label}` : ""} ↗</button>))}</span>
+              onClick={() => tradeUrl(league, b, poe2).then((url) => invoke("open_url", { url, title: plainName(it.name, it.kind), icon: it.art ?? null })).catch(() => {})}>Buy{buys.length > 1 ? ` ${b.label}` : ""} ↗</button>))}</span>
           : it.how && !it.md ? <span className="wish-tag blue">Craft</span> : null}
         {!it.md && <Price it={it} live={live} poe2={!!poe2} pending={!!canPrice && !live} bulk={!!buys[0]?.ex} />}
         {remove && <button className="link" title="Remove from the list" onClick={remove}>×</button>}

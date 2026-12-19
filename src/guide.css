@@ -22,6 +22,7 @@
 .gd-row:last-child { border-bottom: 0; }
 .gd-slot { color: var(--muted); min-width: 86px; }
 .gd-unique { color: #e08b43; }
+
 .gd-search code { display: block; font-family: Consolas, monospace; font-size: 13px; background: var(--input); border: 1px solid var(--line-2); border-radius: 6px; padding: 6px 8px; word-break: break-all; }
 .gd-search + .gd-search { margin-top: 8px; }
 .gd-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
@@ -347,3 +348,8 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .gw-guide-asc { flex: none; color: var(--gold); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
 .gw-guide-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gw-guide-add { color: var(--muted); border-style: dashed; background: none; }
+
+/* Item names by rarity, as in game (19 Dec 2026; rarityClass in mobaGuide.ts). Last in the file so they beat the grey. */
+.r-unique, .gw-item-name.r-unique { color: #e08b43; }
+.r-rare, .gw-item-name.r-rare { color: #e8d35f; }
+.r-magic, .gw-item-name.r-magic { color: #8f8fff; }

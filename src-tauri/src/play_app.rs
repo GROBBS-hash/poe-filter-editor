@@ -1851,7 +1851,7 @@ pub fn wiki_lookup(app: AppHandle) {
         let poe2 = active_game(&app.state::<AppState>()) == Game::Poe2;
         let page = wiki_page(&item.rarity, item.name.as_deref(), &item.base_type);
         let site = if poe2 { "https://www.poe2wiki.net/wiki/" } else { "https://www.poewiki.net/wiki/" };
-        let _ = open_url(format!("{site}{}", page.replace(' ', "_").replace('?', "%3F")));
+        let _ = open_url(format!("{site}{}", page.replace(' ', "_").replace('?', "%3F")), None, None);
     });
 }
 

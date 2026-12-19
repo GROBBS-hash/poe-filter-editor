@@ -3,7 +3,7 @@
  *  the rest one click away, and Back / Next at the bottom. These are its pieces; GuideView lays them out. */
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ItemIcon } from "./icons";
-import type { Guide, GuideGear } from "./mobaGuide";
+import { type Guide, type GuideGear, rarityClass } from "./mobaGuide";
 
 export type MenuItem = { label?: ReactNode; onClick?: () => void; on?: boolean; hint?: string; sep?: boolean; disabled?: boolean };
 
@@ -68,7 +68,7 @@ export function GearGrid({ gear }: { gear: GuideGear[] }) {
         <div key={i} className="gw-item" title={x.mods.length ? `${x.name}\n${x.mods.join("\n")}` : x.name}>
           <GearPic g={x} />
           <span className="gw-item-slot">{x.slot}</span>
-          <span className={`gw-item-name ${x.unique ? "gd-unique" : ""}`}>{x.name}</span>
+          <span className={`gw-item-name ${rarityClass(x)}`}>{x.name}</span>
         </div>
       ))}
     </div>

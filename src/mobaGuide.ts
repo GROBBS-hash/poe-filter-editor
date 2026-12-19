@@ -8,6 +8,14 @@ export type Part = { t: string; kind?: string; link?: string };
 export type Line = { list: boolean; parts: Part[] };
 export type GuideSearch = { text: string; label: string };
 export type GuideGear = { slot: string; name: string; unique: boolean; mods: string[]; icon: string | null };
+
+/** The colour a guide's item name gets, as in game (19 Dec 2026, he asked: "items that are unique have the unique colour
+ *  ... if it's a rare item, then it's yellow"). Mobalytics only says unique or not, so: charms and flasks are magic
+ *  (they can't be rare), anything else the guide names is a rare to buy or craft. */
+export function rarityClass(g: GuideGear): string {
+  if (g.unique) return "r-unique";
+  return /charm|flask/i.test(g.slot) || /\b(charm|flask)$/i.test(g.name) ? "r-magic" : "r-rare";
+}
 export type GuideGem = { skill: string; icon: string | null; supports: string[]; supportIcons?: (string | null)[]; set: string | number | null };
 /** A passive the writer put in their "take these in this order" list. */
 export type GuidePick = { id: number; name: string; icon: string | null };

@@ -4,12 +4,65 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
 import { friendly } from "./errors";
 import { addGuideFromPage, loadGuides } from "./GuideView";
+import { ItemIcon } from "./icons";
 import type { WebTool } from "./webTools";
 import "./web-tools.css";
 
 /** Each call to the window gets a newer number, so a late "hide" can't undo a newer "show". */
 let seq = Date.now();
 const next = () => ++seq;
+
+type TradeTab = { key: number; title: string; icon: string | null };
+type TradeTabsState = { tabs: TradeTab[]; active: number };
+
+/** The trade page's tabs (19 Dec 2026, his pick A of mockups/buy-tabs.html: "tabs like a browser, then we can open and
+ *  close as many as we like"). Every Buy link opens one; each tab is its own window of the trade site's browser
+ *  (webtools.rs), so they share the login and extensions. Middle-click closes, like a browser. */
+function TradeTabs() {
+  const [t, setT] = useState<TradeTabsState | null>(null);
+  useEffect(() => {
+    invoke<TradeTabsState>("webtool_tabs").then(setT).catch(() => {});
+    const un = listen<TradeTabsState>("webtool-tabs", (e) => setT(e.payload));
+    return () => { un.then((f) => f()); };
+  }, []);
+  if (!t) return null;
+  const close = (key: number) => invoke("webtool_tab_close", { key }).catch(() => {});
+  return (
+    <div className="webtool-tabs" role="tablist">
+      {t.tabs.map((x) => (
+        <div key={x.key} role="tab" aria-selected={x.key === t.active} className={`webtool-tab ${x.key === t.active ? "on" : ""}`} title={x.title}
+          onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); close(x.key); } }}
+          onClick={() => { if (x.key !== t.active) invoke("webtool_tab_select", { key: x.key }).catch(() => {}); }}>
+          {x.icon ? <img className="item-icon" src={x.icon} alt="" width={22} height={22} /> : <ItemIcon name={x.title} base={x.title} size={22} />}
+          <span className="webtool-tab-name">{x.title}</span>
+          <button className="webtool-tab-x" title="Close this tab" aria-label={`Close ${x.title}`} onClick={(e) => { e.stopPropagation(); close(x.key); }}>×</button>
+        </div>
+      ))}
+      <button className="webtool-tab-new" title="A new tab on the trade site" aria-label="New tab" onClick={() => invoke("webtool_tab_new").catch(() => {})}>+</button>
+    </div>
+  );
+}
+
+/** Where Buy links open: here (a new tab) or your normal browser. */
+function LinksHere() {
+  const [here, setHere] = useState<boolean | null>(null);
+  useEffect(() => { invoke<{ trade_links_here?: boolean }>("get_settings").then((s) => setHere(s.trade_links_here ?? true)).catch(() => {}); }, []);
+  if (here === null) return null;
+  const set = async (on: boolean) => {
+    setHere(on);
+    const s = await invoke<Record<string, unknown>>("get_settings");
+    await invoke("save_settings", { settings: { ...s, trade_links_here: on } }).catch(() => {});
+  };
+  return (
+    <span className="webtool-links" title="Where Buy links from the Wishlist, Ctrl+D and Resell open">
+      <span className="muted small">Buy links open</span>
+      <span className="seg">
+        <button className={here ? "on" : ""} onClick={() => set(true)}>Here</button>
+        <button className={here ? "" : "on"} onClick={() => set(false)}>In your browser</button>
+      </span>
+    </span>
+  );
+}
 
 type Ext = { dir: string; name: string; version: string; description: string; on: boolean; id: string | null; error: string | null; store: string | null };
 
@@ -57,14 +110,14 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
 
   // The trade site's sign-in box doesn't have his saved password (it keeps its own storage), so on its sign-in page
   // the bar offers Lodestone's own login window, which does; its login is then copied in (11 Dec 2026).
-  const [loginPage, setLoginPage] = useState(false);
+  const [loginPage, setLoginPage] = useState<"poe1" | "poe2" | null>(null);
   const [signing, setSigning] = useState(false);
   useEffect(() => {
     if (tool.id !== "trade") return;
-    const a = listen<boolean>("webtool-trade-login", (e) => setLoginPage(e.payload));
+    const a = listen<"poe1" | "poe2" | null>("webtool-trade-login", (e) => setLoginPage(e.payload));
     const b = listen<{ ok: boolean; error: string | null }>("poe-login", (e) => {
       setSigning(false);
-      if (e.payload.ok) invoke("webtool_relogin").then(() => setLoginPage(false)).catch((x) => setError(friendly(x)));
+      if (e.payload.ok) invoke("webtool_relogin").then(() => setLoginPage(null)).catch((x) => setError(friendly(x)));
       else if (e.payload.error) setError(e.payload.error);
     });
     return () => { a.then((f) => f()); b.then((f) => f()); };
@@ -102,7 +155,7 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
 
   const nav = (what: string) => invoke("webtool_nav", { id: tool.id, what }).catch((e) => setError(friendly(e)));
   const outside = async () => {
-    try { await invoke("open_url", { url: await invoke<string>("webtool_url", { id: tool.id }) }); }
+    try { await invoke("open_in_browser", { url: await invoke<string>("webtool_url", { id: tool.id }) }); }
     catch (e) { setError(friendly(e)); }
   };
 
@@ -117,6 +170,7 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
         {guide && <button className="small" disabled={exts} onClick={() => invoke("webtool_go", { id: tool.id, url: guide.url }).catch((e) => setError(friendly(e)))}
           title={`Open ${guide.title}, the guide in My build`}>Your guide</button>}
         {tool.id === "mobalytics" && <button className="primary small" disabled={adding} onClick={addGuide} title="Bring the build guide open here into My build">{adding ? "Reading…" : "Add this guide to My build"}</button>}
+        {tool.id === "trade" && !exts && <LinksHere />}
         {tool.extensions && (
           <button className={exts ? "on" : ""} onClick={() => setExts(!exts)} title="Add trade extensions, switch them off or remove them">
             {exts ? `Back to the ${tool.name.toLowerCase()}` : "Extensions"}
@@ -131,15 +185,21 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
           {seNote && " Each stage of the guide is its own loadout there (next to the level). Gem levels are a guess, and gear only has the mods the guide names."}
           {" "}<button className="link small" onClick={() => setSeNote(null)}>Got it</button></div>
       )}
-      {loginPage && !exts && (
+      {loginPage === "poe2" && !exts && (
+        <div className="note small">This is the <b>new PoE 2 site</b> (pathofexile2.com). It has its own sign-in, so Lodestone's saved pathofexile.com login
+          can't be used here. Sign in on this page once and it keeps you signed in, and it offers to remember your password. Don't know your password?
+          Chrome keeps it: in Chrome open <b>Settings → Passwords</b> (Google Password Manager) and search <b>pathofexile</b>.</div>
+      )}
+      {loginPage === "poe1" && !exts && (
         <div className="note small">Password not filling in? <button className="primary small" disabled={signing} onClick={signIn}>{signing ? "Waiting for you to sign in…" : "Sign in with your saved login"}</button> opens Lodestone's own pathofexile.com sign-in, which remembers your password. Once you're in, the trade site opens signed in.</div>
       )}
       {tool.id === "mobalytics" && guide === null && !added && (
         <div className="note small">Open the guide of the build you follow and press <b>Add this guide to My build</b>. From then on Mobalytics opens on it, and its stages show in My build and on F8.</div>
       )}
       {added && <div className="note small">{added} <button className="link small" onClick={() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "build" }))}>Open My build</button></div>}
+      {tool.id === "trade" && !exts && <TradeTabs />}
       {exts ? <Extensions /> : (
-        <div ref={area} className="webtool-area">
+        <div ref={area} className={`webtool-area ${tool.id === "trade" ? "tabbed" : ""}`}>
           <span className="muted small">Loading {tool.name}…</span>
         </div>
       )}

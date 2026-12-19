@@ -49,6 +49,137 @@ fn home(s: &Site, game: Game) -> &'static str { if game == Game::Poe2 { s.poe2 }
 
 fn label(id: &str) -> String { format!("webtool-{id}") }
 
+// ---------- trade site tabs (19 Dec 2026) ----------
+// He asked for buy links to open in Lodestone instead of Chrome, as tabs like a browser ("then we can open and close
+// as many as we like"; design A of mockups/buy-tabs.html). Each tab is its own window of the trade site's browser
+// storage (same login, same extensions), laid over the page like the single window was; only the chosen one shows.
+
+#[derive(Serialize, Clone)]
+pub struct TradeTab {
+    pub key: u32,
+    pub title: String,
+    /// A picture for the tab (the item's art), when the caller has one; the page looks one up by title otherwise.
+    pub icon: Option<String>,
+}
+
+#[derive(Serialize, Clone)]
+pub struct TradeTabs { pub tabs: Vec<TradeTab>, pub active: u32 }
+
+static TABS: Mutex<Option<TradeTabs>> = Mutex::new(None);
+static NEXT_TAB: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+
+fn home_tab(key: u32) -> TradeTab { TradeTab { key, title: "Trade site".into(), icon: None } }
+
+fn edit_tabs<T>(f: impl FnOnce(&mut TradeTabs) -> T) -> T {
+    let mut g = TABS.lock().unwrap();
+    f(g.get_or_insert_with(|| TradeTabs { tabs: vec![home_tab(0)], active: 0 }))
+}
+
+fn tab_label(key: u32) -> String { if key == 0 { label("trade") } else { format!("webtool-trade-t{key}") } }
+
+/// The window a site shows in: the trade site's chosen tab, or the site's only window.
+fn win_label(id: &str) -> String { if id == "trade" { tab_label(edit_tabs(|t| t.active)) } else { label(id) } }
+
+fn tabs_changed(app: &AppHandle) { let _ = app.emit("webtool-tabs", edit_tabs(|t| t.clone())); }
+
+#[tauri::command]
+pub fn webtool_tabs() -> TradeTabs { edit_tabs(|t| t.clone()) }
+
+/// Shows a tab (its window is made if it isn't yet, on the trade site's start page).
+#[tauri::command]
+pub async fn webtool_tab_select(app: AppHandle, key: u32) -> Result<(), String> {
+    if !edit_tabs(|t| t.tabs.iter().any(|x| x.key == key)) { return Ok(()); }
+    edit_tabs(|t| t.active = key);
+    tabs_changed(&app);
+    window_at(&app, "trade", active_game(&app.state::<AppState>()), tab_label(key), None)?;
+    place(&app);
+    Ok(())
+}
+
+/// A new tab on the trade site's start page.
+#[tauri::command]
+pub async fn webtool_tab_new(app: AppHandle) -> Result<(), String> {
+    let key = NEXT_TAB.fetch_add(1, Ordering::Relaxed);
+    edit_tabs(|t| { t.tabs.push(home_tab(key)); t.active = key; });
+    tabs_changed(&app);
+    window_at(&app, "trade", active_game(&app.state::<AppState>()), tab_label(key), None)?;
+    place(&app);
+    Ok(())
+}
+
+/// Closes a tab (its window goes). The last one closing leaves a fresh start-page tab.
+#[tauri::command]
+pub async fn webtool_tab_close(app: AppHandle, key: u32) -> Result<(), String> {
+    let next = edit_tabs(|t| {
+        let Some(i) = t.tabs.iter().position(|x| x.key == key) else { return None };
+        t.tabs.remove(i);
+        if t.tabs.is_empty() { t.tabs.push(home_tab(NEXT_TAB.fetch_add(1, Ordering::Relaxed))); }
+        if t.active == key { t.active = t.tabs[i.min(t.tabs.len() - 1)].key; }
+        Some(t.active)
+    });
+    let Some(active) = next else { return Ok(()) };
+    if let Some(w) = app.get_webview_window(&tab_label(key)) { let _ = w.destroy(); }
+    tabs_changed(&app);
+    if DOCK.lock().unwrap().as_ref().is_some_and(|(d, _)| d == "trade") {
+        window_at(&app, "trade", active_game(&app.state::<AppState>()), tab_label(active), None)?;
+    }
+    place(&app);
+    Ok(())
+}
+
+/// A trade site link: PoE 2's pathofexile2.com/trade or PoE 1's pathofexile.com/trade.
+pub fn is_trade_link(url: &str) -> bool {
+    let Ok(u) = url.parse::<tauri::Url>() else { return false };
+    let path = u.path();
+    match u.host_str() {
+        Some("pathofexile2.com" | "www.pathofexile2.com") => path == "/trade" || path.starts_with("/trade/"),
+        Some("www.pathofexile.com" | "pathofexile.com") => path == "/trade" || path.starts_with("/trade/") || path.starts_with("/trade2"),
+        _ => false,
+    }
+}
+
+/// A short name for a trade link's tab: the item's name or base from the search in it, else what kind of item.
+pub fn trade_title(url: &str) -> String {
+    let Ok(u) = url.parse::<tauri::Url>() else { return "Trade search".into() };
+    let parts: Vec<&str> = u.path_segments().map(|s| s.collect()).unwrap_or_default();
+    let exchange = parts.contains(&"exchange");
+    let q = u.query_pairs().find(|(k, _)| k == "q").and_then(|(_, v)| serde_json::from_str::<serde_json::Value>(&v).ok())
+        .or_else(|| parts.last().filter(|p| p.starts_with("H4sI")).and_then(|p| filter_core::trade_link::unpack(p)));
+    let Some(q) = q else { return if exchange { "Bulk exchange".into() } else { "Trade search".into() } };
+    let q = if q["query"].is_object() { &q["query"] } else if q["exchange"].is_object() { &q["exchange"] } else { &q };
+    let text = |v: &serde_json::Value| v.as_str().map(String::from).or_else(|| v["option"].as_str().map(String::from));
+    if exchange {
+        let want = q["want"].as_array().and_then(|w| w.first()).and_then(|w| w.as_str()).unwrap_or("");
+        let nice: String = want.split('-').map(|w| { let mut c = w.chars(); c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default() }).collect::<Vec<_>>().join(" ");
+        return if nice.is_empty() { "Bulk exchange".into() } else { format!("{nice} (bulk)") };
+    }
+    if let Some(n) = text(&q["name"]).filter(|n| !n.is_empty()) { return n; }
+    if let Some(t) = text(&q["type"]).filter(|t| !t.is_empty()) { return t; }
+    if let Some(c) = q["filters"]["type_filters"]["filters"]["category"]["option"].as_str() {
+        let kind = c.rsplit('.').next().unwrap_or(c);
+        let mut ch = kind.chars();
+        if let Some(f) = ch.next() { return f.to_uppercase().collect::<String>() + ch.as_str(); }
+    }
+    "Trade search".into()
+}
+
+/// A buy link opened in a new tab of the trade page, and Lodestone brought up on it.
+pub fn open_trade_tab(app: &AppHandle, url: String, title: Option<String>, icon: Option<String>) -> Result<(), String> {
+    let to: tauri::Url = url.parse().map_err(err)?;
+    let title = title.map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).unwrap_or_else(|| trade_title(&url));
+    let key = NEXT_TAB.fetch_add(1, Ordering::Relaxed);
+    edit_tabs(|t| { t.tabs.push(TradeTab { key, title, icon }); t.active = key; });
+    tabs_changed(app);
+    let app2 = app.clone();
+    // Windows are made on the async runtime (building one in a plain command deadlocks on Windows; see `poe_login`).
+    tauri::async_runtime::spawn(async move {
+        let _ = window_at(&app2, "trade", active_game(&app2.state::<AppState>()), tab_label(key), Some(to));
+        place(&app2);
+    });
+    open_editor(app.clone(), Some("trade".into()));
+    Ok(())
+}
+
 /// Where the page wants the site: logical pixels inside the main window's page.
 #[derive(Clone, Copy, PartialEq, serde::Deserialize, Debug)]
 pub struct Area { pub x: f64, pub y: f64, pub w: f64, pub h: f64 }
@@ -68,12 +199,13 @@ static GAME_OF: Mutex<Option<HashMap<String, Game>>> = Mutex::new(None);
 /// hidden (in the tray) or minimised.
 pub fn place(app: &AppHandle) {
     let dock = DOCK.lock().unwrap().clone();
-    for s in SITES {
-        if dock.as_ref().is_some_and(|(d, _)| d == s.id) { continue; }
-        if let Some(w) = app.get_webview_window(&label(s.id)) { if w.is_visible().unwrap_or(false) { let _ = w.hide(); } }
+    let docked = dock.as_ref().map(|(d, _)| win_label(d));
+    for (l, w) in app.webview_windows() {
+        if !l.starts_with("webtool-") || l.starts_with("webtool-pop-") || docked.as_deref() == Some(l.as_str()) { continue; }
+        if w.is_visible().unwrap_or(false) { let _ = w.hide(); }
     }
     let Some((id, a)) = dock else { *LAST.lock().unwrap() = None; return };
-    let (Some(main), Some(w)) = (app.get_webview_window("main"), app.get_webview_window(&label(&id))) else { return };
+    let (Some(main), Some(w)) = (app.get_webview_window("main"), app.get_webview_window(&win_label(&id))) else { return };
     let up = main.is_visible().unwrap_or(false) && !main.is_minimized().unwrap_or(false);
     if !up || a.w < 20.0 || a.h < 20.0 {
         if w.is_visible().unwrap_or(false) { let _ = w.hide(); }
@@ -118,16 +250,26 @@ fn own_browser_dir(app: &AppHandle) -> Result<PathBuf, String> {
 static BUILDING: Mutex<()> = Mutex::new(());
 
 fn window(app: &AppHandle, id: &str, game: Game) -> Result<tauri::WebviewWindow, String> {
-    if let Some(w) = app.get_webview_window(&label(id)) { return Ok(w); }
+    window_at(app, id, game, win_label(id), None)
+}
+
+/// A site's window by its label (a trade tab has its own), made if needed; a new one opens on `start`, else the
+/// site's start page.
+fn window_at(app: &AppHandle, id: &str, game: Game, lbl: String, start: Option<tauri::Url>) -> Result<tauri::WebviewWindow, String> {
+    if let Some(w) = app.get_webview_window(&lbl) { return Ok(w); }
     let _one = BUILDING.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(w) = app.get_webview_window(&label(id)) { return Ok(w); }
+    if let Some(w) = app.get_webview_window(&lbl) { return Ok(w); }
     let s = site(id)?;
     let main = app.get_webview_window("main").ok_or("The main window isn't open")?;
-    let start: tauri::Url = if s.own_browser { "about:blank".parse().map_err(err)? } else { home(s, game).parse().map_err(err)? };
+    let first: tauri::Url = match (&start, s.own_browser) {
+        (_, true) => "about:blank".parse().map_err(err)?,
+        (Some(u), false) => u.clone(),
+        (None, false) => home(s, game).parse().map_err(err)?,
+    };
     let app2 = app.clone();
     let app3 = app.clone();
     let id3 = id.to_string();
-    let mut b = tauri::WebviewWindowBuilder::new(app, label(id), tauri::WebviewUrl::External(start))
+    let mut b = tauri::WebviewWindowBuilder::new(app, lbl.clone(), tauri::WebviewUrl::External(first))
         .title(format!("{} · PoE Lodestone", s.name))
         .decorations(false)
         .shadow(false)
@@ -157,11 +299,12 @@ fn window(app: &AppHandle, id: &str, game: Game) -> Result<tauri::WebviewWindow,
     let w = b.build().map_err(err)?;
     remember_passwords(&w);
     if s.own_browser {
+        clear_copied_poe2(app, &w);
         copy_login(app, &w, false);
         sync_extensions(app, &w, false);
-        let _ = w.navigate(home(s, game).parse().map_err(err)?);
+        let _ = w.navigate(match start { Some(u) => u, None => home(s, game).parse().map_err(err)? });
     }
-    GAME_OF.lock().unwrap().get_or_insert_with(HashMap::new).insert(id.to_string(), game);
+    GAME_OF.lock().unwrap().get_or_insert_with(HashMap::new).insert(lbl, game);
     Ok(w)
 }
 
@@ -169,23 +312,40 @@ fn window(app: &AppHandle, id: &str, game: Game) -> Result<tauri::WebviewWindow,
 /// editor's own browser (where "Log in with pathofexile.com" signed you in; the saved POESESSID can be older, it was
 /// refused on 11 Dec), else the saved one. Only when it changed since the last copy, so signing in on the trade page
 /// itself isn't undone at the next start.
-fn copy_login(app: &AppHandle, w: &tauri::WebviewWindow, force: bool) -> bool {
+/// Lodestone's pathofexile.com logins: the editor's own browser's, then the saved one (either may be missing).
+fn our_logins(app: &AppHandle) -> (Option<String>, Option<String>) {
     let site: tauri::Url = "https://www.pathofexile.com/".parse().unwrap();
     let live = app.get_webview_window("main").and_then(|m| m.cookies_for_url(site).ok())
         .and_then(|c| c.into_iter().find(|c| c.name() == "POESESSID").map(|c| c.value().to_string()));
     let saved = app.state::<AppState>().store.lock().unwrap().settings.poesessid.trim().to_string();
-    let Some(sess) = live.filter(|s| !s.is_empty()).or(Some(saved).filter(|s| !s.is_empty())) else { return false };
+    (live.filter(|s| !s.is_empty()), Some(saved).filter(|s| !s.is_empty()))
+}
+
+/// Takes away a pathofexile.com login copied onto pathofexile2.com before 19 Dec (see copy_login): that site gives
+/// out its own, and ours in its place kept its sign-in from sticking.
+fn clear_copied_poe2(app: &AppHandle, w: &tauri::WebviewWindow) {
+    let (live, saved) = our_logins(app);
+    let Ok(site) = "https://pathofexile2.com/".parse::<tauri::Url>() else { return };
+    let Ok(cookies) = w.cookies_for_url(site) else { return };
+    for c in cookies {
+        if c.name() == "POESESSID" && (live.as_deref() == Some(c.value()) || saved.as_deref() == Some(c.value())) {
+            let _ = w.delete_cookie(c);
+        }
+    }
+}
+
+fn copy_login(app: &AppHandle, w: &tauri::WebviewWindow, force: bool) -> bool {
+    let (live, saved) = our_logins(app);
+    let Some(sess) = live.or(saved) else { return false };
     // A fingerprint of the last one copied (not the login itself).
     let mark = own_browser_dir(app).map(|d| d.join("login-copied.txt"));
     let print = { use std::hash::{Hash, Hasher}; let mut h = std::collections::hash_map::DefaultHasher::new(); sess.hash(&mut h); h.finish().to_string() };
     if !force { if let Ok(m) = &mark { if std::fs::read_to_string(m).ok().as_deref() == Some(print.as_str()) { return false; } } }
-    // PoE 2's trade site moved to pathofexile2.com (19 Dec 2026): the same login is offered there too. If that site
-    // doesn't take it, its own sign-in shows and is kept in this browser's storage like any other.
-    let mut ok = false;
-    for domain in [".pathofexile.com", ".pathofexile2.com"] {
-        let c = tauri::webview::Cookie::build(("POESESSID", sess.clone())).domain(domain).path("/").secure(true).http_only(true).build();
-        ok |= w.set_cookie(c).is_ok();
-    }
+    // Only pathofexile.com. PoE 2's trade site moved to pathofexile2.com (19 Dec 2026), which has a sign-in of its own
+    // (a code hand-off that ends in the page's own storage) and a POESESSID of its own: copying ours there overwrote
+    // the one its sign-in had just made, and he was sent back to "Sign in" every time.
+    let c = tauri::webview::Cookie::build(("POESESSID", sess.clone())).domain(".pathofexile.com").path("/").secure(true).http_only(true).build();
+    let ok = w.set_cookie(c).is_ok();
     if ok { if let Ok(m) = mark { let _ = std::fs::write(m, print); } }
     ok
 }
@@ -196,7 +356,7 @@ fn copy_login(app: &AppHandle, w: &tauri::WebviewWindow, force: bool) -> bool {
 #[tauri::command]
 pub async fn webtool_relogin(app: AppHandle) -> Result<(), String> {
     let s = site("trade")?;
-    let w = app.get_webview_window(&label("trade")).ok_or("Open Web tools > Trade site first")?;
+    let w = app.get_webview_window(&win_label("trade")).ok_or("Open Web tools > Trade site first")?;
     if !copy_login(&app, &w, true) { return Err("Lodestone has no pathofexile.com login yet: sign in in its login window first".into()); }
     w.navigate(home(s, active_game(&app.state::<AppState>())).parse().map_err(err)?).map_err(err)
 }
@@ -210,10 +370,16 @@ static LAST_PATH: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 fn after_load(app: &AppHandle, id: &str, w: &tauri::WebviewWindow, url: &tauri::Url) {
     let Ok(s) = site(id) else { return };
     let path = url.path().to_string();
-    let prev = LAST_PATH.lock().unwrap().get_or_insert_with(HashMap::new).insert(id.to_string(), path.clone());
+    let prev = LAST_PATH.lock().unwrap().get_or_insert_with(HashMap::new).insert(w.label().to_string(), path.clone());
     if s.id != "trade" || url.host_str().is_none_or(|h| !h.ends_with("pathofexile.com") && !h.ends_with("pathofexile2.com")) { return; }
-    // On the sign-in page: the bar offers his saved login (see webtool_relogin).
-    { use tauri::Emitter; let _ = app.emit("webtool-trade-login", path.starts_with("/login")); }
+    // On a sign-in page the bar explains it: on pathofexile.com it offers his saved login (see webtool_relogin); the new
+    // pathofexile2.com signs in by itself only, so there the bar just says how.
+    let poe2 = url.host_str().is_some_and(|h| h.ends_with("pathofexile2.com"));
+    let signing = path.starts_with("/login") || (poe2 && path.starts_with("/oauth"));
+    { use tauri::Emitter; let _ = app.emit("webtool-trade-login", signing.then_some(if poe2 { "poe2" } else { "poe1" })); }
+    // pathofexile2.com goes back to the search itself after signing in, and its way back carries a one-time code in
+    // the address: sending it to the trade page threw the code away (19 Dec), so only pathofexile.com is sent back.
+    if poe2 || url.query_pairs().any(|(k, _)| k == "code") { return; }
     let from_login = prev.is_some_and(|p| p.starts_with("/login") || p.starts_with("/oauth"));
     if from_login && !path.starts_with("/login") && !path.starts_with("/oauth") && !path.starts_with("/trade") {
         if let Ok(to) = home(s, active_game(&app.state::<AppState>())).parse() { let _ = w.navigate(to); }
@@ -248,12 +414,12 @@ pub async fn webtool_show(app: AppHandle, id: String, area: Area, seq: u64, star
     SEQ.store(seq, Ordering::Relaxed);
     let s = site(&id)?;
     let game = active_game(&app.state::<AppState>());
-    let fresh = app.get_webview_window(&label(&id)).is_none();
+    let fresh = app.get_webview_window(&win_label(&id)).is_none();
     let w = window(&app, &id, game)?;
     // `start`: where to open instead of the start page (Mobalytics: the guide of the build he follows), if it's this site.
     let start = start.and_then(|u| u.parse::<tauri::Url>().ok()).filter(|u| same_site(s, u));
     // Switched game at the top: the site goes to the other game's page (trade, or Mobalytics' PoE 1/PoE 2 builds).
-    let was = GAME_OF.lock().unwrap().get_or_insert_with(HashMap::new).insert(id.clone(), game);
+    let was = GAME_OF.lock().unwrap().get_or_insert_with(HashMap::new).insert(win_label(&id), game);
     if was.is_some_and(|g| g != game) && s.poe1 != s.poe2 {
         let to = match start { Some(u) => u, None => home(s, game).parse().map_err(err)? };
         let _ = w.navigate(to);
@@ -279,7 +445,7 @@ pub async fn webtool_hide(app: AppHandle, seq: u64) -> Result<(), String> {
 #[tauri::command]
 pub async fn webtool_nav(app: AppHandle, id: String, what: String) -> Result<(), String> {
     let s = site(&id)?;
-    let w = app.get_webview_window(&label(&id)).ok_or("Not open yet")?;
+    let w = app.get_webview_window(&win_label(&id)).ok_or("Not open yet")?;
     match what.as_str() {
         "back" => w.eval("history.back()").map_err(err),
         "forward" => w.eval("history.forward()").map_err(err),
@@ -294,7 +460,7 @@ pub async fn webtool_nav(app: AppHandle, id: String, what: String) -> Result<(),
 pub fn webtool_url(app: AppHandle, id: String) -> Result<String, String> {
     let s = site(&id)?;
     let game = active_game(&app.state::<AppState>());
-    Ok(app.get_webview_window(&label(&id)).and_then(|w| w.url().ok()).map(|u| u.to_string())
+    Ok(app.get_webview_window(&win_label(&id)).and_then(|w| w.url().ok()).map(|u| u.to_string())
         .filter(|u| u.starts_with("https://")).unwrap_or_else(|| home(s, game).to_string()))
 }
 
@@ -529,7 +695,7 @@ fn sync_extensions(app: &AppHandle, w: &tauri::WebviewWindow, reload: bool) {
 fn sync_extensions(_app: &AppHandle, _w: &tauri::WebviewWindow, _reload: bool) {}
 
 fn resync(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window(&label("trade")) { sync_extensions(app, &w, true); }
+    if let Some(w) = app.get_webview_window(&win_label("trade")) { sync_extensions(app, &w, true); }
 }
 
 #[tauri::command]
@@ -735,6 +901,23 @@ pub fn webtool_ext_remove(app: AppHandle, dir: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn trade_tab_titles() {
+        let q = serde_json::json!({ "query": { "status": { "option": "securable" }, "name": "Thunderstep", "type": "Cultist Greathammer" } });
+        assert_eq!(trade_title(&filter_core::trade_link::poe2_search("Standard", &q)), "Thunderstep");
+        let rings = serde_json::json!({ "query": { "filters": { "type_filters": { "filters": { "category": { "option": "accessory.ring" } } } } } });
+        assert_eq!(trade_title(&filter_core::trade_link::poe2_search("Standard", &rings)), "Ring");
+        let ex = serde_json::json!({ "exchange": { "status": { "option": "online" }, "have": ["exalted"], "want": ["greater-exalted-orb"] } });
+        assert_eq!(trade_title(&filter_core::trade_link::poe2_exchange("Standard", &ex)), "Greater Exalted Orb (bulk)");
+        let p1 = format!("https://www.pathofexile.com/trade/search/Standard?q={}", "%7B%22query%22%3A%7B%22type%22%3A%22Leather%20Cap%22%7D%7D");
+        assert_eq!(trade_title(&p1), "Leather Cap");
+        assert_eq!(trade_title("https://pathofexile2.com/trade/search/poe2/Standard/abc123"), "Trade search");
+        assert!(is_trade_link("https://pathofexile2.com/trade/search/poe2/Standard/abc"));
+        assert!(is_trade_link("https://www.pathofexile.com/trade/exchange/Standard/x"));
+        assert!(!is_trade_link("https://pathofexile2.com/forum"));
+        assert!(!is_trade_link("https://poe.ninja/poe2/economy"));
+    }
 
     #[test]
     fn old_trade_site_patterns_get_the_new_one() {

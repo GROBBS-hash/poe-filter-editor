@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import React, { useEffect, useRef, useState } from "react";
 import { friendly } from "./errors";
 import { RoomBar } from "./RoomBar";
-import { type Guide, type Line, findDocument, lineText, parseMobalytics, stageFor } from "./mobaGuide";
+import { type Guide, type Line, findDocument, lineText, parseMobalytics, rarityClass, stageFor } from "./mobaGuide";
 import { Gems, gemSets, LookFor, Notes, picsOf } from "./GuideParts";
 import { GuideAscendancy, GuideNotables, GuideTreeMap, TreeFallbackNote, treeStage, type TreeFocus } from "./GuideTree";
 import GuidePanels, { type Panel } from "./GuidePanels";
@@ -155,7 +155,7 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
         <div key={i} className="gp-slot" title={x.mods.length ? `${x.name}\n${x.mods.join("\n")}` : x.name}>
           <span className="gp-pic">{x.icon ? <img src={x.icon} alt="" /> : <span>{x.slot.slice(0, 1)}</span>}</span>
           <span className="gp-slot-name">{x.slot}</span>
-          <span className="gp-gear"><span className={x.unique ? "gd-unique" : ""}>{x.name}</span>
+          <span className="gp-gear"><span className={rarityClass(x)}>{x.name}</span>
             {x.mods.length > 0 && <span className="muted small">{x.mods.join(" · ")}</span>}</span>
         </div>
       ))}
