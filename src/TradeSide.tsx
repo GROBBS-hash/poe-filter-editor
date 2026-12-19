@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
 import TradeWish, { type TradeTabsState } from "./TradeWish";
+import { SoundButton } from "./SoundPicker";
+import type { Sound } from "./StyleEditor";
 import { ItemIcon } from "./icons";
 import { usePersist } from "./usePersist";
 
@@ -11,7 +13,11 @@ type Hit = { id: string; name: string; base: string; price: string; seller: stri
   tab?: number | null; search?: string };
 /** A recent or saved search (its query stays in Lodestone; the side list opens it by id). */
 type Search = { id: string; label: string; league: string; total?: number | null; at: number; folder?: string };
-type Lists = { pins: Hit[]; ignored: { account: string; at: number }[]; recent: Search[]; saved: Search[]; live: Hit[] };
+/** A live search running in a trade tab, with its alert switches (step 5). */
+type Running = { id: string; label: string; tab: number | null; alert: boolean; sound: boolean; game: boolean };
+type Lists = { pins: Hit[]; ignored: { account: string; at: number }[]; recent: Search[]; saved: Search[]; live: Hit[];
+  searches: Running[]; sound: Sound };
+type Room = { left: number; of: number; window: number; blocked: number };
 type Side = "wish" | "fav" | "recent" | "live" | "ignored";
 
 const SIDES: { id: Side; icon: string; name: string; tip: string }[] = [
@@ -42,6 +48,14 @@ export default function TradeSide({ game, tabs }: { game: "Poe1" | "Poe2"; tabs:
   const [seenLive, setSeenLive] = useState<string | null>(null);
   const [pos, setPos] = useState(0);
   const top = useRef<string | null>(null);
+  // Requests left on the trade site, shared with Ctrl+D (checked every few seconds: a local count, nothing asked).
+  const [room, setRoom] = useState<{ search: Room; fetch: Room } | null>(null);
+  useEffect(() => {
+    const load = () => invoke<{ search: Room; fetch: Room }>("trade_room").then(setRoom).catch(() => {});
+    load();
+    const t = window.setInterval(load, 3000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => { invoke<{ league?: string }>("wealth_get").then((w) => setLeague(w?.league || null)).catch(() => {}); }, [game]);
   useEffect(() => {
@@ -124,6 +138,25 @@ export default function TradeSide({ game, tabs }: { game: "Poe1" | "Poe2"; tabs:
             <span className="muted small tside-grow">{lists.live.length ? `${lists.live.length} new listing${lists.live.length === 1 ? "" : "s"}` : "Live searches"}</span>
             {lists.live.length > 0 && <button className="link small" onClick={() => edit({ t: "clear_live" })}>Clear</button>}
           </div>
+          {lists.searches.length > 0 && (
+            <div className="tside-running">
+              {lists.searches.map((r) => (
+                <div key={`${r.tab}-${r.id}`} className="tside-run">
+                  <span className="tside-run-dot" title="Running now" />
+                  <span className="tside-run-nm" title={r.label}>{r.label}</span>
+                  <span className="tside-run-sw">
+                    <button className={r.alert ? "on" : ""} title={r.alert ? "Pops up over the game: click to stop" : "Doesn't pop up: click to pop up over the game"}
+                      onClick={() => edit({ t: "live_set", id: r.id, field: "alert", on: !r.alert })}>{r.alert ? "🔔" : "🔕"}</button>
+                    <button className={r.sound ? "on" : ""} disabled={!r.alert} title={r.sound ? "With a sound: click for none" : "No sound: click for a sound"}
+                      onClick={() => edit({ t: "live_set", id: r.id, field: "sound", on: !r.sound })}>{r.sound ? "🔊" : "🔈"}</button>
+                    <button className={r.game ? "on" : ""} disabled={!r.alert} title={r.game ? "Only while you play (the game in front): click to pop up anywhere" : "Pops up anywhere: click for only while you play"}
+                      onClick={() => edit({ t: "live_set", id: r.id, field: "game", on: !r.game })}>{r.game ? "🎮" : "🖥"}</button>
+                  </span>
+                </div>
+              ))}
+              <div className="tside-run-sound small muted">Alert sound <SoundButton value={lists.sound} onChange={(v) => edit({ t: "live_sound", sound: v })} /></div>
+            </div>
+          )}
           <div className="tside-list">
             {lists.live.length === 0 && <p className="tside-empty">Start a live search on the trade site (the <b>Activate Live Search</b> button next to Search). Each new listing it finds comes here, from every tab at once, even the ones in the background.</p>}
             {lists.live.map((h) => <HitRow key={h.id} h={h} sub={[h.price, h.seller, ago(h.at)].filter(Boolean).join(" · ")} extra={h.search}
@@ -143,7 +176,26 @@ export default function TradeSide({ game, tabs }: { game: "Poe1" | "Poe2"; tabs:
           ))}
         </div>
       )}
+      {room && <RoomMeter room={room} />}
     </aside>
+  );
+}
+
+/** "Trade site: 6 searches left" under the side list: what's left by the tightest limit, Ctrl+D and this page together. */
+function RoomMeter({ room }: { room: { search: Room; fetch: Room } }) {
+  const s = room.search, f = room.fetch;
+  const win = (w: number) => (w >= 3600 ? `${Math.round(w / 3600)} h` : w >= 60 ? `${Math.round(w / 60)} min` : `${w} s`);
+  const blocked = Math.max(s.blocked, f.blocked);
+  const low = blocked > 0 || (s.of > 0 && s.left <= Math.max(1, Math.floor(s.of / 4)));
+  const tip = `What the trade site still allows, counting your price checks (Ctrl+D) and this page together.\n` +
+    `Searches: ${s.left} of ${s.of} left (its ${win(s.window)} limit)\nItem looks: ${f.left} of ${f.of} left (its ${win(f.window)} limit)` +
+    (blocked ? `\n\nThe site asked to slow down: wait ${blocked}s before searching again.` : "");
+  return (
+    <div className={`tside-room ${low ? "low" : ""}`} title={tip}>
+      <span>{blocked ? <>Trade site: wait <b>{blocked}s</b> before searching</>
+        : <>Trade site: <b>{s.left}</b> search{s.left === 1 ? "" : "es"} left · <b>{f.left}</b> item looks</>}</span>
+      <span className="tside-room-bar"><span style={{ width: `${s.of ? Math.round((100 * s.left) / s.of) : 100}%` }} /></span>
+    </div>
   );
 }
 

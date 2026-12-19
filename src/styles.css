@@ -733,6 +733,13 @@ input[type=range] { accent-color: var(--gold); }
 .tw-save { display: flex; gap: 6px; margin: 6px 0; }
 .tw-save input { flex: 1; }
 .th-live .th-item { color: #ff9b9b; }
+/* Trade helper step 5: a live hit from Lodestone's trade page, with its picture and an upgrade line. */
+.th-hit { display: flex; gap: 8px; align-items: center; margin: 4px 0 0; padding: 3px; border-radius: 6px; cursor: pointer; }
+.th-hit:hover { background: rgba(255,255,255,0.05); }
+.th-hit img { flex: none; object-fit: contain; }
+.th-hit-text { min-width: 0; line-height: 1.3; }
+.th-hit-up { color: #8fd18f; }
+.th-hit-wish { color: var(--gold, #dcb25a); }
 .th-live-row { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin: 3px 0; }
 .th-live-row button { padding: 2px 8px; font-size: 12px; }
 .th-live-row button.done { opacity: 0.5; }

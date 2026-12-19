@@ -43,6 +43,21 @@
 .tside-edit { display: flex; gap: 4px; padding: 0 6px 6px; }
 .tside-edit input { flex: 1; min-width: 0; }
 .tside-empty { margin: 0; padding: 14px 8px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+/* Trade helper step 5: live searches' switches and the requests-left meter. */
+.tside-running { padding: 6px 8px 8px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; flex: none; }
+.tside-run { display: flex; align-items: center; gap: 6px; }
+.tside-run-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); }
+.tside-run-nm { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tside-run-sw { display: flex; gap: 2px; flex: none; }
+.tside-run-sw button { min-height: 0; height: 22px; padding: 0 4px; font-size: 12px; line-height: 1; opacity: .55; }
+.tside-run-sw button.on { opacity: 1; border-color: var(--gold); }
+.tside-run-sound { display: flex; align-items: center; gap: 6px; }
+.tside-room { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 7px 10px 8px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); }
+.tside-room b { color: var(--text); font-weight: 600; }
+.tside-room.low b { color: var(--gold); }
+.tside-room-bar { height: 3px; border-radius: 2px; background: var(--raised); overflow: hidden; }
+.tside-room-bar > span { display: block; height: 100%; background: var(--green); }
+.tside-room.low .tside-room-bar > span { background: var(--gold); }
 .twish-head { padding: 10px 10px 8px; border-bottom: 1px solid var(--line); display: grid; gap: 5px; }
 .twish-pick { width: 100%; font-weight: 600; }
 .twish-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 6px 8px; scrollbar-width: thin; }

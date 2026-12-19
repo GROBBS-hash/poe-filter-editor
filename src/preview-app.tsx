@@ -349,8 +349,12 @@ mockIPC((cmd, args) => {
         { id: "s3", label: "Unique · Tacati's Ire", league: "Conquerors of Wraeclast", folder: "", at: now - 86400 },
       ],
       live: [hit("l1", "Gale Stride", "5 ex", "Seller#1111", 1, "Boots · 25+% increased Movement Speed"), hit("l2", "Doom Track", "1 div", "Seller#2222", 4, "Boots · 25+% increased Movement Speed")],
+      searches: [{ id: "r1", label: "Boots · 25+% increased Movement Speed, 70+ to maximum Life", tab: 0, alert: true, sound: true, game: true },
+        { id: "r2", label: "Ring · 30+% to Fire Resistance, 30+% to Cold Resistance", tab: 3, alert: true, sound: false, game: false }],
+      sound: { kind: "Builtin", id: "ShExalted", volume: 220 },
     };
   }
+  if (cmd === "trade_room") return { search: { left: 6, of: 7, window: 10, blocked: 0 }, fetch: { left: 11, of: 11, window: 4, blocked: 0 } };
   if (cmd === "trade_search_url") return "https://pathofexile2.com/trade/search/poe2/Standard";
   if (cmd === "trade_gear_paste") return { source: "pob", who: "Your gear: Pathfinder level 64, 9 pieces, from Path of Building", at: Math.floor(Date.now() / 1000), poe2: true };
   if (cmd === "get_settings") return { key_atlas:"F7", key_quick_edit:"F2",key_batch:"F3",key_reload:"F4",key_cycle:"F5",key_build:"F6",cycle_enabled:true, fallback_area_level:83,claude_api_key:"" };

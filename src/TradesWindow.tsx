@@ -4,6 +4,9 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
 import { WinBar } from "./WinFrame";
+import { playSound } from "./SoundPicker";
+import type { Sound } from "./StyleEditor";
+import { keyOf } from "./hotkeys";
 
 type Whisper = { time: string; from: string; message: string; item: string | null; price: string | null; league: string | null;
   tab: string | null; left: number | null; top: number | null };
@@ -13,7 +16,12 @@ type Entry = { id: number; w: Whisper; here: boolean; pressed: string[]; at: num
 type Listing = { amount: number; currency: string; chaos: number | null; account: string; indexed: string; whisper: string; instant?: boolean; ilvl: number | null; travel?: string };
 /** Travel to Hideout on one listing: going, gone, or "in demand: click again" with the site's continue token. */
 type Trip = { busy?: boolean; ok?: boolean; cont?: string; note?: string };
-type Hit = { id: number; search: string; listings: Listing[]; url: string; at: number; sent: number[] };
+/** A live hit's item, from Lodestone's trade page (trade helper step 5): its picture and whether it beats your gear. */
+type Vs = { whose: string; slot: string; up: number; down: number; rows: { t: string; up: boolean }[] };
+type HitItem = { id: string; name: string; base: string; art: string; vs?: Vs | null; wish?: { name: string } | null };
+type Hit = { id: number; search: string; listings: Listing[]; url: string; at: number; sent: number[];
+  /** From a live search on Lodestone's trade page: one item per listing, the trade tab it came in on, a sound. */
+  lodestone?: boolean; items?: HitItem[]; tab?: number | null; sound?: Sound | null };
 
 const BUTTONS: [string, string, string][] = [
   ["invite", "Invite", "Invite them to your party"],
@@ -55,6 +63,9 @@ export default function TradesWindow() {
     });
     const un2 = listen<Omit<Hit, "id" | "at" | "sent">>("live-hit", (e) => {
       setHits((h) => [{ ...e.payload, id: next.current++, at: Date.now(), sent: [] }, ...h].slice(0, 6));
+      const s = e.payload.sound;
+      if (s && s.kind === "Builtin") playSound(s.id, s.volume, true);
+      else if (s && s.kind === "Custom") playSound(s.file, s.volume);
     });
     const un3 = listen<string>("price-alert", (e) => setAlerts((a) => [{ id: next.current++, text: e.payload }, ...a].slice(0, 6)));
     const t = setInterval(() => setNow(Date.now()), 30000);
@@ -95,6 +106,11 @@ export default function TradesWindow() {
     catch (e) { setErr(friendly(e)); }
   };
 
+  // The key that opens the newest live hit (Settings), shown on its button.
+  const [liveKey, setLiveKey] = useState("Alt+L");
+  useEffect(() => { invoke<Record<string, string>>("get_settings").then((s) => setLiveKey(keyOf(s, "key_live_hit"))).catch(() => {}); }, [hits.length]);
+  const openHere = (h: Hit, i = 0) => invoke("trade_live_open", { tab: h.tab ?? null, id: h.items?.[i]?.id ?? "", url: h.url }).catch(() => {});
+
   if (list.length === 0 && hits.length === 0 && alerts.length === 0) return null;
   return (
     <div className="qm th" ref={box}>
@@ -115,6 +131,7 @@ export default function TradesWindow() {
             <button className="th-x" onClick={() => setHits((hs) => hs.filter((y) => y.id !== h.id))} title="Dismiss">×</button>
           </div>
           {h.listings.slice(0, 5).map((l, i) => (<div key={i}>
+            {h.items?.[i] && <LiveItem it={h.items[i]} onClick={() => openHere(h, i)} />}
             <div className="th-live-row">
               <span className="th-price">{+l.amount.toFixed(2)} {l.currency}</span>
               <span className="muted small">{l.account}</span>
@@ -126,7 +143,9 @@ export default function TradesWindow() {
             </div>
             {trips[`${h.id}.${i}`]?.note && !trips[`${h.id}.${i}`]?.ok && <div className="muted small th-trip-note">{trips[`${h.id}.${i}`]!.note}</div>}
           </div>))}
-          <div className="muted small">{since(h.at, now)} · <button className="link small" onClick={() => invoke("open_url", { url: h.url })}>Open on the trade site</button></div>
+          {h.lodestone
+            ? <div className="muted small">{since(h.at, now)} · <button className="link small" onClick={() => openHere(h)} title="Lodestone's trade page, scrolled to it">Open in Lodestone{liveKey ? ` (${liveKey})` : ""}</button></div>
+            : <div className="muted small">{since(h.at, now)} · <button className="link small" onClick={() => invoke("open_url", { url: h.url })}>Open on the trade site</button></div>}
         </div>
       ))}
       {list.map((x) => (
@@ -156,6 +175,24 @@ export default function TradesWindow() {
         </div>
       ))}
       {err && <div className="qm-warn">{err}</div>}
+    </div>
+  );
+}
+
+/** A live hit's item: its picture, name, and in a word whether it beats what you wear (or is on your wishlist). */
+function LiveItem({ it, onClick }: { it: HitItem; onClick: () => void }) {
+  const vs = it.vs;
+  const better = vs && vs.up > 0 && vs.up >= vs.down;
+  const words = vs ? vs.rows.filter((r) => r.up).slice(0, 3).map((r) => r.t).join(", ") : "";
+  const slot = vs ? vs.slot.toLowerCase() : "";
+  return (
+    <div className="th-hit" onClick={onClick} title="Open it in Lodestone">
+      {it.art && <img src={it.art} alt="" width={34} height={34} />}
+      <div className="th-hit-text">
+        <b>{it.name}</b>{it.base && it.base !== it.name && <span className="muted small"> {it.base}</span>}
+        {it.wish && <div className="th-hit-wish small">★ On your wishlist: {it.wish.name}</div>}
+        {vs && <div className={`small ${better ? "th-hit-up" : "muted"}`}>{better ? `Upgrade for ${vs.whose} ${slot}: ${words}` : vs.up || vs.down ? `vs ${vs.whose} ${slot}: ${vs.up} better, ${vs.down} worse` : `Same as ${vs.whose} ${slot}`}</div>}
+      </div>
     </div>
   );
 }

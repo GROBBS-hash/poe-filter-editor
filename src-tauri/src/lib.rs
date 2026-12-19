@@ -86,7 +86,7 @@ struct AppState {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum HotAction { QuickEdit, Batch, Reload, Cycle, Build, Price, Atlas, Chat(usize), Play(&'static str), Wiki, Read, Find, Editor }
+enum HotAction { QuickEdit, Batch, Reload, Cycle, Build, Price, Atlas, Chat(usize), Play(&'static str), Wiki, Read, Find, Editor, LiveHit }
 
 /// The in-game keys are only held while Path of Exile (or one of our windows over it) is in front, like Awakened
 /// PoE Trade: elsewhere F5 refreshes the browser again (he asked 23 Nov). `KEYS_ON` = they're registered now.
@@ -178,9 +178,10 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
     if !s.key_read.trim().is_empty() { wanted.push((s.key_read.as_str(), HotAction::Read)); }
     if !s.key_find.trim().is_empty() { wanted.push((s.key_find.as_str(), HotAction::Find)); }
     if !s.key_editor.trim().is_empty() { wanted.push((s.key_editor.as_str(), HotAction::Editor)); }
+    if !s.key_live_hit.trim().is_empty() { wanted.push((s.key_live_hit.as_str(), HotAction::LiveHit)); }
     let mut parsed = Vec::new();
     for (key, action) in wanted {
-        let soft = matches!(action, HotAction::Atlas | HotAction::Play(_) | HotAction::Wiki | HotAction::Read | HotAction::Find | HotAction::Editor);
+        let soft = matches!(action, HotAction::Atlas | HotAction::Play(_) | HotAction::Wiki | HotAction::Read | HotAction::Find | HotAction::Editor | HotAction::LiveHit);
         let sc: Shortcut = match key.parse() {
             Ok(sc) => sc,
             Err(_) if soft => { let _ = warn(format!("“{key}” isn't a key the app understands: pick another in Settings")); continue; }
@@ -216,7 +217,7 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
             Err(e) if action == HotAction::Atlas => {
                 let _ = warn(format!("Atlas strategy key unavailable (another program may own it): {e}"));
             }
-            Err(e) if matches!(action, HotAction::Play(_) | HotAction::Wiki | HotAction::Read | HotAction::Find | HotAction::Editor) => {
+            Err(e) if matches!(action, HotAction::Play(_) | HotAction::Wiki | HotAction::Read | HotAction::Find | HotAction::Editor | HotAction::LiveHit) => {
                 let _ = warn(format!("A play window key is unavailable (another program may own it): {e}"));
             }
             Err(e) if matches!(action, HotAction::Chat(_)) => {
@@ -269,6 +270,8 @@ fn fire_hotkey(app: &AppHandle, id: u32) {
         play_app::wiki_lookup(app.clone());
     } else if action == Some(HotAction::Editor) {
         editor_key(app);
+    } else if action == Some(HotAction::LiveHit) {
+        trade_helper::open_last(app);
     } else if action == Some(HotAction::Find) {
         price_search_app::toggle(app);
     } else if action == Some(HotAction::Read) {
@@ -5094,7 +5097,7 @@ pub fn run() {
             play_app::searches_save, play_app::search_type, stash_price_list, guides_app::guides_get, guides_app::guides_save, guides_app::guide_tree_window, play_app::stash_highlight, play_app::sheets_list, play_app::sheets_add, play_app::lab_layout, play_app::show_lab,
             play_app::sheets_remove, play_app::notes_get, play_app::notes_save, play_app::play_toggle, play_app::play_windows_state, play_app::play_hide,
             play_app::trade_price_check, play_app::show_stash_spot, play_app::hide_stash_spot, play_app::alerts_get, play_app::alerts_save, play_app::play_prefs, play_app::play_prefs_get, play_app::altar_auto_get, play_app::altar_auto_set, play_app::runeshape_auto_get, play_app::runeshape_auto_set, play_app::price_names,
-            play_app::chat_prefs, play_app::chat_get, splits_app::splits_view, splits_app::splits_hide, challenges_app::challenges_view, challenges_app::challenges_tick, challenges_app::challenges_clear_ticks, challenges_app::challenges_read, webtools::webtool_show, webtools::webtool_tabs, webtools::webtool_tab_select, webtools::webtool_tab_new, webtools::webtool_tab_open, webtools::webtool_tab_close, trade_helper::trade_helper_wishes, trade_helper::trade_gear, trade_helper::trade_gear_paste, trade_helper::trade_lists, trade_helper::trade_lists_edit, trade_helper::trade_search_url, webtools::webtool_hide, webtools::webtool_nav, webtools::webtool_url, webtools::webtool_relogin, webtools::webtool_go, webtools::webtool_read_guide, webtools::webtool_fetch_guide, webtools::webtool_ext_list, webtools::webtool_ext_add_folder, webtools::webtool_ext_add_file, webtools::webtool_ext_add_store, webtools::webtool_ext_set, webtools::webtool_ext_remove, merc_app::merc_view, merc_app::merc_remove, merc_app::merc_details, merc_app::merc_recruit_details, merc_app::merc_hide, phone_app::phone_get, phone_app::phone_save, phone_app::phone_test, phone_app::phone_check_shop, phone_app::phone_new_key, play_app::pause_setup, play_app::pause_prefs, play_app::tracker_over_panels, play_app::tracker_use_atlas, play_app::tracker_set_tracking, play_app::maps_set_atlas, play_app::loot_prefs_save, wealth_app::poe_login,
+            play_app::chat_prefs, play_app::chat_get, splits_app::splits_view, splits_app::splits_hide, challenges_app::challenges_view, challenges_app::challenges_tick, challenges_app::challenges_clear_ticks, challenges_app::challenges_read, webtools::webtool_show, webtools::webtool_tabs, webtools::webtool_tab_select, webtools::webtool_tab_new, webtools::webtool_tab_open, webtools::webtool_tab_close, trade_helper::trade_helper_wishes, trade_helper::trade_gear, trade_helper::trade_gear_paste, trade_helper::trade_lists, trade_helper::trade_lists_edit, trade_helper::trade_search_url, trade_helper::trade_live_open, trade_helper::trade_room, webtools::webtool_hide, webtools::webtool_nav, webtools::webtool_url, webtools::webtool_relogin, webtools::webtool_go, webtools::webtool_read_guide, webtools::webtool_fetch_guide, webtools::webtool_ext_list, webtools::webtool_ext_add_folder, webtools::webtool_ext_add_file, webtools::webtool_ext_add_store, webtools::webtool_ext_set, webtools::webtool_ext_remove, merc_app::merc_view, merc_app::merc_remove, merc_app::merc_details, merc_app::merc_recruit_details, merc_app::merc_hide, phone_app::phone_get, phone_app::phone_save, phone_app::phone_test, phone_app::phone_check_shop, phone_app::phone_new_key, play_app::pause_setup, play_app::pause_prefs, play_app::tracker_over_panels, play_app::tracker_use_atlas, play_app::tracker_set_tracking, play_app::maps_set_atlas, play_app::loot_prefs_save, wealth_app::poe_login,
             open_rule,
             gear_picks,
             open_url,

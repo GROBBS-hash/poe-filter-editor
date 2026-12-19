@@ -57,6 +57,56 @@ struct Limiter {
     /// (max requests, window seconds)
     rules: HashMap<&'static str, Vec<(u32, u64)>>,
     blocked_until: HashMap<&'static str, Instant>,
+    /// What the trade site's own pages in Lodestone used (trade helper, 19 Dec 2026): their answers carry the same
+    /// limit headers, (max, window, used) per rule and when they were read. Counted with ours, so Ctrl+D doesn't run
+    /// into a limit the trade page used up.
+    page: HashMap<&'static str, (Vec<(u32, u64, u32)>, Instant)>,
+}
+
+impl Limiter {
+    /// Requests counted in a window: ours, or what the trade page last reported if that's more (while it can still
+    /// be in the window).
+    fn used(&mut self, kind: &'static str, window: u64, now: Instant) -> usize {
+        let own = self.sent.entry(kind).or_default().iter().filter(|t| now.duration_since(**t) < Duration::from_secs(window)).count();
+        let page = self.page.get(kind).filter(|(_, at)| now.duration_since(*at) < Duration::from_secs(window))
+            .and_then(|(r, _)| r.iter().find(|x| x.1 == window).map(|x| x.2 as usize)).unwrap_or(0);
+        own.max(page)
+    }
+}
+
+/// The trade page's limit headers (X-Rate-Limit-Ip / -State, and -Account), for "search" or "fetch".
+pub fn note_page(kind: &str, rules: &str, state: &str) {
+    let kind: &'static str = match kind { "search" => "search", "fetch" => "fetch", _ => return };
+    let mut l = limiter().lock().unwrap();
+    let mut out = Vec::new();
+    for ((max, window), st) in parse_rules(rules).into_iter().zip(state.split(',')) {
+        let mut p = st.split(':');
+        let used: u32 = p.next().and_then(|x| x.trim().parse().ok()).unwrap_or(0);
+        let _ = p.next();
+        let penalty: u64 = p.next().and_then(|x| x.trim().parse().ok()).unwrap_or(0);
+        if penalty > 0 { l.blocked_until.insert(kind, Instant::now() + Duration::from_secs(penalty)); }
+        else if used >= max { l.blocked_until.insert(kind, Instant::now() + Duration::from_secs(window.min(60))); }
+        out.push((max, window, used));
+    }
+    if out.is_empty() { return; }
+    // The page's rules are the site's real ones: ours follow them until our own answers say otherwise.
+    l.rules.entry(kind).or_insert_with(|| out.iter().map(|r| (r.0, r.1)).collect());
+    l.page.insert(kind, (out, Instant::now()));
+}
+
+/// How much is left for a kind of request, by its tightest limit: (left, of, window seconds, seconds blocked).
+pub fn room(kind: &'static str) -> (u32, u32, u64, u64) {
+    let mut l = limiter().lock().unwrap();
+    let now = Instant::now();
+    let blocked = l.blocked_until.get(kind).filter(|u| **u > now).map(|u| (*u - now).as_secs() + 1).unwrap_or(0);
+    let rules = l.rules.get(kind).cloned().unwrap_or_else(|| default_rules(kind));
+    let mut best = (u32::MAX, 0, 0);
+    for (max, window) in rules {
+        let left = max.saturating_sub(1).saturating_sub(l.used(kind, window, now) as u32);
+        if left < best.0 { best = (left, max.saturating_sub(1), window); }
+    }
+    if best.0 == u32::MAX { best = (0, 0, 0); }
+    (best.0, best.1, best.2, blocked)
 }
 
 fn limiter() -> &'static Mutex<Limiter> {
@@ -103,7 +153,8 @@ fn wait_turn(kind: &'static str) -> Result<(), String> {
         let longest = rules.iter().map(|r| r.1).max().unwrap_or(1800).max(1800);
         sent.retain(|t| now.duration_since(*t) < Duration::from_secs(longest));
         let mut wait = Duration::ZERO;
-        for (max, window) in rules {
+        let mut page_full = 0u64;
+        for (max, window) in rules.iter().copied() {
             let win = Duration::from_secs(window);
             let recent: Vec<&Instant> = sent.iter().filter(|t| now.duration_since(**t) < win).collect();
             // Keep one request spare under every limit.
@@ -113,7 +164,14 @@ fn wait_turn(kind: &'static str) -> Result<(), String> {
                 wait = wait.max(win.saturating_sub(now.duration_since(*oldest)));
             }
         }
-        wait
+        // The trade page's own use: if it filled a window, wait for that window (we don't know its oldest request).
+        for (max, window) in rules {
+            if l.used(kind, window, now) >= max.saturating_sub(1).max(1) as usize {
+                let at = l.page.get(kind).map(|(_, at)| *at).unwrap_or(now);
+                page_full = page_full.max(window.saturating_sub(now.duration_since(at).as_secs()));
+            }
+        }
+        wait.max(Duration::from_secs(page_full))
     };
     if wait > Duration::from_secs(6) {
         return Err(format!("Waiting on the trade site's limit: try again in {}s", wait.as_secs() + 1));
@@ -130,9 +188,8 @@ pub fn has_room(kind: &'static str, spare: usize) -> bool {
     let now = Instant::now();
     if l.blocked_until.get(kind).map(|u| *u > now).unwrap_or(false) { return false; }
     let rules = l.rules.get(kind).cloned().unwrap_or_else(|| default_rules(kind));
-    let sent = l.sent.entry(kind).or_default();
     rules.iter().all(|(max, window)| {
-        let recent = sent.iter().filter(|t| now.duration_since(**t) < Duration::from_secs(*window)).count();
+        let recent = l.used(kind, *window, now);
         let allowed = (*max as usize).saturating_sub(1);
         // Limits of an hour or more (a 1-hour lockout if broken): background checks use at most half, the rest is yours.
         let keep = if *window >= 3600 { allowed / 2 } else { spare.min(allowed / 2) };
@@ -354,6 +411,18 @@ mod for_game_tests {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_trade_pages_use_counts_with_ours() {
+        // "fetch" here: no other test sends fetches (the limiter is shared by the whole test run).
+        super::note_page("fetch", "12:4:10,16:12:300", "11:4:0,2:12:0");
+        let (left, of, window, blocked) = super::room("fetch");
+        assert_eq!((left, of, window, blocked), (0, 11, 4, 0), "the page used 11 of 12 in 4 s: none left with one spare");
+        assert!(!super::has_room("fetch", 0));
+        super::note_page("fetch", "12:4:10", "3:4:60");
+        assert!(super::room("fetch").3 > 50, "a penalty from the site blocks Lodestone too");
+        super::note_page("bogus", "1:1:1", "1:1:1");
+    }
+
     #[test]
     fn poe2_search_without_filters_gets_no_null_filters() {
         // A Prospero's Coin search: a base and two stats, no filters. The site refuses "filters": null.

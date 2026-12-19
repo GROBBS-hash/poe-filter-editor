@@ -34,6 +34,8 @@ export const HOTKEYS: Hotkey[] = [
     how: "Hover an item and press it: its page on the Path of Exile wiki opens in your browser." },
   { setting: "key_read", def: "Alt+R", group: "lookup", name: "Which one should I pick?", short: "Which to pick",
     how: "When the game makes you choose (an Eldritch altar, an Expedition remnant, a reward screen), hover it and press: it tells you the best pick for your build and what's dangerous." },
+  { setting: "key_live_hit", def: "Alt+L", group: "lookup", name: "Open the newest live hit", short: "Live hit", extra: true,
+    how: "When a live search on Lodestone's trade page finds something, a box pops up over the game. Press this to jump to that listing on the trade page." },
   { setting: "key_editor", def: "`", group: "windows", name: "Open the editor", short: "Editor",
     how: "Brings this editor to the front over the game, so you can change things without alt-tabbing. Press it again (or alt-tab) to go back to the game." },
   { setting: "key_build", def: "F6", group: "windows", name: "Your build", short: "Build",

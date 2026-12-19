@@ -9,7 +9,9 @@
 //   - buttons on each listing (pin, + wishlist, copy for Path of Building, ignore the seller, wiki, PoEDB), + and −
 //     on each mod to search again with it or without it, one seller's copies of the same item folded into one row,
 //     and a "new" badge on listings under 5 minutes old;
-//   - every search and live search hit told to Lodestone (the side list's Recent and Live tabs), and "Save this search".
+//   - every search and live search hit told to Lodestone (the side list's Recent and Live tabs), and "Save this search";
+//   - live hits pop up over the game (Lodestone's Trades box); the site's rate-limit answers go to Lodestone, so
+//     Ctrl+D counts what this page used.
 // Lodestone pushes its data in with window.__lodestone.set({...}) after each page load. For the comparisons it
 // collects the listings with drain() (about once a second, while the tab is on screen) and answers with answer({...}).
 (() => {
@@ -30,14 +32,14 @@
     liveOpen: false,       // a live search is running on this page (its websocket is open)
     liveIds: new Set(),    // ids the live search announced
     savedNow: '',          // the search saved from this page (its words), so the button says "Saved"
+    limits: {},            // the site's newest rate-limit headers per kind ("search", "fetch"), handed over once
     unfolded: new Set(),   // folded groups he opened
     stats: { rows: 0, done: 0, errors: 0, last: '', answered: 0 },
     set(d) { this.data = d; if (d && d.marks) this.marks = d.marks; soon(); },
     setMarks(m) { this.marks = m && m.pins ? m : { pins: [], ignored: [] }; soon(); },
     // For Lodestone: up to 20 listings ({ id, item }, the site's own item data) and what the buttons asked for.
     drain() {
-      const out = [], events = this.events;
-      this.events = [];
+      const out = [], events = this.takeEvents();
       for (const id of this.queue) {
         if (out.length >= 20) break;
         this.queue.delete(id);
@@ -49,7 +51,24 @@
       return { items: out, events };
     },
     // A tab in the background: only what it has to tell (searches, live hits).
-    drainEvents() { const e = this.events; this.events = []; return e; },
+    drainEvents() { return this.takeEvents(); },
+    takeEvents() {
+      const e = this.events;
+      this.events = [];
+      for (const k of Object.keys(this.limits)) e.push(Object.assign({ t: 'limits', kind: k }, this.limits[k]));
+      this.limits = {};
+      return e;
+    },
+    // "Open in Lodestone" on a live hit: scroll to its listing and light it up. False while it isn't on the page yet.
+    focus(id) {
+      const row = document.querySelector('.resultset > div.row[data-id="' + String(id).replace(/["\\]/g, '') + '"]');
+      if (!row) return false;
+      row.classList.remove('ls-folded', 'ls-ignored');
+      row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      row.classList.add('ls-focus');
+      setTimeout(() => row.classList.remove('ls-focus'), 4000);
+      return true;
+    },
     answer(m) {
       for (const id of Object.keys(m || {})) { this.answers.set(id, m[id]); this.asked.delete(id); this.stats.answered++; }
       soon();
@@ -80,8 +99,9 @@
   }
   function liveHit(r) {
     const it = r.item || {};
+    // raw: the site's whole listing, for the box over the game (its price, seller, whisper and Travel to Hideout).
     return { id: r.id, name: plain(it.name) || plain(it.typeLine), base: it.baseType || it.typeLine || '', art: it.icon || '',
-      price: priceText(r.listing && r.listing.price), seller: seller(r), mods: modTexts(it).slice(0, 8) };
+      price: priceText(r.listing && r.listing.price), seller: seller(r), mods: modTexts(it).slice(0, 8), raw: r };
   }
   function noteAnswer(url, j) {
     if (!j || typeof j !== 'object') return;
@@ -108,13 +128,24 @@
       if (any) soon();
     }
   }
+  // The site's own count of requests (the same headers Lodestone's price checks read).
+  function noteLimits(url, get) {
+    const m = API.exec(url);
+    if (!m) return;
+    const rules = get('x-rate-limit-ip'), state = get('x-rate-limit-ip-state');
+    const arules = get('x-rate-limit-account'), astate = get('x-rate-limit-account-state');
+    if ((rules && state) || (arules && astate)) L.limits[m[1]] = { rules: rules || '', state: state || '', arules: arules || '', astate: astate || '' };
+  }
   const ofetch = window.fetch;
   window.fetch = function (input, init) {
     const url = String((input && input.url) || input || '');
     const hit = API.test(url);
     if (hit && init && init.body) noteQuery(init.body);
     const p = ofetch.apply(this, arguments);
-    if (hit) p.then((res) => res.clone().json().then((j) => noteAnswer(url, j)).catch(() => {})).catch(() => {});
+    if (hit) p.then((res) => {
+      try { noteLimits(url, (h) => res.headers.get(h)); } catch (e) { /* no headers */ }
+      return res.clone().json().then((j) => noteAnswer(url, j)).catch(() => {});
+    }).catch(() => {});
     return p;
   };
   // Live search: the site keeps a websocket open and fetches each new listing it announces.
@@ -123,8 +154,8 @@
     const WS = function (url, protocols) {
       const ws = protocols === undefined ? new OWS(url) : new OWS(url, protocols);
       if (/live/i.test(String(url))) {
-        ws.addEventListener('open', () => { L.liveOpen = true; });
-        ws.addEventListener('close', () => { L.liveOpen = false; });
+        ws.addEventListener('open', () => { L.liveOpen = true; L.events.push({ t: 'live_on', body: L.query, url: location.href }); });
+        ws.addEventListener('close', () => { L.liveOpen = false; L.events.push({ t: 'live_off' }); });
         ws.addEventListener('message', (e) => {
           try { const j = JSON.parse(e.data); for (const id of (j && j.new) || []) if (typeof id === 'string') L.liveIds.add(id); } catch (x) { /* another kind of message */ }
           while (L.liveIds.size > 300) L.liveIds.delete(L.liveIds.values().next().value);
@@ -142,6 +173,7 @@
     if (this.__lsUrl && API.test(this.__lsUrl)) {
       if (body) noteQuery(body);
       this.addEventListener('load', () => {
+        try { noteLimits(this.__lsUrl, (h) => this.getResponseHeader(h)); } catch (e) { /* no headers */ }
         try { noteAnswer(this.__lsUrl, typeof this.response === 'object' && this.response ? this.response : JSON.parse(this.responseText)); } catch (e) { /* not JSON */ }
       });
     }
@@ -195,6 +227,7 @@
 .ls-pin img{width:20px;height:auto}
 .ls-pin .ls-x{color:#8a8a8a;margin-left:2px}
 .ls-pin .ls-x:hover{color:#e06a5a}
+.resultset>div.row.ls-focus{outline:2px solid #e2c27a;outline-offset:-2px;box-shadow:0 0 18px rgba(226,194,122,.45);transition:box-shadow .3s}
 .ls-flash{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;padding:6px 12px;background:#14110c;border:1px solid #7a5a12;color:#e8dfe2;font:13px Verdana,sans-serif}
 `;
   function addStyle() {

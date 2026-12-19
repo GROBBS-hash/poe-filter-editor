@@ -75,7 +75,9 @@ fn edit_tabs<T>(f: impl FnOnce(&mut TradeTabs) -> T) -> T {
     f(g.get_or_insert_with(|| TradeTabs { tabs: vec![home_tab(0)], active: 0 }))
 }
 
-fn tab_label(key: u32) -> String { if key == 0 { label("trade") } else { format!("webtool-trade-t{key}") } }
+pub(crate) fn tab_label(key: u32) -> String { if key == 0 { label("trade") } else { format!("webtool-trade-t{key}") } }
+/// Is this trade tab still open? (A live hit's tab may have been closed since.)
+pub(crate) fn has_tab(key: u32) -> bool { edit_tabs(|t| t.tabs.iter().any(|x| x.key == key)) }
 
 /// The window a site shows in: the trade site's chosen tab, or the site's only window.
 fn win_label(id: &str) -> String { if id == "trade" { tab_label(edit_tabs(|t| t.active)) } else { label(id) } }

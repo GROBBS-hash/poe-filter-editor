@@ -51,7 +51,7 @@ PoE Trade Extension (formerly TFT), TierFill, Poe Trade Plus, PoE2 Trade Compare
    - Wishlist; Favourites (saved searches in folders, plus pinned items); Recent (every search, with Back and Forward);
      Live (live searches merged into one list); Ignore list.
    - Saved searches open in the new league when a league changes.
-5. **Live search alerts while he plays**
+5. **Live search alerts while he plays** (BUILT 19 Dec, waiting for his check: the Trades box over the game, Alt+L, switches in the Live tab, meter under the side list)
    - A sound and a box in game with the item's picture, price and "upgrade for you", plus a key that opens the listing
      in Lodestone.
    - Each live search can be switched on or off, set to sound or no sound, and set to alert only while he plays.
