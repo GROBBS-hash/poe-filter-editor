@@ -653,7 +653,7 @@ function SpoilsPreview() {
         un(3, 0, 2, 2, "Ezomyte Peak", 0.95, 20.19), un(5, 0, 2, 2, "Luminous Pace", 0.95, null), un(7, 0, 2, 3, "Icetomb", 1.91, null), un(0, 2, 2, 2, "Crown of Thorns", 1.37, 13.46)] });
       return;
     }
-    const CATS = ["Currency", "Fragments", "Essences", "SoulCores", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Abyss", "Idols"];
+    const CATS = ["Currency", "Fragments", "Essences", "SoulCores", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Abyss", "Idols", "Forgemarks"];
     const cands = (prices.items as { name: string; cat: string; value: number; variant?: string }[]).filter((i) => CATS.includes(i.cat) && !i.variant && icons[i.name]).map((i) => ({ name: i.name, icon: icons[i.name], value: i.value }));
     // Unpriced look-alikes, as the app adds them (mockups/spoil/, downloaded from the trade site's list).
     for (let n = 1; n <= 16; n++) cands.push({ name: `Waystone (Tier ${n})`, icon: `/mockups/spoil/waystone-${n}.png`, value: -1 });

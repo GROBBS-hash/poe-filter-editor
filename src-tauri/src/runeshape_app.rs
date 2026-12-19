@@ -465,7 +465,7 @@ fn unique_entries(file: &filter_core::prices::PriceFile, icons: &std::collection
     by
 }
 /// Kinds of stackable things War Spoils can hold (price-file groups).
-const SPOIL_CATS: [&str; 12] = ["Currency", "Fragments", "Essences", "SoulCores", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Abyss", "Idols"];
+const SPOIL_CATS: [&str; 13] = ["Currency", "Fragments", "Essences", "SoulCores", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Abyss", "Idols", "Forgemarks"];
 
 /// Things War Spoils can hold that have no poe.ninja price (15 Dec: three tier 10 waystones were "recognised" as
 /// Weathered Crisis Fragments, x10, and priced as those): waystones and uncut gems, plus anything else in the trade

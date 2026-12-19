@@ -105,7 +105,7 @@ fn family2(file: &PriceFile, name: &str) -> Option<Vec<Priced>> {
     let last = |n: &str| n.rsplit(' ').next().unwrap_or("").to_string();
     let level = |n: &str| n.split(" (Level").next().unwrap_or(n).to_string();
     match cat.as_str() {
-        "Ritual" | "Abyss" | "Delirium" | "SoulCores" | "Idols" | "Essences" | "Verisium" | "LineageSupportGems" | "Expedition" =>
+        "Ritual" | "Abyss" | "Delirium" | "SoulCores" | "Idols" | "Essences" | "Verisium" | "LineageSupportGems" | "Expedition" | "Forgemarks" =>
             dearest(file, name, |i| i.cat == cat),
         "Breach" if name.ends_with(" Catalyst") => dearest(file, name, |i| i.cat == cat && i.name.ends_with(" Catalyst")),
         "Runes" => {

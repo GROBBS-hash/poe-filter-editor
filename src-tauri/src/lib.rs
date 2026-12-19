@@ -4246,7 +4246,7 @@ fn price_movers(state: State<AppState>) -> Movers {
     const CATS1: &[&str] = &["Currency", "Fragment", "Essence", "Fossil", "Resonator", "Oil", "DeliriumOrb", "Omen", "Invitation", "Tattoo",
         "DivinationCard", "Artifact", "AllflameEmber", "Astrolabe"];
     const CATS2: &[&str] = &["Currency", "Ritual", "Breach", "Delirium", "Abyss", "Expedition", "Essences", "Runes", "SoulCores",
-        "Fragments", "Verisium", "Idols", "UncutGems"];
+        "Fragments", "Verisium", "Idols", "UncutGems", "Forgemarks"];
     let k = filter_core::prices::chaos_per_unit(f);
     let mut rows: Vec<Mover> = Vec::new();
     for i in &f.items {

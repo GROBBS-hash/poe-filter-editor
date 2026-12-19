@@ -357,7 +357,7 @@ pub struct KindRow { name: String, each: f64, cat: String }
 const HOLD_CATS1: &[&str] = &["Currency", "Fragment", "Map", "Thread", "Essence", "Fossil", "Resonator", "Oil", "DeliriumOrb", "Omen",
     "Invitation", "Astrolabe", "Tattoo", "AllflameEmber", "Artifact"];
 const HOLD_CATS: &[&str] = &["Currency", "Ritual", "Breach", "Delirium", "Abyss", "Expedition", "Essences", "Runes", "SoulCores",
-    "Fragments", "Verisium", "Idols", "UncutGems"];
+    "Fragments", "Verisium", "Idols", "UncutGems", "Forgemarks"];
 
 /// "Keep or spend" (17 Dec, from Arbiter): each name's chaos price and kind, from the active game's poe.ninja file.
 /// With names: those (a unique as "Name Base" too). Without: every stackable kind of the game, for the Add boxes.

@@ -42,6 +42,8 @@ pub fn ninja_category(poe2: bool, cat: &str) -> String {
         (true, "Breach") => Some("breach-catalyst"),
         (true, "Expedition") => Some("expedition"),
         (true, "Verisium") => Some("verisium"),
+        (true, "Forgemarks") => Some("forgemarks-and-bloodmarks"),
+        (true, "UniqueSanctumRelics") => Some("unique-relics"),
         (_, "Currency") => Some("currency"),
         _ => None,
     };
@@ -125,6 +127,8 @@ pub fn kind(cat: &str) -> String {
         "Delirium" => "Liquid emotion",
         "Breach" => "Breach item",
         "Expedition" => "Expedition item",
+        "Forgemarks" => "Forgemark or Bloodmark",
+        "UniqueSanctumRelics" => "Unique relic",
         _ => "",
     };
     if !plain.is_empty() { return plain.into(); }

@@ -33,9 +33,12 @@ POE1_EXCHANGE = ["Currency", "Fragment", "DivinationCard", "Scarab", "Essence", 
 POE1_STASH = ["UniqueWeapon", "UniqueArmour", "UniqueAccessory", "UniqueFlask", "UniqueJewel", "UniqueTincture",
               "UniqueRelic", "Incubator", "Invitation", "Memory", "Vial", "Corpse", "Wombgift",
               "Map", "BlightedMap", "BlightRavagedMap", "Beast", "SkillGem"]
+# poe.ninja's sidebar, checked 19 Dec 2026 (PoE 2 1.0). "Forgemarks" (Forgemarks & Bloodmarks) was missing: Auric
+# Gold had no price, so the price window went by trade-site sellers at 10ex (price fixers) while it traded at ~430ex.
 POE2_EXCHANGE = ["Currency", "Fragments", "Abyss", "UncutGems", "LineageSupportGems", "Essences", "SoulCores",
-                 "Idols", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium"]
-POE2_STASH = ["UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms", "UniqueJewels"]
+                 "Idols", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Forgemarks"]
+POE2_STASH = ["UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms", "UniqueJewels",
+              "UniqueSanctumRelics", "UniqueTablets"]
 
 debug = {}
 # Item name -> picture URL, collected along the way (written to <game>_icons.json).

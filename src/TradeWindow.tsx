@@ -445,8 +445,10 @@ function PriceHero({ res, bulk, busy, err, divine, ninja, ninjaNote, waiting, st
     const ask = bulk.asking;
     const t = bulkTypical(bulk.offers, divine, ask?.each ?? ninjaChaos);
     const o = t.first ?? bulk.offers[0];
-    main = ask?.each ?? ninjaChaos ?? t.typical; label = ask?.wait != null ? "each, to sell now" : ask ? "each, what sellers ask" : "each";
-    if (ask) low = true;
+    main = ask?.each ?? ninjaChaos ?? t.typical; label = ask?.wait != null ? "each, to sell now" : ask ? "each, what sellers ask" : ninjaChaos == null ? "each, sellers only: no poe.ninja price" : "each";
+    // No poe.ninja price: only what trade-site sellers ask, which price fixers can fill (19 Dec: Auric Gold "10ex",
+    // 20 sellers with 1 each, while the in-game exchange traded it at ~430ex and buyers kept taking his at 55).
+    if (ask || ninjaChaos == null) low = true;
     source = ask?.wait != null ? "A cheap card: poe.ninja's average is well over what it goes for, so this is the second cheapest seller" : ask && ask.under === 0 ? "None sold recently on the in-game exchange: this is only what sellers ask" : ask ? "Hardly traded, so poe.ninja's price comes from a few sales: this is what sellers really ask" : ninjaChaos != null ? "poe.ninja's price, from real trades on the in-game Currency Exchange" : "Going rate on the trade site's exchange, weighted by stock";
     sub = ask?.wait != null ? <>{ask.wait > ask.each ? <>up to {money(ask.wait, divine)} if you wait · </> : null}{ask.under} of {ask.sellers} sellers ask less than poe.ninja's {money(ninjaChaos ?? 0, divine)}{sold != null ? <>, an average of about {Math.round(sold)} sold</> : null}</> : ask && ask.under === 0 ? <>none sold recently, so this is what the cheapest quarter of {ask.sellers} sellers ask</> : ask ? <>{ask.under} of {ask.sellers} sellers ask less than poe.ninja's {money(ninjaChaos ?? 0, divine)}{sold != null ? sold < 3 ? <>, which comes from only one or two trades</> : <>, which comes from about {Math.max(1, Math.round(sold))} sold</> : null}</> : <>cheapest listed {money(t.cheapest, divine)}{o.stock ? ` (${o.stock} in stock)` : ""}
       {ninjaChaos == null && <> · going rate {money(t.typical, divine)}</>} · {bulk.offers.length} sellers</>;
@@ -510,7 +512,7 @@ function PriceHero({ res, bulk, busy, err, divine, ninja, ninjaNote, waiting, st
         const far = cheapest != null && (bulk?.asking ? Math.abs(cheapest - main) / main > 0.15 : cheapest < main * 0.85);
         return (
           <div className="tw-perdiv">
-            <div className="tw-perdiv-lab">{bulk?.asking ? "What sellers ask" : "poe.ninja's rate (real trades on the exchange)"}</div>
+            <div className="tw-perdiv-lab">{bulk?.asking ? "What sellers ask" : ninjaChaos != null ? "poe.ninja's rate (real trades on the exchange)" : "Trade-site sellers (poe.ninja has no price: could be price fixers)"}</div>
             <div className="tw-perdiv-row">{units.map((u, i) => <span key={u}>{i > 0 && <span className="muted"> · </span>}{ratio(main, u)}</span>)}</div>
             {far && cheapest != null && (
               <div className="tw-perdiv-row muted small" title="The cheapest seller on the trade site who isn't a likely price fixer. Sellers there often ask more than the in-game Currency Exchange (the rate above)">Cheapest on the trade site: {ratio(cheapest, units.includes("divine") ? "divine" : units[0])}</div>
