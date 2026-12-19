@@ -471,10 +471,11 @@ fn cheapest_unique_by_base(file: &PriceFile) -> BTreeMap<String, f64> {
 pub fn values_by_base(file: &PriceFile, group: Group) -> BTreeMap<String, f64> { values_by_base_at(file, group, THIN_SOLD) }
 pub fn values_by_base_at(file: &PriceFile, group: Group, min_sold: f64) -> BTreeMap<String, f64> {
     let mut m: BTreeMap<String, f64> = BTreeMap::new();
+    let unit = unit_item(&file.unit);
     for it in file.items.iter().filter(|i| Group::of(&i.cat) == Some(group) && (group != Group::Uniques || drops_on_ground(&i.name))) {
         let key = if group == Group::Uniques { it.base.clone() } else { it.name.clone() };
-        // A card hardly anyone trades counts as worth nothing (see thin_card).
-        let value = if thin_card_at(it, min_sold) { 0.0 } else { it.value };
+        // A card hardly anyone trades counts as worth nothing (see thin_card). The unit's own orb is worth exactly 1.
+        let value = if thin_card_at(it, min_sold) { 0.0 } else if group != Group::Uniques && it.name == unit { 1.0 } else { it.value };
         let e = m.entry(key).or_insert(0.0);
         if value > *e { *e = value; }
     }
@@ -509,6 +510,12 @@ pub fn stack_needed(line: f64, each: f64) -> Option<u32> {
 
 fn base_list(names: &[&String]) -> String {
     names.iter().map(|n| format!("\"{}\"", n.replace('"', ""))).collect::<Vec<_>>().join(" ")
+}
+
+/// The orb prices are counted in. It's worth exactly 1, whatever poe.ninja says: on 19 Dec its file had the Exalted Orb at
+/// 0.9998 exalted, so it dropped out of his "1ex+" price tier and its look and sound changed by themselves.
+pub fn unit_item(unit: &str) -> &'static str {
+    match unit { "chaos" => "Chaos Orb", "exalted" => "Exalted Orb", "divine" => "Divine Orb", _ => "" }
 }
 
 pub fn unit_short(unit: &str) -> &'static str {
@@ -652,6 +659,7 @@ pub fn price_of(file: &PriceFile, name: Option<&str>, base: &str, rarity: &str) 
         }
         return values_by_base(file, Group::Uniques).get(base).copied();
     }
+    if base == unit_item(&file.unit) { return Some(1.0); }
     // Gems are kept at their cheapest version (for stash totals), which would undersell a 20/20 gem here.
     file.items.iter().filter(|i| i.name == base && !i.cat.starts_with("Unique") && i.cat != "SkillGem").map(|i| i.value).reduce(f64::max)
 }
@@ -747,6 +755,17 @@ pub fn trend_of(file: &PriceFile, name: Option<&str>, base: &str, rarity: &str) 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn unit_orb_is_worth_exactly_one() {
+        let it = |name: &str, value: f64| super::PriceItem { name: name.into(), base: String::new(), cat: "Currency".into(), value, variant: None,
+            listings: None, trend: None, change: None, volume: None };
+        let f = super::PriceFile { game: "poe2".into(), league: "L".into(), league_name: None, updated: String::new(), unit: "exalted".into(),
+            items: vec![it("Exalted Orb", 0.9998), it("Chaos Orb", 13.9)], bases: vec![] };
+        assert_eq!(super::values_by_base(&f, super::Group::Currency)["Exalted Orb"], 1.0);
+        assert_eq!(super::values_by_base(&f, super::Group::Currency)["Chaos Orb"], 13.9);
+        assert_eq!(super::price_of(&f, None, "Exalted Orb", "Currency"), Some(1.0));
+    }
+
     use super::*;
     use crate::{evaluate::status, filter::parse_filter, item::parse_item, rules::apply};
 

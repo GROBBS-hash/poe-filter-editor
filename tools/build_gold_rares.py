@@ -5,6 +5,9 @@ Writes core/data/poe2_gold_rares.json. Inputs:
      https://raw.githubusercontent.com/repoe-fork/dat-export/develop/current/poe2/heuristics/csv/<Table>.csv
      (BaseItemTypes, ItemClasses, GoldBaseTypePrices, GoldModPrices, Mods)
   2. core/data/poe2_craft.json (mods with their spawn tags and weights, for rolling likely rares)
+  3. (optional) RePoE's base_items.min.json, https://repoe-fork.github.io/poe2/ , for the tags of bases the crafting data
+     doesn't have: traps (19 Dec 2026: a rare Medallion Trap in the campaign had no gold look, because poe2_craft.json was
+     made before traps and every trap was left out). Those are rolled after the rest, so no other base's numbers move.
 
 The sell price, as worked out from the game client by fans (LocalExile2's Poe2Shops) and checked against these tables:
   value = base cost (GoldBaseTypePrices) + for each explicit mod: its GoldModPrices value + base cost x its percent / 100
@@ -12,11 +15,12 @@ The sell price, as worked out from the game client by fans (LocalExile2's Poe2Sh
 Size, sockets and corruption don't change it. Item level only does through the mod tiers it can roll, so each base is
 rolled many times at a few item levels (4, 5 or 6 mods; jewels 3 or 4) and the average kept.
 
-Run: python -I tools/build_gold_rares.py <csv folder> core/data/poe2_craft.json core/data/poe2_gold_rares.json
+Run: python -I tools/build_gold_rares.py <csv folder> core/data/poe2_craft.json core/data/poe2_gold_rares.json [base_items.min.json]
 """
 import csv, collections, json, random, sys
 
 D, CRAFT, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
+REPOE = sys.argv[4] if len(sys.argv) > 4 else None
 BANDS = [20, 45, 65, 75, 82]
 ROLLS = 400
 SELL = 0.11
@@ -93,12 +97,32 @@ def jewel_mod_gold():
     return sum(v for v, _ in vals) / len(vals), sum(p for _, p in vals) / len(vals)
 
 
+def rolled(tags, c):
+    """The average gold of an identified rare of this base, at each item level band."""
+    vals = []
+    for lvl in BANDS:
+        p = pool(tags, lvl)
+        if not p:
+            vals.append(int(c * 2 * SELL))
+            continue
+        tot = 0
+        for _ in range(ROLLS):
+            r = random.random()
+            n = 4 if r < 7 / 12 else (5 if r < 11 / 12 else 6)
+            v = c
+            for m in roll(p, n, 3):
+                gv, gp = gold.get(m["id"], (0, 0))
+                v += gv + c * gp // 100
+            tot += int(v * 2 * SELL)
+        vals.append(tot // ROLLS)
+    return vals
+
+
 random.seed(1)
 jv, jp = jewel_mod_gold()
-out = []
+out, missing = [], []
 for name in sorted(info):
     cls, w, h, c = info[name]
-    vals = []
     if cls == "Jewels":
         # 3 or 4 mods, the same at any item level we care about.
         per_mod = jv + c * jp / 100
@@ -107,23 +131,21 @@ for name in sorted(info):
     else:
         b = cr["bases"].get(name)
         if not b:
+            missing.append(name)
             continue
-        for lvl in BANDS:
-            p = pool(b[2], lvl)
-            if not p:
-                vals.append(int(c * 2 * SELL))
-                continue
-            tot = 0
-            for _ in range(ROLLS):
-                r = random.random()
-                n = 4 if r < 7 / 12 else (5 if r < 11 / 12 else 6)
-                v = c
-                for m in roll(p, n, 3):
-                    gv, gp = gold.get(m["id"], (0, 0))
-                    v += gv + c * gp // 100
-                tot += int(v * 2 * SELL)
-            vals.append(tot // ROLLS)
+        vals = rolled(b[2], c)
     out.append([name, cls, w, h, vals])
+
+# Bases the crafting data doesn't have (traps), with their tags from RePoE; their own random numbers, after the rest.
+if REPOE:
+    tags = {v["name"]: v.get("tags", []) for v in json.load(open(REPOE, encoding="utf-8")).values()
+            if v.get("domain") == "item" and v.get("release_state") == "released" and v.get("name")}
+    random.seed(2)
+    for name in missing:
+        if name in tags:
+            cls, w, h, c = info[name]
+            out.append([name, cls, w, h, rolled(tags[name], c)])
+    out.sort(key=lambda b: b[0])
 
 # Not drops in 1.0: crafted Runeforged bases, and the classes the game doesn't have yet (NeverSink names none of them).
 NOT_DROPS = {"Claws", "Flails", "One Hand Axes", "Two Hand Axes"}
