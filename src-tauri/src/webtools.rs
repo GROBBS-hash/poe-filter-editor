@@ -304,6 +304,8 @@ fn window_at(app: &AppHandle, id: &str, game: Game, lbl: String, start: Option<t
     if s.own_browser {
         b = b.data_directory(own_browser_dir(app)?).browser_extensions_enabled(true);
     }
+    // Lodestone's own trade helper (prices in exalted, tiers, searched mods): before the site's own script.
+    if s.id == "trade" { b = b.initialization_script(crate::trade_helper::SCRIPT); }
     let w = b.build().map_err(err)?;
     remember_passwords(&w);
     if s.own_browser {
@@ -380,6 +382,7 @@ fn after_load(app: &AppHandle, id: &str, w: &tauri::WebviewWindow, url: &tauri::
     let path = url.path().to_string();
     let prev = LAST_PATH.lock().unwrap().get_or_insert_with(HashMap::new).insert(w.label().to_string(), path.clone());
     if s.id != "trade" || url.host_str().is_none_or(|h| !h.ends_with("pathofexile.com") && !h.ends_with("pathofexile2.com")) { return; }
+    crate::trade_helper::push(app, w, url);
     // On a sign-in page the bar explains it: on pathofexile.com it offers his saved login (see webtool_relogin); the new
     // pathofexile2.com signs in by itself only, so there the bar just says how.
     let poe2 = url.host_str().is_some_and(|h| h.ends_with("pathofexile2.com"));

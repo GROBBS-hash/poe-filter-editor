@@ -30,7 +30,7 @@ PoE Trade Extension (formerly TFT), TierFill, Poe Trade Plus, PoE2 Trade Compare
   asks GGG on its own (watchers, re-checks) shares `trade_api`'s limiter with Ctrl+D, or isn't built.
 
 ## Build order
-1. **The basics on every listing**
+1. **The basics on every listing** (BUILT 19 Dec, waiting for his check; DPS and defence totals dropped, because the site already shows them)
    - The price in exalted and divine, from the hourly poe.ninja file.
    - Cheap, fair or expensive, and a bait warning, wherever poe.ninja has a price (uniques, currency, gems).
    - The searched mods lit up.

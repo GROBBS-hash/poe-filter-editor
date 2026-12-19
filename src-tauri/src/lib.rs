@@ -2,6 +2,7 @@
 mod screen;
 mod game_sounds;
 mod trade_api;
+mod trade_helper;
 mod wealth_app;
 mod poe2_listed;
 mod bulk_app;
