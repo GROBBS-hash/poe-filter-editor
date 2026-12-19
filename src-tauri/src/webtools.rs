@@ -493,7 +493,7 @@ fn same_site(s: &Site, to: &tauri::Url) -> bool {
 }
 
 /// Runs a script in a site's page and gives back what it returns (as JSON).
-fn eval_json(w: &tauri::WebviewWindow, js: &str) -> Result<serde_json::Value, String> {
+pub(crate) fn eval_json(w: &tauri::WebviewWindow, js: &str) -> Result<serde_json::Value, String> {
     let (tx, rx) = std::sync::mpsc::channel();
     w.eval_with_callback(js, move |s| { let _ = tx.send(s); }).map_err(err)?;
     let s = rx.recv_timeout(Duration::from_secs(10)).map_err(|_| "The page didn't answer".to_string())?;

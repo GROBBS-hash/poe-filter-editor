@@ -36,7 +36,7 @@ PoE Trade Extension (formerly TFT), TierFill, Poe Trade Plus, PoE2 Trade Compare
    - The searched mods lit up.
    - A tier badge and roll % on each mod.
    - DPS and defence totals on each listing.
-2. **"Better than yours?"**
+2. **"Better than yours?"** (BUILT 19 Dec, waiting for his check. PoE 2 gear comes from a pasted Path of Building code: pathofexile.com has no PoE 2 characters)
    - On every listing, against the gear he wears (the same comparison as `core/src/worn.rs`): "+94 life, −10% move
      speed vs your Seven-League Step".
    - A gold edge on listings that meet a wishlist item's stats.

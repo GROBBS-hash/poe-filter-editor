@@ -60,7 +60,7 @@ fn class_of(text: &str) -> String {
     text.lines().find_map(|l| l.trim().strip_prefix("Item Class: ")).unwrap_or("").trim().to_string()
 }
 
-const TWO_HANDED: [&str; 6] = ["Two Hand Swords", "Two Hand Axes", "Two Hand Maces", "Staves", "Warstaves", "Bows"];
+const TWO_HANDED: [&str; 9] = ["Two Hand Swords", "Two Hand Axes", "Two Hand Maces", "Staves", "Warstaves", "Bows", "Quarterstaves", "Crossbows", "Talismans"];
 
 impl Worn {
     /// As the gear the comparison reads.

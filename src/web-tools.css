@@ -60,6 +60,9 @@
 .webtool-links .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 7px; overflow: hidden; }
 .webtool-links .seg button { border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 4px 9px; font-size: 12.5px; }
 .webtool-links .seg button.on { background: var(--gold-bg); color: var(--gold); }
+.webtool-gear-none { color: var(--gold); }
+.webtool-gear-paste { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.webtool-gear-paste input { flex: 1 1 260px; min-width: 200px; }
 .webtool-tabs { display: flex; align-items: flex-end; gap: 4px; padding-left: 2px; overflow-x: auto; scrollbar-width: thin; }
 .webtool-tab { display: flex; align-items: center; gap: 7px; flex: 0 1 220px; min-width: 110px; padding: 5px 6px 6px 9px;
   border: 1px solid var(--line); border-bottom: none; border-radius: 8px 8px 0 0; background: var(--panel);

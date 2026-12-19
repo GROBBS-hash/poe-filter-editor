@@ -31,9 +31,12 @@ fn keep(app: &AppHandle, worn: Worn) {
 
 /// A character reply from the site (the map tracker reads one at each map): remember what it wears.
 pub fn note(app: &AppHandle, reply: &serde_json::Value, character: &str, poe2: bool) {
+    let c = &reply["character"];
+    // pathofexile.com only has PoE 1 characters (asked for PoE 2's, it lists PoE 1's: checked 19 Dec 2026), so a PoE 1
+    // character's gear never becomes your PoE 2 gear.
+    if poe2 && c["realm"].as_str().is_some_and(|r| r != "poe2") { return; }
     let pieces = from_items(&reply["items"]);
     if pieces.is_empty() { return; }
-    let c = &reply["character"];
     ASKED.store(unix(), Ordering::Relaxed);
     keep(app, Worn { character: c["name"].as_str().unwrap_or(character).to_string(), at: c["lastLoginTime"].as_i64().unwrap_or_else(unix), poe2, by_hand: false, pieces });
 }

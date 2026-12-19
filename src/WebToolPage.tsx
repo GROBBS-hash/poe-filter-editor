@@ -36,24 +36,67 @@ function TradeTabs({ t }: { t: TradeTabsState | null }) {
   );
 }
 
-/** Where Buy links open: here (a new tab) or your normal browser. */
-function LinksHere() {
-  const [here, setHere] = useState<boolean | null>(null);
-  useEffect(() => { invoke<{ trade_links_here?: boolean }>("get_settings").then((s) => setHere(s.trade_links_here ?? true)).catch(() => {}); }, []);
-  if (here === null) return null;
-  const set = async (on: boolean) => {
-    setHere(on);
+/** A yes/no setting as two buttons in the bar (both on by default). */
+function SettingSeg({ field, label, yes, no, title }: { field: "trade_links_here" | "trade_vs"; label: string; yes: string; no: string; title: string }) {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => { invoke<Record<string, unknown>>("get_settings").then((s) => setOn((s[field] as boolean | undefined) ?? true)).catch(() => {}); }, [field]);
+  if (on === null) return null;
+  const set = async (v: boolean) => {
+    setOn(v);
     const s = await invoke<Record<string, unknown>>("get_settings");
-    await invoke("save_settings", { settings: { ...s, trade_links_here: on } }).catch(() => {});
+    await invoke("save_settings", { settings: { ...s, [field]: v } }).catch(() => {});
   };
   return (
-    <span className="webtool-links" title="Where Buy links from the Wishlist, Ctrl+D and Resell open">
-      <span className="muted small">Buy links open</span>
+    <span className="webtool-links" title={title}>
+      <span className="muted small">{label}</span>
       <span className="seg">
-        <button className={here ? "on" : ""} onClick={() => set(true)}>Here</button>
-        <button className={here ? "" : "on"} onClick={() => set(false)}>In your browser</button>
+        <button className={on ? "on" : ""} onClick={() => set(true)}>{yes}</button>
+        <button className={on ? "" : "on"} onClick={() => set(false)}>{no}</button>
       </span>
     </span>
+  );
+}
+
+type GearView = { source: "worn" | "pob" | "build" | ""; who: string; at: number | null; poe2: boolean };
+
+const agoWords = (secs: number) => {
+  const m = Math.max(0, Math.round((Date.now() / 1000 - secs) / 60));
+  return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+};
+
+/** Where "Each listing vs My gear" gets your gear (trade_helper.rs), as a link in the trade page's bar. */
+function GearLabel({ game, rev, onClick }: { game: string | null; rev: number; onClick: () => void }) {
+  const [v, setV] = useState<GearView | null>(null);
+  useEffect(() => { invoke<GearView>("trade_gear").then(setV).catch(() => {}); }, [game, rev]);
+  if (!v) return null;
+  const label = v.source === "" ? "Your gear: not known yet"
+    : v.source === "build" ? "Your build's gear (My build)"
+    : v.source === "pob" ? `Your gear: from Path of Building${v.at ? `, ${agoWords(v.at)}` : ""}`
+    : `Your gear${v.at ? `, ${agoWords(v.at)}` : ""}`;
+  return (
+    <button className={`link small ${v.source === "" ? "webtool-gear-none" : ""}`} onClick={onClick}
+      title={(v.who || "Lodestone doesn't know what you wear yet.") + "\n\nClick to paste your character's Path of Building code."}>{label}</button>
+  );
+}
+
+/** Under the bar: paste your character from Path of Building. pathofexile.com has no PoE 2 characters, so in PoE 2
+ *  this is how the trade page learns what you wear. */
+function GearPaste({ poe2, onDone }: { poe2: boolean; onDone: (saved: boolean) => void }) {
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState("");
+  const save = async () => {
+    try { await invoke<GearView>("trade_gear_paste", { code }); onDone(true); }
+    catch (e) { setErr(String(e)); }
+  };
+  return (
+    <div className="note small webtool-gear-paste">
+      <span>In <b>Path of Building</b>{poe2 ? " for PoE 2" : ""}: Import/Export Build, import your character from your account, then <b>Copy</b>, and paste it here.</span>
+      <input className="text" placeholder="Paste your character's Path of Building code" value={code} onChange={(e) => setCode(e.target.value)} autoFocus
+        onKeyDown={(e) => { if (e.key === "Enter" && code.trim()) save(); if (e.key === "Escape") onDone(false); }} />
+      <button className="small primary" disabled={!code.trim()} onClick={save}>Use this gear</button>
+      <button className="link small" onClick={() => onDone(false)}>Cancel</button>
+      {err && <span className="error small">{err}</span>}
+    </div>
   );
 }
 
@@ -71,6 +114,8 @@ export default function WebToolPage({ tool, covered, game, pin }: { tool: WebToo
   const [wishOn, setWishOn] = usePersist("trade.wishlist", true);
   const [error, setError] = useState("");
   const [exts, setExts] = useState(false);
+  const [gearOpen, setGearOpen] = useState(false);
+  const [gearRev, setGearRev] = useState(0);
   const [added, setAdded] = useState("");
   const [adding, setAdding] = useState(false);
   const addGuide = async () => {
@@ -175,7 +220,10 @@ export default function WebToolPage({ tool, covered, game, pin }: { tool: WebToo
         {guide && <button className="small" disabled={exts} onClick={() => invoke("webtool_go", { id: tool.id, url: guide.url }).catch((e) => setError(friendly(e)))}
           title={`Open ${guide.title}, the guide in My build`}>Your guide</button>}
         {tool.id === "mobalytics" && <button className="primary small" disabled={adding} onClick={addGuide} title="Bring the build guide open here into My build">{adding ? "Reading…" : "Add this guide to My build"}</button>}
-        {tool.id === "trade" && !exts && <LinksHere />}
+        {tool.id === "trade" && !exts && <SettingSeg field="trade_vs" label="Each listing vs" yes="My gear" no="Off"
+          title={"Each listing gets a box: better or worse than what you wear in that slot, stat by stat.\nPoE 1 reads your gear from pathofexile.com. That site has no PoE 2 characters, so in PoE 2 paste your character's Path of Building code (the Your gear link next to this). Without either, the gear of the build shown on My build."} />}
+        {tool.id === "trade" && !exts && <GearLabel game={game} rev={gearRev} onClick={() => setGearOpen(!gearOpen)} />}
+        {tool.id === "trade" && !exts && <SettingSeg field="trade_links_here" label="Buy links open" yes="Here" no="In your browser" title="Where Buy links from the Wishlist, Ctrl+D and Resell open" />}
         {tool.extensions && (
           <button className={exts ? "on" : ""} onClick={() => setExts(!exts)} title="Add trade extensions, switch them off or remove them">
             {exts ? `Back to the ${tool.name.toLowerCase()}` : "Extensions"}
@@ -185,6 +233,7 @@ export default function WebToolPage({ tool, covered, game, pin }: { tool: WebToo
         {pin}
       </div>
       {error && <div className="error small">{error}</div>}
+      {tool.id === "trade" && !exts && gearOpen && <GearPaste poe2={game === "Poe2"} onDone={(saved) => { setGearOpen(false); if (saved) setGearRev((r) => r + 1); }} />}
       {seNote !== null && (
         <div className="note small"><b>Your build is copied.</b> Click the <b>build name</b> at the top left of Solved Exile, pick <b>Import</b>,
           open <b>Paste a build</b>, press <b>Ctrl+V</b>, then <b>Import as new build</b>.

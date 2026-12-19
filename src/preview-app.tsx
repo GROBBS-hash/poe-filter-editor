@@ -325,6 +325,11 @@ mockIPC((cmd, args) => {
     return [{ game: "Poe1", automatic: "Covens", now: p ?? "Covens", updated: new Date().toISOString(), picked: p, gone: false,
       choices: ["Covens", "Hardcore Covens", "Standard", "Hardcore"].map((id) => ({ id, name: id, file: "" })) }];
   }
+  // The trade page's "Your gear" link (?page=trade; &gear=pob for a pasted Path of Building code).
+  if (cmd === "trade_gear") return new URLSearchParams(location.search).get("gear") === "pob"
+    ? { source: "pob", who: "Your gear: Pathfinder level 64, 9 pieces, from Path of Building", at: Math.floor(Date.now() / 1000) - 7200, poe2: true }
+    : { source: "", who: "", at: null, poe2: true };
+  if (cmd === "trade_gear_paste") return { source: "pob", who: "Your gear: Pathfinder level 64, 9 pieces, from Path of Building", at: Math.floor(Date.now() / 1000), poe2: true };
   if (cmd === "get_settings") return { key_atlas:"F7", key_quick_edit:"F2",key_batch:"F3",key_reload:"F4",key_cycle:"F5",key_build:"F6",cycle_enabled:true, fallback_area_level:83,claude_api_key:"" };
   // ?play=level: the F8 window at his 17 Dec screenshot's place (Clearfell, Act 1), to check resizing and see-through.
   // The words are what Rust sends now (core/data/levelling_poe2.json, written out by tools/build_levelling_poe2.mjs).

@@ -4,18 +4,40 @@
 //   - each listing's price in exalted / divine (chaos in PoE 1), from Lodestone's hourly poe.ninja file;
 //   - for uniques poe.ninja prices, the market price and cheap / pricey;
 //   - the mods you searched for, lit up;
-//   - each mod's tier and how high it rolled.
-// Lodestone pushes its data in with window.__lodestone.set({...}) after each page load.
+//   - each mod's tier and how high it rolled;
+//   - each listing against the gear you wear (or your build's), and a gold edge when it meets a wishlist item.
+// Lodestone pushes its data in with window.__lodestone.set({...}) after each page load. For the comparisons it
+// collects the listings with drain() (about once a second, while the tab is on screen) and answers with answer({...}).
 (() => {
   if (window.__lodestone || !/(^|\.)pathofexile2?\.com$/.test(location.hostname)) return;
   const L = window.__lodestone = {
     data: null,            // { unit, unitShort, divine, rates: {currency id: value in unit}, icons: {unit, divine}, uniques: {"name|base": [value, high]} }
     items: new Map(),      // listing id -> the site's fetch answer for it
     searched: new Set(),   // stat ids ("explicit.stat_123") in the last search
-    events: [],            // for Lodestone to collect (later steps)
-    stats: { rows: 0, done: 0, errors: 0, last: '' },
+    answers: new Map(),    // listing id -> { vs, wish } from Lodestone
+    queue: new Set(),      // listings on screen still to be answered
+    asked: new Map(),      // listing id -> when Lodestone took it (asked again after 15 s without an answer)
+    stats: { rows: 0, done: 0, errors: 0, last: '', answered: 0 },
     set(d) { this.data = d; soon(); },
-    drain() { const e = this.events; this.events = []; return e; },
+    // Up to 20 listings for Lodestone: { id, item } (the site's own item data).
+    drain() {
+      const out = [];
+      for (const id of this.queue) {
+        if (out.length >= 20) break;
+        this.queue.delete(id);
+        const r = this.items.get(id);
+        if (!r) continue;
+        this.asked.set(id, Date.now());
+        out.push({ id, item: r.item });
+      }
+      return out;
+    },
+    answer(m) {
+      for (const id of Object.keys(m || {})) { this.answers.set(id, m[id]); this.asked.delete(id); this.stats.answered++; }
+      soon();
+    },
+    // Your gear, build or wishlist changed: every listing on screen is asked again.
+    resend() { this.answers.clear(); this.asked.clear(); soon(); },
   };
   const API = /\/api\/trade2?\/(search|fetch)\//;
 
@@ -36,7 +58,9 @@
     if (j.query) noteQuery({ query: j.query });
     if (Array.isArray(j.result)) {
       let any = false;
-      for (const r of j.result) if (r && r.id && r.item) { L.items.set(r.id, r); any = true; }
+      for (const r of j.result) if (r && r.id && r.item) { L.items.delete(r.id); L.items.set(r.id, r); any = true; }
+      // Keep the last 400 (a long session of searches shouldn't grow without end).
+      while (L.items.size > 400) { const k = L.items.keys().next().value; L.items.delete(k); L.answers.delete(k); }
       if (any) soon();
     }
   }
@@ -79,6 +103,17 @@
 .ls-tier{left:6px;min-width:20px;text-align:center;border-radius:2px;padding:0 3px}
 .ls-roll{right:6px;color:#8a8a8a}
 .ls-t1{background:#7a5a12;color:#ffe9a8}.ls-t2{background:#4d4d4d;color:#eee}.ls-t3{background:#3a2c20;color:#c9a882}.ls-tn{background:#222;color:#999}
+.ls-vs{margin:8px auto 2px;max-width:560px;border:1px solid #3a3326;background:#0d0b08;padding:6px 10px;font-family:FontinSmallCaps,serif;font-size:14px;line-height:1.45;text-align:left;color:#a38d6d}
+.ls-vs-h{display:flex;gap:8px;align-items:center}
+.ls-vs-h img{width:24px;height:auto;flex:none}
+.ls-verdict{margin-left:auto;white-space:nowrap;font-size:13px}
+.ls-vs .up{color:#8fd18f}.ls-vs .down{color:#e06a5a}
+.ls-vs-c span{display:inline-block;margin-right:12px}
+.ls-vs-c .ls-more{color:#8a8a8a;cursor:help}
+.ls-vs-note{font-size:12px;color:#c9a882}
+.ls-wish{box-shadow:inset 3px 0 0 #c8a24a;outline:1px solid #8a6a2a;outline-offset:-1px}
+.ls-wishtag{display:flex;align-items:center;gap:5px;margin-top:5px;color:#e2c27a;font-size:13px}
+.ls-wishtag img{width:22px;height:auto}
 `;
   function addStyle() {
     if (document.getElementById('ls-style') || !document.head) return;
@@ -192,6 +227,51 @@
     }
   }
 
+  // "Body Armour" -> "body armour", "Weapon 2" -> "off hand".
+  function slotWord(s) { return s === 'Weapon 1' ? 'weapon' : s === 'Weapon 2' ? 'off hand' : String(s || '').toLowerCase(); }
+
+  function versus(row, a) {
+    const mid = row.querySelector('.middle') || row;
+    let box = mid.querySelector(':scope > .ls-vs');
+    const v = a && a.vs;
+    const sig = v ? JSON.stringify(v) : '';
+    if (box && box.dataset.sig === sig) return;
+    if (box) box.remove();
+    if (!v) return;
+    box = el('div', 'ls-vs'); box.dataset.sig = sig;
+    box.title = [v.who, ...(v.resists && v.resists.length ? ['All your gear (no tree, jewels or auras): ' + v.resists.join(', ')] : [])].filter(Boolean).join('\n');
+    const h = el('div', 'ls-vs-h');
+    if (v.icon) h.append(img(v.icon));
+    h.append(el('span', null, 'Better than ' + v.whose + ' ' + slotWord(v.slot) + ' (' + v.current + ')?'));
+    const words = (v.up ? v.up + ' better' : '') + (v.up && v.down ? ' · ' : '') + (v.down ? v.down + ' worse' : '') + (!v.up && !v.down ? 'same stats' : '');
+    h.append(el('span', 'ls-verdict ' + (v.up > v.down ? 'up' : v.down > v.up ? 'down' : ''), words));
+    box.append(h);
+    const c = el('div', 'ls-vs-c');
+    for (const r of v.rows || []) { const s = el('span', r.up ? 'up' : 'down', r.t); s.title = 'yours ' + r.now + ', this ' + r.this; c.append(s); }
+    const more = (list, cls, words) => { if (!list || !list.length) return; const s = el('span', 'ls-more ' + cls, words(list.length)); s.title = list.join('\n'); c.append(s); };
+    more(v.gain, '', (n) => '+' + n + ' other mod' + (n > 1 ? 's' : ''));
+    more(v.lose, 'down', (n) => 'you\'d lose ' + n + ' mod' + (n > 1 ? 's' : ''));
+    if (c.childNodes.length) box.append(c);
+    if (v.note) box.append(el('div', 'ls-vs-note', v.note));
+    mid.appendChild(box);
+  }
+
+  function wish(row, a) {
+    const w = a && a.wish;
+    row.classList.toggle('ls-wish', !!w);
+    let tag = row.querySelector('.ls-wishtag');
+    const sig = w ? w.name : '';
+    if (tag && tag.dataset.sig === sig) return;
+    if (tag) tag.remove();
+    if (!w) return;
+    tag = el('div', 'ls-wishtag'); tag.dataset.sig = sig;
+    tag.title = 'Meets what your wishlist looks for (Lodestone)';
+    if (w.art) tag.append(img(w.art));
+    tag.append('★ On your wishlist: ' + w.name);
+    const price = row.querySelector('[data-field="price"]') || row.querySelector('.price');
+    if (price) price.insertAdjacentElement('afterend', tag); else (row.querySelector('.right') || row).appendChild(tag);
+  }
+
   function draw() {
     addStyle();
     const rows = document.querySelectorAll('.resultset > div.row[data-id]');
@@ -201,7 +281,17 @@
       if (row.classList.contains('exchange')) return;
       const r = L.items.get(row.getAttribute('data-id'));
       if (!r) return;
-      try { priceLine(row, r); mods(row, r); done++; } catch (e) { L.stats.errors++; L.stats.last = String(e && e.message || e); }
+      try {
+        priceLine(row, r); mods(row, r);
+        const id = row.getAttribute('data-id'), a = L.answers.get(id);
+        if (a) { versus(row, a); wish(row, a); }
+        else {
+          versus(row, null); wish(row, null);
+          const at = L.asked.get(id);
+          if (!at || Date.now() - at > 15000) { L.asked.delete(id); L.queue.add(id); }
+        }
+        done++;
+      } catch (e) { L.stats.errors++; L.stats.last = String(e && e.message || e); }
     });
     L.stats.done = done;
   }

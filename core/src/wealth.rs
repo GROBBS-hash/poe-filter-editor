@@ -77,8 +77,26 @@ pub fn guild_tabs_from_json(v: &Value) -> Vec<Tab> {
     tabs_from_json(v).into_iter().map(|mut t| { t.index += GUILD_TAB; t.name = format!("Guild · {}", t.name); t }).collect()
 }
 
-/// Strips the "<<set:MS>><<set:M>><<set:S>>" markup the stash API puts in names.
-fn clean(s: &str) -> String {
+/// Strips the "<<set:MS>><<set:M>><<set:S>>" markup the stash API puts in names, and PoE 2's links
+/// ("+39% to [Resistances|Fire Resistance]" reads "+39% to Fire Resistance").
+fn clean(s: &str) -> String { unlink(&unmark(s)) }
+
+/// "[Resistances|Fire Resistance]" -> "Fire Resistance", "[Evasion]" -> "Evasion".
+fn unlink(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(i) = rest.find('[') {
+        let Some(j) = rest[i..].find(']').map(|j| i + j) else { break };
+        out.push_str(&rest[..i]);
+        let inner = &rest[i + 1..j];
+        out.push_str(inner.rsplit('|').next().unwrap_or(inner));
+        rest = &rest[j + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+fn unmark(s: &str) -> String {
     let mut out = String::new();
     let mut depth = 0;
     let b: Vec<char> = s.chars().collect();
@@ -239,7 +257,7 @@ pub fn item_text(it: &Value) -> String {
     if !name.is_empty() { out.push(name); }
     out.push(clean(it["typeLine"].as_str().unwrap_or("")));
     let prop = |p: &Value| -> String {
-        let mut n = p["name"].as_str().unwrap_or("").to_string();
+        let mut n = clean(p["name"].as_str().unwrap_or(""));
         let vals: Vec<String> = p["values"].as_array().into_iter().flatten().filter_map(|v| v[0].as_str().map(String::from)).collect();
         if n.contains("{0}") {
             for (i, v) in vals.iter().enumerate() { n = n.replace(&format!("{{{i}}}"), v); }
@@ -267,6 +285,7 @@ pub fn item_text(it: &Value) -> String {
     // Mods come as plain strings, or as { description, flags: { crafted, fractured } }.
     let line = |m: &Value, tag: Option<&str>| -> Option<String> {
         let (d, f) = match m { Value::String(s) => (s.clone(), &Value::Null), _ => (m["description"].as_str()?.to_string(), &m["flags"]) };
+        let d = d.lines().map(clean).collect::<Vec<_>>().join("\n");
         let tag = tag.or(if f["crafted"].as_bool() == Some(true) { Some("crafted") } else if f["fractured"].as_bool() == Some(true) { Some("fractured") } else { None });
         Some(d.lines().map(|l| match tag { Some(t) => format!("{l} ({t})"), None => l.to_string() }).collect::<Vec<_>>().join("
 "))

@@ -161,6 +161,9 @@ pub struct Settings {
     /// Trade site links (Buy, Ctrl+D, Resell) open in a tab of Lodestone's own trade page instead of your browser
     /// (19 Dec 2026). On by default; switched on the trade page.
     pub trade_links_here: bool,
+    /// Lodestone's trade page: each listing against the gear you wear (or your build's), 19 Dec 2026. On by default;
+    /// switched on the trade page.
+    pub trade_vs: bool,
     /// Starts his AutoHotkey auto-clicker when Lodestone starts (19 Dec 2026, he asked: "it'd be nice if it launched so
     /// I don't have to go launch it as well"). On by default; does nothing when there's no script (friends without it).
     pub clicker_autostart: bool,
@@ -185,7 +188,7 @@ impl Default for Settings {
             poe_account: String::new(), poesessid: String::new(), leagues: BTreeMap::new(), wealth_tabs: vec![], wealth_min: 10.0, earn_minutes: 3,
             price_compare: true, price_rolls: true, price_instant_all: false, price_buyout_only: true, price_challenges: false, challenges_auto: true, build_with_tree: false, key_tree: "P".into(), key_atlas: "F7".into(),
             key_level: "F8".into(), key_tracker: "F9".into(), key_searches: "F10".into(), key_sheet: "F11".into(), key_notes: String::new(), key_splits: "Alt+T".into(), key_challenges: String::new(), key_wiki: "Alt+W".into(), key_read: "Alt+R".into(), key_find: "Alt+F".into(), key_editor: "`".into(), game_auto: true, hide_guard_chaos: 20.0, hide_guard_unit: "chaos".into(), hide_guard_poe2: 0.1, hide_guard_poe2_unit: "divine".into(),
-            gold_rares: Default::default(), trade_links_here: true,
+            gold_rares: Default::default(), trade_links_here: true, trade_vs: true,
             clicker_autostart: true, clicker_script: String::new() }
     }
 }

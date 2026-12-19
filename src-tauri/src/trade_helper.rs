@@ -4,9 +4,13 @@
 //! poe.ninja file and the trade site's currency list, kept on disk).
 
 use super::*;
+use filter_core::compare::{self, Comparison};
+use filter_core::pob::Gear;
 use filter_core::prices::{price_of, unique_price, unit_item, PriceFile};
+use filter_core::worn::Worn;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 pub const SCRIPT: &str = include_str!("trade_helper.js");
 
@@ -49,6 +53,7 @@ pub fn data(file: &PriceFile, statics: &Value, icons: &HashMap<String, String>) 
 /// fetching once a day). PoE 2 is pathofexile2.com or pathofexile.com/trade2.
 pub fn push(app: &AppHandle, w: &tauri::WebviewWindow, url: &tauri::Url) {
     let poe2 = url.host_str().is_some_and(|h| h.ends_with("pathofexile2.com")) || url.path().starts_with("/trade2");
+    watch(app, w.label().to_string());
     let (app, w) = (app.clone(), w.clone());
     std::thread::spawn(move || {
         let game = if poe2 { Game::Poe2 } else { Game::Poe1 };
@@ -57,6 +62,435 @@ pub fn push(app: &AppHandle, w: &tauri::WebviewWindow, url: &tauri::Url) {
         let icons = state.icons.lock().unwrap().get(&game).cloned().unwrap_or_default();
         let d = { let prices = state.prices.lock().unwrap(); let Some(file) = prices.get(&game) else { return }; data(file, &statics, &icons) };
         let _ = w.eval(&format!("window.__lodestone && window.__lodestone.set({d})"));
+    });
+}
+
+// ---- Step 2: each listing against your gear, and your wishlist (19 Dec 2026). The page hands over the listings it
+// fetched (`drain`), Lodestone answers with what to draw (`answer`). Polled about once a second, only while the
+// trade tab is on screen.
+
+/// The trade site's gear kinds: its category id, the word PoE 2 puts first on the item ("Boots"), the item class.
+/// (Categories as the PoE 2 site's own filter list names them, checked 19 Dec.)
+const KINDS: &[(&str, &str, &str)] = &[
+    ("armour.helmet", "Helmet", "Helmets"), ("armour.chest", "Body Armour", "Body Armours"), ("armour.gloves", "Gloves", "Gloves"),
+    ("armour.boots", "Boots", "Boots"), ("armour.quiver", "Quiver", "Quivers"), ("armour.focus", "Focus", "Foci"),
+    ("armour.buckler", "Buckler", "Bucklers"), ("armour.towershield", "Tower Shield", "Tower Shields"), ("armour.targe", "Targe", "Targes"),
+    ("armour.crestshield", "Crest Shield", "Crest Shields"), ("armour.shield", "Shield", "Shields"),
+    ("accessory.amulet", "Amulet", "Amulets"), ("accessory.belt", "Belt", "Belts"), ("accessory.ring", "Ring", "Rings"),
+    ("weapon.claw", "Claw", "Claws"), ("weapon.dagger", "Dagger", "Daggers"), ("weapon.onesword", "One Hand Sword", "One Hand Swords"),
+    ("weapon.oneaxe", "One Hand Axe", "One Hand Axes"), ("weapon.onemace", "One Hand Mace", "One Hand Maces"), ("weapon.spear", "Spear", "Spears"),
+    ("weapon.flail", "Flail", "Flails"), ("weapon.twosword", "Two Hand Sword", "Two Hand Swords"), ("weapon.twoaxe", "Two Hand Axe", "Two Hand Axes"),
+    ("weapon.twomace", "Two Hand Mace", "Two Hand Maces"), ("weapon.warstaff", "Quarterstaff", "Quarterstaves"), ("weapon.talisman", "Talisman", "Talismans"),
+    ("weapon.bow", "Bow", "Bows"), ("weapon.crossbow", "Crossbow", "Crossbows"), ("weapon.wand", "Wand", "Wands"),
+    ("weapon.sceptre", "Sceptre", "Sceptres"), ("weapon.staff", "Staff", "Staves"),
+];
+
+/// "[Resistances|Fire Resistance]" -> "Fire Resistance".
+fn unlink(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(i) = rest.find('[') {
+        let Some(j) = rest[i..].find(']').map(|j| i + j) else { break };
+        out.push_str(&rest[..i]);
+        let inner = &rest[i + 1..j];
+        out.push_str(inner.rsplit('|').next().unwrap_or(inner));
+        rest = &rest[j + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A listing's item class ("Boots") and trade category ("armour.boots"), from its text (PoE 1 bases), the word PoE 2
+/// puts first on it, PoE 2's base list, or the base's last word (rings, amulets, belts).
+fn kind_of(item: &Value, text: &str) -> (String, Option<String>) {
+    let mut class = text.lines().find_map(|l| l.trim().strip_prefix("Item Class: ")).map(|c| c.trim().to_string()).unwrap_or_default();
+    let base = item["baseType"].as_str().or(item["typeLine"].as_str()).unwrap_or("");
+    if class.is_empty() {
+        let first = &item["properties"][0];
+        if first["values"].as_array().map_or(true, |v| v.is_empty()) {
+            let word = unlink(first["name"].as_str().unwrap_or(""));
+            if let Some(k) = KINDS.iter().find(|k| k.1.eq_ignore_ascii_case(word.trim())) { class = k.2.into(); }
+        }
+    }
+    if class.is_empty() {
+        if let Some(b) = filter_core::base_picks::poe2_bases().iter().find(|b| b.n == base) { class = b.c.clone(); }
+    }
+    if class.is_empty() {
+        for (end, c) in [(" Ring", "Rings"), (" Amulet", "Amulets"), (" Belt", "Belts"), (" Sash", "Belts"), (" Quiver", "Quivers")] {
+            if base.ends_with(end) { class = c.into(); break; }
+        }
+    }
+    let cat = filter_core::trade::category(&class).map(String::from).or_else(|| KINDS.iter().find(|k| k.2 == class).map(|k| k.0.to_string()));
+    (class, cat)
+}
+
+/// Whether a listing of category `cat` is in the search's category `want` ("armour" holds "armour.boots"; "Any Shield"
+/// holds tower shields, targes, crest shields and bucklers; "Any One-Handed Melee Weapon"...).
+fn in_category(cat: &str, want: &str) -> bool {
+    if cat == want || cat.starts_with(&format!("{want}.")) { return true; }
+    let kind = cat.split('.').nth(1).unwrap_or("");
+    match want {
+        "armour.shield" => matches!(kind, "towershield" | "targe" | "crestshield" | "buckler" | "shield"),
+        "weapon.onemelee" => matches!(kind, "claw" | "dagger" | "runedagger" | "onesword" | "oneaxe" | "onemace" | "spear" | "flail"),
+        "weapon.twomelee" => matches!(kind, "twosword" | "twoaxe" | "twomace" | "warstaff" | "talisman" | "staff"),
+        "weapon.ranged" => matches!(kind, "bow" | "crossbow"),
+        "weapon.caster" => matches!(kind, "wand" | "sceptre" | "staff"),
+        _ => false,
+    }
+}
+
+/// One wishlist item with its trade searches (from the trade page's wishlist column, the active list's items still to get).
+#[derive(Debug, Clone, serde::Deserialize, PartialEq)]
+pub struct Wish {
+    pub name: String,
+    #[serde(default)]
+    pub art: Option<String>,
+    #[serde(default)]
+    pub icon: Option<String>,
+    /// Trade queries (the wishlist Buy buttons' `q`).
+    #[serde(default)]
+    pub q: Vec<Value>,
+}
+
+static WISHES: Mutex<(u64, Vec<(bool, Vec<Wish>)>)> = Mutex::new((0, Vec::new()));
+
+/// The trade page's wishlist column sends the items still to get, so listings that meet one get a gold edge.
+#[tauri::command]
+pub fn trade_helper_wishes(poe2: bool, wishes: Vec<Wish>) {
+    let mut w = WISHES.lock().unwrap();
+    let wishes: Vec<Wish> = wishes.into_iter().filter(|x| !x.q.is_empty()).collect();
+    if w.1.iter().any(|(g, l)| *g == poe2 && *l == wishes) { return; }
+    w.1.retain(|(g, _)| *g != poe2);
+    w.1.push((poe2, wishes));
+    w.0 += 1;
+}
+
+/// A stat's value on a listing: its number, not there, or something we can't tell (a stat chosen from a list).
+#[derive(Debug, PartialEq)]
+enum Stat { Val(f64), Absent, Unknown }
+
+/// The value the trade site would compare for one stat line: the number, or the middle of "Adds 10 to 20".
+fn line_value(line: &str) -> f64 {
+    let (t, v) = filter_core::trade::template(line);
+    if t.contains("# to #") && v.len() >= 2 { (v[0] + v[1]) / 2.0 } else { v.first().copied().unwrap_or(1.0) }
+}
+
+/// The stat `id` ("explicit.stat_123", "pseudo.pseudo_total_life") on a listing. Totals come from Lodestone's own
+/// adding up (the same as the upgrade finder's), mods from the listing: PoE 2 sends each mod with its stat id, PoE 1
+/// a list of stat ids in the same order as the mod lines.
+fn stat_on(it: &Value, id: &str, totals: &HashMap<&'static str, f64>) -> Stat {
+    if let Some(p) = id.strip_prefix("pseudo.") {
+        let g = |k: &str| totals.get(k).copied().unwrap_or(0.0);
+        let v = match p {
+            "pseudo_total_elemental_resistance" => g("Fire res") + g("Cold res") + g("Lightning res"),
+            "pseudo_total_resistance" => g("Fire res") + g("Cold res") + g("Lightning res") + g("Chaos res"),
+            _ => match totals.keys().find(|k| filter_core::upgrade::pseudo(k) == Some(id)) { Some(k) => g(k), None => return Stat::Unknown },
+        };
+        return if v > 0.0 { Stat::Val(v) } else { Stat::Absent };
+    }
+    let (kind, rest) = id.split_once('.').unwrap_or(("", id));
+    // An explicit stat can also be on the item as a fractured or desecrated mod.
+    let kinds: &[&str] = if kind == "explicit" { &["explicit", "fractured", "desecrated"] } else { std::slice::from_ref(&kind) };
+    let line = |m: &Value| m.as_str().map(String::from).or_else(|| m["description"].as_str().map(String::from));
+    let mut known = false;
+    for k in kinds {
+        let (want, mods) = (format!("{k}.{rest}"), it[format!("{k}Mods")].as_array());
+        for m in mods.into_iter().flatten() {
+            let Some(h) = m["hash"].as_str() else { continue };
+            known = true;
+            if h.strip_prefix("stat.") == Some(want.as_str()) { if let Some(l) = line(m) { return Stat::Val(line_value(&unlink(&l))); } }
+        }
+        if let (Some(mods), Some(hashes)) = (mods, it["extended"]["hashes"][*k].as_array()) {
+            known = true;
+            if let Some(i) = hashes.iter().position(|h| h[0].as_str() == Some(want.as_str())) {
+                if let Some(l) = mods.get(i).and_then(line) { return Stat::Val(line_value(&unlink(&l))); }
+            }
+        }
+    }
+    if known { Stat::Absent } else { Stat::Unknown }
+}
+
+/// Whether a listing meets one wishlist search: the same name / base / category / rarity, and every stat it asks for
+/// at its minimum (or one of a "count" group's). Searches we can't check (weights, stats picked from a list) never match.
+fn meets(q: &Value, it: &Value, cat: Option<&str>, totals: &HashMap<&'static str, f64>) -> bool {
+    let eq = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
+    let name = unlink(it["name"].as_str().unwrap_or(""));
+    let base = it["baseType"].as_str().or(it["typeLine"].as_str()).unwrap_or("").to_string();
+    let type_line = it["typeLine"].as_str().unwrap_or("").to_string();
+    let unique = it["frameType"].as_u64() == Some(3) || it["rarity"].as_str() == Some("Unique");
+    let mut sure = false;
+    if let Some(n) = q["name"].as_str() { if !eq(n, &name) { return false; } sure = true; }
+    if let Some(t) = q["type"].as_str() { if !eq(t, &base) && !eq(t, &type_line) { return false; } sure = true; }
+    if let Some(t) = q["term"].as_str() { if !eq(t, &name) && !eq(t, &base) && !eq(t, &type_line) { return false; } sure = true; }
+    let tf = &q["filters"]["type_filters"]["filters"];
+    if let Some(o) = tf["category"]["option"].as_str() { if !cat.is_some_and(|c| in_category(c, o)) { return false; } }
+    match tf["rarity"]["option"].as_str() {
+        Some("nonunique") if unique => return false,
+        Some("unique") if !unique => return false,
+        Some(r @ ("rare" | "magic" | "normal")) if !eq(r, it["rarity"].as_str().unwrap_or("")) => return false,
+        _ => {}
+    }
+    for k in ["ar", "ev", "es"] {
+        let Some(min) = q["filters"]["armour_filters"]["filters"][k]["min"].as_f64() else { continue };
+        match it["extended"][k].as_f64() { Some(v) if v >= min => {}, _ => return false }
+    }
+    let ok = |f: &Value| -> Option<bool> {
+        let id = f["id"].as_str()?;
+        let v = &f["value"];
+        if !v["option"].is_null() { return None; }
+        match stat_on(it, id, totals) {
+            Stat::Unknown => None,
+            Stat::Absent => Some(false),
+            Stat::Val(x) => Some(v["min"].as_f64().map_or(true, |m| x >= m) && v["max"].as_f64().map_or(true, |m| x <= m)),
+        }
+    };
+    for g in q["stats"].as_array().into_iter().flatten() {
+        if g["disabled"].as_bool() == Some(true) { continue; }
+        let fs: Vec<&Value> = g["filters"].as_array().into_iter().flatten().filter(|f| f["disabled"].as_bool() != Some(true)).collect();
+        if fs.is_empty() { continue; }
+        match g["type"].as_str().unwrap_or("and") {
+            "and" => { for f in &fs { if ok(f) != Some(true) { return false; } } }
+            "not" => { for f in &fs { if ok(f) != Some(false) { return false; } } }
+            "count" => {
+                let need = g["value"]["min"].as_f64().unwrap_or(1.0);
+                if (fs.iter().filter(|f| ok(f) == Some(true)).count() as f64) < need { return false; }
+            }
+            "if" => continue,
+            _ => return false,
+        }
+        sure = true;
+    }
+    sure
+}
+
+/// Whose gear the listings are held against, newest first: what you wear in this game (read from pathofexile.com,
+/// PoE 1 only, or told with "I'm wearing this"), or your character pasted from Path of Building (on the trade page, or
+/// on an own guide's Best gains); else the gear of the build shown on My build (its shown stage).
+struct Mine {
+    worn: Option<Worn>,
+    gear: Vec<Gear>,
+    whose: &'static str,
+    who: String,
+    /// "worn", "pob", "build" or "" (nothing known).
+    source: &'static str,
+    /// When that gear was read or pasted (unix seconds).
+    at: Option<i64>,
+}
+
+static MINE: Mutex<Option<(String, Arc<Mine>)>> = Mutex::new(None);
+
+fn modified(p: &std::path::Path) -> u128 {
+    std::fs::metadata(p).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis())
+}
+
+fn unix_now() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) }
+
+/// "2026-12-15T10:20:30.000Z" -> unix seconds.
+fn iso_secs(s: &str) -> Option<i64> {
+    let n = |a: usize, b: usize| s.get(a..b)?.parse::<i64>().ok();
+    let (y, m, d) = (n(0, 4)?, n(5, 7)?, n(8, 10)?);
+    let (hh, mm, ss) = (n(11, 13).unwrap_or(0), n(14, 16).unwrap_or(0), n(17, 19).unwrap_or(0));
+    // Days from 1970-01-01 (Howard Hinnant's days_from_civil).
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some((era * 146097 + doe - 719468) * 86400 + hh * 3600 + mm * 60 + ss)
+}
+
+/// Your character from Path of Building, pasted on the trade page: my_gear.json, one per game.
+#[derive(Debug, Clone, Default, Serialize, serde::Deserialize)]
+struct Pasted { code: String, at: i64, title: String }
+#[derive(Debug, Default, Serialize, serde::Deserialize)]
+struct MyGear { #[serde(default)] poe1: Option<Pasted>, #[serde(default)] poe2: Option<Pasted> }
+
+fn my_gear_path(st: &AppState) -> std::path::PathBuf { st.data_dir.join("my_gear.json") }
+
+/// The newest Path of Building paste of your character for this game: the trade page's, or an own guide's (Best gains).
+fn pasted(st: &AppState, poe2: bool) -> Option<Pasted> {
+    let mine: MyGear = std::fs::read_to_string(my_gear_path(st)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let mut best = if poe2 { mine.poe2 } else { mine.poe1 };
+    let guides: Value = std::fs::read_to_string(st.data_dir.join("guides.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+    for g in guides["list"].as_array().into_iter().flatten() {
+        if (g["game"].as_str() == Some("Poe2")) != poe2 { continue; }
+        let c = &g["charPob"];
+        let (Some(code), Some(at)) = (c["code"].as_str(), c["at"].as_str().and_then(iso_secs)) else { continue };
+        if best.as_ref().map_or(true, |b| at > b.at) {
+            best = Some(Pasted { code: code.into(), at, title: c["title"].as_str().unwrap_or("").into() });
+        }
+    }
+    best
+}
+
+/// A pasted Path of Building code's gear (the item set PoB had open).
+fn pob_gear(code: &str) -> Option<(Vec<Gear>, filter_core::pob::Build)> {
+    let b = filter_core::pob::parse(&filter_core::pob::decode(code).ok()?).ok()?;
+    let gear = b.stages.get(b.active.min(b.stages.len().saturating_sub(1)))?.gear.clone();
+    (!gear.is_empty()).then_some((gear, b))
+}
+
+/// Changes whenever the answers would: your gear, your build or its stage, the wishlist, the on/off switch.
+fn fingerprint(app: &AppHandle, poe2: bool) -> String {
+    let st = app.state::<AppState>();
+    let (vs, stage, game) = { let s = st.store.lock().unwrap(); (s.settings.trade_vs, s.settings.pob_stage, active_game(&st)) };
+    let wishes = WISHES.lock().unwrap().0;
+    format!("{poe2}|{vs}|{stage:?}|{game:?}|{}|{}|{}|{}|{wishes}", modified(&st.data_dir.join("worn.json")), modified(&pob_file(&st)),
+        modified(&my_gear_path(&st)), modified(&st.data_dir.join("guides.json")))
+}
+
+fn mine(app: &AppHandle, poe2: bool) -> Arc<Mine> {
+    let key = fingerprint(app, poe2);
+    if let Some((k, m)) = MINE.lock().unwrap().as_ref() { if *k == key { return m.clone(); } }
+    let st = app.state::<AppState>();
+    let none = || Mine { worn: None, gear: vec![], whose: "", who: String::new(), source: "", at: None };
+    let worn: Option<Worn> = std::fs::read_to_string(st.data_dir.join("worn.json")).ok().and_then(|t| serde_json::from_str(&t).ok())
+        .filter(|w: &Worn| w.poe2 == poe2 && !w.pieces.is_empty());
+    let paste = pasted(&st, poe2).and_then(|p| pob_gear(&p.code).map(|(g, _)| (p, g)));
+    let m = match (worn, paste) {
+        (Some(w), p) if p.as_ref().map_or(true, |(p, _)| w.at >= p.at) => {
+            let who = if w.by_hand { "Your gear: the pieces you told Lodestone about with Ctrl+D".to_string() } else { format!("Your gear: {}, read from pathofexile.com", w.character) };
+            Mine { gear: vec![], whose: "your", who, source: "worn", at: Some(w.at), worn: Some(w) }
+        }
+        (_, Some((p, gear))) => Mine { gear, whose: "your", source: "pob", at: Some(p.at), worn: None,
+            who: format!("Your gear: {}from Path of Building", if p.title.is_empty() { String::new() } else { format!("{}, ", p.title) }) },
+        _ if (active_game(&st) == Game::Poe2) == poe2 => {
+            // The build's code is the shown build of the game Lodestone is on.
+            match std::fs::read_to_string(pob_file(&st)).ok().and_then(|c| filter_core::pob::decode(&c).ok()).and_then(|x| filter_core::pob::parse(&x).ok()) {
+                Some(b) => {
+                    let i = st.store.lock().unwrap().settings.pob_stage.unwrap_or(b.active).min(b.stages.len().saturating_sub(1));
+                    let stage = b.stages.get(i);
+                    let gear = stage.map(|s| s.gear.clone()).unwrap_or_default();
+                    if gear.is_empty() { none() } else {
+                        Mine { gear, whose: "your build's", source: "build", at: None, worn: None,
+                            who: format!("Your build's gear: My build, {}", stage.map(|s| s.title.as_str()).unwrap_or("")) }
+                    }
+                }
+                None => none(),
+            }
+        }
+        _ => none(),
+    };
+    let m = Arc::new(m);
+    *MINE.lock().unwrap() = Some((key, m.clone()));
+    m
+}
+
+/// Where the trade page's comparisons get your gear from, for its bar.
+#[derive(Serialize)]
+pub struct GearView { source: &'static str, who: String, at: Option<i64>, poe2: bool }
+
+#[tauri::command]
+pub fn trade_gear(app: AppHandle) -> GearView {
+    let poe2 = active_game(&app.state::<AppState>()) == Game::Poe2;
+    let m = mine(&app, poe2);
+    GearView { source: m.source, who: m.who.clone(), at: m.at, poe2 }
+}
+
+/// "Your gear" on the trade page: your character's Path of Building code (PoB: import it from your account, Copy).
+#[tauri::command]
+pub fn trade_gear_paste(app: AppHandle, code: String) -> Result<GearView, String> {
+    let st = app.state::<AppState>();
+    let poe2 = active_game(&st) == Game::Poe2;
+    let (gear, b) = pob_gear(code.trim()).ok_or("That isn't a Path of Building code with gear in it. In Path of Building: Import/Export Build, import your character, then Copy.")?;
+    let title = format!("{} level {}", if b.ascendancy.is_empty() { &b.class } else { &b.ascendancy }, b.level);
+    let path = my_gear_path(&st);
+    let mut all: MyGear = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let p = Some(Pasted { code: code.trim().into(), at: unix_now(), title: format!("{title}, {} pieces", gear.len()) });
+    if poe2 { all.poe2 = p } else { all.poe1 = p }
+    std::fs::write(&path, serde_json::to_string(&all).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    drop(st);
+    Ok(trade_gear(app))
+}
+
+/// "+94 Life", "−10% Movement speed".
+fn chip(stat: &str, d: f64) -> String {
+    let pct = stat.ends_with(" res") || matches!(stat, "Movement speed" | "Spell suppression" | "Attack speed" | "Cast speed"
+        | "Crit multiplier" | "Spell damage" | "Crit chance" | "Block");
+    let v = d.abs();
+    let n = if v < 20.0 { format!("{}", (v * 100.0).round() / 100.0) } else { format!("{}", v.round()) };
+    format!("{}{n}{} {stat}", if d > 0.0 { "+" } else { "−" }, if pct { "%" } else { "" })
+}
+
+/// The listing against the gear in the slot it would go in (the better slot for rings), as the page draws it.
+fn versus(mine: &Mine, text: &str, class: &str, lines: &[String], icons: &HashMap<String, String>) -> Option<Value> {
+    let score = |c: &Comparison| c.rows.iter().map(|r| if r.this > r.now { 1 } else { -1 }).sum::<i32>();
+    let list = match &mine.worn {
+        Some(w) => w.compare(text, class),
+        None => {
+            let mut l = compare::compare_slots(lines, text, compare::slots_for(class), &mine.gear);
+            l.sort_by_key(|c| -score(c));
+            for c in &mut l {
+                let g = mine.gear.iter().find(|g| g.slot == c.slot);
+                c.icon = g.and_then(|g| icons.get(&g.name).or_else(|| icons.get(&g.base))).cloned().unwrap_or_default();
+            }
+            l
+        }
+    };
+    let c = list.into_iter().next()?;
+    let mut rows: Vec<&compare::Row> = c.rows.iter().collect();
+    rows.sort_by(|a, b| (b.this > b.now).cmp(&(a.this > a.now)));
+    Some(json!({
+        "whose": mine.whose, "who": mine.who, "slot": c.slot, "current": c.current, "icon": c.icon,
+        "up": c.rows.iter().filter(|r| r.this > r.now).count(), "down": c.rows.iter().filter(|r| r.this < r.now).count(),
+        "rows": rows.iter().map(|r| json!({ "t": chip(&r.stat, r.this - r.now), "up": r.this > r.now, "now": r.now, "this": r.this })).collect::<Vec<_>>(),
+        "gain": c.gain, "lose": c.lose, "note": c.note,
+        "resists": c.resists.iter().map(|r| format!("{} {} → {}%", r.name, r.now, r.after)).collect::<Vec<_>>(),
+    }))
+}
+
+/// What to draw on each listing the page handed over: { id: { vs, wish } }.
+pub fn answer(app: &AppHandle, poe2: bool, list: &[Value]) -> Value {
+    let st = app.state::<AppState>();
+    let vs_on = st.store.lock().unwrap().settings.trade_vs;
+    let icons = st.icons.lock().unwrap().get(&if poe2 { Game::Poe2 } else { Game::Poe1 }).cloned().unwrap_or_default();
+    let mine = mine(app, poe2);
+    let wishes: Vec<Wish> = WISHES.lock().unwrap().1.iter().find(|(g, _)| *g == poe2).map(|(_, l)| l.clone()).unwrap_or_default();
+    answer_with(list, &mine, &wishes, &icons, vs_on)
+}
+
+fn answer_with(list: &[Value], mine: &Mine, wishes: &[Wish], icons: &HashMap<String, String>, vs_on: bool) -> Value {
+    let mut out = Map::new();
+    for r in list {
+        let (Some(id), item) = (r["id"].as_str(), &r["item"]) else { continue };
+        let text = filter_core::wealth::item_text(item);
+        let (class, cat) = kind_of(item, &text);
+        let lines: Vec<String> = filter_core::trade::mods(&text).into_iter().map(|m| m.text).collect();
+        let vs = if vs_on && !mine.whose.is_empty() { versus(mine, &text, &class, &lines, icons) } else { None };
+        let totals = compare::totals(&lines);
+        let wish = wishes.iter().find(|w| w.q.iter().any(|q| meets(q, item, cat.as_deref(), &totals)))
+            .map(|w| json!({ "name": w.name, "art": w.art.clone().or_else(|| w.icon.as_ref().and_then(|i| icons.get(i).cloned())) }));
+        out.insert(id.into(), json!({ "vs": vs, "wish": wish }));
+    }
+    Value::Object(out)
+}
+
+static WATCHED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// One quiet loop per trade window: while it's on screen, collects the listings its page fetched and answers them;
+/// when the answers would change (gear, build, wishlist), the page asks again for every listing it shows.
+fn watch(app: &AppHandle, label: String) {
+    { let mut w = WATCHED.lock().unwrap(); if w.contains(&label) { return; } w.push(label.clone()); }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let mut seen = String::new();
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(900));
+            let Some(w) = app.get_webview_window(&label) else { break };
+            if !w.is_visible().unwrap_or(false) { std::thread::sleep(std::time::Duration::from_millis(1500)); continue; }
+            let Ok(url) = w.url() else { continue };
+            let poe2 = url.host_str().is_some_and(|h| h.ends_with("pathofexile2.com")) || url.path().starts_with("/trade2");
+            let fp = fingerprint(&app, poe2);
+            if fp != seen {
+                if !seen.is_empty() { let _ = crate::webtools::eval_json(&w, "window.__lodestone ? (window.__lodestone.resend(), 1) : 0"); }
+                seen = fp;
+            }
+            let Ok(v) = crate::webtools::eval_json(&w, "window.__lodestone ? window.__lodestone.drain() : []") else { continue };
+            let Some(list) = v.as_array().filter(|l| !l.is_empty()) else { continue };
+            let a = answer(&app, poe2, list);
+            let _ = w.eval(&format!("window.__lodestone && window.__lodestone.answer({a})"));
+        }
+        WATCHED.lock().unwrap().retain(|l| *l != label);
     });
 }
 
@@ -89,6 +523,108 @@ mod tests {
         assert_eq!(d["icons"]["divine"], "div.png");
         assert_eq!(d["uniques"]["Seven-League Step|Rawhide Boots"], json!([410.0, null]));
         assert_eq!(d["uniques"]["Seven-League Step|"], json!([410.0, null]));
+    }
+
+    /// One real PoE 2 listing (pathofexile.com/api/trade2/fetch, 19 Dec 2026), trimmed.
+    fn wrath_tread() -> Value {
+        json!({ "name": "Wrath Tread", "typeLine": "Dragonscale Boots", "baseType": "Dragonscale Boots", "rarity": "Rare", "frameType": 2, "ilvl": 80,
+            "properties": [{ "name": "Boots", "values": [], "displayMode": 0, "type": 109 }, { "name": "[Evasion|Evasion Rating]", "values": [["368", 1]], "displayMode": 0, "type": 17 }],
+            "explicitMods": [
+                { "description": "25% increased Movement Speed", "hash": "stat.explicit.stat_2250533757", "mods": [{ "name": "Gazelle's", "tier": "P3", "magnitudes": [{ "min": "25", "max": "25" }] }] },
+                { "description": "+78 to maximum Life", "hash": "stat.explicit.stat_3299347043", "mods": [{ "name": "Stout", "tier": "P5", "magnitudes": [{ "min": "60", "max": "79" }] }] },
+                { "description": "+39% to [Resistances|Fire Resistance]", "hash": "stat.explicit.stat_3372524247", "mods": [{ "name": "of Magma", "tier": "S2", "magnitudes": [{ "min": "36", "max": "40" }] }] } ],
+            "extended": { "ev": 442, "hashes": { "explicit": [["explicit.stat_2250533757", [2]], ["explicit.stat_3299347043", [1]], ["explicit.stat_3372524247", [0]]] } } })
+    }
+
+    fn q(v: Value) -> Value { v }
+
+    #[test]
+    fn poe2_listings_read_like_items() {
+        let it = wrath_tread();
+        let text = filter_core::wealth::item_text(&it);
+        assert!(text.contains("+39% to Fire Resistance") && text.contains("Evasion Rating: 368"), "no link markup: {text}");
+        assert_eq!(kind_of(&it, &text), ("Boots".to_string(), Some("armour.boots".to_string())));
+        let ring = json!({ "baseType": "Prismatic Ring", "typeLine": "Prismatic Ring", "properties": [] });
+        assert_eq!(kind_of(&ring, "").0, "Rings");
+        let staff = json!({ "baseType": "Wrapped Quarterstaff", "properties": [{ "name": "Quarterstaff", "values": [] }] });
+        assert_eq!(kind_of(&staff, ""), ("Quarterstaves".to_string(), Some("weapon.warstaff".to_string())));
+    }
+
+    #[test]
+    fn wishlist_searches_a_listing_meets() {
+        let it = wrath_tread();
+        let text = filter_core::wealth::item_text(&it);
+        let lines: Vec<String> = filter_core::trade::mods(&text).into_iter().map(|m| m.text).collect();
+        let t = compare::totals(&lines);
+        let cat = Some("armour.boots");
+        let boots = |stats: Value| q(json!({ "filters": { "type_filters": { "filters": { "category": { "option": "armour.boots" }, "rarity": { "option": "nonunique" } } } }, "stats": stats }));
+        let and = |fs: Value| json!([{ "type": "and", "filters": fs }]);
+        // Ky's boots: life, movement speed, elemental resistance.
+        assert!(meets(&boots(and(json!([{ "id": "pseudo.pseudo_total_life", "value": { "min": 50 } }, { "id": "pseudo.pseudo_increased_movement_speed", "value": { "min": 25 } },
+            { "id": "pseudo.pseudo_total_elemental_resistance", "value": { "min": 30 } }]))), &it, cat, &t));
+        assert!(!meets(&boots(and(json!([{ "id": "pseudo.pseudo_total_life", "value": { "min": 80 } }]))), &it, cat, &t), "78 life is under 80");
+        assert!(meets(&boots(and(json!([{ "id": "explicit.stat_3299347043", "value": { "min": 70 } }]))), &it, cat, &t), "the mod's own stat id");
+        assert!(!meets(&boots(and(json!([{ "id": "explicit.stat_1" }]))), &it, cat, &t), "a mod it doesn't have");
+        assert!(!meets(&boots(json!([{ "type": "not", "filters": [{ "id": "explicit.stat_2250533757" }] }])), &it, cat, &t));
+        assert!(meets(&boots(json!([{ "type": "count", "value": { "min": 1 }, "filters": [{ "id": "explicit.stat_1" }, { "id": "explicit.stat_3372524247" }] }])), &it, cat, &t));
+        assert!(!meets(&boots(json!([{ "type": "weight", "filters": [{ "id": "pseudo.pseudo_total_life", "value": { "weight": 1 } }] }])), &it, cat, &t), "can't tell: no match");
+        assert!(!meets(&boots(json!([])), &it, cat, &t), "a category alone would light up every pair of boots");
+        assert!(!meets(&q(json!({ "filters": { "type_filters": { "filters": { "category": { "option": "armour.gloves" } } } },
+            "stats": [{ "type": "and", "filters": [{ "id": "pseudo.pseudo_total_life", "value": { "min": 10 } }] }] })), &it, cat, &t));
+        assert!(meets(&q(json!({ "type": "Dragonscale Boots" })), &it, cat, &t));
+        assert!(!meets(&q(json!({ "name": "Seven-League Step", "type": "Dragonscale Boots" })), &it, cat, &t));
+        assert!(!meets(&q(json!({ "type": "Dragonscale Boots", "filters": { "armour_filters": { "filters": { "ev": { "min": 500 } } } } })), &it, cat, &t));
+        assert!(in_category("armour.buckler", "armour.shield") && in_category("weapon.spear", "weapon.onemelee") && !in_category("armour.boots", "armour.shield"));
+    }
+
+    #[test]
+    fn a_listing_against_what_you_wear() {
+        let it = wrath_tread();
+        let text = filter_core::wealth::item_text(&it);
+        let (class, _) = kind_of(&it, &text);
+        let lines: Vec<String> = filter_core::trade::mods(&text).into_iter().map(|m| m.text).collect();
+        let worn = Worn { character: "Ky".into(), at: 0, poe2: true, by_hand: true, pieces: vec![filter_core::worn::Piece {
+            slot: "Boots".into(), rarity: "rare".into(), name: "Old Path".into(), base: "Dragonscale Boots".into(), class: "Boots".into(), icon: "old.png".into(),
+            text: "Item Class: Boots\nRarity: Rare\nOld Path\nDragonscale Boots\n--------\nEvasion Rating: 200\n--------\nItem Level: 70\n--------\n+40 to maximum Life\n30% increased Movement Speed".into() }] };
+        let mine = Mine { worn: Some(worn), gear: vec![], whose: "your", who: "Ky's gear".into(), source: "worn", at: None };
+        let v = versus(&mine, &text, &class, &lines, &HashMap::new()).expect("boots go in the boots slot");
+        assert_eq!(v["slot"], "Boots");
+        assert_eq!(v["current"], "Old Path");
+        let chips: Vec<&str> = v["rows"].as_array().unwrap().iter().map(|r| r["t"].as_str().unwrap()).collect();
+        assert!(chips.contains(&"+38 Life") && chips.contains(&"+39% Fire res") && chips.contains(&"−5% Movement speed"), "{chips:?}");
+        assert!(chips.iter().position(|c| c.starts_with('−')) > chips.iter().position(|c| c.starts_with('+')), "better first: {chips:?}");
+        assert_eq!(v["down"], 1);
+        // Nothing worn in that slot: no box.
+        assert!(versus(&mine, &text, "Gloves", &lines, &HashMap::new()).is_none());
+        assert_eq!(chip("Weapon DPS", 120.4), "+120 Weapon DPS");
+        assert_eq!(chip("Crit chance", -0.5), "−0.5% Crit chance");
+        assert_eq!(iso_secs("2026-12-15T10:20:30.000Z"), Some(1797330030));
+        assert_eq!(iso_secs("1970-01-01T00:00:00Z"), Some(0));
+    }
+
+    /// For the stand-in trade page: answers for real listings against a real build's gear.
+    /// TRADE_FETCH=<fetch answer .json> TRADE_POB=<pob.txt> TRADE_OUT=<file> cargo test -p poe-filter-editor --lib answers_for_the_test_page -- --ignored
+    #[test]
+    #[ignore]
+    fn answers_for_the_test_page() {
+        let fetch: Value = serde_json::from_str(&std::fs::read_to_string(std::env::var("TRADE_FETCH").unwrap()).unwrap()).unwrap();
+        // TRADE_BOOTS=<an item's text>: worn boots, told by hand; else TRADE_POB=<a PoB code>'s gear.
+        let mine = if let Ok(f) = std::env::var("TRADE_BOOTS") {
+            let text = std::fs::read_to_string(f).unwrap();
+            let mut w = Worn { character: "Test".into(), poe2: true, by_hand: true, ..Default::default() };
+            w.wear(&text, "Boots", "Old Path", "Dragonscale Boots", "Rare", 0);
+            Mine { worn: Some(w), gear: vec![], whose: "your", who: "Your gear: the pieces you told Lodestone about with Ctrl+D".into(), source: "worn", at: Some(0) }
+        } else {
+            let code = std::fs::read_to_string(std::env::var("TRADE_POB").unwrap()).unwrap();
+            let (gear, b) = pob_gear(&code).expect("a PoB code with gear");
+            Mine { worn: None, gear, whose: "your", who: format!("Your gear: {} level {}", b.class, b.level), source: "pob", at: None }
+        };
+        let wishes = vec![Wish { name: "Boots: life, speed, resistance".into(), art: None, icon: None,
+            q: vec![json!({ "filters": { "type_filters": { "filters": { "category": { "option": "armour.boots" } } } },
+                "stats": [{ "type": "and", "filters": [{ "id": "pseudo.pseudo_total_life", "value": { "min": 100 } }, { "id": "pseudo.pseudo_increased_movement_speed", "value": { "min": 30 } }] }] })] }];
+        let a = answer_with(fetch["result"].as_array().unwrap(), &mine, &wishes, &HashMap::new(), true);
+        println!("{}", serde_json::to_string_pretty(&a).unwrap());
+        std::fs::write(std::env::var("TRADE_OUT").unwrap(), a.to_string()).unwrap();
     }
 
     #[test]
