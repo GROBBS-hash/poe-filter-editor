@@ -108,16 +108,31 @@ function poe2Filters(q: Record<string, any> | undefined): Record<string, any> | 
 export function tradeQuery(b: Buy, poe2 = false) {
   return { query: { status: { option: "securable" }, ...(poe2 ? poe2Filters(b.q) : b.q) }, sort: b.sort ?? { price: "asc" } };
 }
-/** The trade site with the search filled in (instant buyout, cheapest first). */
-export function tradeUrl(league: string, b: Buy, poe2 = false): string {
+/** A search packed for PoE 2's trade site, which moved to pathofexile2.com (19 Dec 2026) and doesn't read `?q=`: the
+ *  search goes in the link's last part, gzipped JSON in base64 for links, as the site's own Search button makes it
+ *  (same as `trade_link::pack` in core). */
+async function packSearch(v: unknown): Promise<string> {
+  const gz = new Blob([JSON.stringify(v)]).stream().pipeThrough(new CompressionStream("gzip"));
+  const bytes = new Uint8Array(await new Response(gz).arrayBuffer());
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+/** The trade site with the search filled in (instant buyout, cheapest first). PoE 2's new site always opens cheapest
+ *  first: a Buy's own sort (Ky's levelling rings by total flat damage) only works in PoE 1. */
+export async function tradeUrl(league: string, b: Buy, poe2 = false): Promise<string> {
   const lg = encodeURIComponent(league);
-  const site = poe2 ? "https://www.pathofexile.com/trade2" : "https://www.pathofexile.com/trade";
-  const realm = poe2 ? "poe2/" : "";
-  if (b.ex) {
-    const ex = { exchange: { status: { option: "online" }, have: poe2 ? ["exalted", "chaos", "divine"] : ["chaos", "divine"], want: [b.ex] } };
-    return `${site}/exchange/${realm}${lg}?q=${encodeURIComponent(JSON.stringify(ex))}`;
+  if (poe2) {
+    const site = "https://pathofexile2.com/trade";
+    if (b.ex) return `${site}/exchange/poe2/${lg}/${await packSearch({ status: { option: "online" }, have: ["exalted", "chaos", "divine"], want: [b.ex] })}`;
+    return `${site}/search/poe2/${lg}/${await packSearch(tradeQuery(b, true).query)}`;
   }
-  return `${site}/search/${realm}${lg}?q=${encodeURIComponent(JSON.stringify(tradeQuery(b, poe2)))}`;
+  const site = "https://www.pathofexile.com/trade";
+  if (b.ex) {
+    const ex = { exchange: { status: { option: "online" }, have: ["chaos", "divine"], want: [b.ex] } };
+    return `${site}/exchange/${lg}?q=${encodeURIComponent(JSON.stringify(ex))}`;
+  }
+  return `${site}/search/${lg}?q=${encodeURIComponent(JSON.stringify(tradeQuery(b, poe2)))}`;
 }
 export type WishGroup = { name?: string; items: WishItem[]; /** Lines shown above the items (markdown guides). */ notes?: string[] };
 export type WishPhase = {

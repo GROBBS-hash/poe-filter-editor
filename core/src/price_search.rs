@@ -103,9 +103,9 @@ pub fn trade_url(poe2: bool, league: &str, it: &PriceItem) -> String {
     } else {
         serde_json::json!({ "query": { "status": { "option": "available" }, "type": it.base }, "sort": { "price": "asc" } })
     };
-    let site = if poe2 { format!("https://www.pathofexile.com/trade2/search/poe2/{}", enc(league)) }
-        else { format!("https://www.pathofexile.com/trade/search/{}", enc(league)) };
-    format!("{site}?q={}", enc(&q.to_string()))
+    // PoE 2's site moved to pathofexile2.com and takes the search packed into the link (see trade_link).
+    if poe2 { return crate::trade_link::poe2_search(league, &q); }
+    format!("https://www.pathofexile.com/trade/search/{}?q={}", enc(league), enc(&q.to_string()))
 }
 
 /// The kind of item in plain words.
@@ -270,7 +270,7 @@ mod tests {
         assert_eq!(ninja_category(true, "Ritual"), "omens");
         assert_eq!(ninja_category(false, "DeliriumOrb"), "delirium-orbs");
         assert!(trade_url(false, "Covens", get("Mageblood")).starts_with("https://www.pathofexile.com/trade/search/Covens?q=%7B"));
-        assert!(trade_url(true, "Forbidden Rites", get("Divine Orb")).starts_with("https://www.pathofexile.com/trade2/search/poe2/Forbidden%20Rites?q="));
+        assert!(trade_url(true, "Forbidden Rites", get("Divine Orb")).starts_with("https://pathofexile2.com/trade/search/poe2/Forbidden%20Rites/H4sI"));
         assert_eq!(kind("UniqueAccessories"), "Unique accessory");
         assert_eq!(kind("UniqueArmour"), "Unique armour");
         assert_eq!(kind("Fragment"), "Fragment");

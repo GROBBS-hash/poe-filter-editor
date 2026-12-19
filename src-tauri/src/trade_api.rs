@@ -15,11 +15,32 @@ pub fn api_base(poe2: bool) -> &'static str {
     if poe2 { "https://www.pathofexile.com/api/trade2" } else { "https://www.pathofexile.com/api/trade" }
 }
 
+/// PoE 2's trade site moved to pathofexile2.com (19 Dec 2026), whose links carry the search itself, packed
+/// (`filter_core::trade_link`). The searches the app made lately, by id, so `site_url` / `exchange_url` can write them
+/// into the link. Searches themselves still go to pathofexile.com's API (the new site's API needs its login).
+static MADE: Mutex<Vec<(String, Value)>> = Mutex::new(Vec::new());
+
+fn remember(id: &str, body: &Value) {
+    if id.is_empty() { return; }
+    let mut m = MADE.lock().unwrap();
+    m.retain(|(i, _)| i != id);
+    m.push((id.to_string(), body.clone()));
+    if m.len() > 200 { m.remove(0); }
+}
+
+fn made(id: &str) -> Option<Value> {
+    MADE.lock().unwrap().iter().rev().find(|(i, _)| i == id).map(|(_, q)| q.clone())
+}
+
 /// The trade site page for a search the app made.
 pub fn site_url(poe2: bool, league: &str, id: &str) -> String {
-    let league = enc(league);
-    if poe2 { format!("https://www.pathofexile.com/trade2/search/poe2/{league}/{id}") }
-    else { format!("https://www.pathofexile.com/trade/search/{league}/{id}") }
+    if poe2 {
+        return match made(id) {
+            Some(q) => filter_core::trade_link::poe2_search(league, &q),
+            None => filter_core::trade_link::poe2_search_id(league, id),
+        };
+    }
+    format!("https://www.pathofexile.com/trade/search/{}/{id}", enc(league))
 }
 
 pub fn enc(s: &str) -> String {
@@ -188,8 +209,10 @@ pub fn for_game(poe2: bool, q: &Value) -> Value {
 /// Searches; returns (search id, listing ids cheapest first, how many in total).
 pub fn search(poe2: bool, league: &str, query: &Value) -> Result<(String, Vec<String>, u64), String> {
     let url = format!("{}/search/{}", api_base(poe2), enc(league));
-    let v = call("search", ureq::post(&url), Some(&for_game(poe2, query)))?;
+    let body = for_game(poe2, query);
+    let v = call("search", ureq::post(&url), Some(&body))?;
     let id = v["id"].as_str().ok_or("The trade site didn't return a search")?.to_string();
+    if poe2 { remember(&id, &body); }
     let ids = v["result"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
     Ok((id, ids, v["total"].as_u64().unwrap_or(0)))
 }
@@ -199,8 +222,10 @@ pub fn search(poe2: bool, league: &str, query: &Value) -> Result<(String, Vec<St
 pub fn search_logged_in(poe2: bool, league: &str, query: &Value, sessid: &str) -> Result<(String, Vec<String>, u64), String> {
     let url = format!("{}/search/{}", api_base(poe2), enc(league));
     let req = ureq::post(&url).set("Cookie", &format!("POESESSID={}", sessid.trim()));
-    let v = call("search", req, Some(&for_game(poe2, query)))?;
+    let body = for_game(poe2, query);
+    let v = call("search", req, Some(&body))?;
     let id = v["id"].as_str().ok_or("The trade site didn't return a search")?.to_string();
+    if poe2 { remember(&id, &body); }
     let ids = v["result"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
     Ok((id, ids, v["total"].as_u64().unwrap_or(0)))
 }
@@ -291,13 +316,19 @@ pub fn gem_names(data_dir: &Path, poe2: bool) -> Vec<String> {
 pub fn exchange(poe2: bool, league: &str, query: &Value) -> Result<(String, Value), String> {
     let url = format!("{}/exchange/{}", api_base(poe2), enc(league));
     let v = call("exchange", ureq::post(&url), Some(query))?;
-    Ok((v["id"].as_str().unwrap_or("").to_string(), v))
+    let id = v["id"].as_str().unwrap_or("").to_string();
+    if poe2 { remember(&id, query); }
+    Ok((id, v))
 }
 
 pub fn exchange_url(poe2: bool, league: &str, id: &str) -> String {
-    let league = enc(league);
-    if poe2 { format!("https://www.pathofexile.com/trade2/exchange/poe2/{league}/{id}") }
-    else { format!("https://www.pathofexile.com/trade/exchange/{league}/{id}") }
+    if poe2 {
+        return match made(id) {
+            Some(q) => filter_core::trade_link::poe2_exchange(league, &q),
+            None => filter_core::trade_link::poe2_exchange_id(league, id),
+        };
+    }
+    format!("https://www.pathofexile.com/trade/exchange/{}/{id}", enc(league))
 }
 
 #[cfg(test)]
@@ -330,6 +361,14 @@ mod tests {
     fn rules_from_headers() {
         assert_eq!(super::parse_rules("8:10:60,15:60:300"), vec![(8, 10), (15, 60)]);
         assert!(super::site_url(false, "Standard", "abc").ends_with("/trade/search/Standard/abc"));
+        // PoE 2: the new site, with the search the app made packed in; an id it doesn't know stays an id.
+        let body = serde_json::json!({ "query": { "type": "Diamond" }, "sort": { "price": "asc" } });
+        super::remember("p2test", &body);
+        let url = super::site_url(true, "Standard", "p2test");
+        assert!(url.starts_with("https://pathofexile2.com/trade/search/poe2/Standard/H4sI"), "{url}");
+        assert_eq!(filter_core::trade_link::unpack(url.rsplit('/').next().unwrap()).unwrap(), body["query"]);
+        assert_eq!(super::site_url(true, "Standard", "zzz"), "https://pathofexile2.com/trade/search/poe2/Standard/zzz");
+        assert_eq!(super::exchange_url(true, "Standard", "zzz"), "https://pathofexile2.com/trade/exchange/poe2/Standard/zzz");
     }
 
     #[test]

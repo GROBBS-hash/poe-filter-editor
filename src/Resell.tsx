@@ -223,7 +223,7 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
                 <span className="rs-acts">
                   <button className="small" title="Copies a note like ~price 30 chaos (what most sellers ask now) for your shop tab" onClick={() => copy(b)}>{copied?.id === b.id ? (copied.ok ? "Copied ✓" : "Couldn't copy") : "Copy price note"}</button>
                   <button className="small" title="Opens the trade site: the same search the wishlist used, cheapest first, so you see who you're up against"
-                    onClick={() => invoke("open_url", { url: tradeUrl(league, tradeOf(b), p2) }).catch(() => {})}>Trade ↗</button>
+                    onClick={() => tradeUrl(league, tradeOf(b), p2).then((url) => invoke("open_url", { url })).catch(() => {})}>Trade ↗</button>
                   <button className={`small rs-sold-btn ${open?.id === b.id && open.what === "sold" ? "on" : ""}`} onClick={() => setOpen(open?.id === b.id && open.what === "sold" ? null : { id: b.id, what: "sold" })}>Sold</button>
                 </span>
               </div>

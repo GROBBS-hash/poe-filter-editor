@@ -38,7 +38,7 @@ struct Site {
 const SITES: &[Site] = &[
     Site { id: "solvedexile", name: "Solved Exile", poe1: "https://app.solvedexile.com/", poe2: "https://app.solvedexile.com/", own_browser: false },
     Site { id: "mobalytics", name: "Mobalytics", poe1: "https://mobalytics.gg/poe/builds", poe2: "https://mobalytics.gg/poe-2/builds", own_browser: false },
-    Site { id: "trade", name: "Trade site", poe1: "https://www.pathofexile.com/trade", poe2: "https://www.pathofexile.com/trade2", own_browser: true },
+    Site { id: "trade", name: "Trade site", poe1: "https://www.pathofexile.com/trade", poe2: "https://pathofexile2.com/trade", own_browser: true },
 ];
 
 fn site(id: &str) -> Result<&'static Site, String> {
@@ -179,9 +179,15 @@ fn copy_login(app: &AppHandle, w: &tauri::WebviewWindow, force: bool) -> bool {
     let mark = own_browser_dir(app).map(|d| d.join("login-copied.txt"));
     let print = { use std::hash::{Hash, Hasher}; let mut h = std::collections::hash_map::DefaultHasher::new(); sess.hash(&mut h); h.finish().to_string() };
     if !force { if let Ok(m) = &mark { if std::fs::read_to_string(m).ok().as_deref() == Some(print.as_str()) { return false; } } }
-    let c = tauri::webview::Cookie::build(("POESESSID", sess)).domain(".pathofexile.com").path("/").secure(true).http_only(true).build();
-    if w.set_cookie(c).is_ok() { if let Ok(m) = mark { let _ = std::fs::write(m, print); } return true; }
-    false
+    // PoE 2's trade site moved to pathofexile2.com (19 Dec 2026): the same login is offered there too. If that site
+    // doesn't take it, its own sign-in shows and is kept in this browser's storage like any other.
+    let mut ok = false;
+    for domain in [".pathofexile.com", ".pathofexile2.com"] {
+        let c = tauri::webview::Cookie::build(("POESESSID", sess.clone())).domain(domain).path("/").secure(true).http_only(true).build();
+        ok |= w.set_cookie(c).is_ok();
+    }
+    if ok { if let Ok(m) = mark { let _ = std::fs::write(m, print); } }
+    ok
 }
 
 /// The trade page's "Sign in with your saved login" (11 Dec: its own sign-in box didn't fill in his password, so he
@@ -199,12 +205,13 @@ pub async fn webtool_relogin(app: AppHandle) -> Result<(), String> {
 static LAST_PATH: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 
 /// After signing in, pathofexile.com sends you to its own front page or account page, not back to the trade site
-/// (11 Dec: "it doesn't go to trade2 for PoE 2"): straight back to the game's trade page.
+/// (11 Dec: "it doesn't go to trade2 for PoE 2"): straight back to the game's trade page. PoE 2's is on
+/// pathofexile2.com since 19 Dec, with its own sign-in pages.
 fn after_load(app: &AppHandle, id: &str, w: &tauri::WebviewWindow, url: &tauri::Url) {
     let Ok(s) = site(id) else { return };
     let path = url.path().to_string();
     let prev = LAST_PATH.lock().unwrap().get_or_insert_with(HashMap::new).insert(id.to_string(), path.clone());
-    if s.id != "trade" || url.host_str().is_none_or(|h| !h.ends_with("pathofexile.com")) { return; }
+    if s.id != "trade" || url.host_str().is_none_or(|h| !h.ends_with("pathofexile.com") && !h.ends_with("pathofexile2.com")) { return; }
     // On the sign-in page: the bar offers his saved login (see webtool_relogin).
     { use tauri::Emitter; let _ = app.emit("webtool-trade-login", path.starts_with("/login")); }
     let from_login = prev.is_some_and(|p| p.starts_with("/login") || p.starts_with("/oauth"));
@@ -304,8 +311,8 @@ pub async fn webtool_go(app: AppHandle, id: String, url: String) -> Result<(), S
 
 /// A https link on the site's own host.
 fn same_site(s: &Site, to: &tauri::Url) -> bool {
-    let host = s.poe1.parse::<tauri::Url>().ok().and_then(|u| u.host_str().map(String::from));
-    to.scheme() == "https" && host.is_some() && to.host_str().map(String::from) == host
+    let host = |home: &str| home.parse::<tauri::Url>().ok().and_then(|u| u.host_str().map(String::from));
+    to.scheme() == "https" && [host(s.poe1), host(s.poe2)].into_iter().flatten().any(|h| to.host_str() == Some(h.as_str()))
 }
 
 /// Runs a script in a site's page and gives back what it returns (as JSON).
