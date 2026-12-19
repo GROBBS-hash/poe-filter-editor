@@ -262,6 +262,8 @@ mockIPC((cmd, args) => {
   }
   if (cmd === "bulk_live") return new Promise((r) => setTimeout(() => r({ chaos: (args as { each: number }).each * ((args as { name: string }).name.includes("Lifeforce") ? 50 : 0.92), offers: 20, url: "", fair: !(args as { name: string }).name.includes("Lifeforce") }), 400));
   if (cmd === "wealth_get" || cmd === "wealth_tabs_refresh") return { ...wealth };
+  // His PoE 2 log on 19 Dec, newest level-up first (wishlist "for your level" rows); ?nolevel = none read yet.
+  if (cmd === "log_characters") return location.search.includes("nolevel") ? [] : [["PeOoEe", "Pathfinder", 39], ["PoisonBV", "Assassin", 77]];
   if (cmd === "wealth_profile_use") return { ...Object.assign(wealth, { active: (args as { name: string }).name }) };
   if (cmd === "wealth_profile_save") { const a = args as { name: string; tabs: number[]; old: string | null };
     const p = { name: a.name, tabs: a.tabs };

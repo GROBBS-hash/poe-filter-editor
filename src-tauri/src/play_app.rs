@@ -298,9 +298,13 @@ fn default_store() -> PlayStore {
 
 // ---------- the log ----------
 
+/// The log the watcher follows (the game the app is in), for [`log_characters`].
+static LOG: Mutex<Option<PathBuf>> = Mutex::new(None);
+
 /// Called once when the editor starts: where you are and who you're playing, from the end of the log.
 pub fn prime(app: &AppHandle, log: &std::path::Path) {
     use std::io::{Read, Seek, SeekFrom};
+    *LOG.lock().unwrap() = Some(log.to_path_buf());
     let Ok(mut f) = std::fs::File::open(log) else { return };
     let len = f.metadata().map(|m| m.len()).unwrap_or(0);
     if f.seek(SeekFrom::Start(len.saturating_sub(4 * 1024 * 1024))).is_err() { return; }
@@ -439,6 +443,8 @@ pub fn on_line(app: &AppHandle, line: &str) {
         PlayEvent::Level { name, class, level, .. } => {
             with_live(|l| l.character = Some((name.clone(), class.clone(), *level)));
             save = true;
+            // The wishlist's "for your level" searches follow it (19 Dec 2026).
+            if let Some(w) = app.get_webview_window("main") { let _ = w.emit("char-level", ()); }
         }
         _ => {}
     }
@@ -466,6 +472,21 @@ fn emit_all(app: &AppHandle) {
 }
 
 // ---------- levelling ----------
+
+/// Characters with a level-up near the end of the game's log, newest first: (name, class, level). The wishlist's
+/// "Buy for your level" searches use the one its build is for (19 Dec 2026, he asked for one line per slot that
+/// follows his level instead of a row every two levels).
+#[tauri::command]
+pub async fn log_characters(app: AppHandle) -> Result<Vec<(String, String, u32)>, String> {
+    let poe2 = is_poe2(&app);
+    tauri::async_runtime::spawn_blocking(move || {
+        let log = LOG.lock().unwrap().clone().or_else(|| filter_core::area::find_log(poe2, &[]));
+        let Some(log) = log else { return vec![] };
+        // The whole log, not PoE 2's LatestClient.txt (this game session only).
+        let all = log.with_file_name("Client.txt");
+        filter_core::area::read_characters(if all.is_file() { &all } else { &log })
+    }).await.map_err(|e| e.to_string())
+}
 
 /// The level of the character you're playing (from the game's log), when known.
 pub(crate) fn char_level() -> Option<u32> { with_live(|l| l.character.as_ref().map(|c| c.2)).filter(|l| *l > 0) }

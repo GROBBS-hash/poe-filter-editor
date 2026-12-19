@@ -12,18 +12,42 @@ pub fn last_area_level(log: &str) -> Option<u32> {
     })
 }
 
+/// A level-up line: ": Name (Class) is now level 23" -> (name, class, level).
+fn level_up(l: &str) -> Option<(String, String, u32)> {
+    let i = l.find(" is now level ")?;
+    let level: u32 = l[i + " is now level ".len()..].trim().parse().ok()?;
+    let head = &l[..i];
+    let start = head.rfind(" : ")? + 3;
+    let who = &head[start..];
+    let open = who.rfind(" (")?;
+    let class = who[open + 2..].trim_end_matches(')').to_string();
+    Some((who[..open].to_string(), class, level))
+}
+
 /// Your character from the newest level-up line: ": Name (Class) is now level 23".
 pub fn last_character(log: &str) -> Option<(String, String, u32)> {
-    log.lines().rev().find_map(|l| {
-        let i = l.find(" is now level ")?;
-        let level: u32 = l[i + " is now level ".len()..].trim().parse().ok()?;
-        let head = &l[..i];
-        let start = head.rfind(" : ")? + 3;
-        let who = &head[start..];
-        let open = who.rfind(" (")?;
-        let class = who[open + 2..].trim_end_matches(')').to_string();
-        Some((who[..open].to_string(), class, level))
-    })
+    log.lines().rev().find_map(level_up)
+}
+
+/// Every character with a level-up in this log text, newest first, each once with its newest class and level
+/// (19 Dec 2026: a wishlist's "for your level" searches follow the character it's for; a Ranger becomes a
+/// Pathfinder at its first trial, so the newest line has the class it has now).
+pub fn characters(log: &str) -> Vec<(String, String, u32)> {
+    let mut out: Vec<(String, String, u32)> = Vec::new();
+    for c in log.lines().rev().filter_map(level_up) {
+        if !out.iter().any(|o| o.0 == c.0) { out.push(c); }
+    }
+    out
+}
+
+/// [`characters`] from the last 16 MB of the log.
+pub fn read_characters(log_path: &Path) -> Vec<(String, String, u32)> {
+    let Ok(mut f) = std::fs::File::open(log_path) else { return vec![] };
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    if f.seek(SeekFrom::Start(len.saturating_sub(16 * 1024 * 1024))).is_err() { return vec![]; }
+    let mut buf = Vec::new();
+    if f.read_to_end(&mut buf).is_err() { return vec![]; }
+    characters(&String::from_utf8_lossy(&buf))
 }
 
 /// Reads the last ~8 MB of the log for your newest level-up (they're rarer than area changes).
@@ -140,5 +164,22 @@ mod character_tests {
                    2026/11/18 12:05:00 124 abc [INFO Client 1] : Grobbs_Witch (Witch) is now level 23\n\
                    2026/11/18 12:06:00 125 abc [DEBUG Client 1] Generating level 24 area \"1_2_3\"\n";
         assert_eq!(super::last_character(log), Some(("Grobbs_Witch".into(), "Witch".into(), 23)));
+    }
+
+    #[test]
+    fn lists_characters_newest_first() {
+        // His PoE 2 log, 18-19 Dec: the Ranger ascends to Pathfinder at level 20; an Assassin levelled before it;
+        // chat lines don't count.
+        let log = "2026/12/17 12:00:00 1 abc [INFO Client 1] : PoisonBV (Assassin) is now level 77\n\
+                   2026/12/17 12:37:21 2 abc [INFO Client 1] #mudballz: mudballz is now level 31\n\
+                   2026/12/18 23:16:40 3 abc [INFO Client 1] : PeOoEe (Ranger) is now level 19\n\
+                   2026/12/18 23:30:33 4 abc [INFO Client 1] : PeOoEe (Pathfinder) is now level 20\n\
+                   2026/12/19 09:45:26 5 abc [INFO Client 1] : PeOoEe (Pathfinder) is now level 39\n\
+                   2026/12/19 09:46:00 6 abc [DEBUG Client 1] Generating level 45 area \"G3_4\" with seed 7\n";
+        assert_eq!(super::characters(log), vec![
+            ("PeOoEe".to_string(), "Pathfinder".to_string(), 39),
+            ("PoisonBV".to_string(), "Assassin".to_string(), 77),
+        ]);
+        assert!(super::characters("nothing here").is_empty());
     }
 }

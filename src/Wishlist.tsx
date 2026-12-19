@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { usePersist } from "./usePersist";
 import { CurrencyIcon, ItemIcon, useIcons } from "./icons";
 import { GUIDES, tradeUrl, type Buy, type Guide, type Kind, type WishItem, type WishPhase } from "./wishlistGuides";
@@ -9,6 +10,7 @@ import { OrbPick } from "./Resell";
 import type { WealthView, Snapshot } from "./Wealth";
 import "./wishlist.css";
 import WishGems from "./WishGems";
+import { dropOldLevelTicks, levelFor, levelLine, tickLevelRow, withLevel, type LogChar } from "./forLevel";
 
 /** Wishlist (30 Nov 2026): checklists towards the next build, a craft or a purchase. Each list is a goal; a list made
  *  from a guide keeps the guide's phases and craft steps. A savings bar on top compares your stash worth with what is
@@ -56,6 +58,15 @@ function phasesOf(l: SavedList): WishPhase[] {
   return [...(g?.phases ?? []), ...own];
 }
 const allItems = (ps: WishPhase[]) => ps.flatMap((p) => p.groups.flatMap((g) => g.items));
+const hasLevelRows = (p: WishPhase) => p.groups.some((g) => g.items.some((it) => it.forLevel));
+/** The list's phases with "for your level" rows made for the level of the list's character (forLevel.ts). */
+function levelPhases(l: SavedList, chars: LogChar[] | null): WishPhase[] {
+  const ps = phasesOf(l);
+  if (!ps.some(hasLevelRows)) return ps;
+  const info = levelFor(chars, guideOf(l)?.classes);
+  return ps.map((p) => !hasLevelRows(p) ? p
+    : { ...p, level: info, groups: p.groups.map((g) => ({ ...g, items: g.items.map((it) => withLevel(it, info.level)) })) });
+}
 
 /** Your stash worth in divines from the last scan, and how fast it grew over the last 3 days (divines a day). */
 function worth(v: WealthView | null): { now: number; perDay: number | null; when: number } | null {
@@ -111,6 +122,22 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
     const was = lists.find((l) => l.id === activeId);
     if (was?.guide && MERGED[was.guide]) setActiveId(lists.find((l) => l.guide === MERGED[was.guide!])?.id ?? START[0].id);
   }, [lists, activeId, setLists, setActiveId]);
+  // Ky's list had a row for every two levels (18 Dec); one row per slot follows your level now (19 Dec): old ticks go.
+  useEffect(() => {
+    if (!lists.some((l) => dropOldLevelTicks(l.ticks))) return;
+    setLists((ls) => ls.map((l) => { const t = dropOldLevelTicks(l.ticks); return t ? { ...l, ticks: t } : l; }));
+  }, [lists, setLists]);
+  // Characters from the game's log (newest level-up first), for rows that follow your level; again on every level-up.
+  const [chars, setChars] = useState<LogChar[] | null>(null);
+  const wantsLevel = lists.some((l) => guideOf(l)?.phases.some(hasLevelRows));
+  useEffect(() => {
+    if (!wantsLevel) return;
+    let live = true;
+    const load = () => invoke<LogChar[]>("log_characters").then((c) => { if (live) setChars(c); }).catch(() => { if (live) setChars((c) => c ?? []); });
+    load();
+    const un = listen("char-level", load);
+    return () => { live = false; un.then((f) => f()).catch(() => {}); };
+  }, [wantsLevel]);
   const list = lists.find((l) => l.id === activeId) ?? lists[0];
   const [wealth, setWealth] = useState<WealthView | null>(null);
   const [found, setFound] = useState<Record<string, number>>({});
@@ -129,7 +156,9 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
     if (!showOld && list && isOld(list)) { const now = lists.find((l) => !isOld(l)); if (now) setActiveId(now.id); }
   }, [wealth?.league, showOld, list?.id]);
 
-  const phases = useMemo(() => (list ? phasesOf(list) : []), [list]);
+  const phases = useMemo(() => (list ? levelPhases(list, chars) : []), [list, chars]);
+  /** Still reading the log for a list with level rows: its searches aren't for your level yet. */
+  const levelPending = chars === null && phases.some(hasLevelRows);
   const items = useMemo(() => allItems(phases), [phases]);
 
   // What the last stash scan saw of each item (local search of the saved scan, no network).
@@ -162,7 +191,7 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
   /** Ticked when the queue starts (an item you tick later doesn't need its price any more). */
   const isOnNow = (it: WishItem, i: number) => !!list?.ticks[keys(it)[i]] || (found[it.id] ?? 0) > i;
   useEffect(() => {
-    if (!list || !wealth) return;
+    if (!list || !wealth || levelPending) return;
     let live = true;
     const seen = new Set<string>();
     const queue = items.filter((it) => {
@@ -179,7 +208,8 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
       if (live) setChecking(null);
     })();
     return () => { live = false; };
-  }, [list?.id, wealth?.league, recheck]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Not again on every level-up (19 Dec: the trade site's limit is shared with your Ctrl+D): "Check again now" does.
+  }, [list?.id, wealth?.league, recheck, levelPending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Bought to resell (17 Dec 2026, he picked mock-up A): ticking something you buy asks what you paid, under the row;
   // the Resell page (Money) keeps it with what it sells for now.
@@ -191,7 +221,7 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
   /** A box is on if you ticked it, or the stash has that many. */
   const isOn = (it: WishItem, i: number) => !!list.ticks[keys(it)[i]] || (found[it.id] ?? 0) > i;
   const fromStash = (it: WishItem, i: number) => !list.ticks[keys(it)[i]] && (found[it.id] ?? 0) > i;
-  const toggle = (k: string) => update((l) => ({ ...l, ticks: { ...l.ticks, [k]: !l.ticks[k] } }));
+  const toggle = (k: string) => update((l) => ({ ...l, ticks: tickLevelRow(l.ticks, k) }));
   /** What you paid for one box, while it's still to sell. */
   const boughtFor = (k: string) => bought.find((b) => b.list === list.id && b.tick === k && !b.sold);
   /** Ticking a box you buy asks what you paid; unticking takes it off the Resell page again (unless it's sold). */
@@ -255,10 +285,11 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
     <div className="wish">
       <div className="wish-lists">
         {lists.filter((l) => showOld || !isOld(l)).map((l) => {
-          const c = Object.values(l.ticks).filter(Boolean).length;
+          const lk = l.id === list.id ? [] : allItems(levelPhases(l, chars)).flatMap(keys);
+          const c = lk.filter((k) => l.ticks[k]).length;
           return (
             <button key={l.id} className={`wish-pill ${l.id === list.id ? "on" : ""}`} title={isOld(l) ? `From ${leagueOf(l)}, an older league` : undefined} onClick={() => { setActiveId(l.id); setConfirm(null); }}>
-              {l.name}{isOld(l) && <span className="muted"> ({leagueOf(l)})</span>} <span className="muted">· {l.id === list.id ? `${total.done}/${total.all}` : `${c}/${allItems(phasesOf(l)).reduce((a, it) => a + keys(it).length, 0)}`}</span>
+              {l.name}{isOld(l) && <span className="muted"> ({leagueOf(l)})</span>} <span className="muted">· {l.id === list.id ? `${total.done}/${total.all}` : `${c}/${lk.length}`}</span>
             </button>
           );
         })}
@@ -335,6 +366,10 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
               <h3>{p.title}{p.sub && <span className="muted"> · {p.sub}</span>}</h3>
               {c.all > 0 && <span className="muted small">{c.done}/{c.all}</span>}
             </div>
+            {p.level && <p className="wish-level small">
+              <span className="wish-tag gold">Level {levelPending ? "…" : p.level.level}</span>
+              <span className="muted">{levelPending ? "reading your level from the game's log…" : levelLine(p.level, guideOf(list)?.classes)}</span>
+            </p>}
             {p.note && <p className="muted small">{p.note}</p>}
             {p.notes && <div className="wish-notes">{p.notes.map((l, i) => <Line key={i} text={l} />)}</div>}
             {p.groups.map((g, gi) => (
@@ -424,7 +459,7 @@ function Row({ it, on, stash, toggle, found, league, poe2, live, canPrice, remov
         {found > 0 ? <span className="wish-tag green" title="The last stash scan found this many">In your stash{found > 1 ? ` ×${found}` : ""}</span>
           : paidTag && (all || !buys.length) ? paidTag
           : buys.length ? <span className="wish-buys">{paidTag}{buys.map((b, i) => (
-            <button key={i} className="wish-tag gold wish-buy" title={`Open the trade site: ${b.label}, instant buyout, cheapest first`}
+            <button key={i} className="wish-tag gold wish-buy" title={`Open the trade site: ${b.label}, instant buyout, ${b.sort ? "biggest first" : "cheapest first"}`}
               onClick={() => invoke("open_url", { url: tradeUrl(league, b, poe2) }).catch(() => {})}>Buy{buys.length > 1 ? ` ${b.label}` : ""} ↗</button>))}</span>
           : it.how && !it.md ? <span className="wish-tag blue">Craft</span> : null}
         {!it.md && <Price it={it} live={live} poe2={!!poe2} pending={!!canPrice && !live} bulk={!!buys[0]?.ex} />}

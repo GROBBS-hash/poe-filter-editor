@@ -3,6 +3,7 @@
  *  trade prices from 29 Nov 2026). A guide's items live here, not in the saved list, so fixes reach old lists too. */
 
 import { gemArt } from "./gemInfo";
+import type { LevelInfo } from "./forLevel";
 import TENDRILS_MD from "./data/guides/mastert-tendrils-crafting.md?raw";
 import CHECK_MD from "./data/guides/nerfdis-build-check.md?raw";
 import NEXT_MD from "./data/guides/nerfdis-next-steps.md?raw";
@@ -45,6 +46,9 @@ export type WishItem = {
   gemsInOrder?: boolean;
   /** Gems with no links (a guide's "the other gems"), drawn as pictures in one wrapping row. */
   gemList?: string[];
+  /** A row that follows your level from the game's log (19 Dec 2026): its name, price and Buy searches for a level
+   *  (see forLevel.ts; the guide's `classes` say whose level). */
+  forLevel?: (level: number) => Partial<WishItem>;
 };
 /** One skill gem and the supports linked to it. */
 export type GemLink = { skill: string; sups: string[]; note?: string };
@@ -125,10 +129,13 @@ export type WishPhase = {
   /** Where the folded-in how-to goes (group index) and its name, when it describes the finished phase rather than the first thing to do. */
   stepsAt?: number; stepsName?: string;
   groups: WishGroup[];
+  /** Set by the wishlist on a phase with rows that follow your level: which level and whose (forLevel.ts). */
+  level?: LevelInfo;
 };
 export type Guide = { id: string; name: string; intro: string; source: string; phases: WishPhase[];
   /** A PoE 2 guide (shown, and its Buy buttons open trade, in PoE 2 only). */ poe2?: boolean;
   /** The league its Buy buttons search (else your Stash worth league). */ league?: string;
+  /** Its character's classes, before and after ascending: rows with `forLevel` follow that character's level in the game's log. */ classes?: string[];
   /** The intro has more lines (markdown guides). */ introLines?: string[] };
 
 const JEWEL_CRAFT: Step[] = [
@@ -2069,10 +2076,13 @@ const RAGE_ASSASSIN: Guide = {
  *  Conquerors of Wraeclast. Gear and gems from his guide's build variants; item text from poe2db; prices poe.ninja 17 Dec
  *  (1 divine = about 214 exalted). Not checked in Path of Building. Twink group 4 (17 Dec evening, his pick from a shortlist):
  *  cheap uniques from Redvile's 1.0 twink guide, Maxroll's bow twink guide and poe-vault's 1.0 poison Pathfinder levelling. */
-/** Levelling upgrades for Ky's twink (18 Dec 2026, "put this in the app with tick boxes for every couple of levels"): wearable
- *  by `lvl`, instant buyout, at most `ex` exalted. Plaguefinger makes all hit damage count for poison, so bows sort by total DPS
- *  (a physical-only button is there for when the gloves come off); rings want two flat attack damage mods, quivers one, cheapest
- *  first (the trade site can only sort by a single stat without logging in). Searches tested on trade2 18 Dec. */
+/** Levelling upgrades for Ky's twink, one row per slot that follows your level (19 Dec 2026, he asked by voice: the rows
+ *  for every two levels are clutter, so one line per item that searches for your level from the game's log). First made
+ *  18 Dec as a row for each of levels 16-30 ("put this in the app with tick boxes for every couple of levels"); same
+ *  searches: wearable by your level, instant buyout, at most 5 exalted (10 from level 24). Plaguefinger makes all hit
+ *  damage count for poison, so bows sort by total DPS (a physical-only button for when the gloves come off); rings want
+ *  two flat attack damage mods, quivers one, cheapest first, and "most damage" adds the four flat attack damage mods up
+ *  (the trade site runs weighted sums only when you're logged in there). Searches tested on trade2 18 Dec. */
 const lvlQ = (category: string, lvl: number, ex: number, stats?: unknown[]) => ({
   filters: { type_filters: { filters: { category: { option: category }, rarity: { option: "nonunique" } } },
     req_filters: { filters: { lvl: { max: lvl } } }, trade_filters: { filters: { price: { max: ex, option: "exalted" } } } },
@@ -2082,22 +2092,32 @@ const flatCount = (min: number) => [{ type: "count", value: { min }, filters: P2
 /** All four flat attack damage mods added up, biggest total first (18 Dec: PoE 2's trade site has no damage pseudo stat).
  *  The trade site only runs weighted sums when you're logged in there. */
 const flatSum = [{ type: "weight", value: { min: 1 }, filters: P2FLAT_ATTACKS.map((id) => ({ id, value: { weight: 1 } })) }];
-const LEVEL_UPS: WishItem[] = [16, 18, 20, 22, 24, 26, 28, 30].map((lvl): WishItem => {
-  const ex = lvl <= 22 ? 5 : 10;
-  return { id: `lvl-up-${lvl}`, icon: "Recurve Bow", name: `Level ${lvl}: bow, rings and quiver`, kind: "rare" as Kind, cost: `up to ${ex} ex each`, div: 0,
-    what: lvl === 16 ? "Tick it once you've checked. Bow: biggest damage first. With Plaguefinger on, every kind of hit damage counts for poison, so total DPS is right. Took the gloves off? Use \"Bow (physical)\": then only physical and chaos make poison." : "Same searches, a couple of levels on.",
-    buy: [
-      { label: "Bow (all damage)", q: lvlQ("weapon.bow", lvl, ex), sort: { dps: "desc" } },
-      { label: "Bow (physical)", q: lvlQ("weapon.bow", lvl, ex), sort: { pdps: "desc" } },
-      { label: "Rings", q: lvlQ("accessory.ring", lvl, ex, flatCount(2)) },
-      { label: "Rings (most damage)", q: lvlQ("accessory.ring", lvl, ex, flatSum), sort: { "statgroup.0": "desc" } },
-      { label: "Quiver", q: lvlQ("armour.quiver", lvl, ex, flatCount(1)) },
-      { label: "Quiver (most damage)", q: lvlQ("armour.quiver", lvl, ex, flatSum), sort: { "statgroup.0": "desc" } },
-    ] };
-});
+/** The most a levelling piece is worth paying, in exalted. */
+const lvlEx = (lvl: number) => (lvl < 24 ? 5 : 10);
+const LEVEL_UPS: WishItem[] = [
+  { id: "lvl-bow", icon: "Recurve Bow", name: "Bow for your level", kind: "rare", cost: "up to 5 ex", div: 0,
+    what: "Most damage first: with Plaguefinger on, every kind of hit damage poisons. Gloves off? \"Physical only\" (then only physical and chaos poison).",
+    forLevel: (lvl): Partial<WishItem> => ({ name: `Bow for level ${lvl}`, cost: `up to ${lvlEx(lvl)} ex`, buy: [
+      { label: `for your level (${lvl})`, q: lvlQ("weapon.bow", lvl, lvlEx(lvl)), sort: { dps: "desc" } },
+      { label: "physical only", q: lvlQ("weapon.bow", lvl, lvlEx(lvl)), sort: { pdps: "desc" } },
+    ] }) },
+  { id: "lvl-rings", icon: "Ruby Ring", name: "Rings for your level", kind: "rare", cost: "up to 5 ex", div: 0,
+    what: "Two or more flat damage to attacks mods, cheapest first. \"Most damage\" adds them up, biggest first (logged in on the trade site).",
+    forLevel: (lvl): Partial<WishItem> => ({ name: `Rings for level ${lvl}`, cost: `up to ${lvlEx(lvl)} ex each`, buy: [
+      { label: `for your level (${lvl})`, q: lvlQ("accessory.ring", lvl, lvlEx(lvl), flatCount(2)) },
+      { label: "most damage", q: lvlQ("accessory.ring", lvl, lvlEx(lvl), flatSum), sort: { "statgroup.0": "desc" } },
+    ] }) },
+  { id: "lvl-quiver", icon: "Primed Quiver", name: "Quiver for your level", kind: "rare", cost: "up to 5 ex", div: 0,
+    what: "One or more flat damage to attacks mods, cheapest first. \"Most damage\" adds them up, biggest first (logged in on the trade site).",
+    forLevel: (lvl): Partial<WishItem> => ({ name: `Quiver for level ${lvl}`, cost: `up to ${lvlEx(lvl)} ex`, buy: [
+      { label: `for your level (${lvl})`, q: lvlQ("armour.quiver", lvl, lvlEx(lvl), flatCount(1)) },
+      { label: "most damage", q: lvlQ("armour.quiver", lvl, lvlEx(lvl), flatSum), sort: { "statgroup.0": "desc" } },
+    ] }) },
+];
 const KY_PF: Guide = {
   id: "ky-bv-pathfinder",
   poe2: true,
+  classes: ["Ranger", "Pathfinder"],
   league: "Conquerors of Wraeclast",
   name: "Ky's poison Blade Vortex Pathfinder",
   intro: "Ranger → Pathfinder. Campaign with Viper Strike (or Poisonburst Arrow on a twink), then early in maps swap to Blade Vortex: it " +
@@ -2156,7 +2176,7 @@ const KY_PF: Guide = {
         { id: "twink-weapon", icon: "Shortbow", name: "Bow, quiver and rings with flat added damage and attack speed", kind: "magic", cost: "~1 ex each", div: 0.01,
           what: "Low-level magic items with 'Adds # to # Fire/Cold/Lightning/Physical Damage' and attack speed. With Plaguefinger all of it feeds your poison. Upgrade them every few levels from vendors.",
           rolls: ["Ky's: Shortbow (5% attack speed + three flat damage mods), Primed Quiver, Sapphire and Ruby rings with flat damage and resistances."],
-          note: "The Buy searches look for level 11 or lower: raise the level on the trade site as you go.",
+          note: "The Buy searches look for level 11 or lower. Later on, \"Levelling upgrades for your level\" below searches for the level you are.",
           buy: [
             { label: "Bow", q: twinkQ("weapon.bow", [...P2FLAT_WEAPON, "explicit.stat_210067635"], 2) },
             { label: "Quiver", q: twinkQ("armour.quiver", [...P2FLAT_ATTACKS, "explicit.stat_681332047"], 2) },
@@ -2211,8 +2231,8 @@ const KY_PF: Guide = {
             { skill: "Herald of Plague", sups: [], note: "uses Spirit (Act 3)" },
           ] },
       ] }] },
-    { id: "level-ups", title: "Levelling upgrades, every two levels", sub: "Tick each one off as you check it: wearable by that level, instant buyout, cheap",
-      note: "Bow searches put the most damage first and stop at 5 exalted (10 from level 24). Rings and quivers: \"most damage\" adds up all their flat damage to attacks (fire, cold, lightning and physical) and puts the biggest total first; it only works when you're logged in on the trade site (PoE 2's site has no total-damage stat to search). The plain buttons show the cheapest with flat damage instead. Check your Dexterity and Intelligence before buying.",
+    { id: "level-ups", title: "Levelling upgrades for your level", sub: "Wearable by your level, instant buyout, cheap",
+      note: "Each search follows your level from the game's log: gear you can wear now, instant buyout, up to 5 exalted (10 from level 24). Tick a row once you've looked: the tick clears two levels later, time to look again. Check your Dexterity and Intelligence before buying.",
       groups: [{ items: LEVEL_UPS }] },
     { id: "campaign", title: "Campaign (league start, no twink gear)", sub: "Viper Strike to maps, Pathfinder points in order",
       note: "On a normal start Ky levels with daggers and Viper Strike. The full act-by-act steps are in his guide: add it in My build → Build guides.",
