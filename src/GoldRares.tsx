@@ -45,8 +45,8 @@ const fits = (b: GoldBase, max: number) => max === 0 || (b[2] <= max && b[3] <= 
 
 /** What it shows (like the app's own `picks`): each base that makes the cut, with the item level it needs (0 = any). */
 export function goldPicks(o: GoldSettings, bases: GoldBase[], bands: number[]) {
-  const floor = o.campaign ? 0 : MAPS_FROM;
-  const bs = bands.filter((l) => l >= floor);
+  // Everywhere, campaign too (19 Dec 2026, he asked for "a global rule"): every band can happen.
+  const bs = bands;
   const out: { b: GoldBase; lvl: number }[] = [];
   if (!bs.length) return out;
   for (const b of bases) {
@@ -62,7 +62,7 @@ export function goldPicks(o: GoldSettings, bases: GoldBase[], bands: number[]) {
 function fullBag(o: GoldSettings, bases: GoldBase[], bands: number[]) {
   const p = goldPicks(o, bases, bands);
   if (!p.length) return 0;
-  const lvl = o.min_ilvl || (o.campaign ? 65 : 75);
+  const lvl = o.min_ilvl || MAPS_FROM;
   return Math.floor(p.reduce((s, x) => s + perSquare(x.b, bands, Math.max(lvl, x.lvl)), 0) / p.length) * BAG;
 }
 const round = (n: number) => n >= 10000 ? `${Math.round(n / 1000).toLocaleString()},000` : (Math.round(n / 100) * 100).toLocaleString();
@@ -117,7 +117,7 @@ export function GoldRaresCard() {
     if (now) go(); else timer.current = window.setTimeout(go, 700);
   };
   const look = o.look ?? st.default_look;
-  const lvl = o.min_ilvl || (o.campaign ? 65 : 75);
+  const lvl = o.min_ilvl || MAPS_FROM;
   const rows = GROUPS.map((g) => {
     const all = bases.filter((b) => g.classes.includes(b[1]));
     const best = all.reduce<GoldBase | null>((m, b) => (!m || perSquare(b, bands, lvl) > perSquare(m, bands, lvl) ? b : m), null);
@@ -178,8 +178,7 @@ export function GoldRaresCard() {
                   <button key={v} type="button" className={o.max_size === v ? "on" : ""} aria-pressed={o.max_size === v} onClick={() => change({ max_size: v as number }, true)}>{name}</button>)}
               </div></div>
             <div className="gr-row"><span className="gr-label">Where</span>
-              <span className="gr-maps">In maps</span>
-              <label className="gr-check"><input type="checkbox" checked={o.campaign} onChange={(e) => change({ campaign: e.target.checked }, true)} /> Also in the campaign</label></div>
+              <span className="gr-maps">Everywhere: the campaign and maps</span></div>
           </div>
 
           <div className="gr-sum">

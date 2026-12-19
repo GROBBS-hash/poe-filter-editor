@@ -25,7 +25,8 @@ pub struct GoldRares {
     pub min_ilvl: u32,
     /// Biggest item, in squares each way: 0 = any size, 2 = up to 2x2, 1 = one square only.
     pub max_size: u32,
-    /// Also before maps (the campaign); off = maps only.
+    /// Not used since 19 Dec 2026: it works everywhere, campaign and maps ("it should be a global rule", he said, after
+    /// finding nothing showed in the campaign because this was off). Kept so older settings files still load.
     pub campaign: bool,
     /// The look on the ground (None = the gold look below).
     pub look: Option<CustomStyle>,
@@ -81,9 +82,8 @@ const MAPS_FROM: u32 = 65;
 /// `min_per_square` a square (0 = any, no line needed). Only names the game has (`known`).
 pub fn picks(o: &GoldRares, known: &dyn Fn(&str) -> bool) -> Vec<(&'static str, u32)> {
     let t = table();
-    // Maps start at 65, so without the campaign the lower bands never happen.
-    let floor = if o.campaign { 0 } else { MAPS_FROM };
-    let bands: Vec<u32> = t.bands.iter().copied().filter(|l| *l >= floor).collect();
+    // Everywhere, campaign too (19 Dec 2026): every band can happen.
+    let bands: Vec<u32> = t.bands.clone();
     let Some(&lowest) = bands.first() else { return vec![] };
     let mut out = Vec::new();
     for b in &t.bases {
@@ -115,7 +115,6 @@ fn blocks_for(o: &GoldRares, picked: &[(&str, u32)], nl: &str) -> String {
         out.push_str(&format!("    Rarity Rare{nl}"));
         out.push_str(&format!("    BaseType == {}{nl}", quote(&names)));
         if lvl > 0 { out.push_str(&format!("    ItemLevel >= {lvl}{nl}")); }
-        if !o.campaign { out.push_str(&format!("    AreaLevel >= {MAPS_FROM}{nl}")); }
         for a in &actions { out.push_str(&format!("    {a}{nl}")); }
         out.push_str(nl);
     }
@@ -179,7 +178,7 @@ pub fn insert(segs: &mut Vec<Segment>, o: &GoldRares, known: &dyn Fn(&str) -> bo
     let mut classes: Vec<&str> = names.iter().map(|n| class_of(n)).collect();
     classes.sort();
     classes.dedup();
-    let area_from = if o.campaign { 1 } else { MAPS_FROM };
+    let area_from = 1;
     // After the editor's own section (your edits win over this).
     let start = segs.iter().position(|s| matches!(s, Segment::Raw(r) if r.contains(crate::rules::END))).map(|i| i + 1).unwrap_or(0);
     // The blocks that could hide any of them, then for each base the first of those that hides it.
@@ -203,7 +202,7 @@ pub fn full_bag(o: &GoldRares, known: &dyn Fn(&str) -> bool) -> u32 {
     let t = table();
     let picked = picks(o, known);
     if picked.is_empty() { return 0; }
-    let lvl = if o.min_ilvl > 0 { o.min_ilvl } else if o.campaign { 65 } else { 75 };
+    let lvl = if o.min_ilvl > 0 { o.min_ilvl } else { MAPS_FROM };
     let sum: u64 = picked.iter().filter_map(|(n, need)| t.bases.iter().find(|b| b.name() == *n).map(|b| b.per_square(&t.bands, lvl.max(*need)) as u64)).sum();
     (sum / picked.len() as u64 * 60) as u32
 }
@@ -267,12 +266,9 @@ Hide # $type->leveling->rare->remaining $tier->any\n\tRarity Rare\n\tAreaLevel <
         assert!(gold > text.find("basicraredecorator").unwrap(), "NeverSink's earlier rares keep their look");
         assert!(gold > text.find("outdatedlevelflaska").unwrap(), "a flask hide isn't a rare hide");
         assert!(gold < text.find("raresendgame").unwrap());
-        assert!(text.contains("    Rarity Rare\n    BaseType == ") && text.contains("    AreaLevel >= 65\n"));
+        assert!(text.contains("    Rarity Rare\n    BaseType == "));
         assert!(text.contains("SetTextColor 232 182 84 255"));
-        // With the campaign on, the same first hide is still the spot (it's the first one that can hide ours).
-        let mut segs = parse_filter(NS);
-        assert!(insert(&mut segs, &GoldRares { campaign: true, ..o.clone() }, &any, "\n") > 0);
-        let text = render_filter(&segs);
+        // Everywhere (campaign too): no area level on ours.
         assert!(!text[text.find("Show # Rares for gold").unwrap()..text.find("raresendgame").unwrap()].contains("AreaLevel"));
         // Off: nothing changes.
         let mut segs = parse_filter(NS);
@@ -299,17 +295,16 @@ Hide # $type->hidelayer $tier->final\n\tClass == \"Rings\" \"Daggers\" \"Jewels\
     }
 
     #[test]
-    fn campaign_only_hides_need_the_campaign() {
+    fn campaign_hides_count_too() {
+        // Everywhere since 19 Dec: the campaign's rare hide is the first that can hide ours, whatever the old switch says.
         let f = "Hide # $type->leveling->rare->remaining $tier->any\n\tRarity Rare\n\tAreaLevel <= 64\n\n\
 Hide # $type->hidelayer $tier->raresendgame\n\tRarity Rare\n\tAreaLevel >= 65\n\n";
-        let mut segs = parse_filter(f);
-        assert!(insert(&mut segs, &GoldRares { on: true, ..GoldRares::default() }, &any, "\n") > 0);
-        let text = render_filter(&segs);
-        assert!(text.find("Show # Rares for gold").unwrap() > text.find("remaining").unwrap(), "maps only: the campaign hide isn't ours");
-        let mut segs = parse_filter(f);
-        assert!(insert(&mut segs, &GoldRares { on: true, campaign: true, ..GoldRares::default() }, &any, "\n") > 0);
-        let text = render_filter(&segs);
-        assert!(text.find("Show # Rares for gold").unwrap() < text.find("remaining").unwrap());
+        for campaign in [false, true] {
+            let mut segs = parse_filter(f);
+            assert!(insert(&mut segs, &GoldRares { on: true, campaign, ..GoldRares::default() }, &any, "\n") > 0);
+            let text = render_filter(&segs);
+            assert!(text.find("Show # Rares for gold").unwrap() < text.find("remaining").unwrap());
+        }
     }
 
     #[test]
