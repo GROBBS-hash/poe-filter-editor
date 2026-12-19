@@ -353,3 +353,8 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .r-unique, .gw-item-name.r-unique { color: #e08b43; }
 .r-rare, .gw-item-name.r-rare { color: #e8d35f; }
 .r-magic, .gw-item-name.r-magic { color: #8f8fff; }
+
+/* Guide gear you can click to buy (19 Dec 2026, buyGear in GuideSteps.tsx). */
+.gw-item.buyable, .gp-slot.buyable { cursor: pointer; }
+.gw-item.buyable:hover, .gw-item.buyable:focus-visible { border-color: var(--gold); }
+.gp-slot.buyable:hover .gp-slot-name, .gp-slot.buyable:focus-visible .gp-slot-name { color: var(--gold); }

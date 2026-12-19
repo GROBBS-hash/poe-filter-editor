@@ -32,3 +32,10 @@
 .webtool-tab-new { flex: none; border: 0; background: transparent; color: var(--muted); font-size: 17px; padding: 3px 10px 6px; }
 .webtool-tab-new:hover { color: var(--gold); }
 .webtool-area.tabbed { border-top-left-radius: 0; }
+
+/* Recommended trade extensions (19 Dec 2026). */
+.webtool-pick { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.webtool-pick:first-of-type { border-top: none; }
+.webtool-pick img { flex: none; border-radius: 8px; }
+.webtool-pick .webtool-ext-text { flex: 1; min-width: 0; }
+.webtool-pick-have { color: var(--green); white-space: nowrap; }

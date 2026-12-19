@@ -11,7 +11,7 @@ import { watchState, type WatchState } from "./guideWatch";
 import { isOwn } from "./ownGuide";
 import TreePlanner, { RoutePanel } from "./TreePlanner";
 import BestGains from "./BestGains";
-import { GearGrid, Menu, type MenuItem, Stepper, stageName } from "./GuideSteps";
+import { buyGear, GearGrid, Menu, type MenuItem, Stepper, stageName } from "./GuideSteps";
 import type { GuideTree as StageTree } from "./mobaGuide";
 import "./guide.css";
 
@@ -152,7 +152,8 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
   const gear = !!s && s.gear.length > 0 && (
     <div className="gd-gear-list">
       {s.gear.map((x, i) => (
-        <div key={i} className="gp-slot" title={x.mods.length ? `${x.name}\n${x.mods.join("\n")}` : x.name}>
+        <div key={i} className="gp-slot buyable" role="button" tabIndex={0} title={`${x.mods.length ? `${x.name}\n${x.mods.join("\n")}` : x.name}\n\nClick to buy it on the trade site`}
+          onClick={() => buyGear(x, g.game)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); buyGear(x, g.game); } }}>
           <span className="gp-pic">{x.icon ? <img src={x.icon} alt="" /> : <span>{x.slot.slice(0, 1)}</span>}</span>
           <span className="gp-slot-name">{x.slot}</span>
           <span className="gp-gear"><span className={rarityClass(x)}>{x.name}</span>
@@ -284,7 +285,7 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
             </div>
             <div className="gw-col">
               {body("gems") && <section className="gw-card"><h3>Gems</h3>{body("gems")}</section>}
-              {s.gear.length > 0 && <section className="gw-card"><h3>Gear<span className="gw-h-note">hover an item for what to look for</span></h3><GearGrid gear={s.gear} /></section>}
+              {s.gear.length > 0 && <section className="gw-card"><h3>Gear<span className="gw-h-note">hover for what to look for · click to buy</span></h3><GearGrid gear={s.gear} game={g.game} /></section>}
             </div>
           </div>
           {extras.length > 0 && (

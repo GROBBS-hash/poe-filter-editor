@@ -208,6 +208,18 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
 }
 
 /** Trade extensions: add from a Chrome Web Store link, a .zip/.crx file or a folder; switch off; remove. */
+/** Picked 19 Dec 2026 from a look at every trade extension (he asked for "the best ones or the best parts of each
+ *  one"; skip bookmarking, the game saves searches now). Both run on the new pathofexile2.com site and work on the page
+ *  itself (no pop-up needed), and they don't overlap. The original Better Trading (fhlinfpmdlijegjlpgedcmglkakaghnk)
+ *  doesn't start on the new site (it waits for #trade and a /trade2 address); this rewrite by Vali-98 does. */
+const PICKS = [
+  { id: "hmgpegkeakiodbinnnljjaemfbcfhpjb", slug: "better-pathofexile-trading", icon: "/ext-icons/better-trading.png", name: "Better PathOfExile Trading",
+    by: "the newer one, by Vali-98", what: "The Better Trading you know, rebuilt for the new site: pin items, every price in one currency, similar listings grouped, the mods you searched for lit up, plus price trends and wiki links." },
+  { id: "gglcnglencknfbdejeepmfibimnlicjd", slug: "tierfill", icon: "/ext-icons/tierfill.png", name: "TierFill",
+    by: "by Sknoww", what: "Pick a tier on a stat filter and it fills in the minimum for you; results show each mod's tier." },
+];
+const OLD_BPT = "fhlinfpmdlijegjlpgedcmglkakaghnk";
+
 function Extensions() {
   const [list, setList] = useState<Ext[]>([]);
   const [link, setLink] = useState("");
@@ -239,6 +251,29 @@ function Extensions() {
 
   return (
     <div className="webtool-exts">
+      <div className="card">
+        <h3>Recommended</h3>
+        <p className="muted small">The best two for the new PoE 2 trade site (checked 19 Dec): they work together and run on the page itself.</p>
+        {PICKS.map((x) => {
+          const have = list.some((e) => e.store === x.id);
+          return (
+            <div key={x.id} className="webtool-pick">
+              <img src={x.icon} alt="" width={36} height={36} />
+              <div className="webtool-ext-text">
+                <div><b>{x.name}</b> <span className="muted small">{x.by}</span></div>
+                <div className="muted small">{x.what}</div>
+              </div>
+              {have ? <span className="webtool-pick-have small">Added ✓</span>
+                : <button className="primary small" disabled={busy}
+                    onClick={() => run(() => invoke<Ext>("webtool_ext_add_store", { link: `https://chromewebstore.google.com/detail/${x.slug}/${x.id}` }))}>Add</button>}
+            </div>
+          );
+        })}
+        {list.some((e) => e.store === OLD_BPT) && (
+          <div className="note small">The <b>older</b> Better PathOfExile Trading you added doesn't work on the new site. Add the newer one above,
+            then remove the old one below (two of them at once would double up on the page).</div>
+        )}
+      </div>
       <div className="card">
         <h3>Trade extensions</h3>
         <p className="muted small">

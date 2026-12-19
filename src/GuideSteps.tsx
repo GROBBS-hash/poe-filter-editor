@@ -1,9 +1,24 @@
 /** My build's guide, step by step (17 Dec 2026). He found the panel page cluttered ("everything's all cluttered") and
  *  picked mock-up A: the stages as a line of numbered steps, what to do as a list to tick, gems and gear as pictures,
  *  the rest one click away, and Back / Next at the bottom. These are its pieces; GuideView lays them out. */
+import { invoke } from "@tauri-apps/api/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ItemIcon } from "./icons";
 import { type Guide, type GuideGear, rarityClass } from "./mobaGuide";
+import { tradeUrl } from "./wishlistGuides";
+
+/** A guide's item on the trade site (19 Dec 2026, he asked: "mouse over and see what the item is and then click to buy
+ *  that and it goes to the trade"): a unique by its name, anything else by its base, not unique; the mods to look for
+ *  are in the hover, for him to add on the site. Opens as a tab of Lodestone's trade page (or the browser, by his
+ *  switch there). */
+export async function buyGear(x: GuideGear, game: "Poe1" | "Poe2") {
+  const league = await invoke<string>("current_trade_league").catch(() => "Standard");
+  const q: Record<string, unknown> = { term: x.name };
+  if (!x.unique) q.filters = { type_filters: { filters: { rarity: { option: "nonunique" } } } };
+  const url = await tradeUrl(league, { label: x.name, q }, game === "Poe2");
+  await invoke("open_url", { url, title: x.name, icon: x.icon }).catch(() => {});
+}
+const buyTip = (x: GuideGear) => `${x.name}${x.mods.length ? `\n${x.mods.join("\n")}` : ""}\n\nClick to buy it on the trade site`;
 
 export type MenuItem = { label?: ReactNode; onClick?: () => void; on?: boolean; hint?: string; sep?: boolean; disabled?: boolean };
 
@@ -61,11 +76,12 @@ export function Stepper({ g, si, here, upTo, changed, onPick }: {
 }
 
 /** A stage's gear as pictures: the slot and the item; hovering shows what the guide says about it. */
-export function GearGrid({ gear }: { gear: GuideGear[] }) {
+export function GearGrid({ gear, game }: { gear: GuideGear[]; game: "Poe1" | "Poe2" }) {
   return (
     <div className="gw-gear">
       {gear.map((x, i) => (
-        <div key={i} className="gw-item" title={x.mods.length ? `${x.name}\n${x.mods.join("\n")}` : x.name}>
+        <div key={i} className="gw-item buyable" role="button" tabIndex={0} title={buyTip(x)} aria-label={`Buy ${x.name} on the trade site`}
+          onClick={() => buyGear(x, game)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); buyGear(x, game); } }}>
           <GearPic g={x} />
           <span className="gw-item-slot">{x.slot}</span>
           <span className={`gw-item-name ${rarityClass(x)}`}>{x.name}</span>
