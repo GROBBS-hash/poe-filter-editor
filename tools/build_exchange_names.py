@@ -7,7 +7,9 @@ Convert helper (17 Dec 2026, idea from Arbiter). GGG's hourly exchange digest na
 base_items: https://repoe-fork.github.io/base_items.min.json and https://repoe-fork.github.io/poe2/base_items.min.json
 digest:     https://web.poecdn.com/api/currency-exchange/{unix_hour} and .../currency-exchange/poe2/{unix_hour}
 Keeps every item seen in the digest, plus every item of the stackable classes the exchange trades (so items that
-didn't trade that hour still get a name). Ids are stored without "Metadata/Items/".
+didn't trade that hour still get a name). Ids are stored without "Metadata/Items/". Names already in the file stay
+(19 Dec 2026: the daily game data job, tools/game_data.mjs, runs this; one hour's digest alone would drop items that
+didn't trade that hour, and the file would change every day).
 """
 import json
 import os
@@ -36,9 +38,13 @@ def main():
     a = sys.argv[1:]
     if len(a) != 4:
         sys.exit(__doc__)
-    data = {"poe1": names(a[0], a[1]), "poe2": names(a[2], a[3])}
     here = os.path.dirname(os.path.abspath(__file__))
     path = os.path.join(here, "..", "core", "data", "exchange_names.json")
+    old = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            old = json.load(f)
+    data = {g: dict(sorted({**old.get(g, {}), **names(b, d)}.items())) for g, b, d in (("poe1", a[0], a[1]), ("poe2", a[2], a[3]))}
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     print(f"poe1 {len(data['poe1'])}, poe2 {len(data['poe2'])} -> {os.path.normpath(path)}")

@@ -30,10 +30,19 @@ pub struct Base {
 }
 
 /// Every PoE 2 1.0 armour and weapon base.
-pub fn poe2_bases() -> &'static [Base] {
-    static LIST: std::sync::OnceLock<Vec<Base>> = std::sync::OnceLock::new();
-    LIST.get_or_init(|| serde_json::from_str(include_str!("../data/poe2_bases.json")).unwrap_or_default())
+pub fn poe2_bases() -> &'static [Base] { LIST.get(|| parse(crate::datafeed::BASES2).unwrap_or_default()) }
+
+/// The list in use: the app's own copy, or a newer one downloaded since (crate::datafeed).
+static LIST: crate::datafeed::Slot<Vec<Base>> = crate::datafeed::Slot::new();
+
+fn parse(text: &str) -> Result<Vec<Base>, String> {
+    let v: Vec<Base> = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    if v.is_empty() { return Err("no bases".into()); }
+    Ok(v)
 }
+
+pub(crate) fn check(text: &str) -> Result<(), String> { parse(text).map(|_| ()) }
+pub(crate) fn install(text: &str) -> Result<(), String> { LIST.set(parse(text)?); Ok(()) }
 
 /// Your picks (kept with the profile).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

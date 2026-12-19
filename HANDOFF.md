@@ -28,6 +28,27 @@ Waiting on GROBBS: the Exiles Base link (to re-check its searches).
   changes can share one release). `Start editor.bat` / `npm run tauri dev` stays the dev way; don't run both at
   once (hotkeys clash, both write the same settings folder).
 
+## Game data that updates itself (from 19 Dec 2026)
+Five PoE 2 data files reach installed editors without a release: crafting (`poe2_craft.json`), bases (`poe2_bases.json`),
+the Stash searches pieces (`poe2_stash_mods.json`), Rares for gold (`poe2_gold_rares.json`) and Currency Exchange names
+(`exchange_names.json`, both games). Idea from LazyPoe2 (GPL-3.0, so the idea only: none of its code).
+- **The job:** `.github/workflows/game-data.yml` runs `tools/game_data.mjs` every day at 06:41 UTC (by hand: Actions >
+  Game data > Run workflow, tick "force" to rebuild anyway). It downloads RePoE's PoE 2 files and the dat-export price
+  tables; when they match the fingerprint in `core/data/feed.json` (`source`) and it isn't Monday, it stops (about a
+  minute). Otherwise it reruns the five build tools (poe2db at one page every 2 s). A tool that fails, or a result where
+  a list shrank below 60%, keeps the old file and the run goes red. The core tests run on the new data, then it commits
+  to main as "game-data" ("Game data: ... (automatic)"). **Pull before pushing** (`git pull --rebase`): main gets those
+  commits after patches.
+- **feed.json:** each file's version (the UTC time it last changed) and checksum (line endings ignored). Don't edit it by
+  hand. After rebuilding one of the five files yourself, run `node tools/game_data.mjs --sync` before committing. Change
+  the build tools, not the JSON: the job overwrites the files with the tools' output.
+- **The app:** `src-tauri/src/data_feed.rs` asks GitHub for feed.json 40 s after start and every 6 hours, and downloads a
+  file only when GitHub's version is newer and the checksum differs. `filter_core::datafeed` checks it (checksum, reads
+  as the right data), swaps it in while the app runs (`Slot`) and keeps it in the data folder's `game_data` folder for the
+  next start. A kept copy that isn't newer than the app's own is ignored, so a new release's data wins. The Stash searches
+  page reads its file through `useGameData` (`src/gameData.ts`). New Rares for gold numbers apply at the next filter
+  rebuild. Installed editors start downloading after the first release with this code.
+
 ## Name and icon (21 Nov 2026)
 The app is now called **PoE Lodestone** on screen: window title, gold title bar (gem symbol in `MainTitleBar`),
 sidebar, tray tooltip, page title. Since 16 Dec (Eclipse look) the title bar shows the same lodestone from `public/lodestone.svg` (a copy of `app-icon.svg`) with "Lodestone / Path of Exile". New icon: `app-icon.svg` (gold lodestone + compass needle); regenerate every size
@@ -1382,6 +1403,7 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 
 
 ## Still to check in game (keep this list current)
+- [ ] (next release; on main 19 Dec) **Game data updates itself (19 Dec):** nothing to press. After a PoE 2 patch, the editor quietly picks up newer crafting, bases, Stash searches, Rares for gold and exchange name data within a day (no pop-up, no restart). If the Crafting page, Stash searches, Rares for gold or Convert look wrong right after a patch, tell Claude: it can see what the job did on GitHub (Actions > Game data).
 - [ ] (on main 19 Dec) **Ritual Favours prices (PoE 2, 19 Dec):** open a Ritual altar's Favours window (with or without the inventory open). Within about 2 seconds each unique and each omen or currency gets a price tag at its bottom (the orb picture after the number), and the most valuable one a gold frame and star; rares get nothing. Hover an item: the tags should stay while its box is up, and go within a second or two of closing the window. "+" = a Runemastered one looks the same and sells for more; "?" = unsure. Check the prices fit what you see when you hover (faded items too), and say if a unique or omen got no tag. Same on/off switch as Runeshape and War Spoils (Game windows).
 - [ ] (on main 19 Dec) **Hidden passives on the guide tree (19 Dec):** My build › Ky's guide › stage "BV Swap" › Passive tree: Viridi's Boon has a small padlock and is now 20th in the order (after Spring Forest 18th and Autumn Forest 19th); hovering it says it's hidden in game until you have both forests. In game: take both forests and Viridi's Boon should appear between them. Then check whether the game lets you take back the two passives on the right that led to Autumn Forest (the guide's pink "take back" ones): Path of Building says Viridi's Boon keeps Autumn Forest joined up once it's taken.
 - [ ] (on main 19 Dec) **Buy on the trade page no longer freezes the editor (19 Dec):** at 5:10 pm Buy in the trade page's side wishlist froze Lodestone for good ("Not Responding", no CPU, closed by hand). The cause wasn't caught. Changed: that Buy (`webtool_tab_open`) and every other Buy link (`open_url`) now run off the main thread; so do the side list's commands (`trade_lists`, `trade_lists_edit`, `trade_search_url`). `trade_helper::handle` no longer holds its lock while it waits on the trade windows (a certain freeze against the side list). New `freeze_watch.rs`: if the main thread stops answering for 10 s, `freeze.txt` in the data folder gets the time and the last steps of making trade tabs (`note`). Also: the editor had saved itself at 284 x 248 and reopened that small after every restart; a size under 600 x 400 is now never saved or restored (`win_place::too_small`). Check: press Buy on several side-list items in a row, and Buy from the Wishlist page; the editor keeps working. If it ever freezes again, close it and tell Claude (it reads `freeze.txt`). **Froze again at 5:40 pm** (Buy on Tabula Rasa in the build section): `freeze.txt` caught it at `window_at webtool-trade-t1: building`, i.e. while the first window of the trade site's own browser (its own WebView2 data folder, extensions on) was being made. Making it pumps the main thread's messages while WebView2 starts, so a plain (main-thread) command arriving then runs inside it; one that waits there blocks for good (the editor went "Not Responding"). Not pinned to one command yet, so: the trade page's other plain commands now run off the main thread too (`trade_room`, polled every 3 s; `trade_gear`, `trade_gear_paste`, `trade_helper_wishes`, `webtool_tabs`, `webtool_url`, `webtool_ext_list`), and `freeze_watch` now also writes where every thread is stuck (each thread's calls with names and file:line, the main thread first; Windows' symbol helper, which needs the program's folder as its search path; test `names_where_a_stuck_thread_waits`). If it freezes again, the cause is in `freeze.txt`. Also 19 Dec: the main window opened at the default size once, because the tiny saved place was refused and the default then saved; he maximised it again and it keeps that.

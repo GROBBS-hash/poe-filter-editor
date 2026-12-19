@@ -16,6 +16,7 @@ pub mod conds;
 pub mod choices;
 pub mod craft;
 pub mod craft2;
+pub mod datafeed;
 pub mod exchange;
 pub mod ask;
 pub mod deaths;

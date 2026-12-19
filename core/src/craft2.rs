@@ -10,7 +10,6 @@
 use crate::craft::{first_bottom, first_top, shape, Way};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use std::sync::OnceLock;
 
 #[derive(Debug, Deserialize)]
 struct RawMod { name: String, gen: String, lvl: u32, text: String, group: String, r#type: String, tags: Vec<String>, sw: Vec<(String, f64)>,
@@ -24,10 +23,21 @@ struct RawOmen { name: String, text: String }
 #[derive(Debug, Deserialize)]
 struct Data { bases: HashMap<String, (String, u32, Vec<String>)>, mods: Vec<RawMod>, weights: HashMap<String, f64>, essences: Vec<RawEssence>, omens: Vec<RawOmen> }
 
-fn data() -> &'static Data {
-    static D: OnceLock<Data> = OnceLock::new();
-    D.get_or_init(|| serde_json::from_str(include_str!("../data/poe2_craft.json")).expect("poe2_craft.json"))
+/// The data in use: the app's own copy, or a newer one downloaded since (crate::datafeed).
+static DATA: crate::datafeed::Slot<Data> = crate::datafeed::Slot::new();
+
+fn data() -> &'static Data { DATA.get(|| parse(crate::datafeed::CRAFT2).expect("poe2_craft.json")) }
+
+fn parse(text: &str) -> Result<Data, String> {
+    let d: Data = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    if d.bases.is_empty() || d.mods.is_empty() || d.essences.is_empty() || d.omens.is_empty() {
+        return Err("no bases, mods, essences or omens".into());
+    }
+    Ok(d)
 }
+
+pub(crate) fn check(text: &str) -> Result<(), String> { parse(text).map(|_| ()) }
+pub(crate) fn install(text: &str) -> Result<(), String> { DATA.set(parse(text)?); Ok(()) }
 
 /// Most prefixes (and suffixes) on a rare.
 pub const SIDE: usize = 3;

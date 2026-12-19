@@ -1,0 +1,69 @@
+name: Game data
+
+# Keeps the PoE 2 data that updates itself in the app fresh (core/src/datafeed.rs): tools/game_data.mjs rebuilds the
+# files when the game's files changed (and every Monday, for poe2db's mod weights), the core tests check them, and new
+# files go to main with their version in core/data/feed.json. A day without a patch stops after the downloads.
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild even if the game's files haven't changed"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  # To switch the daily run back on each time (last step).
+  actions: write
+
+concurrency:
+  group: game-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Rebuild what changed
+        id: build
+        continue-on-error: true
+        run: node tools/game_data.mjs ${{ inputs.force && '--force' || '' }}
+      - name: Anything new?
+        id: diff
+        run: |
+          if git diff --quiet -- core/data; then echo "new=no" >> "$GITHUB_OUTPUT"; else echo "new=yes" >> "$GITHUB_OUTPUT"; git diff --stat -- core/data; fi
+      # Also on a run started by hand, to see the tests pass here.
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.diff.outputs.new == 'yes' || github.event_name == 'workflow_dispatch'
+      - name: Core tests on the new data
+        if: steps.diff.outputs.new == 'yes' || github.event_name == 'workflow_dispatch'
+        run: cargo test -p filter-core --locked
+      - name: Put it on main
+        if: steps.diff.outputs.new == 'yes'
+        run: |
+          git config user.name "game-data"
+          git config user.email "game-data@users.noreply.github.com"
+          git add core/data
+          files="${{ steps.build.outputs.changed }}"
+          git commit -q -m "Game data: ${files:-versions} (automatic)"
+          git pull -q --rebase origin main
+          git push -q origin HEAD:main
+      # GitHub switches a public repo's daily runs off after 60 days without activity; this keeps it on.
+      - name: Keep the daily run switched on
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/game-data.yml/enable" || true
+      - name: A file kept its old copy (see "Rebuild what changed")
+        if: steps.build.outcome == 'failure'
+        run: exit 1

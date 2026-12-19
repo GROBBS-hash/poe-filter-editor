@@ -9,7 +9,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
-use std::sync::OnceLock;
 
 /// One market over the hours read: the two items (by name) and how much of each changed hands.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -22,10 +21,21 @@ pub struct Step { pub from: String, pub to: String, pub rate: f64, pub traded_fr
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Route { pub steps: Vec<Step>, pub out: f64 }
 
-fn names() -> &'static HashMap<String, HashMap<String, String>> {
-    static N: OnceLock<HashMap<String, HashMap<String, String>>> = OnceLock::new();
-    N.get_or_init(|| serde_json::from_str(include_str!("../data/exchange_names.json")).unwrap_or_default())
+type Names = HashMap<String, HashMap<String, String>>;
+
+/// The names in use: the app's own list, or a newer one downloaded since (crate::datafeed).
+static NAMES: crate::datafeed::Slot<Names> = crate::datafeed::Slot::new();
+
+fn names() -> &'static Names { NAMES.get(|| parse(crate::datafeed::EXCHANGE).unwrap_or_default()) }
+
+fn parse(text: &str) -> Result<Names, String> {
+    let n: Names = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    if ["poe1", "poe2"].iter().any(|g| n.get(*g).is_none_or(|m| m.is_empty())) { return Err("no names".into()); }
+    Ok(n)
 }
+
+pub(crate) fn check(text: &str) -> Result<(), String> { parse(text).map(|_| ()) }
+pub(crate) fn install(text: &str) -> Result<(), String> { NAMES.set(parse(text)?); Ok(()) }
 
 /// An item's name from its metadata path; one the list doesn't know yet gets its path's last word, spaced out
 /// ("CurrencyNewOrb" → "New Orb").

@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useMemo, useState } from "react";
 import { friendly } from "./errors";
+import { useGameData } from "./gameData";
 import { RoomBar } from "./RoomBar";
 import { Chip } from "./StashSearches";
 import { atLeast, between, combine, priceNote } from "./searchRegex";
@@ -22,7 +23,9 @@ const KINDS: [Kind, string, string][] = [
 ];
 
 type Mod = { text: string; tok: string; group?: string; kind?: string; tablets?: string[]; sizes?: string[] };
-const D = data as { source: string; waystone: Mod[]; tabletTypes: { name: string; tok: string }[]; tablet: Mod[]; relic: Mod[]; gear: Mod[] };
+type Data = { source: string; waystone: Mod[]; tabletTypes: { name: string; tok: string }[]; tablet: Mod[]; relic: Mod[]; gear: Mod[] };
+/** The copy built into the app; a newer download replaces it after a game patch (useGameData). */
+const BUNDLED = data as Data;
 
 const WAY_GROUPS: [string, string][] = [["you", "What hits you"], ["monsters", "What monsters get"], ["area", "What's on the ground"]];
 const RELIC_GROUPS: [string, string][] = [["honour", "Honour"], ["water", "Sacred water"], ["rewards", "Rewards"], ["merchant", "Merchant"],
@@ -77,6 +80,7 @@ function AnyAll({ all, set }: { all: boolean; set: (b: boolean) => void }) {
 }
 
 export default function StashSearches2() {
+  const D = useGameData<Data>("poe2_stash_mods.json", BUNDLED);
   const [kind, setKind] = useState<Kind>("waystones");
   const [note, setNote] = useState("");
   const flash = (s: string) => { setNote(s); window.setTimeout(() => setNote((n) => (n === s ? "" : n)), 2500); };
@@ -106,7 +110,7 @@ export default function StashSearches2() {
 
   const toks = (list: Mod[], picked: string[]) => list.filter((m) => picked.includes(m.text)).map((m) => m.tok);
   const tabletKinds = tTypes.map((n) => n.replace(/ Tablet$/, ""));
-  const tabletMods = useMemo(() => D.tablet.filter((m) => !tabletKinds.length || m.tablets?.some((k) => k === "Any" || tabletKinds.includes(k))), [tTypes]);
+  const tabletMods = useMemo(() => D.tablet.filter((m) => !tabletKinds.length || m.tablets?.some((k) => k === "Any" || tabletKinds.includes(k))), [tTypes, D]);
 
   const [text, name]: [string, string] = (() => {
     switch (kind) {

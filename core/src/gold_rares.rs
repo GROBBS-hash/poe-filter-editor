@@ -76,10 +76,20 @@ pub struct GoldTable {
 
 /// Every PoE 2 rare base that drops, with its gold (core/data/poe2_gold_rares.json).
 pub fn table() -> &'static GoldTable {
-    static T: std::sync::OnceLock<GoldTable> = std::sync::OnceLock::new();
-    T.get_or_init(|| serde_json::from_str(include_str!("../data/poe2_gold_rares.json"))
-        .unwrap_or(GoldTable { bands: vec![], bases: vec![] }))
+    TABLE.get(|| parse(crate::datafeed::GOLD2).unwrap_or(GoldTable { bands: vec![], bases: vec![] }))
 }
+
+/// The table in use: the app's own copy, or a newer one downloaded since (crate::datafeed).
+static TABLE: crate::datafeed::Slot<GoldTable> = crate::datafeed::Slot::new();
+
+fn parse(text: &str) -> Result<GoldTable, String> {
+    let t: GoldTable = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    if t.bands.is_empty() || t.bases.is_empty() { return Err("no bases".into()); }
+    Ok(t)
+}
+
+pub(crate) fn check(text: &str) -> Result<(), String> { parse(text).map(|_| ()) }
+pub(crate) fn install(text: &str) -> Result<(), String> { TABLE.set(parse(text)?); Ok(()) }
 
 /// Maps start at area level 65 in PoE 2.
 const MAPS_FROM: u32 = 65;
