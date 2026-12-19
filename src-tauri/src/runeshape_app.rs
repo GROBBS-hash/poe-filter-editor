@@ -210,17 +210,24 @@ struct SpoilCell { row: u32, col: u32, px: Vec<u8>, count: Option<u32> }
 /// of 40 squares or fewer: a chest of gear has no stacks, and a rare's squares would be "recognised" as currency).
 /// `ex_icon` / `div_icon`: the orbs' pictures, shown after each price (17 Dec, he asked for the currency's icon).
 /// `favours`: the Ritual window's grid (19 Dec): gear and stacks mixed, so the window shows only stacks it is sure of.
+/// `checked`: Ctrl+D prices for items in it (Ritual window only), which replace the picture's price.
 #[derive(Serialize, Clone)]
 struct SpoilsView { cells: Vec<SpoilCell>, pitch: f32, size: f32, cands: Vec<SpoilCand>, divine: Option<f64>, cols: u32, rows: u32,
-    uniques: Vec<SpoilUnique>, ex_icon: Option<String>, div_icon: Option<String>, favours: bool }
+    uniques: Vec<SpoilUnique>, ex_icon: Option<String>, div_icon: Option<String>, favours: bool, checked: Vec<Checked> }
 
 #[derive(Serialize, Clone)]
 struct SpoilCand { name: String, icon: String, value: f64 }
 
 /// A unique found in the grid by its picture: its top left square, size in squares, and price (the most-listed one of
-/// that name; `more`: another one with the same picture, a Runemastered one, sells for this much).
+/// that name; `more`: another one with the same picture, a Runemastered one, sells for this much). `fell`: poe.ninja's
+/// price for it fell this many percent this week (only when it's FELL or worse), so it may already sell for less.
 #[derive(Serialize, Clone, Debug)]
-struct SpoilUnique { row: u32, col: u32, w: u32, h: u32, name: String, value: f64, more: Option<f64>, sure: bool }
+struct SpoilUnique { row: u32, col: u32, w: u32, h: u32, name: String, value: f64, more: Option<f64>, sure: bool, fell: Option<f64> }
+
+/// A week's fall in poe.ninja's price that makes a unique's tag faded with a down arrow (19 Dec: Greentusk was down 91%
+/// and poe.ninja still said 27 ex while 10,000 were listed at 1 chaos, 14 ex). poe.ninja follows listings, so after a
+/// crash its price runs behind.
+const FELL: f64 = -50.0;
 
 /// The grid's size when the close button isn't found (the 8 x 5 grid of stacks, as on his 15 Dec picture).
 const SPOIL_COLS: u32 = 8;
@@ -475,13 +482,13 @@ fn spoils_rows(take_top: Option<f32>, gy: f32, title_top: f32, u: f32) -> u32 {
 
 /// The price file's uniques by picture: (picture address, [(name, value, listings)]). Several share a picture: the
 /// Runemastered ones (rare, worth more) and variants.
-fn unique_entries(file: &filter_core::prices::PriceFile, icons: &std::collections::HashMap<String, String>) -> Vec<(String, Vec<(String, f64, u32)>)> {
-    let mut by: Vec<(String, Vec<(String, f64, u32)>)> = vec![];
+fn unique_entries(file: &filter_core::prices::PriceFile, icons: &std::collections::HashMap<String, String>) -> Vec<(String, Vec<(String, f64, u32, Option<f64>)>)> {
+    let mut by: Vec<(String, Vec<(String, f64, u32, Option<f64>)>)> = vec![];
     let mut at: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     for i in file.items.iter().filter(|i| i.cat.starts_with("Unique")) {
         let Some(icon) = icons.get(&i.name) else { continue };
         let k = match at.get(icon) { Some(&k) => k, None => { by.push((icon.clone(), vec![])); at.insert(icon.clone(), by.len() - 1); by.len() - 1 } };
-        by[k].1.push((i.name.clone(), i.value, i.listings.unwrap_or(0)));
+        by[k].1.push((i.name.clone(), i.value, i.listings.unwrap_or(0), i.change));
     }
     by
 }
@@ -695,8 +702,10 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
         let main = entries.iter().max_by_key(|e| e.2)?;
         let more = entries.iter().map(|e| e.1).fold(0.0f64, f64::max);
         Some(SpoilUnique { row, col, w: p.w, h: p.h, name: main.0.clone(), value: main.1,
-            more: (more > main.1 * 1.5).then_some(more), sure: d < 0.035 && (same - d > 0.05 || same > 2.5 * d) })
+            more: (more > main.1 * 1.5).then_some(more), sure: d < 0.035 && (same - d > 0.05 || same > 2.5 * d),
+            fell: main.3.filter(|c| *c <= FELL) })
     }).collect();
+    let checked = if favours { fav_checked(&uniques) } else { vec![] };
     let cells: Vec<SpoilCell> = cells.into_iter().enumerate().filter(|(i, _)| stacks && filled[*i] && !taken[*i]).map(|(_, c)| c).collect();
     if stacks { cands.extend(spoil_unpriced(&state.data_dir, &priced)); } else { cands.clear(); }
     win_place::placing();
@@ -704,7 +713,7 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
     let _ = w.set_position(PhysicalPosition::new(gx as i32, gy as i32));
     let _ = w.set_ignore_cursor_events(true);
     let _ = w.emit("warspoils-cells", SpoilsView { cells, pitch, size, cands, divine, cols, rows, uniques,
-        ex_icon: icons.get("Exalted Orb").cloned(), div_icon: icons.get("Divine Orb").cloned(), favours });
+        ex_icon: icons.get("Exalted Orb").cloned(), div_icon: icons.get("Divine Orb").cloned(), favours, checked });
     if !w.is_visible().unwrap_or(false) {
         let front = game_in_front();
         let _ = w.show();
@@ -791,6 +800,9 @@ fn start_favours(app: AppHandle) {
             let Some((tcx, ty)) = title else {
                 misses += 1;
                 if misses >= 2 && shown { hide(&w); shown = false; at = None; }
+                // Gone for about 4 s with the game in front (not just hidden for a moment under an item's box or the
+                // price window): the Ctrl+D prices were for that window's items.
+                if misses == 7 { *FAV_GRID.lock().unwrap() = None; FAV_CHECKED.lock().unwrap().clear(); }
                 continue;
             };
             misses = 0;
@@ -799,11 +811,71 @@ fn start_favours(app: AppHandle) {
             last_full = Instant::now();
             let gr = Grid { gx: tcx - FAV_LEFT * u, gy: ty + FAV_TOP * u, pitch: FAV_PITCH * u, size: FAV_SIZE * u,
                 cols: FAV_COLS, rows: FAV_ROWS, stacks: true, favours: true };
+            let grid = (gr.gx, gr.gy, gr.pitch);
             if !price_grid(&app, &w, gr, &mut last) { continue; }
+            *FAV_GRID.lock().unwrap() = Some(grid);
             shown = true;
         }
     });
 }
+
+// ---------- A Ctrl+D price in the Favours window (19 Dec) ----------
+// He Ctrl+D'd a Greentusk the tags priced at poe.ninja's 27 ex: the trade site said 1 chaos (14 ex) for one with its
+// mods, and he wanted the tag to say so. The tags only see pictures, so the price window's "sells for about" for the
+// item under the mouse takes the picture's price, until the window closes. Rares Ctrl+D'd there get a tag this way too.
+
+/// The Favours grid on screen (first square's top left, distance between squares) while its window is open.
+static FAV_GRID: Mutex<Option<(f32, f32, f32)>> = Mutex::new(None);
+/// The last Ctrl+D: where the mouse was, the text the game copied, and the Favours grid then.
+static LAST_COPY: Mutex<Option<(i32, i32, String, Option<(f32, f32, f32)>)>> = Mutex::new(None);
+/// Ctrl+D prices for squares of the Favours window open now.
+static FAV_CHECKED: Mutex<Vec<Checked>> = Mutex::new(vec![]);
+
+/// A Ctrl+D price for the square the mouse was on, in exalted.
+#[derive(Serialize, Clone, Debug)]
+struct Checked { row: u32, col: u32, name: String, value: f64 }
+
+/// Ctrl+D just copied this item (lib.rs price_check): where the mouse is now.
+pub fn note_copy(text: &str) {
+    let Some((x, y)) = cursor() else { return };
+    let grid = *FAV_GRID.lock().unwrap();
+    *LAST_COPY.lock().unwrap() = Some((x, y, text.to_string(), grid));
+}
+
+/// The trade site priced a copied item (lib.rs trade_search, also "Search again"): copied in the Favours window, its
+/// square gets that price. `typical`: "sells for about", in chaos.
+pub fn checked_price(app: &AppHandle, raw: &str, name: &str, typical: f64) {
+    let Some((x, y, text, Some((gx, gy, pitch)))) = LAST_COPY.lock().unwrap().clone() else { return };
+    if raw.is_empty() || text != raw || pitch <= 0.0 { return; }
+    let (fc, fr) = ((x as f32 - gx) / pitch, (y as f32 - gy) / pitch);
+    if fc < 0.0 || fr < 0.0 || fc >= FAV_COLS as f32 || fr >= FAV_ROWS as f32 { return; }
+    let k = app.state::<AppState>().prices.lock().unwrap().get(&Game::Poe2).map(filter_core::prices::chaos_per_unit);
+    let Some(k) = k.filter(|k| *k > 0.0) else { return };
+    let (row, col) = (fr as u32, fc as u32);
+    let mut c = FAV_CHECKED.lock().unwrap();
+    c.retain(|e| (e.row, e.col) != (row, col));
+    c.push(Checked { row, col, name: name.to_string(), value: typical / k });
+}
+
+/// The Ctrl+D prices still meant for this grid: one under a unique the app is sure is another one (the window's items
+/// changed) is dropped.
+fn fav_checked(uniques: &[SpoilUnique]) -> Vec<Checked> {
+    let mut c = FAV_CHECKED.lock().unwrap();
+    c.retain(|e| !uniques.iter().any(|u| u.sure && (u.row..u.row + u.h).contains(&e.row) && (u.col..u.col + u.w).contains(&e.col)
+        && !u.name.eq_ignore_ascii_case(&e.name)));
+    c.clone()
+}
+
+#[cfg(windows)]
+fn cursor() -> Option<(i32, i32)> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    let mut p = POINT::default();
+    unsafe { GetCursorPos(&mut p) }.ok()?;
+    Some((p.x, p.y))
+}
+#[cfg(not(windows))]
+fn cursor() -> Option<(i32, i32)> { None }
 
 #[cfg(test)]
 mod tests {

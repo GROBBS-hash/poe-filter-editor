@@ -1060,6 +1060,7 @@ fn price_check(app: AppHandle) {
             if !text.is_empty() { break; }
         }
         let _ = app.clipboard().write_text(before);
+        runeshape_app::note_copy(&text);
         // A Mercenary is here (its strip is up): its items and gems go to the Mercenary window.
         if merc_app::take_copy(&app, &text) { return; }
         let (_, league) = trade_league(&app);
@@ -1526,6 +1527,10 @@ fn trade_search(app: AppHandle, setup: filter_core::trade::TradeSetup) -> Result
     let like: Vec<_> = if same.is_some_and(|s| s.0 >= 3) { listings.iter().filter(|l| l.same).cloned().collect() } else { listings.clone() };
     let r = TradeResult { same, summary: filter_core::trade::summary(&like), total, url: trade_api::site_url(poe2, &league, &id),
         divine: rates.get("divine").copied(), listings, widened };
+    // Copied in the Ritual window: its price tag there takes this price.
+    if let Some((_, typical)) = r.summary {
+        runeshape_app::checked_price(&app, &setup.raw, setup.item.name.as_deref().unwrap_or(&setup.item.base_type), typical);
+    }
     save_sample(&app.state::<AppState>().data_dir, &setup.item, ".result", &r);
     Ok(r)
 }

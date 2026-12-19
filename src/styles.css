@@ -2934,6 +2934,12 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .ws-cell.best .ws-price { background: rgba(48, 36, 10, .95); border-color: #f2c45a; }
 .ws-star { position: absolute; right: 3px; top: 1px; color: #f7cf5f; text-shadow: 0 0 6px rgba(247, 207, 95, .9), 0 1px 2px #000; line-height: 1; }
 .ws-each { font-weight: 400; opacity: .75; font-size: .8em; }
+/* Crashing this week (19 Dec): the price faded, a red down arrow before it. A Ctrl+D price: a blue tick and edge. */
+.ws-cell.fell .ws-price { border-style: dashed; }
+.ws-cell.fell .ws-amt, .ws-cell.fell .ws-price sup { opacity: .55; }
+.ws-fell { color: #ff7a66; margin-right: .2em; font-size: .8em; text-shadow: 0 1px 2px #000; }
+.ws-checked { color: #8fd8ff; margin-left: .25em; font-size: .85em; }
+.ws-cell.checked .ws-price { border-color: rgba(143, 216, 255, .75); }
 
 /* Price tiers: whole-stack examples (15 Dec) */
 .tier-unit { font: inherit; color: var(--text); background: var(--input); border: 1px solid var(--line); border-radius: 6px; padding: 3px 4px; }

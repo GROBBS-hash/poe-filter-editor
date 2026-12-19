@@ -55,13 +55,26 @@ export function RuneshapeWindow({ start }: { start?: RunePanel }) {
 
 export type SpoilCell = { row: number; col: number; px: number[]; count: number | null };
 /** A unique the app found by its picture (17 Dec): top left square, size in squares, price of the most-listed one;
- *  `more`: one with the same picture (a Runemastered one) sells for this much. */
-export type SpoilUnique = { row: number; col: number; w: number; h: number; name: string; value: number; more: number | null; sure: boolean };
+ *  `more`: one with the same picture (a Runemastered one) sells for this much; `fell`: poe.ninja's price fell this
+ *  many percent this week (50 or more), so it may already sell for less (19 Dec). */
+export type SpoilUnique = { row: number; col: number; w: number; h: number; name: string; value: number; more: number | null; sure: boolean; fell?: number | null };
+/** A Ctrl+D price (Ritual window, 19 Dec): the price window's "sells for about" for the item on that square, with its
+ *  own mods, in exalted. */
+export type SpoilChecked = { row: number; col: number; name: string; value: number };
 /** `value` -1: a thing with no price (waystones, uncut gems), so it isn't mistaken for a priced one. `cells`: only
  *  the filled squares no unique was found in. */
 export type SpoilsView = { cells: SpoilCell[]; pitch: number; size: number; cands: Candidate[]; divine: number | null;
-  cols?: number; rows?: number; uniques?: SpoilUnique[]; ex_icon?: string | null; div_icon?: string | null; favours?: boolean };
-type Priced = { row: number; col: number; w: number; h: number; name: string; tiers: boolean; more: number | null; count: number | null; value: number; best: boolean; sure: boolean };
+  cols?: number; rows?: number; uniques?: SpoilUnique[]; ex_icon?: string | null; div_icon?: string | null; favours?: boolean; checked?: SpoilChecked[] };
+type Priced = { row: number; col: number; w: number; h: number; name: string; tiers: boolean; more: number | null; count: number | null; value: number; best: boolean; sure: boolean;
+  fell: number | null; checked: boolean };
+
+/** What hovering a tag would say (the window lets clicks through, so it's for the preview and the record). */
+function spoilTip(p: Priced): string {
+  const ex = `${Math.round(p.value * 10) / 10} ex`;
+  if (p.checked) return `${p.name}: ${ex} for this one's own mods (your Ctrl+D)`;
+  if (p.fell != null) return `${p.name}: poe.ninja's price fell ${Math.round(-p.fell)}% this week, so it may sell for less than ${ex}: Ctrl+D it to check`;
+  return p.more ? `${p.name} (a Runemastered one: ${Math.round(p.more * 10) / 10} ex)` : p.name;
+}
 
 /** PoE 2 War Spoils ("Take 1 item", 15 Dec): each stack recognised by its picture and priced, the most worth framed
  *  in gold with a star. Greater/Perfect orbs share the plain orb's picture: priced as the plain one, marked "+".
@@ -83,7 +96,7 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
     (async () => {
       const value = new Map(v.cands.map((c) => [c.name, c.value]));
       const out: Priced[] = (v.uniques ?? []).map((u) => ({ row: u.row, col: u.col, w: u.w, h: u.h, name: u.name, tiers: false, more: u.more,
-        count: 1, value: u.value, best: false, sure: u.sure }));
+        count: 1, value: u.value, best: false, sure: u.sure, fell: u.fell ?? null, checked: false }));
       for (const c of v.cells) {
         const f = fromBytes(c.px);
         if (!filled(f)) continue;
@@ -97,12 +110,20 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
         if (m.names.some((n) => (value.get(n) ?? 0) < 0)) continue;
         // Same picture: the cheapest (the plain orb) is what it most likely is.
         const name = m.names.reduce((a, b) => ((value.get(a) ?? 0) <= (value.get(b) ?? 0) ? a : b));
-        out.push({ row: c.row, col: c.col, w: 1, h: 1, name, tiers: m.names.length > 1, more: null, count: c.count, value: (value.get(name) ?? 0) * (c.count ?? 1), best: false, sure });
+        out.push({ row: c.row, col: c.col, w: 1, h: 1, name, tiers: m.names.length > 1, more: null, count: c.count, value: (value.get(name) ?? 0) * (c.count ?? 1), best: false, sure,
+          fell: null, checked: false });
       }
       // Counts the reader missed: the most common count read (War Spoils stacks are usually all the same size).
       const seen = out.filter((p) => p.w * p.h === 1 && !p.more).map((p) => p.count).filter((n): n is number => n != null);
       const usual = seen.sort((a, b) => seen.filter((x) => x === b).length - seen.filter((x) => x === a).length)[0];
       for (const p of out) if (p.count == null && usual) { p.count = usual; p.value *= usual; }
+      // Ctrl+D in the Ritual window (19 Dec): the price for that item's own mods replaces its picture's price (he
+      // checked a Greentusk the tag put at poe.ninja's 27 ex: 14 ex for his). A rare gets a tag this way.
+      for (const c of v.checked ?? []) {
+        const on = out.find((p) => c.row >= p.row && c.row < p.row + p.h && c.col >= p.col && c.col < p.col + p.w);
+        if (on) Object.assign(on, { name: c.name, value: c.value, count: 1, tiers: false, more: null, sure: true, fell: null, checked: true });
+        else out.push({ row: c.row, col: c.col, w: 1, h: 1, name: c.name, tiers: false, more: null, count: 1, value: c.value, best: false, sure: true, fell: null, checked: true });
+      }
       const top = out.reduce<Priced | null>((a, b) => (!a || b.value > a.value ? b : a), null);
       if (top && out.length > 1) top.best = true;
       if (!gone) setPriced(out);
@@ -114,12 +135,15 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
   const k = 1 / (window.devicePixelRatio || 1);
   const font = Math.max(11, Math.round(v.size * k * 0.2));
   return <div className="ws-grid">{priced.map((p) => (
-    <div key={`${p.row}-${p.col}`} className={`ws-cell ${p.best ? "best" : ""} ${p.w * p.h > 1 ? "big" : ""}`}
+    <div key={`${p.row}-${p.col}`} className={`ws-cell ${p.best ? "best" : ""} ${p.w * p.h > 1 ? "big" : ""} ${p.fell != null ? "fell" : ""} ${p.checked ? "checked" : ""}`}
       style={{ left: p.col * v.pitch * k, top: p.row * v.pitch * k, width: (p.w * v.pitch - (v.pitch - v.size)) * k, height: (p.h * v.pitch - (v.pitch - v.size)) * k }}
-      title={p.more ? `${p.name} (a Runemastered one: ${Math.round(p.more * 10) / 10} ex)` : p.name}>
+      title={spoilTip(p)}>
       {p.best && <span className="ws-star" style={{ fontSize: font * 1.4 }}>★</span>}
       <span className={`ws-price ${tier(p.value)}`} style={{ fontSize: p.w * p.h > 1 ? font * 1.15 : font }}>
-        <Worth v={p.value} o={v} />{(p.tiers || p.more) && <sup title={p.more ? "A Runemastered one sells for more: hover it to check" : "Greater and Perfect look the same: hover it to check"}>+</sup>}{!p.sure && "?"}
+        {/* Crashing this week (19 Dec): poe.ninja runs behind after a crash, so the tag is faded with a down arrow. */}
+        {p.fell != null && <span className="ws-fell" aria-label={`Price fell ${Math.round(-p.fell)}% this week`}>▼</span>}
+        <span className="ws-amt"><Worth v={p.value} o={v} /></span>{(p.tiers || p.more) && <sup title={p.more ? "A Runemastered one sells for more: hover it to check" : "Greater and Perfect look the same: hover it to check"}>+</sup>}{!p.sure && "?"}
+        {p.checked && <span className="ws-checked" aria-label="Your Ctrl+D price">✓</span>}
         {/* Ritual stacks are nearly always one (omens), and his pick showed none: "each" only in War Spoils. */}
         {p.count == null && !v.favours && <small className="ws-each"> each</small>}
       </span>

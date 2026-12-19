@@ -704,7 +704,10 @@ function SpoilsPreview() {
 // read-1797666594.bmp cut at 560,200). Squares cut out the way runeshape_app::start_favours does (inside the gold lines:
 // 102.9 px squares every 105.36 px from 55,334.5 in that picture); the three uniques are the ones the app's test found
 // (favours_shot): Atziri's Disdain, Midnight Braid, and the faded Oaksworn.
+// ?favours=checked (19 Dec): Oaksworn as if poe.ninja's price had crashed 91% this week (faded, down arrow), and Midnight
+// Braid with a Ctrl+D price of 14 ex (blue tick).
 function FavoursPreview() {
+  const demo = new URLSearchParams(location.search).get("favours") === "checked";
   const [v, setV] = useStateWs<SpoilsView | null>(null);
   const [gx, gy, pitch, size] = [55, 334.5, 105.36, 102.86];
   useEffectWs(() => { (async () => {
@@ -717,9 +720,10 @@ function FavoursPreview() {
     for (let n = 1; n <= 16; n++) cands.push({ name: `Waystone (Tier ${n})`, icon: `/mockups/spoil/waystone-${n}.png`, value: -1 });
     for (const n of ["Abyss", "Boss", "Breach", "Delirium", "Expedition", "Generic", "Incursion", "MasteredDomain", "Ritual"]) cands.push({ name: `Tablet ${n}`, icon: `/mockups/spoil/tablet-${n}.webp`, value: -1 });
     const un = (row: number, col: number, w: number, h: number, name: string, more: number | null) => {
-      const all = (prices.items as { name: string; value: number; listings?: number }[]).filter((i) => i.name === name);
+      const all = (prices.items as { name: string; value: number; listings?: number; change?: number }[]).filter((i) => i.name === name);
       const main = all.reduce((a, b) => ((b.listings ?? 0) > (a.listings ?? 0) ? b : a));
-      return { row, col, w, h, name, value: main.value, more, sure: true };
+      const fell = demo && name === "Oaksworn" ? -91 : main.change != null && main.change <= -50 ? main.change : null;
+      return { row, col, w, h, name, value: main.value, more, sure: true, fell };
     };
     const taken = new Set(["0,0", "0,1", "1,0", "1,1", "2,0", "2,1", "3,0", "3,1", "4,0", "4,1", "5,0", "5,1"]);
     const img = new Image(); img.src = "/mockups/favours-shot.png"; await img.decode();
@@ -733,7 +737,8 @@ function FavoursPreview() {
       cells.push({ row, col, px, count: null });
     }
     setV({ cells, pitch, size, cands, divine, cols: 12, rows: 10, ...orbs, favours: true,
-      uniques: [un(0, 0, 2, 2, "Atziri's Disdain", 268.4), un(2, 0, 2, 1, "Midnight Braid", null), un(3, 0, 2, 3, "Oaksworn", 35.51)] });
+      uniques: [un(0, 0, 2, 2, "Atziri's Disdain", 268.4), un(2, 0, 2, 1, "Midnight Braid", null), un(3, 0, 2, 3, "Oaksworn", 35.51)],
+      checked: demo ? [{ row: 2, col: 1, name: "Midnight Braid", value: 14 }] : [] });
   })(); }, []);
   return <div style={{ width: 1400, height: 1500, position: "relative", background: "url(/mockups/favours-shot.png)" }}>
     {v && <div style={{ position: "absolute", left: gx, top: gy, width: pitch * 12, height: pitch * 10, transform: "translateZ(0)" }}><WarSpoilsWindow start={v} /></div>}
