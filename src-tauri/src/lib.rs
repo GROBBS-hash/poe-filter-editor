@@ -84,7 +84,7 @@ struct AppState {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum HotAction { QuickEdit, Batch, Reload, Cycle, Build, Price, Atlas, Chat(usize), Play(&'static str), Wiki, Read, Find, Editor, Gold }
+enum HotAction { QuickEdit, Batch, Reload, Cycle, Build, Price, Atlas, Chat(usize), Play(&'static str), Wiki, Read, Find, Editor }
 
 /// The in-game keys are only held while Path of Exile (or one of our windows over it) is in front, like Awakened
 /// PoE Trade: elsewhere F5 refreshes the browser again (he asked 23 Nov). `KEYS_ON` = they're registered now.
@@ -176,11 +176,9 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
     if !s.key_read.trim().is_empty() { wanted.push((s.key_read.as_str(), HotAction::Read)); }
     if !s.key_find.trim().is_empty() { wanted.push((s.key_find.as_str(), HotAction::Find)); }
     if !s.key_editor.trim().is_empty() { wanted.push((s.key_editor.as_str(), HotAction::Editor)); }
-    // PoE 2 only (17 Dec): Rares for gold on or off. PoE 1 vendors pay shards, not gold.
-    if !s.key_gold.trim().is_empty() && poe2 { wanted.push((s.key_gold.as_str(), HotAction::Gold)); }
     let mut parsed = Vec::new();
     for (key, action) in wanted {
-        let soft = matches!(action, HotAction::Atlas | HotAction::Play(_) | HotAction::Wiki | HotAction::Read | HotAction::Find | HotAction::Editor | HotAction::Gold);
+        let soft = matches!(action, HotAction::Atlas | HotAction::Play(_) | HotAction::Wiki | HotAction::Read | HotAction::Find | HotAction::Editor);
         let sc: Shortcut = match key.parse() {
             Ok(sc) => sc,
             Err(_) if soft => { let _ = warn(format!("“{key}” isn't a key the app understands: pick another in Settings")); continue; }
@@ -216,7 +214,7 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
             Err(e) if action == HotAction::Atlas => {
                 let _ = warn(format!("Atlas strategy key unavailable (another program may own it): {e}"));
             }
-            Err(e) if matches!(action, HotAction::Play(_) | HotAction::Wiki | HotAction::Read | HotAction::Find | HotAction::Editor | HotAction::Gold) => {
+            Err(e) if matches!(action, HotAction::Play(_) | HotAction::Wiki | HotAction::Read | HotAction::Find | HotAction::Editor) => {
                 let _ = warn(format!("A play window key is unavailable (another program may own it): {e}"));
             }
             Err(e) if matches!(action, HotAction::Chat(_)) => {
@@ -269,9 +267,6 @@ fn fire_hotkey(app: &AppHandle, id: u32) {
         play_app::wiki_lookup(app.clone());
     } else if action == Some(HotAction::Editor) {
         editor_key(app);
-    } else if action == Some(HotAction::Gold) {
-        let app = app.clone();
-        thread::spawn(move || gold_key(&app));
     } else if action == Some(HotAction::Find) {
         price_search_app::toggle(app);
     } else if action == Some(HotAction::Read) {
@@ -4674,7 +4669,6 @@ struct GoldRaresState {
     /// The filter you're on is a PoE 2 one (else there's nothing to switch: PoE 1 vendors pay shards).
     poe2: bool,
     settings: filter_core::gold_rares::GoldRares,
-    key: String,
     /// The look when you haven't picked one.
     default_look: CustomStyle,
     /// Item levels the gold is worked out at, and every base the game has with its gold (for the chart).
@@ -4700,7 +4694,7 @@ fn gold_state(state: &AppState) -> GoldRaresState {
     let o = store.settings.gold_rares.clone();
     let known = filter_core::profiles::poe2_has_base;
     let t = table();
-    GoldRaresState { poe2, key: store.settings.key_gold.clone(), default_look: default_look(), bands: t.bands.clone(),
+    GoldRaresState { poe2, default_look: default_look(), bands: t.bands.clone(),
         bases: t.bases.iter().filter(|b| known(b.name())).cloned().collect(), full_bag: full_bag(&o, &known),
         count: picks(&GoldRares { on: true, ..o.clone() }, &known).len(), settings: o }
 }
@@ -4710,7 +4704,7 @@ fn gold_state(state: &AppState) -> GoldRaresState {
 fn gold_rares_state(state: State<AppState>) -> GoldRaresState { gold_state(&state) }
 
 /// Saves your Rares for gold settings (on or off included) and rebuilds your PoE 2 filters: the one you're on first.
-/// Returns the build's warnings. Press F4 in game (or use Alt+G, which reloads by itself).
+/// Returns the build's warnings. Press F4 in game to load it.
 #[tauri::command]
 fn set_gold_rares(app: AppHandle, state: State<AppState>, settings: filter_core::gold_rares::GoldRares) -> Result<Vec<String>, String> {
     use filter_core::gold_rares::GoldRares;
@@ -4751,27 +4745,6 @@ fn rebuild_other_poe2(app: &AppHandle) {
     });
 }
 
-/// Alt+G in game: Rares for gold on or off, rebuild, reload the filter, and a note at the top of the screen.
-fn gold_key(app: &AppHandle) {
-    let state = app.state::<AppState>();
-    let (on, built) = {
-        let mut store = state.store.lock().unwrap();
-        let on = !store.settings.gold_rares.on;
-        store.settings.gold_rares.on = on;
-        let built = store.save(&state.store_path).map_err(err)
-            .and_then(|_| poe2_filter(&store).ok_or_else(|| "No PoE 2 filter yet: set one up in the editor first".to_string()))
-            .and_then(|id| save_and_build(&state, &store, &id));
-        (on, built)
-    };
-    let _ = app.emit("gold-rares-changed", ());
-    let note = match built.and_then(|_| reload_in_game(app, 0)) {
-        Ok(()) => format!("Rares for gold: {} · filter reloaded", if on { "ON" } else { "off" }),
-        Err(e) => format!("Rares for gold: {} · {e}", if on { "ON" } else { "off" }),
-    };
-    game_note(app, note);
-    rebuild_other_poe2(app);
-}
-
 static GAME_NOTE: Mutex<String> = Mutex::new(String::new());
 static GAME_NOTE_SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
@@ -4779,8 +4752,10 @@ static GAME_NOTE_SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU3
 #[tauri::command]
 fn game_note_text() -> String { GAME_NOTE.lock().unwrap().clone() }
 
-/// A short note at the top middle of the game for 3 seconds (Alt+G: "Rares for gold: ON · filter reloaded"). Its small
-/// window is made the first time it's needed and never takes focus from the game.
+/// A short note at the top middle of the game for 3 seconds. Its small window is made the first time it's needed and
+/// never takes focus from the game. Alt+G was its only user until that key went (19 Dec 2026, he agreed: the switch on
+/// Home does it); kept for the next note over the game.
+#[allow(dead_code)]
 fn game_note(app: &AppHandle, text: String) {
     *GAME_NOTE.lock().unwrap() = text.clone();
     let w = match app.get_webview_window("gamenote") {

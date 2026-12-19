@@ -360,7 +360,7 @@ mockIPC((cmd, args) => {
   if (cmd === "list_base_picks") return { game: location.search.includes("game=poe2") ? "Poe2" : "Poe1", bases: poe2Bases, current: null };
   if (cmd === "apply_base_picks") return [];
   // Rares for gold (17 Dec): ?gold=on starts it switched on.
-  if (cmd === "gold_rares_state") return { poe2: location.search.includes("game=poe2"), settings: goldSettings, key: "Alt+G", bands: goldTable.bands, bases: goldTable.bases,
+  if (cmd === "gold_rares_state") return { poe2: location.search.includes("game=poe2"), settings: goldSettings, bands: goldTable.bands, bases: goldTable.bases,
     default_look: { font_size: 36, text: [232, 182, 84, 255], border: [232, 182, 84, 255], background: [38, 26, 8, 235], beam: null, minimap: { size: 2, colour: "Yellow", shape: "Circle" }, sound: { kind: "Default" }, label_hidden: false } };
   if (cmd === "set_gold_rares") { goldSettings = (args as { settings: typeof goldSettings }).settings; return []; }
   if (cmd === "game_note_text") return "Rares for gold: ON · filter reloaded";

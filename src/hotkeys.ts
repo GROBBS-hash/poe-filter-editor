@@ -26,8 +26,6 @@ export const HOTKEYS: Hotkey[] = [
     how: "Makes the game load your filter again, so changes you made in the editor show straight away. It types /itemfilter in chat for you." },
   { setting: "key_cycle", def: "F5", group: "filter", name: "Switch filter", short: "Switch filter", extra: true,
     how: "Swaps to your next filter (e.g. League Start, then Strict) and loads it in the game. Handy when you want to hide more as you get stronger." },
-  { setting: "key_gold", def: "Alt+G", group: "filter", name: "Rares for gold on or off", short: "Rares for gold", extra: true,
-    how: "PoE 2: shows or hides the yellow items that sell to a vendor for the most gold (set it up on Tiers › Gold), and loads your filter again." },
   { setting: "key_price", def: "Ctrl+D", group: "lookup", name: "Price check", short: "Price check",
     how: "Hover an item and press it to see what it sells for on the trade site. On a map it also warns you about mods your build can't run." },
   { setting: "key_find", def: "Alt+F", group: "lookup", name: "Search a price", short: "Search a price",

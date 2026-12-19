@@ -15,25 +15,13 @@ export const TESTS: TestDef[] = [
     title: "Do rares sell for the gold we worked out?",
     why: "Rares for gold picks which yellow items to show from the game's own price tables and a selling formula fans worked out from the game files. Nobody has checked it against the vendor yet. If the gold the vendor offers is close to our guess, the switch shows the right items. If it's far off, tell Claude and the numbers get fixed.",
     steps: [
-      "In a map (item level 75 or more), switch Rares for gold on: the switch on Home, or Alt+G in game.",
+      "In a map (item level 75 or more), switch Rares for gold on with the switch on Home, then press F4.",
       "Pick up a few of the rares it shows, and one or two big ones it doesn't (a two-hand mace, a sceptre).",
       "At the vendor, identify them (the vendor does the whole bag in one click), put each one in the sell window and write down the gold it offers.",
       "Our guesses for item level 75-82, identified: any rare ring about 1,250-1,300 · amulet about 1,650-1,800 · Fine Belt about 1,350-1,500 · Ritual Dagger about 3,000 · Assassin Garb about 3,750-4,000 · Ancestral Tiara about 2,400-2,500 · Emerald jewel about 1,600 · Ruination Maul about 3,800 (8 squares, so it doesn't make the cut) · sceptres about 700-800.",
       "Mods change it a lot: a single item can be 30% above or below the guess. What matters is whether the average is close.",
     ],
     fields: ["Item (base)", "Item level", "Gold offered", "Our guess"],
-  },
-  {
-    id: "gold-rares-switch", group: "Rares for gold (PoE 2)", added: "17 Dec", icon: "https://web.poecdn.com/image/Art/2DItems/Currency/Ruthless/CoinPileTier3.png",
-    title: "Alt+G turns Rares for gold on and off in game",
-    why: "One key should switch it on, load the filter and say so at the top of the screen. Press it again and those rares hide again.",
-    steps: [
-      "In a map, press Alt+G. A small note at the top of the screen should say \"Rares for gold: ON · filter reloaded\", and the game's chat shows the filter loading.",
-      "Rares that sell well (rings, amulets, newest daggers, body armours) now drop with a gold label and a small yellow circle on the minimap.",
-      "Rares NeverSink already showed keep his look. Big low-value ones (two-hand maces, sceptres) stay hidden.",
-      "Press Alt+G again: the note says off, and those extra rares are hidden again.",
-    ],
-    fields: ["Note showed?", "Gold-label rares seen", "Turned off again?"],
   },
   {
     id: "pure-eclipse", group: "Rage or Eclipse (poison Assassin)", added: "16 Dec", icon: IRE,

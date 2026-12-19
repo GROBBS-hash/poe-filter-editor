@@ -7,14 +7,14 @@ import { Tip } from "./Help";
 import StyleEditor, { Preview, type CustomStyle } from "./StyleEditor";
 import art from "./poe2Art.json";
 
-/** PoE 2 "Rares for gold" (17 Dec 2026, design A on Tiers › Gold, plus a switch on Home and Alt+G in game, which he
+/** PoE 2 "Rares for gold" (17 Dec 2026, design A on Tiers › Gold, plus a switch on Home, which he
  *  picked): when he's short on gold, show the rares that sell to a vendor for the most gold per bag square. The endgame
  *  vendor identifies the whole bag in one click, so every number is for an identified rare. */
 
 export type GoldSettings = { on: boolean; min_per_square: number; min_ilvl: number; max_size: number; campaign: boolean; look: CustomStyle | null };
 /** name, class, width, height, average gold at each item level band */
 type GoldBase = [string, string, number, number, number[]];
-type GoldState = { poe2: boolean; settings: GoldSettings; key: string; default_look: CustomStyle; bands: number[]; bases: GoldBase[] };
+type GoldState = { poe2: boolean; settings: GoldSettings; default_look: CustomStyle; bands: number[]; bases: GoldBase[] };
 
 const COIN = "https://web.poecdn.com/image/Art/2DItems/Currency/Ruthless/CoinPileTier3.png";
 const pic = (base: string) => {
@@ -70,7 +70,7 @@ const round = (n: number) => n >= 10000 ? `${Math.round(n / 1000).toLocaleString
 /** Every switch on screen, so the banner's and the tile's always agree (the app's event can come a moment later). */
 const shown = new Set<() => void>();
 
-/** Loads the settings and keeps them current (Alt+G in game, or the other switch, changes them). */
+/** Loads the settings and keeps them current (the other switch changes them too). */
 function useGold() {
   const [st, setSt] = useState<GoldState | null>(null);
   const [err, setErr] = useState("");
@@ -154,7 +154,7 @@ export function GoldRaresCard() {
             <Switch big on={o.on} set={(v) => change({ on: v }, true)} label="Rares for gold" />
             <div>
               <div className="gr-state">Rares for gold is <b className={o.on ? "gr-on" : "gr-off"}>{o.on ? "on" : "off"}</b></div>
-              {st.key && <div className="muted small">In game: <kbd>{st.key}</kbd> turns it on or off and reloads your filter</div>}
+              <div className="muted small">After switching, press <kbd>F4</kbd> in game to load it</div>
             </div>
           </div>
 
@@ -229,7 +229,7 @@ export function GoldSwitch({ settings: openSettings }: { settings: () => void })
   if (!st || !st.poe2) return null;
   const o = st.settings;
   return (
-    <span className={`gr-pill ${o.on ? "on" : ""}`} title={err || `Show the rares that sell for ${o.min_per_square}+ gold a bag square${st.key ? `. In game: ${st.key}` : ""}`}>
+    <span className={`gr-pill ${o.on ? "on" : ""}`} title={err || `Show the rares that sell for ${o.min_per_square}+ gold a bag square. Press F4 in game after switching`}>
       <img src={COIN} alt="" />
       <span>Rares for gold</span>
       <Switch on={o.on} set={(v) => save({ ...o, on: v })} label="Rares for gold" />
@@ -254,7 +254,7 @@ export function GoldTile({ settings: openSettings }: { settings: () => void }) {
   );
 }
 
-/** The small note at the top of the game (Alt+G: "Rares for gold: ON · filter reloaded"). */
+/** The small note at the top of the game (no user since Alt+G went on 19 Dec). */
 export function GameNote() {
   const [text, setText] = useState("");
   useEffect(() => {

@@ -1,4 +1,4 @@
-//! PoE 2 "Rares for gold" (17 Dec 2026, design A on Tiers › Gold plus a Home switch and Alt+G, which he picked):
+//! PoE 2 "Rares for gold" (17 Dec 2026, design A on Tiers › Gold plus a Home switch, which he picked; its Alt+G key went on 19 Dec):
 //! when you're short on gold, show the rares that sell to a vendor for the most gold per bag square, and turn it off
 //! again with one button.
 //!
@@ -106,7 +106,7 @@ fn blocks_for(o: &GoldRares, picked: &[(&str, u32)], nl: &str) -> String {
     levels.dedup();
     let look = o.look.clone().unwrap_or_else(default_look);
     let actions = style_actions(&look);
-    let mut out = format!("# Rares for gold (live editor): rares that sell for {}+ gold a bag square. Switch it off in the app or with Alt+G.{nl}", o.min_per_square);
+    let mut out = format!("# Rares for gold (live editor): rares that sell for {}+ gold a bag square. Switch it off in the app.{nl}", o.min_per_square);
     for lvl in levels {
         let mut names: Vec<&str> = picked.iter().filter(|(_, l)| *l == lvl).map(|(n, _)| *n).collect();
         names.sort();
