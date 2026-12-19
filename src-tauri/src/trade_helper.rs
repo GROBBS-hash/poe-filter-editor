@@ -721,9 +721,9 @@ fn alert(app: &AppHandle, poe2: bool, search: &str, url: &str, tab: Option<u32>,
 
 /// "Open in Lodestone" on a live hit (or its key): the trade page in front, on the tab the hit came in on (or its
 /// search in a new tab), scrolled to the listing.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn trade_live_open(app: AppHandle, tab: Option<u32>, id: String, url: String) {
-    // On a thread of its own: making a tab's window from a plain command would wait on the main thread forever.
+    // Off the main thread, and on a thread of its own: it waits for the tab's window and page (see freeze_watch).
     std::thread::spawn(move || open_hit(&app, tab, &id, url));
 }
 
