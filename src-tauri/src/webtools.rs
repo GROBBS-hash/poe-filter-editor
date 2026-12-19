@@ -84,7 +84,7 @@ fn win_label(id: &str) -> String { if id == "trade" { tab_label(edit_tabs(|t| t.
 
 fn tabs_changed(app: &AppHandle) { let _ = app.emit("webtool-tabs", edit_tabs(|t| t.clone())); }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn webtool_tabs() -> TradeTabs { edit_tabs(|t| t.clone()) }
 
 /// Shows a tab (its window is made if it isn't yet, on the trade site's start page).
@@ -476,7 +476,7 @@ pub async fn webtool_nav(app: AppHandle, id: String, what: String) -> Result<(),
 }
 
 /// The page the site is on now (for Open in browser), or its home page before it's opened.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn webtool_url(app: AppHandle, id: String) -> Result<String, String> {
     let s = site(&id)?;
     let game = active_game(&app.state::<AppState>());
@@ -718,7 +718,7 @@ fn resync(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(&win_label("trade")) { sync_extensions(app, &w, true); }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn webtool_ext_list(app: AppHandle) -> Vec<Ext> { load_exts(&app) }
 
 /// Reads manifest.json's name, version and description (resolving "__MSG_x__" from _locales).

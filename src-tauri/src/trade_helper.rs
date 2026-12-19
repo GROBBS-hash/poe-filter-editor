@@ -156,7 +156,7 @@ pub struct Wish {
 static WISHES: Mutex<(u64, Vec<(bool, Vec<Wish>)>)> = Mutex::new((0, Vec::new()));
 
 /// The trade page's wishlist column sends the items still to get, so listings that meet one get a gold edge.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn trade_helper_wishes(poe2: bool, wishes: Vec<Wish>) {
     let mut w = WISHES.lock().unwrap();
     let wishes: Vec<Wish> = wishes.into_iter().filter(|x| !x.q.is_empty()).collect();
@@ -381,7 +381,7 @@ fn mine(app: &AppHandle, poe2: bool) -> Arc<Mine> {
 #[derive(Serialize)]
 pub struct GearView { source: &'static str, who: String, at: Option<i64>, poe2: bool }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn trade_gear(app: AppHandle) -> GearView {
     let poe2 = active_game(&app.state::<AppState>()) == Game::Poe2;
     let m = mine(&app, poe2);
@@ -389,7 +389,7 @@ pub fn trade_gear(app: AppHandle) -> GearView {
 }
 
 /// "Your gear" on the trade page: your character's Path of Building code (PoB: import it from your account, Copy).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn trade_gear_paste(app: AppHandle, code: String) -> Result<GearView, String> {
     let st = app.state::<AppState>();
     let poe2 = active_game(&st) == Game::Poe2;
@@ -668,7 +668,7 @@ fn lists_view(st: &AppState, poe2: bool) -> Value {
 
 /// The trade site's requests left, by its tightest limit, counting Ctrl+D's and the trade page's own (the side
 /// list's meter).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn trade_room() -> Value {
     let one = |k: &'static str| { let (left, of, window, blocked) = crate::trade_api::room(k); json!({ "left": left, "of": of, "window": window, "blocked": blocked }) };
     json!({ "search": one("search"), "fetch": one("fetch") })

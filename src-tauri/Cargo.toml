@@ -46,4 +46,6 @@ windows = { version = "0.61", features = [
   "Foundation", "Foundation_Collections", "Graphics_Imaging", "Media_Ocr",
   "Security_Cryptography", "Storage_Streams", "Win32_Foundation", "Win32_Graphics_Gdi",
   "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_SystemInformation",
+  # The freeze recorder writes down where every thread is stuck (freeze_watch.rs).
+  "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_System_Kernel",
 ] }
