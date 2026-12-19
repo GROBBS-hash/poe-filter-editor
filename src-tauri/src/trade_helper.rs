@@ -776,6 +776,8 @@ fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
     let m = if poe2 { &mut all.poe2 } else { &mut all.poe1 };
     let mut changed = false; // pins or ignore list: the pages need them
     let mut lists = false;   // only the side list shows it
+    // Live hits to pop up over the game: shown after the lock is let go (showing a window waits on the main thread).
+    let mut alerts: Vec<(String, String, Option<u32>, Vec<(Value, Value)>, Option<Value>)> = Vec::new();
     for e in events {
         match e["t"].as_str().unwrap_or("") {
             "pin" => if let Some(p) = clean_pin(&e["pin"]) {
@@ -856,7 +858,7 @@ fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
                     live.truncate(150);
                 }
                 if !fresh.is_empty() && live_on(m, &sid, "alert") && (!live_on(m, &sid, "game") || game_in_front()) {
-                    alert(app, poe2, &search, url, key, &fresh, live_on(m, &sid, "sound").then(|| live_sound(m)));
+                    alerts.push((search, url.to_string(), key, fresh, live_on(m, &sid, "sound").then(|| live_sound(m))));
                 }
                 lists = true;
             }
@@ -896,6 +898,7 @@ fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
     drop(lock);
     if changed || lists { let _ = app.emit("trade-lists", json!({ "poe2": poe2 })); }
     if changed { push_marks(app); }
+    for (search, url, key, fresh, sound) in alerts { alert(app, poe2, &search, &url, key, &fresh, sound); }
 }
 
 static WATCHED: Mutex<Vec<String>> = Mutex::new(Vec::new());
