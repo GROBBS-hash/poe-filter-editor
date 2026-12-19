@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
 import { bestMatch, filled, fromBytes, preload, type Candidate } from "./iconMatch";
 
 /** `gem`: a "Skill: …" / "Support: …" row, priced from the trade site (16 Dec); `pending`: still asking it. */
@@ -92,6 +93,8 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
   // What each square was matched as last time ("row,col" → name), so a tag doesn't come and go (19 Dec, he saw them
   // flicker): a square seen as something before keeps it while its best match is still that, by a looser measure.
   const before = useRef(new Map<string, string>());
+  // The tags last shown, to note in overlays.log the ones that came or went (19 Dec: still "flickering around").
+  const shownTags = useRef(new Set<string>());
   useEffect(() => {
     const un = listen<SpoilsView>("warspoils-cells", (e) => setV(e.payload));
     return () => { un.then((f) => f()); };
@@ -134,12 +137,17 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
         else out.push({ row: c.row, col: c.col, w: 1, h: 1, name: c.name, tiers: false, more: null, count: 1, value: c.value, best: false, sure: true, fell: null, checked: true,
           deferred: (v.deferred ?? []).some(([r, cc]) => r === c.row && cc === c.col) });
       }
-      const top = out.reduce<Priced | null>((a, b) => (!a || b.value > a.value ? b : a), null);
+      // No star on a deferred item: it shows no price (below).
+      const top = out.filter((p) => !p.deferred).reduce<Priced | null>((a, b) => (!a || b.value > a.value ? b : a), null);
       if (top && out.length > 1) top.best = true;
       // Deferred items with no price (rares, or one the app didn't know): the badge alone, on the square with the mark.
       const loose = (v.deferred ?? []).filter(([r, c]) => !out.some((p) => r >= p.row && r < p.row + p.h && c >= p.col && c < p.col + p.w));
       if (!gone) {
         before.current = new Map(out.filter((p) => p.w * p.h === 1 && !p.checked).map((p) => [`${p.row},${p.col}`, p.name]));
+        const now = new Set(out.filter((p) => !p.deferred).map((p) => `${p.name} at ${p.row},${p.col}`));
+        const came = [...now].filter((t) => !shownTags.current.has(t)), went = [...shownTags.current].filter((t) => !now.has(t));
+        if (came.length || went.length) invoke("overlay_note", { text: `tags${came.length ? ` + ${came.join(", ")}` : ""}${went.length ? ` - ${went.join(", ")}` : ""}` }).catch(() => {});
+        shownTags.current = now;
         setPriced(out); setLoose(loose);
       }
     })();
@@ -152,15 +160,17 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
   const sq = (row: number, col: number, w: number, h: number) => ({ left: col * v.pitch * k, top: row * v.pitch * k, width: (w * v.pitch - (v.pitch - v.size)) * k, height: (h * v.pitch - (v.pitch - v.size)) * k });
   // Deferred (19 Dec, he asked: "we also want that to be apparent that we keep deferring those and not forgetting them"):
   // a violet frame and a "Deferred" badge, so each one is deferred again until it's cheap enough to take.
-  // One square has no room for the word (the star sits top right): the sign alone, with the frame.
+  // One square has no room for the word (the star sits top right): the sign alone, with the frame. No price on a deferred
+  // item (19 Dec, he asked: on his deferred charm the badge and the price ran into each other, and "if we've already
+  // deferred them" the price matters less): just the frame and the badge.
   const badge = (wide: boolean) => <span className="ws-defer" style={{ fontSize: Math.max(10, font * 0.8) }} title="Deferred: defer it again each time and it gets cheaper until you can take it">{wide ? "↻ Deferred" : "↻"}</span>;
   return <div className="ws-grid">{loose.map(([r, c]) => (
     <div key={`d-${r}-${c}`} className="ws-cell deferred" style={sq(r, c, 1, 1)}>{badge(false)}</div>
   ))}{priced.map((p) => (
-    <div key={`${p.row}-${p.col}`} className={`ws-cell ${p.best ? "best" : ""} ${p.w * p.h > 1 ? "big" : ""} ${p.fell != null ? "fell" : ""} ${p.checked ? "checked" : ""} ${p.deferred ? "deferred" : ""}`}
+    p.deferred ? <div key={`${p.row}-${p.col}`} className="ws-cell deferred" style={sq(p.row, p.col, p.w, p.h)}>{badge(p.w * p.h > 1)}</div> :
+    <div key={`${p.row}-${p.col}`} className={`ws-cell ${p.best ? "best" : ""} ${p.w * p.h > 1 ? "big" : ""} ${p.fell != null ? "fell" : ""} ${p.checked ? "checked" : ""}`}
       style={sq(p.row, p.col, p.w, p.h)}
       title={spoilTip(p)}>
-      {p.deferred && badge(p.w * p.h > 1)}
       {p.best && <span className="ws-star" style={{ fontSize: font * 1.4 }}>★</span>}
       <span className={`ws-price ${tier(p.value)}`} style={{ fontSize: p.w * p.h > 1 ? font * 1.15 : font }}>
         {/* Crashing this week (19 Dec): poe.ninja runs behind after a crash, so the tag is faded with a down arrow. */}

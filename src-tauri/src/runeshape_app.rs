@@ -368,7 +368,14 @@ fn shrink_box(px: &[u8], pw: i32, ph: i32, x: f32, y: f32, w: f32, h: f32, ow: u
 /// some have are left out (19 Dec: a deferred Greentusk wasn't found, the one under it was).
 fn pic_distance(cell: &[f32], pic: &[f32], w: usize, h: usize, mark: bool) -> f32 {
     let at = |x: usize, y: usize| { let i = (y * w + x) * 3; [cell[i], cell[i + 1], cell[i + 2]] };
-    let skip = |i: usize| { let (x, y) = (i % w, i / w); mark && (x == 0 || y == 0 || x + 1 == w || y + 1 == h || (x + UN / 2 >= w && y + UN / 2 >= h)) };
+    // The Ritual window's orange corner marks (an item he can pay for) over an item's top left and bottom right, a big
+    // share of a one-square item (19 Dec: his Beira's Anguish and Gifts from Above, 0.078 and 0.084 with them, 0.013
+    // and 0.019 without). Only orange there is left out: leaving the corners out whatever was in them let near-empty
+    // pictures fit a square of a bigger item, and his Greentusks went.
+    const CORNER: usize = UN * 2 / 5;
+    let orange = |i: usize| { let (r, g, b) = (cell[i * 3], cell[i * 3 + 1], cell[i * 3 + 2]); r > 0.30 && r - b > 0.15 && r >= g };
+    let skip = |i: usize| { let (x, y) = (i % w, i / w); (((x < CORNER && y < CORNER) || (x + CORNER >= w && y + CORNER >= h)) && orange(i))
+        || mark && (x == 0 || y == 0 || x + 1 == w || y + 1 == h || (x + UN / 2 >= w && y + UN / 2 >= h)) };
     let corners = if mark { vec![at(w - 2, 1), at(1, h - 2), at(1, 1)] } else { vec![at(w - 1, h - 1), at(w - 1, 0), at(0, h - 1), at(0, 0)] };
     let bg = corners.into_iter().min_by(|a, b| (a[0] + a[1] + a[2]).total_cmp(&(b[0] + b[1] + b[2]))).unwrap();
     let (mut num, mut den) = (0f32, 0f32);
@@ -751,6 +758,10 @@ fn same_grid(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, p: &GridPic) -> bool
     same * 10 >= p.px.len() * 4
 }
 
+/// The tag window's note of tags that came or went (src/Runeshape.tsx), for overlays.log.
+#[tauri::command]
+pub fn overlay_note(app: AppHandle, text: String) { overlay_log(&app, &text.chars().take(300).collect::<String>()); }
+
 /// A line in overlays.log (the app's data folder; the last 200 kept), to see afterwards why tags went away.
 fn overlay_log(app: &AppHandle, what: &str) {
     let path = app.state::<AppState>().data_dir.join("overlays.log");
@@ -845,13 +856,19 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
     let checked = if favours { fav_checked(&uniques) } else { vec![] };
     let cells: Vec<SpoilCell> = cells.into_iter().enumerate().filter(|(i, _)| stacks && filled[*i] && !taken[*i]).map(|(_, c)| c).collect();
     if stacks { cands.extend(spoil_unpriced(&state.data_dir, &priced)); } else { cands.clear(); }
-    win_place::placing();
-    let _ = w.set_size(tauri::PhysicalSize::new(gw as u32, gh as u32));
-    let _ = w.set_position(PhysicalPosition::new(gx as i32, gy as i32));
+    // Moved and sized only when that changed: doing it every round (1.5-2 s) can make a see-through window blink
+    // (19 Dec, he saw the prices go "on, off, on, off" with the window itself staying up).
+    let (want_size, want_at) = (tauri::PhysicalSize::new(gw as u32, gh as u32), PhysicalPosition::new(gx as i32, gy as i32));
+    if w.inner_size().ok() != Some(want_size) || w.outer_position().ok() != Some(want_at) {
+        win_place::placing();
+        let _ = w.set_size(want_size);
+        let _ = w.set_position(want_at);
+    }
     let _ = w.set_ignore_cursor_events(true);
     let _ = w.emit("warspoils-cells", SpoilsView { cells, pitch, size, cands, divine, cols, rows, uniques,
         ex_icon: icons.get("Exalted Orb").cloned(), div_icon: icons.get("Divine Orb").cloned(), favours, checked, deferred });
     if !w.is_visible().unwrap_or(false) {
+        overlay_log(app, &format!("{} prices shown", if favours { "Ritual" } else { "War Spoils" }));
         let front = game_in_front();
         let _ = w.show();
         play_app::keep_out_of_pictures(w);
@@ -1281,6 +1298,8 @@ mod tests {
         // faint. Before, neither was found (too little ahead of the next picture).
         if path.contains("1797678788") {
             assert!(found.contains(&(7, 0, "Heatshiver".to_string())) && found.contains(&(2, 2, "Lifesprig".to_string())), "{found:?}");
+            // And two one-square uniques he named ("the ring and charm were uniques"), under the corner marks.
+            assert!(found.contains(&(9, 0, "Gifts from Above".to_string())) && found.contains(&(0, 1, "Beira's Anguish".to_string())), "{found:?}");
         }
         if path.contains("1797677519") {
             assert_eq!(deferred, vec![(2, 1), (3, 0), (6, 1)]);

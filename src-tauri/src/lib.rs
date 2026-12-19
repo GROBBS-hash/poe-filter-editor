@@ -5096,7 +5096,7 @@ pub fn run() {
             atlas_app::atlas_list, atlas_app::atlas_import, atlas_app::atlas_rename, atlas_app::atlas_delete, atlas_app::atlas_use,
             atlas_app::atlas_own_notes, atlas_app::atlas_official_link, atlas_app::hide_atlas_window, atlas_app::atlas_results,
             atlas_app::atlas_optimise, atlas_app::atlas_goals, atlas_app::atlas_save_plan, atlas_app::atlas_save_tree,
-            play_app::level_view, play_app::level_move, play_app::level_jump_act, play_app::level_options, play_app::play_view, play_app::log_characters,
+            runeshape_app::overlay_note, play_app::level_view, play_app::level_move, play_app::level_jump_act, play_app::level_options, play_app::play_view, play_app::log_characters,
             farming_app::farm_now, farming_app::farm_start, farming_app::farm_costs, farming_app::farm_use_tree, farming_app::farm_filter, farming_app::farm_stop,
             deaths_app::deaths_get, deaths_app::deaths_avoid, deaths_app::deaths_for,
             tonight_app::tonight_get,
