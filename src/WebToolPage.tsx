@@ -1,30 +1,23 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { friendly } from "./errors";
 import { addGuideFromPage, loadGuides } from "./GuideView";
 import { ItemIcon } from "./icons";
 import type { WebTool } from "./webTools";
+import TradeWish, { useTradeTabs, type TradeTabsState } from "./TradeWish";
+import { usePersist } from "./usePersist";
 import "./web-tools.css";
 
 /** Each call to the window gets a newer number, so a late "hide" can't undo a newer "show". */
 let seq = Date.now();
 const next = () => ++seq;
 
-type TradeTab = { key: number; title: string; icon: string | null };
-type TradeTabsState = { tabs: TradeTab[]; active: number };
-
 /** The trade page's tabs (19 Dec 2026, his pick A of mockups/buy-tabs.html: "tabs like a browser, then we can open and
  *  close as many as we like"). Every Buy link opens one; each tab is its own window of the trade site's browser
  *  (webtools.rs), so they share the login and extensions. Middle-click closes, like a browser. */
-function TradeTabs() {
-  const [t, setT] = useState<TradeTabsState | null>(null);
-  useEffect(() => {
-    invoke<TradeTabsState>("webtool_tabs").then(setT).catch(() => {});
-    const un = listen<TradeTabsState>("webtool-tabs", (e) => setT(e.payload));
-    return () => { un.then((f) => f()); };
-  }, []);
+function TradeTabs({ t }: { t: TradeTabsState | null }) {
   if (!t) return null;
   const close = (key: number) => invoke("webtool_tab_close", { key }).catch(() => {});
   return (
@@ -68,9 +61,14 @@ type Ext = { dir: string; name: string; version: string; description: string; on
 
 /** A web tool's page (11 Dec 2026): Back, Forward, Reload, Home, Open in browser, who makes it, and the area the
  *  site's own window sits over (see webtools.rs: the site can't be put in the page itself). `covered`: something of
- *  ours is over the page (Search), so the site steps aside until it closes. `game`: the trade site follows it. */
-export default function WebToolPage({ tool, covered, game }: { tool: WebTool; covered: boolean; game: string | null }) {
+ *  ours is over the page (Search), so the site steps aside until it closes. `game`: the trade site follows it.
+ *  19 Dec 2026: the page has no title block any more ("use the whole screen minus our headers"): `pin` sits in the bar. */
+export default function WebToolPage({ tool, covered, game, pin }: { tool: WebTool; covered: boolean; game: string | null; pin?: ReactNode }) {
   const area = useRef<HTMLDivElement>(null);
+  const split = useRef<HTMLDivElement>(null);
+  const tabs = useTradeTabs(tool.id === "trade");
+  // The wishlist down the side of the trade page (19 Dec, his pick A); the ★ button folds it away.
+  const [wishOn, setWishOn] = usePersist("trade.wishlist", true);
   const [error, setError] = useState("");
   const [exts, setExts] = useState(false);
   const [added, setAdded] = useState("");
@@ -81,6 +79,8 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
     catch (e) { setError(friendly(e)); } finally { setAdding(false); }
   };
   const hidden = covered || exts;
+  const wishTool = tool.id === "trade" && (game === "Poe1" || game === "Poe2");
+  const wishShown = wishTool && wishOn && !exts;
 
   // "Send to Solved Exile" in My build copies the build and comes here (12 Dec 2026): say where to paste it.
   const W = window as unknown as { __seNote?: boolean | null };
@@ -132,12 +132,12 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
     let last = "";
     // Measured often: the page slides in, bars come and go above it, the window resizes.
     const measure = () => {
-      const el = area.current;
-      if (!el) return;
+      const el = area.current, sp = split.current;
+      if (!el || !sp) return;
+      // The row (side list, tabs and site) fills the window below the bars; the site takes what's left of it.
+      sp.style.height = `${Math.max(220, window.innerHeight - sp.getBoundingClientRect().top - 10)}px`;
       const r = el.getBoundingClientRect();
-      const h = Math.max(0, window.innerHeight - r.top - 14);
-      el.style.height = `${h}px`;
-      const a = { x: r.left, y: r.top, w: r.width, h };
+      const a = { x: r.left, y: r.top, w: r.width, h: r.height };
       const key = [a.x, a.y, a.w, a.h].map(Math.round).join(",");
       if (key === last) return;
       last = key;
@@ -166,7 +166,9 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
         <button title="Forward" disabled={exts} onClick={() => nav("forward")}>→</button>
         <button title="Reload the page" disabled={exts} onClick={() => nav("reload")}>⟳</button>
         <button title={`Back to ${tool.name}'s start page`} disabled={exts} onClick={() => nav("home")}>Home</button>
-        <span className="webtool-fan muted small">{tool.by}</span>
+        {wishTool && <button className={wishShown ? "on" : ""} disabled={exts} onClick={() => setWishOn(!wishOn)}
+          title={wishShown ? "Fold the wishlist away for a wider trade site" : "Show your wishlist beside the trade site"}>★ Wishlist</button>}
+        <span className="webtool-fan muted small" title={tool.hint}>{tool.by}</span>
         {guide && <button className="small" disabled={exts} onClick={() => invoke("webtool_go", { id: tool.id, url: guide.url }).catch((e) => setError(friendly(e)))}
           title={`Open ${guide.title}, the guide in My build`}>Your guide</button>}
         {tool.id === "mobalytics" && <button className="primary small" disabled={adding} onClick={addGuide} title="Bring the build guide open here into My build">{adding ? "Reading…" : "Add this guide to My build"}</button>}
@@ -177,6 +179,7 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
           </button>
         )}
         <button className="link small" onClick={outside} title="Open this page in your normal web browser">Open in browser ↗</button>
+        {pin}
       </div>
       {error && <div className="error small">{error}</div>}
       {seNote !== null && (
@@ -197,10 +200,15 @@ export default function WebToolPage({ tool, covered, game }: { tool: WebTool; co
         <div className="note small">Open the guide of the build you follow and press <b>Add this guide to My build</b>. From then on Mobalytics opens on it, and its stages show in My build and on F8.</div>
       )}
       {added && <div className="note small">{added} <button className="link small" onClick={() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "build" }))}>Open My build</button></div>}
-      {tool.id === "trade" && !exts && <TradeTabs />}
       {exts ? <Extensions /> : (
-        <div ref={area} className={`webtool-area ${tool.id === "trade" ? "tabbed" : ""}`}>
-          <span className="muted small">Loading {tool.name}…</span>
+        <div ref={split} className="webtool-split">
+          {wishShown && <TradeWish game={game as "Poe1" | "Poe2"} tabs={tabs} />}
+          <div className="webtool-col">
+            {tool.id === "trade" && <TradeTabs t={tabs} />}
+            <div ref={area} className={`webtool-area ${tool.id === "trade" ? "tabbed" : ""}`}>
+              <span className="muted small">Loading {tool.name}…</span>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -16,7 +16,7 @@ import { dropOldLevelTicks, levelFor, levelLine, tickLevelRow, withLevel, type L
  *  from a guide keeps the guide's phases and craft steps. A savings bar on top compares your stash worth with what is
  *  left to buy, and items a stash scan finds tick themselves. Kept on this PC (localStorage), no game files touched. */
 
-type SavedList = {
+export type SavedList = {
   id: string;
   name: string;
   /** Made from this guide (its items come from wishlistGuides.ts). */
@@ -28,12 +28,12 @@ type SavedList = {
   /** The league it was made in (lists from an older league hide until you show old leagues; 11 Dec). */
   league?: string;
 };
-type Found = { name: string; tab: string; mods?: string };
+export type Found = { name: string; tab: string; mods?: string };
 /** A gem's level: the first "Level: N" line (the requirement's level comes later). */
-const gemLevel = (f: Found) => Number(/^Level: (\d+)/m.exec(f.mods ?? "")?.[1] ?? 0);
-type FindResult = { items: number; time: number; hits: Found[] };
+export const gemLevel = (f: Found) => Number(/^Level: (\d+)/m.exec(f.mods ?? "")?.[1] ?? 0);
+export type FindResult = { items: number; time: number; hits: Found[] };
 
-const START_POE1: SavedList[] = [
+export const START_POE1: SavedList[] = [
   { id: "sebk-fireball", name: "SebK Fireball swap", guide: "sebk-fireball", extra: [], ticks: {} },
   { id: "mastert-tendrils", name: "NerfDis Tendrils crafting", guide: "mastert-tendrils", extra: [], ticks: {} },
   { id: "nerfdis-check", name: "NerfDis build check", guide: "nerfdis-check", extra: [], ticks: {} },
@@ -49,18 +49,18 @@ const START_POE1: SavedList[] = [
 const MERGED: Record<string, string> = { "shayd-defiler-guide": "shayd-defiler" };
 const OWN_PHASE = "mine";
 
-const keys = (it: WishItem) => (it.n ? Array.from({ length: it.n }, (_, i) => `${it.id}#${i + 1}`) : [it.id]);
-const guideOf = (l: SavedList): Guide | undefined => GUIDES.find((g) => g.id === l.guide);
+export const keys = (it: WishItem) => (it.n ? Array.from({ length: it.n }, (_, i) => `${it.id}#${i + 1}`) : [it.id]);
+export const guideOf = (l: SavedList): Guide | undefined => GUIDES.find((g) => g.id === l.guide);
 function phasesOf(l: SavedList): WishPhase[] {
   const g = guideOf(l);
   const own: WishPhase[] = l.extra.length || !g
     ? [{ id: OWN_PHASE, title: g ? "My additions" : "To get", sub: g ? "Things you added" : "", base: !g, groups: [{ items: l.extra }] }] : [];
   return [...(g?.phases ?? []), ...own];
 }
-const allItems = (ps: WishPhase[]) => ps.flatMap((p) => p.groups.flatMap((g) => g.items));
-const hasLevelRows = (p: WishPhase) => p.groups.some((g) => g.items.some((it) => it.forLevel));
+export const allItems = (ps: WishPhase[]) => ps.flatMap((p) => p.groups.flatMap((g) => g.items));
+export const hasLevelRows = (p: WishPhase) => p.groups.some((g) => g.items.some((it) => it.forLevel));
 /** The list's phases with "for your level" rows made for the level of the list's character (forLevel.ts). */
-function levelPhases(l: SavedList, chars: LogChar[] | null): WishPhase[] {
+export function levelPhases(l: SavedList, chars: LogChar[] | null): WishPhase[] {
   const ps = phasesOf(l);
   if (!ps.some(hasLevelRows)) return ps;
   const info = levelFor(chars, guideOf(l)?.classes);
@@ -86,7 +86,7 @@ function worth(v: WealthView | null): { now: number; perDay: number | null; when
 }
 
 /** PoE 2's own wishlists start with one empty list (the built-in ones are PoE 1 build guides). */
-const START_POE2: SavedList[] = [
+export const START_POE2: SavedList[] = [
   { id: "mine", name: "My wishlist", extra: [], ticks: {} },
   { id: "zoo-spirit-walker", name: "ZooRUs upgrades", guide: "zoo-spirit-walker", extra: [], ticks: {} },
   { id: "twister-gemling", name: "Twister Gemling (Forbidden Rites)", guide: "twister-gemling", extra: [], ticks: {} },
@@ -410,11 +410,11 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
 }
 const g_empty = (p: WishPhase) => p.groups.every((g) => g.items.length === 0);
 
-const KIND_CLASS: Record<Kind, string> = { unique: "k-unique", rare: "k-rare", magic: "k-magic", normal: "k-normal", gem: "k-gem", currency: "k-currency" };
+export const KIND_CLASS: Record<Kind, string> = { unique: "k-unique", rare: "k-rare", magic: "k-magic", normal: "k-normal", gem: "k-gem", currency: "k-currency" };
 
 /** What the Buy button(s) search for: the guide's own, else a unique, gem or base by its name. Magic and rare items need
  *  the guide's own search with the mods it wants (17 Dec 2026: "they come with no filters, so it's just a generic search"). */
-function buysOf(it: WishItem): Buy[] {
+export function buysOf(it: WishItem): Buy[] {
   if (it.buy) return it.buy;
   if (it.md || it.how || !it.icon || !["unique", "gem", "normal"].includes(it.kind)) return [];
   const q: Record<string, unknown> = { term: it.icon };
@@ -424,7 +424,7 @@ function buysOf(it: WishItem): Buy[] {
 
 /** Ticking it means you bought it, so it's asked what you paid: gear with a price or a Buy search. Guide steps,
  *  currency and runes (used up, not sold on) aren't asked. */
-const resellable = (it: WishItem) => !it.md && it.kind !== "currency" && (buysOf(it).length > 0 || it.div > 0);
+export const resellable = (it: WishItem) => !it.md && it.kind !== "currency" && (buysOf(it).length > 0 || it.div > 0);
 
 function Row({ it, on, stash, toggle, found, league, poe2, live, canPrice, remove, asking, paid, rates, onPaid, onSkip }: { it: WishItem; on: (i: number) => boolean;
   stash: (i: number) => boolean; toggle: (i: number) => void; found: number; league: string; poe2?: boolean; live?: LivePrice; canPrice?: boolean;
@@ -481,7 +481,7 @@ function Row({ it, on, stash, toggle, found, league, poe2, live, canPrice, remov
 
 /** "Bought it? What did you pay?" under a row you just ticked (mock-up A, 17 Dec 2026): filled in with what most sellers
  *  ask (the cheapest seller one click away), the orb to pick, Save to Resell or "I didn't buy it". */
-function PaidAsk({ live, poe2, rates, guideDiv, onSave, onSkip }: { live?: LivePrice; poe2: boolean; rates: Rates; guideDiv: number;
+export function PaidAsk({ live, poe2, rates, guideDiv, onSave, onSkip }: { live?: LivePrice; poe2: boolean; rates: Rates; guideDiv: number;
   onSave: (p: Paid) => void; onSkip: () => void }) {
   const r: Rates = live?.divine ? live : rates;
   const at = (c: number): Paid => { const p = bestCur(c, r, poe2); return { n: tidy(p.n), cur: p.cur }; };
@@ -510,7 +510,7 @@ function PaidAsk({ live, poe2, rates, guideDiv, onSave, onSkip }: { live?: LiveP
 }
 
 /** The trade site's price now, or the guide's while it isn't known. */
-function Price({ it, live, poe2, pending, bulk }: { it: WishItem; live?: LivePrice; poe2: boolean; pending: boolean; bulk?: boolean }) {
+export function Price({ it, live, poe2, pending, bulk }: { it: WishItem; live?: LivePrice; poe2: boolean; pending: boolean; bulk?: boolean }) {
   const where = bulk ? "Bulk exchange, sellers online" : "Trade site, instant buyout";
   const when = live ? new Date(live.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
   const guide = it.cost && it.cost !== "-" ? ` The guide said ${it.cost}.` : "";

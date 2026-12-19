@@ -1,6 +1,6 @@
 import CompareDrops from "./CompareDrops";
 import type { Item as SampleItem } from "./types";
-import { ChevronDown, PanelLeft, Pin, PinOff } from "lucide-react";
+import { ChevronDown, ChevronsLeft, ChevronsRight, Pin, PinOff } from "lucide-react";
 import { usePersist } from "./usePersist";
 import { friendly } from "./errors";
 import { PoeLogin, needsLogin } from "./LoginNeeded";
@@ -385,6 +385,9 @@ export default function App() {
   const forward = nav.index + 1 < nav.stack.length ? () => navigate(n => ({ ...n, index: Math.min(n.stack.length-1, n.index+1) })) : undefined;
   const [closed, setClosed] = usePersist<string[]>("menu.closed", ["Endgame", "Money", "Web tools"]);
   const [compact, setCompact] = usePersist("menu.rail", false);
+  // 19 Dec 2026, he asked for a hide box "just like Claude has", for more room: the menu goes away completely, and the
+  // button at the top left (or Ctrl+B) brings it back.
+  const [menuHidden, setMenuHidden] = usePersist("menu.hidden", false);
   const [pins1, save1] = usePersist<string[]>("home.pins.1", ["pricecheck","build","atlas","craft"]);
   const [pins2, save2] = usePersist<string[]>("home.pins.2", ["pricecheck","build","wealth","searches"]);
   const [pins, savePins] = game === "Poe2" ? [pins2, save2] as const : [pins1, save1] as const;
@@ -497,6 +500,9 @@ export default function App() {
       else if (e.ctrlKey && !e.altKey && /^[1-9]$/.test(e.key) && pages[+e.key - 1]) {
         e.preventDefault();
         setTab(pages[+e.key - 1]);
+      } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        setMenuHidden((h) => !h);
       } else if (e.altKey && e.key === "ArrowLeft" && back) {
         e.preventDefault();
         back();
@@ -554,6 +560,7 @@ export default function App() {
 
   const available = ALL.filter(i => !(game === "Poe2" && POE1_ONLY.includes(i.id)));
   const current = ALL.find((i) => i.id === tab);
+  const isWeb = WEB_TOOLS.some((w) => w.id === tab);
   const pages: Tab[] = MENU.flatMap((g) => g.items.map((i) => i.id)).filter(id => id !== "compare");
   // The in-game key for a page (from Settings): the only key shown in the menu, to keep it calm. Hover = how it works.
   const KEY_OF_PAGE: Partial<Record<Tab, string>> = { edits: "key_quick_edit", batch: "key_batch", build: "key_build",
@@ -576,11 +583,12 @@ export default function App() {
   };
   return (
     <>
-    <MainTitleBar back={back} forward={forward} home={() => setTab("home")} search={() => {setItemMode(false); setSearching(true);}} />
-    <div className={compact ? "shell rail" : "shell"}>
+    <MainTitleBar back={back} forward={forward} home={() => setTab("home")} search={() => {setItemMode(false); setSearching(true);}}
+      menu={{ hidden: menuHidden, toggle: () => setMenuHidden(!menuHidden) }} />
+    <div className={`shell${compact ? " rail" : ""}${menuHidden ? " nomenu" : ""}`}>
       <aside className="side">
         <div className="ec-side-title"><label className="side-label" htmlFor="profile">Active filter</label>
-          <button title={compact ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setCompact(!compact)}><PanelLeft size={16}/></button>
+          <button title={compact ? "Show the names" : "Pictures only (a narrow menu)"} onClick={() => setCompact(!compact)}>{compact ? <ChevronsRight size={16}/> : <ChevronsLeft size={16}/>}</button>
         </div>
         {active ? (
           <select id="profile" className="profile-pick" value={active.id}
@@ -612,7 +620,7 @@ export default function App() {
         </div>
       </aside>
 
-      <main className={`content ${tab === "craft" || tab === "build" || WEB_TOOLS.some((w) => w.id === tab) ? "wide" : ""}`}>
+      <main className={`content ${tab === "craft" || tab === "build" || isWeb ? "wide" : ""} ${isWeb ? "webpage" : ""}`}>
         <UpdateBar />
         <TroubleBar />
         <LoginBar />
@@ -628,7 +636,7 @@ export default function App() {
           }} />
         <ErrorBoundary key={tab + undoN} where={ALL.find((i) => i.id === tab)?.name}>
         <div key={tab} className="page-in">
-        {tab !== "home" && <div className="content-head">
+        {tab !== "home" && !isWeb && <div className="content-head">
           {available.includes(current!) && <button className="ec-pin" aria-pressed={pins.includes(tab)} onClick={() => togglePin(tab)}
             title={pins.includes(tab) ? "Remove from quick access" : "Pin to quick access"}>
             {pins.includes(tab) ? <PinOff size={15}/> : <Pin size={15}/>} {pins.includes(tab) ? "Unpin" : "Pin to Home"}</button>}
@@ -665,7 +673,10 @@ export default function App() {
       {tab === "play" && <PlayTools />}
       {tab === "runs" && <PlayTools view="maps" />}
       {tab === "challenges" && <Challenges key={game} />}
-      {WEB_TOOLS.filter((w) => w.id === tab).map((w) => <WebToolPage key={w.id} tool={w} covered={searching} game={game} />)}
+      {WEB_TOOLS.filter((w) => w.id === tab).map((w) => <WebToolPage key={w.id} tool={w} covered={searching} game={game}
+        pin={available.includes(current!) ? <button className="ec-pin" aria-pressed={pins.includes(tab)} onClick={() => togglePin(tab)}
+          title={pins.includes(tab) ? "Remove from quick access on Home" : "Pin to quick access on Home"}>
+          {pins.includes(tab) ? <PinOff size={15}/> : <Pin size={15}/>} {pins.includes(tab) ? "Unpin" : "Pin"}</button> : null} />)}
       {tab === "craft" && (game === "Poe2" ? <Craft2 /> : <Craft />)}
       {tab === "tiers" && active && <Tiers profile={active} onChange={refresh} focus={focus?.kind === "neversink" || (focus?.kind === "price" && focus.section) ? focus : null} />}
       {tab === "presets" && active && <Find key="presets" view="presets" onChange={refresh} />}

@@ -180,6 +180,14 @@ pub fn open_trade_tab(app: &AppHandle, url: String, title: Option<String>, icon:
     Ok(())
 }
 
+/// The trade page's side wishlist (19 Dec 2026): its item in a new tab, whatever "Buy links open" says (you're on the
+/// trade page already).
+#[tauri::command]
+pub fn webtool_tab_open(app: AppHandle, url: String, title: Option<String>, icon: Option<String>) -> Result<(), String> {
+    if !is_trade_link(&url) { return Err("Not a trade site link".into()); }
+    open_trade_tab(&app, url, title, icon)
+}
+
 /// Where the page wants the site: logical pixels inside the main window's page.
 #[derive(Clone, Copy, PartialEq, serde::Deserialize, Debug)]
 pub struct Area { pub x: f64, pub y: f64, pub w: f64, pub h: f64 }

@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Contrast, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, Contrast, PanelLeft, Search } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -113,8 +113,10 @@ export function ResizeGrips() {
  * The editor's own title bar (the window has no Windows frame), in the same gold-trimmed style as the windows over the
  * game: drag it to move, double-click to maximise, and minimise / maximise / close (close hides to the tray, as before).
  */
-export function MainTitleBar({ back, forward, search, home }: {
+export function MainTitleBar({ back, forward, search, home, menu }: {
   back?: () => void; forward?: () => void; search?: () => void; home?: () => void;
+  /** The menu's hide box (19 Dec 2026, "just like Claude has on the left"). */
+  menu?: { hidden: boolean; toggle: () => void };
 } = {}) {
   const w = getCurrentWindow();
   const [max, setMax] = useState(false);
@@ -128,6 +130,8 @@ export function MainTitleBar({ back, forward, search, home }: {
         if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
         if (e.detail === 2) w.toggleMaximize(); else w.startDragging();
       }}>
+      {menu && <button className={`mt-menu ${menu.hidden ? "" : "on"}`} onClick={menu.toggle} aria-pressed={!menu.hidden}
+        title={menu.hidden ? "Show the menu (Ctrl+B)" : "Hide the menu for more room (Ctrl+B)"}><PanelLeft size={18} /></button>}
       <button className="ec-brand" onClick={home} disabled={!home} aria-label="PoE Lodestone home">
         <img src="/lodestone.svg" alt="" width="34" height="34" />
         <span>Lodestone<small>Path of Exile</small></span>

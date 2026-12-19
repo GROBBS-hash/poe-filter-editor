@@ -2,8 +2,49 @@
 .webtool-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
 .webtool-bar > button:not(.link) { padding: 5px 10px; min-width: 34px; }
 .webtool-fan { flex: 1; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.webtool-area { display: grid; place-items: center; min-height: 200px; border: 1px solid var(--line);
+.webtool-area { display: grid; place-items: center; flex: 1; min-height: 0; border: 1px solid var(--line);
   border-radius: 8px; background: var(--panel); }
+/* 19 Dec 2026: the side list, the tabs and the site fill the window below the bar (the page measures the height). */
+.webtool-split { display: flex; gap: 10px; min-height: 220px; }
+.webtool-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.webtool-bar .ec-pin { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); padding: 5px 9px; }
+
+/* The wishlist beside the trade site (19 Dec 2026, design A of mockups/wishlist-trade.html). */
+.twish { flex: 0 0 300px; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; overflow: hidden; }
+.twish-head { padding: 10px 10px 8px; border-bottom: 1px solid var(--line); display: grid; gap: 5px; }
+.twish-pick { width: 100%; font-weight: 600; }
+.twish-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 6px 8px; scrollbar-width: thin; }
+.twish-phase + .twish-phase { border-top: 1px solid var(--line); }
+.twish-ph { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: transparent; padding: 8px 4px 6px;
+  color: var(--text-2); text-align: left; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; }
+.twish-ph:hover { color: var(--text); background: transparent; }
+.twish-ph-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.twish-caret { color: var(--muted); width: 10px; }
+.twish-group { font-size: 11.5px; color: var(--muted); margin: 6px 6px 2px 20px; }
+.twish-item { border-radius: 7px; }
+.twish-item.on { background: var(--gold-bg); box-shadow: inset 2px 0 0 var(--gold); }
+.twish-item.done { opacity: .55; }
+.twish-row { display: flex; align-items: center; gap: 8px; padding: 6px 6px; border-radius: 7px; }
+.twish-row.can { cursor: pointer; }
+.twish-row.can:hover { background: var(--raised); }
+.twish-boxes { display: flex; flex-direction: column; gap: 3px; flex: none; }
+.twish-boxes .wish-box { width: 18px; height: 18px; min-height: 0; font-size: 11px; line-height: 1; border-width: 1.5px; }
+.twish-row .item-icon { flex: none; width: 32px; height: 32px; object-fit: contain; }
+.twish-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.twish-nm { font-size: 13px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.twish-what { font-size: 11.5px; color: var(--muted); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.twish-buys { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.twish-buys .link { font-size: 11.5px; padding: 0; }
+.twish-end { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.twish-end .wish-price { min-width: 0; max-width: 86px; font-size: 12px; white-space: normal; text-align: right; line-height: 1.25; }
+.twish-end .wish-price .cur-icon { width: 16px; height: 16px; vertical-align: -4px; }
+.twish-end .wish-price-sub { display: none; }
+.twish-state { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.twish-state.open { color: var(--green); }
+.twish-state.buy { color: var(--gold); border: 1px solid var(--gold); border-radius: 6px; padding: 0 7px; }
+.twish .wish-paid { margin: 2px 0 6px; padding: 8px 10px; gap: 6px 8px; font-size: 12.5px; }
+.twish-all { margin: 0; padding: 8px 12px 10px; border-top: 1px solid var(--line); text-align: left; }
 .webtool-bar > button.on { border-color: var(--gold); color: var(--gold); }
 .webtool-exts { display: grid; gap: 12px; max-width: 760px; }
 .webtool-exts h3 { margin: 0 0 6px; }
