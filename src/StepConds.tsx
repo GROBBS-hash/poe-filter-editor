@@ -103,7 +103,7 @@ function Editor({ cond, changed, onSave, onRemove, onUndo, onClose }: {
     }
   };
   return (
-    <div className="cond-edit" ref={ref} onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") onClose(); }}>
+    <div className="cond-edit" ref={ref} onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") { e.preventDefault(); onClose(); } }}>
       {cond.kind === "number" && (
         <div className="cond-edit-row">
           <span className="muted small">{name[0].toUpperCase() + name.slice(1)}</span>

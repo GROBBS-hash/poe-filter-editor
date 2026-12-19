@@ -352,6 +352,15 @@ function LoginBar() {
   );
 }
 
+/** A box you type in: the "Open the editor" key and Escape leave those alone. Tick boxes, sliders, buttons and dropdowns
+ *  aren't (they keep the focus after a click). */
+function typingIn(t: EventTarget | null) {
+  const el = t as HTMLElement | null;
+  if (!el) return false;
+  if (el.isContentEditable || el.tagName === "TEXTAREA") return true;
+  return el.tagName === "INPUT" && !["checkbox", "radio", "range", "button", "submit", "reset", "color", "file", "image"].includes((el as HTMLInputElement).type);
+}
+
 export default function App() {
   const [ov, setOv] = useState<Overview | null>(null);
   // The guide he follows on Mobalytics, kept up to date in the background (guideWatch.ts).
@@ -496,10 +505,21 @@ export default function App() {
         forward();
       } else if (pressed(e, keyOf(keys, "key_editor"))) {
         // The "Open the editor" key again: back to the game (26 Nov, he asked). Not while typing in a box.
-        const t = e.target as HTMLElement | null;
-        if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+        // 19 Dec: only boxes you type in count. Tick boxes, sliders and dropdowns keep the focus after a click, and the
+        // key used to do nothing then ("every now and again Tilde doesn't instantly close our app").
+        if (typingIn(e.target)) return;
         e.preventDefault();
         invoke("editor_to_game").catch(() => {});
+      } else if (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
+        // 19 Dec, he asked: Escape goes back to the game too. Only when nothing on the page uses it: a dialog or the
+        // search is open (checked above), or a menu, an edit box or a list calls preventDefault. That's decided once
+        // every other listener has had the key. In a text box, the first Escape leaves the box and the next one goes.
+        const t = e.target as HTMLElement | null;
+        setTimeout(() => {
+          if (e.defaultPrevented || document.querySelector("dialog[open]")) return;
+          if (typingIn(t)) { if (document.activeElement === t) t?.blur(); return; }
+          invoke("editor_to_game").catch(() => {});
+        }, 0);
       }
     };
     window.addEventListener("keydown", onKey);

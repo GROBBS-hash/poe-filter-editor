@@ -268,7 +268,7 @@ fn fire_hotkey(app: &AppHandle, id: u32) {
     } else if action == Some(HotAction::Wiki) {
         play_app::wiki_lookup(app.clone());
     } else if action == Some(HotAction::Editor) {
-        open_editor(app.clone(), None);
+        editor_key(app);
     } else if action == Some(HotAction::Gold) {
         let app = app.clone();
         thread::spawn(move || gold_key(&app));
@@ -1957,11 +1957,47 @@ fn open_editor(app: AppHandle, tab: Option<String>) {
     if let Some(t) = tab { let _ = app.emit_to("main", "open-tab", t); }
 }
 
-/// The "Open the editor" key pressed in the editor: minimise it and put the game back in front (26 Nov, he asked).
-#[tauri::command]
+/// The "Open the editor" key pressed in the editor (or Escape there): put the game back in front and minimise the
+/// editor (26 Nov, he asked). Async, so it never waits behind other work on the main thread.
+#[tauri::command(async)]
 fn editor_to_game(app: AppHandle) {
-    if let Some(w) = app.get_webview_window("main") { let _ = w.minimize(); }
-    focus_game();
+    to_game(&app);
+}
+
+/// 19 Dec ("every now and again Tilde doesn't instantly close our app"): the game comes forward first, while we're
+/// still in front and Windows lets us, then the editor minimises without handing the focus to anything. It used to
+/// minimise first, which let Windows bring up whatever window was next, and then the game wasn't always let in front.
+fn to_game(app: &AppHandle) {
+    let game = focus_game();
+    let Some(w) = app.get_webview_window("main") else { return };
+    #[cfg(windows)]
+    if game {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{ShowWindowAsync, SW_SHOWMINNOACTIVE};
+        if let Ok(h) = w.hwnd() {
+            unsafe { let _ = ShowWindowAsync(HWND(h.0 as _), SW_SHOWMINNOACTIVE); }
+            return;
+        }
+    }
+    let _ = game;
+    let _ = w.minimize();
+}
+
+/// The "Open the editor" key from the game or one of our windows. 19 Dec: when the editor is already up and its docked
+/// web tool (the trade site, Solved Exile) has the keyboard, the key used to bring the editor forward again, so it
+/// seemed to do nothing; now it goes back to the game, the same as pressing it in the editor. Same for a second press
+/// right after the key brought the editor up (the keys are let go up to 150 ms later).
+fn editor_key(app: &AppHandle) {
+    let main = app.get_webview_window("main");
+    let up = main.as_ref().is_some_and(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(true));
+    let in_editor = main.as_ref().is_some_and(|w| w.is_focused().unwrap_or(false))
+        || app.webview_windows().iter().any(|(l, w)| l.starts_with("webtool-") && !l.starts_with("webtool-pop-") && w.is_focused().unwrap_or(false));
+    if up && in_editor {
+        let app = app.clone();
+        thread::spawn(move || to_game(&app));
+    } else {
+        open_editor(app.clone(), None);
+    }
 }
 
 #[tauri::command]
