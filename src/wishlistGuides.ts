@@ -2586,7 +2586,144 @@ const CHAYULA_DECAY: Guide = {
   ],
 };
 
-export const GUIDES: Guide[] = [CHAYULA_DECAY, RAGE_ASSASSIN, KY_PF, TWISTER, ZOO, SEBK, TUNA, REDVILE_EK, RUETOO_DS, RUETOO_DL, MASTERT_HF, SHAYD_ONE,
+/** PoE 2: KallTorak's Radiant Grief Ritualist (Mobalytics, verified, updated 19 Dec 2026). Added 19 Dec as a build to
+ *  maybe play next ("potential build"): read from the guide page only, not checked in Path of Building, no prices yet. */
+const t = (name: string): Buy[] => [{ label: name, q: { term: name } }];
+const RADIANT_GRIEF: Guide = {
+  id: "radiant-grief-ritualist",
+  poe2: true,
+  league: "Conquerors of Wraeclast",
+  classes: ["Huntress", "Ritualist"],
+  name: "Potential build: Radiant Grief Ritualist (KallTorak)",
+  intro: "Huntress → Ritualist, a Righteous Fire-style build. The Radiant Grief helmet gives you Radiance, which sets everything " +
+    "around you on fire. A bigger light radius means a bigger area and stronger ignites. In maps you just walk into packs. On " +
+    "bosses you fill Incinerate's fuel, hit once to blind, then channel Incinerate without stopping. Defence comes from blinding " +
+    "attackers (Blazing Glare), 50% block (Chernobog's Pillar) and a big Guard buffer from the charm setup. Good: hands-off " +
+    "clear, scales with gem levels, can AFK tier 16 Simulacrum. Bad: weak single target until Act 3, and Fireflower burns you " +
+    "on every ignite, so you need high fire resistance and armour.",
+  source: "KallTorak, Mobalytics '[1.0] Radiant Grief Ritualist, Leveling & End Game' (verified guide, updated 19 Dec 2026): " +
+    "mobalytics.gg/poe-2/builds/radiant-grief-righteous-fire-ritualist. Saved as a potential build; not checked in Path of " +
+    "Building and no prices yet. Open it on My build (Add guide) for the full tree and gem stages.",
+  phases: [
+    { id: "rg-level", title: "Levelling", sub: "Two-hand sword to level 16, then the helmet takes over",
+      groups: [{ name: "In order", items: [
+        { id: "rg-act1", icon: "", name: "**Act 1: two-handed sword with Charged Slash, Earthrend and Sand Scour**", kind: "normal", md: true, cost: "", div: 0,
+          what: "Charged Slash is the main levelling and clear skill until the helmet.",
+          gems: [{ skill: "Charged Slash", sups: ["Elemental Armament I", "Chain I"] }] },
+        { id: "rg-candle", icon: "", name: "Candlemaker (gloves): for most of levelling", kind: "unique", cost: "see trade", div: 0,
+          what: "Wear them through most of the campaign. In Act 2 their Incinerate is your boss skill.", find: "Candlemaker", buy: t("Candlemaker") },
+        { id: "rg-16", icon: "", name: "**Level 16: put on Radiant Grief, socket Radiance, respec**", kind: "normal", md: true, cost: "", div: 0,
+          what: "Radiance with Ignite I and Searing Flame I. Respec into ignite and ailment passives before Count Geonor.",
+          gems: [{ skill: "Radiance", sups: ["Ignite I", "Searing Flame I"] }] },
+        { id: "rg-act3", icon: "", name: "**Act 3 on: Incinerate is the boss skill**", kind: "normal", md: true, cost: "", div: 0,
+          what: "Single target is weak until here. Elemental Weakness fuels Incinerate.", gems: [{ skill: "Incinerate", sups: [] }] },
+      ] }] },
+    { id: "rg-core", title: "Core gear", sub: "The pieces the build is built on", base: true,
+      groups: [{ items: [
+        { id: "rg-helm", icon: "", name: "Radiant Grief (helmet): gives you Radiance", kind: "unique", cost: "see trade", div: 0,
+          what: "The whole build. Usable at level 16. Later buy a high gem level one (18 recommended), then Perfect Flux it to 20 at level 84 (the guide's advice).",
+          warn: "It's an evasion base, so armour has to come from other slots.", find: "Radiant Grief", buy: t("Radiant Grief") },
+        { id: "rg-ammy", icon: "", name: "Fireflower (amulet): + levels to fire skills", kind: "unique", cost: "see trade", div: 0,
+          what: "Big damage from gem levels, and anointed with Magnum Opus for the Guard charm tech.",
+          warn: "Deals fire damage to you on every ignite: keep fire resistance high and stack armour.", find: "Fireflower", buy: t("Fireflower") },
+        { id: "rg-belt", icon: "", art: CHAYULA_ART.solerai, name: "Solerai's Radiance (belt): light radius and Blazing Glare", kind: "unique", cost: "see trade", div: 0,
+          what: "Light radius makes Radiance bigger and stronger. Blazing Glare blinds enemies when you're hit.",
+          find: "Solerai's Radiance", buy: [{ label: "Solerai's Radiance", q: uq("Solerai's Radiance", "Plate Belt") }] },
+        { id: "rg-shield", icon: "", name: "Chernobog's Pillar (shield): 50% block", kind: "unique", cost: "see trade", div: 0,
+          what: "Main layer of defence with the blind and Guard.", find: "Chernobog's Pillar", buy: t("Chernobog's Pillar") },
+        { id: "rg-rings", icon: "", name: "Blackflame and Cracklecreep (rings)", kind: "unique", cost: "see trade", div: 0,
+          what: "Three ring slots with Unfurled Finger; Mystic Attunement makes ring and amulet bonuses 25% stronger. Contagion spreads ignites for Blackflame.",
+          find: "Blackflame", buy: [{ label: "Blackflame", q: uq("Blackflame", "Amethyst Ring") }, ...t("Cracklecreep")] },
+        { id: "rg-charm", icon: "", name: "Ruby Charm with \"Also grants Guard\"", kind: "magic", cost: "see trade", div: 0,
+          what: "The Guard tech: with Intricate Sigils (extra charm slot) and the Magnum Opus anoint. Also an Idol of Maxarius.", buy: t("Ruby Charm") },
+        { id: "rg-weapons", icon: "", name: "Weapons: Runeseeker's Call / Ashcaller (wands) or Guiding Palm of the Heart (sceptre)", kind: "unique", cost: "see trade", div: 0,
+          what: "The guide's weapon choices. For AFK Simulacrum it lists a Svalinn version.", buy: [...t("Runeseeker's Call"), ...t("Ashcaller"), ...t("Guiding Palm of the Heart")] },
+      ] }] },
+    { id: "rg-gems", title: "Gems", sub: "Clear, bosses and utility",
+      groups: [{ items: [
+        { id: "rg-g-main", icon: "", name: "**Radiance (clear) and Incinerate (bosses)**", kind: "gem", md: true, cost: "", div: 0,
+          what: "Walk into packs with Radiance. On bosses: fill Incinerate's fuel, hit once to blind, then one long Incinerate channel.",
+          gems: [{ skill: "Radiance", sups: ["Ignite I", "Searing Flame I", "Fire Mastery"] }, { skill: "Contagion", sups: [], note: "spreads ignites; bosses and Blackflame" }, { skill: "Elemental Weakness", sups: [], note: "fuels Incinerate" }] },
+        { id: "rg-g-other", icon: "", name: "The other gems", kind: "gem", cost: "", div: 0, what: "From the guide's gem list.",
+          gemList: ["Charged Slash", "Earthrend", "Sand Scour", "Frost Bomb", "Intimidate", "Withering Presence", "Incinerate"] },
+      ] }] },
+    { id: "rg-tree", title: "Key passives and ascendancy", sub: "What makes it work",
+      groups: [{ items: [
+        { id: "rg-asc", icon: "", name: "**Ritualist: Unfurled Finger and Mystic Attunement**", kind: "normal", md: true, cost: "", div: 0,
+          what: "A third ring slot, and 25% more from rings and amulets." },
+        { id: "rg-nodes", icon: "", name: "**Unwavering Stance, Self-Immolation, Molten Carapace, Devotion to the King, Intricate Sigils**", kind: "normal", md: true, cost: "", div: 0,
+          what: "No light stuns while channelling Incinerate; ignite immunity (Self-Immolation + Molten Carapace); an extra charm slot." },
+      ] }] },
+    { id: "rg-watch", title: "Before you commit", sub: "Open questions on the guide page (19 Dec)",
+      groups: [{ items: [
+        { id: "rg-q", icon: "", name: "**Check these first**", kind: "normal", md: true, cost: "", div: 0,
+          what: "Commenters say two things the writer hasn't answered yet:",
+          rolls: ["Blazing Glare (from the belt) replaces Radiance's ignite, even with Elemental Focus.", "The helmet stops working with Solerai's Radiance on."],
+          warn: "If either is true, the belt choice changes. Worth checking in Solved Exile or asking before buying the belt." },
+      ] }] },
+  ],
+};
+
+/** PoE 2: Dreamcore's Gloomswarm Ritualist (Mobalytics, verified, work in progress, updated 18 Dec 2026). Added 19 Dec as a
+ *  potential build: read from the guide page only, not checked in Path of Building, no prices yet. Endgame only. */
+const GLOOMSWARM: Guide = {
+  id: "gloomswarm-ritualist",
+  poe2: true,
+  league: "Conquerors of Wraeclast",
+  classes: ["Huntress", "Ritualist"],
+  name: "Potential build: Gloomswarm Ritualist (Dreamcore)",
+  intro: "Huntress → Ritualist, endgame only. Queen's Procession turns Sprint into a lasting skill that hits everything near " +
+    "you and hurts you a little. Each self-hit sets off Gloomform's Shadow Illusion for area damage, so you mostly just sprint. " +
+    "With Devotion to the King, heavy stuns can't stop you and monster hits don't break the sprint. Pounce high-life enemies to " +
+    "freeze them and get both buffs. Good: huge clear, strong single target with buffs up. Bad: running into walls stops the " +
+    "sprint, and you're squishy when you're not sprinting.",
+  source: "Dreamcore, Mobalytics '[1.0] Gloomswarm Ritualist' (verified, marked work in progress, updated 18 Dec 2026): " +
+    "mobalytics.gg/poe-2/builds/gloomswarm-ritualist. Saved as a potential build; not checked in Path of Building and no " +
+    "prices yet. Open it on My build (Add guide) for the tree once the writer finishes it.",
+  phases: [
+    { id: "gs-unlock", title: "Unlock Devotion to the King", sub: "The build doesn't work without it",
+      groups: [{ name: "In order", items: [
+        { id: "gs-ritual", icon: "", name: "**Finish the endgame Ritual quest line and kill the quest Bodach**", kind: "normal", md: true, cost: "", div: 0,
+          what: "Levelling has nothing special: just take the Two Weapon Set passive points from quests." },
+        { id: "gs-rites", icon: "", name: "**Take Mysterious Rites on the Ritual atlas tree**", kind: "normal", md: true, cost: "", div: 0,
+          what: "8% chance of a Queen's Ritual in your maps." },
+        { id: "gs-queen", icon: "", name: "**Kill the Queen of the Mists, then Ritual Sacrifice her corpse**", kind: "normal", md: true, cost: "", div: 0,
+          what: "That gives Devotion to the King: no heavy stuns while sprinting, and hits don't stop the sprint." },
+      ] }] },
+    { id: "gs-gear", title: "Core gear", sub: "From the guide's gear list", base: true,
+      groups: [{ items: [
+        { id: "gs-fell", icon: "", name: "Fellflight (amulet): Feral, and Power Charges while sprinting", kind: "unique", cost: "see trade", div: 0,
+          what: "Feral lets Primal skills work with martial melee weapons.", find: "Fellflight", buy: t("Fellflight") },
+        { id: "gs-winters", icon: "", art: CHAYULA_ART.winters, name: "Winter's Bite (dagger): Opening Blows always freeze", kind: "unique", cost: "see trade", div: 0,
+          what: "The freeze sets off Freezing Mark.", find: "Winter's Bite", buy: [{ label: "Winter's Bite", q: uq("Winter's Bite", "Glass Shank") }] },
+        { id: "gs-arvil", icon: "", name: "Arvil's Wheel: long skill effect duration on weapon set 2", kind: "unique", cost: "see trade", div: 0,
+          what: "For the second weapon set.", find: "Arvil's Wheel", buy: t("Arvil's Wheel") },
+        { id: "gs-block", icon: "", name: "Chernobog's Pillar (shield) + Legionstride (boots): block cap while sprinting", kind: "unique", cost: "see trade", div: 0,
+          what: "Plus extra fire damage.", buy: [...t("Chernobog's Pillar"), ...t("Legionstride")] },
+        { id: "gs-armour", icon: "", name: "Gathering Gloom (body), Nightscale (gloves), The Vertex (helmet)", kind: "unique", cost: "see trade", div: 0,
+          what: "The rest of the guide's uniques.", buy: [...t("Gathering Gloom"), ...t("Nightscale"), ...t("The Vertex")] },
+        { id: "gs-speed", icon: "", name: "**Speed: Carved Tenacity and Rune of the Hunt**", kind: "normal", md: true, cost: "see trade", div: 0,
+          what: "Listed in the guide for speed.", buy: [...t("Carved Tenacity"), ...t("Rune of the Hunt")] },
+      ] }] },
+    { id: "gs-gems", title: "Gems", sub: "Sprint does the work",
+      groups: [{ items: [
+        { id: "gs-g-main", icon: "", name: "**Queen's Procession (the sprint)**", kind: "gem", md: true, cost: "", div: 0,
+          what: "The guide links it with Cooldown Recovery, Area, Culling Strike, Life on Cull and more (see the guide for the full list).",
+          gems: [{ skill: "Queen's Procession", sups: [] }, { skill: "Shadow Illusion", sups: [], note: "fires off your self-hits" }, { skill: "Pounce", sups: [], note: "high-life enemies: freeze + both buffs" }] },
+        { id: "gs-g-other", icon: "", name: "The other gems", kind: "gem", cost: "", div: 0, what: "From the guide's gem list.",
+          gemList: ["Ritual Sacrifice", "Siren's Scales", "Rend", "Freezing Mark", "Remnants of Kalguur", "Whispers of the Damned", "Herald of Ice", "Parry", "Raise Shield", "Overwhelming Presence"] },
+      ] }] },
+    { id: "gs-watch", title: "Before you commit", sub: "Things to know (19 Dec)",
+      groups: [{ items: [
+        { id: "gs-q", icon: "", name: "**Check these first**", kind: "normal", md: true, cost: "", div: 0,
+          what: "The guide is unfinished: no readable passive tree yet.",
+          rolls: ["Endgame only: you need the Ritual quest line and a Queen's Ritual drop (8% per map) before it works.", "A commenter hopes the trick isn't removed as an unintended interaction, so a patch could kill it."],
+          warn: "Don't buy the expensive pieces until you have Devotion to the King and the writer has finished the tree." },
+      ] }] },
+  ],
+};
+
+export const GUIDES: Guide[] = [RADIANT_GRIEF, GLOOMSWARM, CHAYULA_DECAY, RAGE_ASSASSIN, KY_PF, TWISTER, ZOO, SEBK, TUNA, REDVILE_EK, RUETOO_DS, RUETOO_DL, MASTERT_HF, SHAYD_ONE,
   fromMarkdown("mastert-tendrils", "NerfDis Tendrils crafting", "MASTER T's guide page and crafting videos (30 Nov). For the saved build \"Raise Spectre Elementalist\".", TENDRILS_MD),
   fromMarkdown("nerfdis-check", "NerfDis build check", "Research agents and Path of Building on your character, 30 Nov: what to fix, cheap damage, and the rules behind it.", CHECK_MD),
   fromMarkdown("nerfdis-next", "NerfDis next steps (3.30 guide)", "MASTER T's full 3.30 guide video and PoB (1 Dec), checked in Path of Building on your character: what to do next, in order.", NEXT_MD)];
