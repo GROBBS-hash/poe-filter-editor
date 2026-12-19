@@ -9,6 +9,11 @@ Writes core/data/poe2_gold_rares.json. Inputs:
      doesn't have: traps (19 Dec 2026: a rare Medallion Trap in the campaign had no gold look, because poe2_craft.json was
      made before traps and every trap was left out). Those are rolled after the rest, so no other base's numbers move.
 
+Bases the game's GoldBaseTypePrices has no row for yet (19 Dec 2026: the 1.0 rings, amulets and belts such as Abyssal
+Signet, Two-Stone Ring and Corona Amulet, missing even from the newest export) get their class's price when every base
+of the class has the same one (rings 1000, amulets 1500, belts 800), else the price of the same class's base nearest in
+drop level. They're rolled last too.
+
 The sell price, as worked out from the game client by fans (LocalExile2's Poe2Shops) and checked against these tables:
   value = base cost (GoldBaseTypePrices) + for each explicit mod: its GoldModPrices value + base cost x its percent / 100
   identified rare: value x 2 (unidentified: base cost x 6); then x (100 + quality) / 100; gold = value x 11 / 100.
@@ -41,15 +46,33 @@ GEAR = {"Amulets", "Rings", "Belts", "Body Armours", "Helmets", "Gloves", "Boots
         "Daggers", "Claws", "One Hand Swords", "One Hand Axes", "One Hand Maces", "Two Hand Swords", "Two Hand Axes",
         "Two Hand Maces", "Spears", "Flails", "Quarterstaves", "Staves", "Wands", "Sceptres", "Talismans", "Foci",
         "Bucklers", "Tower Shields", "Crest Shields", "Targes", "Traps", "Jewels"}
-info = {}
+info, uncosted = {}, []
 for r in bit:
     i = int(r["rownum"])
     cls = icn.get(int(r["ItemClass"]), "?")
-    if i not in cost or cls not in GEAR or not r["Name"] or "[DNT]" in r["Name"]:
+    if cls not in GEAR or not r["Name"] or "[DNT]" in r["Name"]:
         continue
     if "Unique" in r["Id"] or "Demigod" in r["Id"]:
         continue
+    if i not in cost:
+        uncosted.append(r)
+        continue
     info.setdefault(r["Name"], (cls, int(r["Width"]), int(r["Height"]), cost[i]))
+
+# A price for the bases with no row (see the top), kept apart so they're rolled after the rest.
+by_class = collections.defaultdict(list)
+for r in bit:
+    i = int(r["rownum"])
+    if i in cost and r["Name"] and "Unique" not in r["Id"]:
+        by_class[icn.get(int(r["ItemClass"]), "?")].append((int(r["DropLevel"] or 1), cost[i]))
+guessed = {}
+for r in uncosted:
+    cls, lvl = icn.get(int(r["ItemClass"]), "?"), int(r["DropLevel"] or 1)
+    known_costs = by_class.get(cls)
+    if not known_costs or r["Name"] in info or r["Name"] in guessed:
+        continue
+    c = known_costs[0][1] if len({c for _, c in known_costs}) == 1 else min(known_costs, key=lambda x: abs(x[0] - lvl))[1]
+    guessed[r["Name"]] = (cls, int(r["Width"]), int(r["Height"]), c)
 
 cr = json.load(open(CRAFT, encoding="utf-8"))
 W = cr["weights"]
@@ -137,19 +160,34 @@ for name in sorted(info):
     out.append([name, cls, w, h, vals])
 
 # Bases the crafting data doesn't have (traps), with their tags from RePoE; their own random numbers, after the rest.
+released = {}
 if REPOE:
-    tags = {v["name"]: v.get("tags", []) for v in json.load(open(REPOE, encoding="utf-8")).values()
-            if v.get("domain") == "item" and v.get("release_state") == "released" and v.get("name")}
+    for v in json.load(open(REPOE, encoding="utf-8")).values():
+        if v.get("domain") == "item" and v.get("name"):
+            ok = v.get("release_state") == "released"
+            if ok or v["name"] not in released:
+                released[v["name"]] = (ok, v.get("tags", []))
     random.seed(2)
     for name in missing:
-        if name in tags:
+        if released.get(name, (False,))[0]:
             cls, w, h, c = info[name]
-            out.append([name, cls, w, h, rolled(tags[name], c)])
-    out.sort(key=lambda b: b[0])
+            out.append([name, cls, w, h, rolled(released[name][1], c)])
+# Then the bases with a guessed price (released ones only, when RePoE says), after that.
+random.seed(3)
+for name in sorted(guessed):
+    cls, w, h, c = guessed[name]
+    if released and not released.get(name, (False,))[0]:
+        continue
+    tags = cr["bases"][name][2] if name in cr["bases"] else released.get(name, (False, None))[1]
+    if not tags or "not_for_sale" in tags:   # made by skills (Energy Blade), never dropped
+        continue
+    out.append([name, cls, w, h, rolled(tags, c)])
+out.sort(key=lambda b: b[0])
 
-# Not drops in 1.0: crafted Runeforged bases, and the classes the game doesn't have yet (NeverSink names none of them).
-NOT_DROPS = {"Claws", "Flails", "One Hand Axes", "Two Hand Axes"}
-out = [b for b in out if not b[0].startswith("Runeforged ") and b[1] not in NOT_DROPS]
+# Not drops in 1.0: crafted Runeforged bases, and claws (the game doesn't have them yet). Flails and axes went in on
+# 19 Dec 2026: the trade site lists them now (the app still leaves out any name the game doesn't have).
+NOT_DROPS = {"Claws"}
+out = [b for b in out if not b[0].startswith(("Runeforged ", "Runemastered ")) and b[1] not in NOT_DROPS]
 json.dump({"bands": BANDS, "sell": "identified rare, average gold", "bases": out}, open(OUT, "w", encoding="utf-8"),
           separators=(",", ":"))
 print(len(out), "bases written")

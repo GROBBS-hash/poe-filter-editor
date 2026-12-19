@@ -371,7 +371,7 @@ fn describe(b: &Block) -> (String, bool) {
         if let Some(rest) = label.strip_prefix("Preset: ") {
             return (rest.to_string(), true);
         }
-        if label.starts_with("Price") {
+        if label.starts_with("Price") || label.starts_with("Rares for gold") {
             return (label.to_string(), false);
         }
     }
