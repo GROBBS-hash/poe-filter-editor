@@ -201,8 +201,9 @@ fn show(w: &tauri::WebviewWindow, rows: &[Row], gx: i32, gy: i32, u: f32, divine
 // ---------- War Spoils ("Take 1 item", 15 Dec): its stacks show only pictures ----------
 
 /// One cell of the War Spoils grid, shrunk to 20 x 20 RGB for the window to recognise by picture (src/iconMatch.ts).
+/// `deferred`: the game's ritual mark is in its bottom right corner (Ritual window: deferred, 19 Dec).
 #[derive(Serialize, Clone)]
-struct SpoilCell { row: u32, col: u32, px: Vec<u8>, count: Option<u32> }
+struct SpoilCell { row: u32, col: u32, px: Vec<u8>, count: Option<u32>, deferred: bool }
 // count: the stack size. Windows' reader won't read the small lone number in the corner (tried 15 Dec: cut out, made
 // bigger, black on white, side by side: nothing), so it stays None for now and the window prices one of each.
 
@@ -211,9 +212,11 @@ struct SpoilCell { row: u32, col: u32, px: Vec<u8>, count: Option<u32> }
 /// `ex_icon` / `div_icon`: the orbs' pictures, shown after each price (17 Dec, he asked for the currency's icon).
 /// `favours`: the Ritual window's grid (19 Dec): gear and stacks mixed, so the window shows only stacks it is sure of.
 /// `checked`: Ctrl+D prices for items in it (Ritual window only), which replace the picture's price.
+/// `deferred`: squares with the game's ritual mark in their corner (an item he deferred: the mark sits on its bottom
+/// right square), for a "Deferred" badge even on items with no price.
 #[derive(Serialize, Clone)]
 struct SpoilsView { cells: Vec<SpoilCell>, pitch: f32, size: f32, cands: Vec<SpoilCand>, divine: Option<f64>, cols: u32, rows: u32,
-    uniques: Vec<SpoilUnique>, ex_icon: Option<String>, div_icon: Option<String>, favours: bool, checked: Vec<Checked> }
+    uniques: Vec<SpoilUnique>, ex_icon: Option<String>, div_icon: Option<String>, favours: bool, checked: Vec<Checked>, deferred: Vec<(u32, u32)> }
 
 #[derive(Serialize, Clone)]
 struct SpoilCand { name: String, icon: String, value: f64 }
@@ -222,7 +225,7 @@ struct SpoilCand { name: String, icon: String, value: f64 }
 /// that name; `more`: another one with the same picture, a Runemastered one, sells for this much). `fell`: poe.ninja's
 /// price for it fell this many percent this week (only when it's FELL or worse), so it may already sell for less.
 #[derive(Serialize, Clone, Debug)]
-struct SpoilUnique { row: u32, col: u32, w: u32, h: u32, name: String, value: f64, more: Option<f64>, sure: bool, fell: Option<f64> }
+struct SpoilUnique { row: u32, col: u32, w: u32, h: u32, name: String, value: f64, more: Option<f64>, sure: bool, fell: Option<f64>, deferred: bool }
 
 /// A week's fall in poe.ninja's price that makes a unique's tag faded with a down arrow (19 Dec: Greentusk was down 91%
 /// and poe.ninja still said 27 ex while 10,000 were listed at 1 chaos, 14 ex). poe.ninja follows listings, so after a
@@ -361,14 +364,18 @@ fn shrink_box(px: &[u8], pw: i32, ph: i32, x: f32, y: f32, w: f32, h: f32, ow: u
 /// the picture brightened or darkened to fit first (the game draws some items lighter), as src/iconMatch.ts does.
 /// Or drawn see-through, whichever fits better: the Ritual window shows some items faded (19 Dec: an Oaksworn shield
 /// on his picture, d 0.011 with five other shields within 0.006; as see-through, 0.003 and the next 3x further).
-fn pic_distance(cell: &[f32], pic: &[f32], w: usize, h: usize) -> f32 {
+/// `mark`: a deferred item in the Ritual window: the game's ritual mark over its bottom right corner and the white frame
+/// some have are left out (19 Dec: a deferred Greentusk wasn't found, the one under it was).
+fn pic_distance(cell: &[f32], pic: &[f32], w: usize, h: usize, mark: bool) -> f32 {
     let at = |x: usize, y: usize| { let i = (y * w + x) * 3; [cell[i], cell[i + 1], cell[i + 2]] };
-    let bg = [at(w - 1, h - 1), at(w - 1, 0), at(0, h - 1), at(0, 0)].into_iter()
-        .min_by(|a, b| (a[0] + a[1] + a[2]).total_cmp(&(b[0] + b[1] + b[2]))).unwrap();
+    let skip = |i: usize| { let (x, y) = (i % w, i / w); mark && (x == 0 || y == 0 || x + 1 == w || y + 1 == h || (x + UN / 2 >= w && y + UN / 2 >= h)) };
+    let corners = if mark { vec![at(w - 2, 1), at(1, h - 2), at(1, 1)] } else { vec![at(w - 1, h - 1), at(w - 1, 0), at(0, h - 1), at(0, 0)] };
+    let bg = corners.into_iter().min_by(|a, b| (a[0] + a[1] + a[2]).total_cmp(&(b[0] + b[1] + b[2]))).unwrap();
     let (mut num, mut den) = (0f32, 0f32);
     // See-through: background + t x (picture - background) where the picture is, t fitted to the box.
     let (mut fnum, mut fden) = (0f32, 0f32);
     for i in 0..w * h {
+        if skip(i) { continue; }
         let a = pic[i * 4 + 3];
         for k in 0..3 {
             let p = pic[i * 4 + k] * a;
@@ -381,15 +388,64 @@ fn pic_distance(cell: &[f32], pic: &[f32], w: usize, h: usize) -> f32 {
     }
     let g = if den > 0.0 { (num / den).clamp(0.6, 1.8) } else { 1.0 };
     let t = if fden > 0.0 { (fnum / fden).clamp(0.15, 1.2) } else { 1.0 };
-    let (mut s, mut sf) = (0f32, 0f32);
+    let (mut s, mut sf, mut n) = (0f32, 0f32, 0usize);
     for i in 0..w * h {
+        if skip(i) { continue; }
         let a = pic[i * 4 + 3];
         for k in 0..3 {
             s += (cell[i * 3 + k] - ((pic[i * 4 + k] * g).min(1.0) * a + bg[k] * (1.0 - a))).powi(2);
             sf += (cell[i * 3 + k] - (bg[k] + t * a * (pic[i * 4 + k] - bg[k]))).powi(2);
         }
+        n += 1;
     }
-    s.min(sf) / (w * h) as f32
+    s.min(sf) / n.max(1) as f32
+}
+
+/// The game's ritual mark on a deferred item's bottom right square (19 Dec, his Ritual window): a white ring with a
+/// sign in it, over the square's bottom right (0.58 to 0.98 of it each way), drawn the same on every item. Shrunk to
+/// 16 x 16: '#' white in all four he had, '.' dark in all four, ' ' anything (the item shows through).
+const MARK: [&str; 16] = [
+    "    ... ..... . ",
+    " . ..........   ",
+    "...... ### .. . ",
+    "  ....##.###... ",
+    "... #  # # ## . ",
+    "...###  #  # #  ",
+    ".. # ## # ## ## ",
+    "..#  ### ##   # ",
+    "..#  ### ### .# ",
+    "..#. #     ##.# ",
+    "..#  #. #   #.# ",
+    ".. # # ###  # # ",
+    "...# #. ##. ##  ",
+    "... ##..# . # . ",
+    "  .. #  #  ##.. ",
+    "                ",
+];
+
+/// Has the square at (x, y), `s` wide, the ritual mark in its corner? On his five pictures with deferred items the
+/// mark's white parts were all bright and 150-172 brighter than its dark parts; nowhere else (15 pictures, every
+/// square, white feathers and silver shields included) more than 55.
+fn deferred_mark(px: &[u8], pw: i32, ph: i32, x: f32, y: f32, s: f32) -> bool {
+    const N: usize = 16;
+    let grey = |xx: f32, yy: f32| -> f32 {
+        let (xi, yi) = (xx as i32, yy as i32);
+        if xi < 0 || yi < 0 || xi >= pw || yi >= ph { return 0.0; }
+        let k = ((yi * pw + xi) * 4) as usize;
+        (px[k] as f32 + px[k + 1] as f32 + px[k + 2] as f32) / 3.0
+    };
+    let (mut lit, mut white, mut nw, mut dark, mut nd) = (0usize, 0f32, 0usize, 0f32, 0usize);
+    for (j, line) in MARK.iter().enumerate() {
+        for (i, ch) in line.bytes().enumerate() {
+            if ch == b' ' { continue; }
+            let mut v = 0.0;
+            for (fx, fy) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
+                v += grey(x + s * (0.58 + 0.40 * (i as f32 + fx) / N as f32), y + s * (0.58 + 0.40 * (j as f32 + fy) / N as f32)) / 4.0;
+            }
+            if ch == b'#' { white += v; nw += 1; if v > 130.0 { lit += 1; } } else { dark += v; nd += 1; }
+        }
+    }
+    nw > 0 && nd > 0 && lit * 10 > nw * 8 && white / nw as f32 - dark / nd as f32 > 100.0
 }
 
 /// A War Spoils square with something in it (20 x 20 RGB from `shrink`): an empty one is dark grey; an item sits on
@@ -412,7 +468,7 @@ fn spoil_filled(c: &[u8]) -> bool {
 /// Returns (row, col, which candidate, distance, the next picture of its size's distance) for each, and the squares taken.
 #[allow(clippy::too_many_arguments)]
 fn find_uniques(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, pitch: f32, size: f32, cols: u32, rows: u32, filled: &[bool],
-    cands: &[&UniquePic]) -> (Vec<(u32, u32, usize, f32, f32)>, Vec<bool>) {
+    marked: &[bool], cands: &[&UniquePic]) -> (Vec<(u32, u32, usize, f32, f32)>, Vec<bool>) {
     let mut taken = vec![false; (cols * rows) as usize];
     let mut hits = vec![];
     let free = |taken: &[bool], r: u32, c: u32| filled[(r * cols + c) as usize] && !taken[(r * cols + c) as usize];
@@ -426,7 +482,9 @@ fn find_uniques(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, pitch: f32, size:
                 if !(row..row + p.h).all(|r| (col..col + p.w).all(|c| free(&taken, r, c))) { continue; }
                 let b = boxes.entry((p.w, p.h)).or_insert_with(|| shrink_box(px, pw, ph, ox + col as f32 * pitch, oy + row as f32 * pitch,
                     p.w as f32 * pitch - (pitch - size), p.h as f32 * pitch - (pitch - size), p.w as usize * UN, p.h as usize * UN));
-                ds.push((k, pic_distance(b, &p.px, p.w as usize * UN, p.h as usize * UN)));
+                // The ritual mark sits on a deferred item's bottom right square.
+                let mark = marked.get(((row + p.h - 1) * cols + col + p.w - 1) as usize).copied().unwrap_or(false);
+                ds.push((k, pic_distance(b, &p.px, p.w as usize * UN, p.h as usize * UN, mark)));
             }
             let Some(&(best, best_d)) = ds.iter().min_by(|a, b| a.1.total_cmp(&b.1)) else { continue };
             let p = cands[best];
@@ -660,7 +718,8 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
     for row in 0..rows {
         for col in 0..cols {
             let (cx, cy) = (ox + col as f32 * pitch, oy + row as f32 * pitch);
-            cells.push(SpoilCell { row, col, px: shrink(&g.px, g.w, g.h, cx, cy, size), count: None });
+            cells.push(SpoilCell { row, col, px: shrink(&g.px, g.w, g.h, cx, cy, size), count: None,
+                deferred: favours && deferred_mark(&g.px, g.w, g.h, cx, cy, size) });
         }
     }
     let state = app.state::<AppState>();
@@ -690,7 +749,8 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
         Some((k, h, t, n)) if *k == key => (h.clone(), t.clone(), n.clone()),
         _ => {
             let refs: Vec<&UniquePic> = have.iter().map(|&i| &pics[&uniq[i].0]).collect();
-            let (h, t) = find_uniques(&g.px, g.w, g.h, ox, oy, pitch, size, cols, rows, &filled, &refs);
+            let marked: Vec<bool> = cells.iter().map(|c| c.deferred).collect();
+            let (h, t) = find_uniques(&g.px, g.w, g.h, ox, oy, pitch, size, cols, rows, &filled, &marked, &refs);
             let n: Vec<String> = have.iter().map(|&i| uniq[i].0.clone()).collect();
             *last = Some((key, h.clone(), t.clone(), n.clone()));
             (h, t, n)
@@ -703,8 +763,9 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
         let more = entries.iter().map(|e| e.1).fold(0.0f64, f64::max);
         Some(SpoilUnique { row, col, w: p.w, h: p.h, name: main.0.clone(), value: main.1,
             more: (more > main.1 * 1.5).then_some(more), sure: d < 0.035 && (same - d > 0.05 || same > 2.5 * d),
-            fell: main.3.filter(|c| *c <= FELL) })
+            fell: main.3.filter(|c| *c <= FELL), deferred: cells[((row + p.h - 1) * cols + col + p.w - 1) as usize].deferred })
     }).collect();
+    let deferred: Vec<(u32, u32)> = cells.iter().filter(|c| c.deferred).map(|c| (c.row, c.col)).collect();
     let checked = if favours { fav_checked(&uniques) } else { vec![] };
     let cells: Vec<SpoilCell> = cells.into_iter().enumerate().filter(|(i, _)| stacks && filled[*i] && !taken[*i]).map(|(_, c)| c).collect();
     if stacks { cands.extend(spoil_unpriced(&state.data_dir, &priced)); } else { cands.clear(); }
@@ -713,7 +774,7 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
     let _ = w.set_position(PhysicalPosition::new(gx as i32, gy as i32));
     let _ = w.set_ignore_cursor_events(true);
     let _ = w.emit("warspoils-cells", SpoilsView { cells, pitch, size, cands, divine, cols, rows, uniques,
-        ex_icon: icons.get("Exalted Orb").cloned(), div_icon: icons.get("Divine Orb").cloned(), favours, checked });
+        ex_icon: icons.get("Exalted Orb").cloned(), div_icon: icons.get("Divine Orb").cloned(), favours, checked, deferred });
     if !w.is_visible().unwrap_or(false) {
         let front = game_in_front();
         let _ = w.show();
@@ -1006,7 +1067,7 @@ mod tests {
         println!("{} unique pictures loaded in {:?}", pics.len(), t0.elapsed());
         let refs: Vec<&super::UniquePic> = pics.iter().map(|p| &p.1).collect();
         let t0 = std::time::Instant::now();
-        let (hits, _) = super::find_uniques(&px, gw, gh, 0.0, 0.0, pitch, size, cols, rows, &filled, &refs);
+        let (hits, _) = super::find_uniques(&px, gw, gh, 0.0, 0.0, pitch, size, cols, rows, &filled, &vec![false; filled.len()], &refs);
         println!("compared in {:?}", t0.elapsed());
         for (r, c, k, d, same) in &hits {
             let names = &uniq.iter().find(|u| u.0 == pics[*k].0).unwrap().1;
@@ -1067,7 +1128,7 @@ mod tests {
     #[cfg(windows)]
     fn favours_shot() {
         let Ok(path) = std::env::var("FAVOURS_BMP") else { return };
-        let b = std::fs::read(path).unwrap();
+        let b = std::fs::read(&path).unwrap();
         let le = |i: usize| i32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
         let (off, w, h) = (le(10) as usize, le(18), le(22));
         let (hh, flip) = (h.abs(), h > 0);
@@ -1116,17 +1177,30 @@ mod tests {
         let uniq = super::unique_entries(&file, &icons);
         let pics = super::load_unique_pics(&dir, &uniq.iter().map(|u| u.0.clone()).collect::<Vec<_>>());
         let refs: Vec<&super::UniquePic> = pics.iter().map(|p| &p.1).collect();
-        let (hits, taken) = super::find_uniques(&px, gw, gh, ox, oy, pitch, size, cols, rows, &filled, &refs);
+        let marked: Vec<bool> = (0..rows).flat_map(|r| (0..cols).map(move |c| (r, c)))
+            .map(|(r, c)| super::deferred_mark(&px, gw, gh, ox + c as f32 * pitch, oy + r as f32 * pitch, size)).collect();
+        println!("deferred: {:?}", (0..rows * cols).filter(|&i| marked[i as usize]).map(|i| (i / cols, i % cols)).collect::<Vec<_>>());
+        let (hits, taken) = super::find_uniques(&px, gw, gh, ox, oy, pitch, size, cols, rows, &filled, &marked, &refs);
         let mut found = vec![];
         for (r, c, k, d, same) in &hits {
             let names = &uniq.iter().find(|u| u.0 == pics[*k].0).unwrap().1;
             println!("row {r} col {c} {}x{}: {:?}  d {d:.4} next of its size {same:.4}", pics[*k].1.w, pics[*k].1.h, names);
             found.push((*r, *c, names[0].0.clone()));
         }
-        assert_eq!(found, vec![(0, 0, "Atziri's Disdain".to_string()), (2, 0, "Midnight Braid".to_string()), (3, 0, "Oaksworn".to_string())]);
-        // The two omens are left for the window to match as stacks.
         let left: Vec<(u32, u32)> = (0..rows * cols).filter(|&i| filled[i as usize] && !taken[i as usize]).map(|i| (i / cols, i % cols)).collect();
-        assert_eq!(left, vec![(6, 0), (7, 0)]);
+        let deferred: Vec<(u32, u32)> = (0..rows * cols).filter(|&i| marked[i as usize]).map(|i| (i / cols, i % cols)).collect();
+        if path.contains("1797666594") {
+            assert_eq!(found, vec![(0, 0, "Atziri's Disdain".to_string()), (2, 0, "Midnight Braid".to_string()), (3, 0, "Oaksworn".to_string())]);
+            // The two omens are left for the window to match as stacks.
+            assert_eq!(left, vec![(6, 0), (7, 0)]);
+            assert!(deferred.is_empty());
+        }
+        // 19 Dec, read-1797677519: two Greentusks, one deferred (ritual mark and white frame) and one deferred since
+        // (mark only), and a deferred stack. Before, the framed one wasn't found.
+        if path.contains("1797677519") {
+            assert_eq!(deferred, vec![(2, 1), (3, 0), (6, 1)]);
+            assert!(found.contains(&(0, 0, "Greentusk".to_string())) && found.contains(&(4, 0, "Greentusk".to_string())), "{found:?}");
+        }
     }
 
 }

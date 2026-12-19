@@ -2940,6 +2940,11 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .ws-fell { color: #ff7a66; margin-right: .2em; font-size: .8em; text-shadow: 0 1px 2px #000; }
 .ws-checked { color: #8fd8ff; margin-left: .25em; font-size: .85em; }
 .ws-cell.checked .ws-price { border-color: rgba(143, 216, 255, .75); }
+/* Deferred in the Ritual window (19 Dec): a violet frame and a badge top left, so it's deferred again next time. */
+.ws-cell.deferred { border: 2px solid rgba(190, 140, 255, .95); box-shadow: inset 0 0 8px rgba(170, 110, 255, .45); }
+.ws-cell.deferred.best { border-color: #f2c45a; }
+.ws-defer { position: absolute; left: 3px; top: 3px; padding: .05em .4em; border-radius: .45em; white-space: nowrap; line-height: 1.2;
+  background: rgba(38, 18, 60, .94); border: 1px solid rgba(190, 140, 255, .9); color: #e2ccff; font-weight: 700; }
 
 /* Price tiers: whole-stack examples (15 Dec) */
 .tier-unit { font: inherit; color: var(--text); background: var(--input); border: 1px solid var(--line); border-radius: 6px; padding: 3px 4px; }

@@ -53,20 +53,23 @@ export function RuneshapeWindow({ start }: { start?: RunePanel }) {
   })}</div>;
 }
 
-export type SpoilCell = { row: number; col: number; px: number[]; count: number | null };
+/** `deferred`: the game's ritual mark is in its bottom right corner (Ritual window, 19 Dec). */
+export type SpoilCell = { row: number; col: number; px: number[]; count: number | null; deferred?: boolean };
 /** A unique the app found by its picture (17 Dec): top left square, size in squares, price of the most-listed one;
  *  `more`: one with the same picture (a Runemastered one) sells for this much; `fell`: poe.ninja's price fell this
  *  many percent this week (50 or more), so it may already sell for less (19 Dec). */
-export type SpoilUnique = { row: number; col: number; w: number; h: number; name: string; value: number; more: number | null; sure: boolean; fell?: number | null };
+export type SpoilUnique = { row: number; col: number; w: number; h: number; name: string; value: number; more: number | null; sure: boolean; fell?: number | null; deferred?: boolean };
 /** A Ctrl+D price (Ritual window, 19 Dec): the price window's "sells for about" for the item on that square, with its
  *  own mods, in exalted. */
 export type SpoilChecked = { row: number; col: number; name: string; value: number };
 /** `value` -1: a thing with no price (waystones, uncut gems), so it isn't mistaken for a priced one. `cells`: only
  *  the filled squares no unique was found in. */
 export type SpoilsView = { cells: SpoilCell[]; pitch: number; size: number; cands: Candidate[]; divine: number | null;
-  cols?: number; rows?: number; uniques?: SpoilUnique[]; ex_icon?: string | null; div_icon?: string | null; favours?: boolean; checked?: SpoilChecked[] };
+  cols?: number; rows?: number; uniques?: SpoilUnique[]; ex_icon?: string | null; div_icon?: string | null; favours?: boolean; checked?: SpoilChecked[];
+  /** Squares with the ritual mark (an item he deferred: the mark sits on its bottom right square). */
+  deferred?: [number, number][] };
 type Priced = { row: number; col: number; w: number; h: number; name: string; tiers: boolean; more: number | null; count: number | null; value: number; best: boolean; sure: boolean;
-  fell: number | null; checked: boolean };
+  fell: number | null; checked: boolean; deferred: boolean };
 
 /** What hovering a tag would say (the window lets clicks through, so it's for the preview and the record). */
 function spoilTip(p: Priced): string {
@@ -85,6 +88,7 @@ function spoilTip(p: Priced): string {
 export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
   const [v, setV] = useState<SpoilsView | null>(start ?? null);
   const [priced, setPriced] = useState<Priced[]>([]);
+  const [loose, setLoose] = useState<[number, number][]>([]);
   useEffect(() => {
     const un = listen<SpoilsView>("warspoils-cells", (e) => setV(e.payload));
     return () => { un.then((f) => f()); };
@@ -96,11 +100,11 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
     (async () => {
       const value = new Map(v.cands.map((c) => [c.name, c.value]));
       const out: Priced[] = (v.uniques ?? []).map((u) => ({ row: u.row, col: u.col, w: u.w, h: u.h, name: u.name, tiers: false, more: u.more,
-        count: 1, value: u.value, best: false, sure: u.sure, fell: u.fell ?? null, checked: false }));
+        count: 1, value: u.value, best: false, sure: u.sure, fell: u.fell ?? null, checked: false, deferred: !!u.deferred }));
       for (const c of v.cells) {
         const f = fromBytes(c.px);
         if (!filled(f)) continue;
-        const m = await bestMatch(f, v.cands);
+        const m = await bestMatch(f, v.cands, !!c.deferred);
         if (!m) continue;
         // The Ritual window mixes gear with stacks: a rare's square must not pass for currency, so only sure matches
         // (19 Dec, his picture: Omen of Resurgence d 0.042 and 0.025 ahead, Omen of Gambling d 0.025).
@@ -111,7 +115,7 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
         // Same picture: the cheapest (the plain orb) is what it most likely is.
         const name = m.names.reduce((a, b) => ((value.get(a) ?? 0) <= (value.get(b) ?? 0) ? a : b));
         out.push({ row: c.row, col: c.col, w: 1, h: 1, name, tiers: m.names.length > 1, more: null, count: c.count, value: (value.get(name) ?? 0) * (c.count ?? 1), best: false, sure,
-          fell: null, checked: false });
+          fell: null, checked: false, deferred: !!c.deferred });
       }
       // Counts the reader missed: the most common count read (War Spoils stacks are usually all the same size).
       const seen = out.filter((p) => p.w * p.h === 1 && !p.more).map((p) => p.count).filter((n): n is number => n != null);
@@ -122,11 +126,14 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
       for (const c of v.checked ?? []) {
         const on = out.find((p) => c.row >= p.row && c.row < p.row + p.h && c.col >= p.col && c.col < p.col + p.w);
         if (on) Object.assign(on, { name: c.name, value: c.value, count: 1, tiers: false, more: null, sure: true, fell: null, checked: true });
-        else out.push({ row: c.row, col: c.col, w: 1, h: 1, name: c.name, tiers: false, more: null, count: 1, value: c.value, best: false, sure: true, fell: null, checked: true });
+        else out.push({ row: c.row, col: c.col, w: 1, h: 1, name: c.name, tiers: false, more: null, count: 1, value: c.value, best: false, sure: true, fell: null, checked: true,
+          deferred: (v.deferred ?? []).some(([r, cc]) => r === c.row && cc === c.col) });
       }
       const top = out.reduce<Priced | null>((a, b) => (!a || b.value > a.value ? b : a), null);
       if (top && out.length > 1) top.best = true;
-      if (!gone) setPriced(out);
+      // Deferred items with no price (rares, or one the app didn't know): the badge alone, on the square with the mark.
+      const loose = (v.deferred ?? []).filter(([r, c]) => !out.some((p) => r >= p.row && r < p.row + p.h && c >= p.col && c < p.col + p.w));
+      if (!gone) { setPriced(out); setLoose(loose); }
     })();
     return () => { gone = true; };
   }, [v]);
@@ -134,10 +141,18 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
   // Screen pixels in, Windows-scaled pixels on the page (150% on his 4K screen).
   const k = 1 / (window.devicePixelRatio || 1);
   const font = Math.max(11, Math.round(v.size * k * 0.2));
-  return <div className="ws-grid">{priced.map((p) => (
-    <div key={`${p.row}-${p.col}`} className={`ws-cell ${p.best ? "best" : ""} ${p.w * p.h > 1 ? "big" : ""} ${p.fell != null ? "fell" : ""} ${p.checked ? "checked" : ""}`}
-      style={{ left: p.col * v.pitch * k, top: p.row * v.pitch * k, width: (p.w * v.pitch - (v.pitch - v.size)) * k, height: (p.h * v.pitch - (v.pitch - v.size)) * k }}
+  const sq = (row: number, col: number, w: number, h: number) => ({ left: col * v.pitch * k, top: row * v.pitch * k, width: (w * v.pitch - (v.pitch - v.size)) * k, height: (h * v.pitch - (v.pitch - v.size)) * k });
+  // Deferred (19 Dec, he asked: "we also want that to be apparent that we keep deferring those and not forgetting them"):
+  // a violet frame and a "Deferred" badge, so each one is deferred again until it's cheap enough to take.
+  // One square has no room for the word (the star sits top right): the sign alone, with the frame.
+  const badge = (wide: boolean) => <span className="ws-defer" style={{ fontSize: Math.max(10, font * 0.8) }} title="Deferred: defer it again each time and it gets cheaper until you can take it">{wide ? "↻ Deferred" : "↻"}</span>;
+  return <div className="ws-grid">{loose.map(([r, c]) => (
+    <div key={`d-${r}-${c}`} className="ws-cell deferred" style={sq(r, c, 1, 1)}>{badge(false)}</div>
+  ))}{priced.map((p) => (
+    <div key={`${p.row}-${p.col}`} className={`ws-cell ${p.best ? "best" : ""} ${p.w * p.h > 1 ? "big" : ""} ${p.fell != null ? "fell" : ""} ${p.checked ? "checked" : ""} ${p.deferred ? "deferred" : ""}`}
+      style={sq(p.row, p.col, p.w, p.h)}
       title={spoilTip(p)}>
+      {p.deferred && badge(p.w * p.h > 1)}
       {p.best && <span className="ws-star" style={{ fontSize: font * 1.4 }}>★</span>}
       <span className={`ws-price ${tier(p.value)}`} style={{ fontSize: p.w * p.h > 1 ? font * 1.15 : font }}>
         {/* Crashing this week (19 Dec): poe.ninja runs behind after a crash, so the tag is faded with a down arrow. */}
