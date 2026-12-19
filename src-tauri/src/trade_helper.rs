@@ -61,7 +61,7 @@ pub fn push(app: &AppHandle, w: &tauri::WebviewWindow, url: &tauri::Url) {
         let Ok(statics) = crate::trade_api::static_data(&state.data_dir, poe2) else { return };
         let icons = state.icons.lock().unwrap().get(&game).cloned().unwrap_or_default();
         let mut d = { let prices = state.prices.lock().unwrap(); let Some(file) = prices.get(&game) else { return }; data(file, &statics, &icons) };
-        d["marks"] = json!(marks_for(&state, poe2));
+        d["marks"] = page_marks(&marks_for(&state, poe2));
         let _ = w.eval(&format!("window.__lodestone && window.__lodestone.set({d})"));
     });
 }
@@ -477,7 +477,25 @@ struct Marks {
     pins: Vec<Value>,
     #[serde(default)]
     ignored: Vec<Value>,
+    /// Step 4: every search he ran, newest first ({id, label, league, body, total, at}).
+    #[serde(default)]
+    recent: Vec<Value>,
+    /// Step 4: searches he saved ({id, label, folder, league, body, at}).
+    #[serde(default)]
+    saved: Vec<Value>,
 }
+
+/// What the pages need: the pins and the ignore list (the searches stay with Lodestone).
+fn page_marks(m: &Marks) -> Value { json!({ "pins": m.pins, "ignored": m.ignored }) }
+
+/// One file for every window's thread: read, change, write under one lock.
+static MARKS_LOCK: Mutex<()> = Mutex::new(());
+
+/// The recent search the side list is opening (Back / Forward): when it runs it keeps its place in the list.
+static OPENING: Mutex<Option<(String, std::time::Instant)>> = Mutex::new(None);
+
+/// Live search hits from every trade tab, merged (kept while Lodestone runs; newest first).
+static LIVE: Mutex<Vec<(bool, Value)>> = Mutex::new(Vec::new());
 #[derive(Debug, Default, Serialize, serde::Deserialize)]
 struct AllMarks {
     #[serde(default)]
@@ -508,6 +526,142 @@ fn may_open(url: &str) -> bool {
         ["poe2db.tw", "poedb.tw", "www.poewiki.net", "poewiki.net", "www.poe2wiki.net", "poe2wiki.net"].contains(&h)))
 }
 
+/// The trade tab a window shows (webtools: "webtool-trade" is tab 0, "webtool-trade-t5" tab 5).
+fn tab_key(label: &str) -> Option<u32> {
+    if label == "webtool-trade" { return Some(0); }
+    label.strip_prefix("webtool-trade-t").and_then(|k| k.parse().ok())
+}
+
+/// A stat's words by its trade id ("explicit.stat_3299347043" -> "+# to maximum Life"), from the site's own list.
+fn stat_words(st: &AppState, poe2: bool, id: &str) -> Option<String> {
+    static WORDS: Mutex<Option<HashMap<(bool, String), String>>> = Mutex::new(None);
+    {
+        let g = WORDS.lock().unwrap();
+        if let Some(m) = g.as_ref() { if m.keys().any(|(p, _)| *p == poe2) { return m.get(&(poe2, id.to_string())).cloned(); } }
+    }
+    let v = crate::trade_api::stats_json(&st.data_dir, poe2).ok()?;
+    let mut g = WORDS.lock().unwrap();
+    let m = g.get_or_insert_with(HashMap::new);
+    for group in v["result"].as_array().into_iter().flatten() {
+        for e in group["entries"].as_array().into_iter().flatten() {
+            if let (Some(i), Some(t)) = (e["id"].as_str(), e["text"].as_str()) {
+                m.entry((poe2, i.to_string())).or_insert_with(|| t.split('\n').next().unwrap_or(t).to_string());
+            }
+        }
+    }
+    m.entry((poe2, String::new())).or_default();
+    m.get(&(poe2, id.to_string())).cloned()
+}
+
+/// A search in a few words, for the side list: "Boots · 20+% increased Movement Speed, 70+ to maximum Life".
+fn search_label(st: &AppState, poe2: bool, body: &Value) -> String { label_with(body, |id| stat_words(st, poe2, id)) }
+
+fn label_with(body: &Value, words: impl Fn(&str) -> Option<String>) -> String {
+    let q = &body["query"];
+    let word = |v: &Value| v.as_str().map(String::from).or_else(|| v["option"].as_str().map(String::from)).filter(|s| !s.trim().is_empty());
+    let mut head: Vec<String> = Vec::new();
+    for k in ["name", "type", "term"] { if let Some(w) = word(&q[k]) { if !head.contains(&w) { head.push(w); } } }
+    let tf = &q["filters"]["type_filters"]["filters"];
+    if let Some(c) = tf["category"]["option"].as_str() {
+        let w = KINDS.iter().find(|k| k.0 == c).map(|k| k.2.to_string()).unwrap_or_else(|| {
+            let last = c.rsplit('.').next().unwrap_or(c);
+            let mut ch = last.chars();
+            ch.next().map(|f| f.to_uppercase().collect::<String>() + ch.as_str()).unwrap_or_default()
+        });
+        if head.is_empty() || !head.iter().any(|h| h.contains(&w)) { head.push(w); }
+    }
+    if let Some(r) = tf["rarity"]["option"].as_str().filter(|r| *r != "any") {
+        let r = match r { "nonunique" => "Not unique", "unique" => "Unique", "rare" => "Rare", "magic" => "Magic", "normal" => "Normal", o => o };
+        if !head.iter().any(|h| h == r) && q["name"].is_null() { head.insert(0, r.to_string()); }
+    }
+    let mut mods: Vec<String> = Vec::new();
+    let mut more = 0;
+    for g in q["stats"].as_array().into_iter().flatten() {
+        if g["disabled"].as_bool() == Some(true) { continue; }
+        let not = g["type"] == "not";
+        for f in g["filters"].as_array().into_iter().flatten() {
+            if f["disabled"].as_bool() == Some(true) { continue; }
+            let Some(id) = f["id"].as_str() else { continue };
+            if mods.len() >= 3 { more += 1; continue; }
+            let Some(t) = words(id) else { more += 1; continue };
+            let t = match f["value"]["min"].as_f64() {
+                Some(min) => { let n = if min.fract() == 0.0 { format!("{}", min as i64) } else { format!("{min}") }; t.replacen("+#", &format!("{n}+"), 1).replacen('#', &format!("{n}+"), 1) }
+                None => t,
+            };
+            mods.push(if not { format!("not {t}") } else { t });
+        }
+    }
+    if more > 0 { mods.push(format!("{more} more")); }
+    let mut out = head.join(" · ");
+    if !mods.is_empty() { if !out.is_empty() { out.push_str(" · "); } out.push_str(&mods.join(", ")); }
+    if out.is_empty() { out = "Any item".into(); }
+    out.chars().take(160).collect()
+}
+
+/// A search's own id: the same search run twice is one entry.
+fn search_id(body: &Value) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    body["query"].to_string().hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
+/// Only a search body ({query, sort}), cut to a sane size, from someone else's page.
+fn clean_body(b: &Value) -> Option<Value> {
+    let q = b["query"].as_object()?;
+    let body = json!({ "query": q, "sort": b["sort"].as_object().cloned().map(Value::Object).unwrap_or(json!({ "price": "asc" })) });
+    (body.to_string().len() <= 20_000).then_some(body)
+}
+
+/// A league from a page (letters, numbers, spaces and a few marks).
+fn clean_league(l: &Value) -> String {
+    l.as_str().unwrap_or("").chars().filter(|c| c.is_alphanumeric() || " -()'_".contains(*c)).take(80).collect()
+}
+
+/// Leagues that stay: a search saved in one of them keeps it.
+fn lasting(league: &str) -> bool {
+    let l = league.to_lowercase();
+    l.is_empty() || l == "standard" || l == "hardcore" || l.starts_with("solo self-found") || l.starts_with("ssf standard") || l == "ssf hardcore" || l.starts_with("hardcore ssf")
+}
+
+/// A saved or recent search as a trade site link, in `now` (the league he plays) when it was made in an old one.
+fn search_link(poe2: bool, saved: &str, now: Option<&str>, body: &Value) -> String {
+    let league = match now.filter(|n| !n.is_empty() && !lasting(saved)) { Some(n) => n, None => saved };
+    let league = if league.is_empty() { "Standard" } else { league };
+    if poe2 { return filter_core::trade_link::poe2_search(league, body); }
+    let enc = |s: &str| s.bytes().map(|b| match b {
+        b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+        _ => format!("%{b:02X}"),
+    }).collect::<String>();
+    format!("https://www.pathofexile.com/trade/search/{}?q={}", enc(league), enc(&body.to_string()))
+}
+
+/// The side list's tabs: pins, ignore list, recent and saved searches, live hits.
+fn lists_view(st: &AppState, poe2: bool) -> Value {
+    let m = marks_for(st, poe2);
+    let live: Vec<Value> = LIVE.lock().unwrap().iter().filter(|(p, _)| *p == poe2).map(|(_, v)| v.clone()).collect();
+    let strip = |v: &Vec<Value>| v.iter().map(|x| { let mut x = x.clone(); if let Some(o) = x.as_object_mut() { o.remove("body"); } x }).collect::<Vec<_>>();
+    json!({ "pins": m.pins, "ignored": m.ignored, "recent": strip(&m.recent), "saved": strip(&m.saved), "live": live })
+}
+
+#[tauri::command]
+pub fn trade_lists(app: AppHandle, poe2: bool) -> Value { lists_view(&app.state::<AppState>(), poe2) }
+
+/// What the side list's tabs change: unpin, stop ignoring, save / unsave / rename / move a search, clear a list.
+#[tauri::command]
+pub fn trade_lists_edit(app: AppHandle, poe2: bool, op: Value) -> Value {
+    handle(&app, poe2, "", std::slice::from_ref(&op));
+    lists_view(&app.state::<AppState>(), poe2)
+}
+
+/// A recent or saved search's link (opened by the side list in a trade tab). `league`: the one he plays now.
+#[tauri::command]
+pub fn trade_search_url(app: AppHandle, poe2: bool, id: String, league: Option<String>) -> Result<String, String> {
+    let m = marks_for(&app.state::<AppState>(), poe2);
+    let e = m.saved.iter().chain(m.recent.iter()).find(|x| x["id"] == id.as_str()).ok_or("That search isn't kept any more")?;
+    Ok(search_link(poe2, e["league"].as_str().unwrap_or(""), league.as_deref(), &e["body"]))
+}
+
 /// Gives every trade window its game's pins and ignored sellers.
 fn push_marks(app: &AppHandle) {
     let st = app.state::<AppState>();
@@ -516,18 +670,21 @@ fn push_marks(app: &AppHandle) {
         if !label.starts_with("webtool-trade") { continue; }
         let Ok(url) = w.url() else { continue };
         let poe2 = url.host_str().is_some_and(|h| h.ends_with("pathofexile2.com")) || url.path().starts_with("/trade2");
-        let m = json!(if poe2 { &all.poe2 } else { &all.poe1 });
+        let m = page_marks(if poe2 { &all.poe2 } else { &all.poe1 });
         let _ = w.eval(&format!("window.__lodestone && window.__lodestone.setMarks({m})"));
     }
 }
 
-/// What the listing buttons asked for since the last look: pin / unpin, ignore / unignore a seller, add to the
-/// wishlist, open a wiki page.
-fn handle(app: &AppHandle, poe2: bool, events: &[Value]) {
+/// What the listing buttons and the side list asked for: pin / unpin, ignore / unignore a seller, add to the
+/// wishlist, open a wiki page; a search run (Recent), saved, renamed, moved or removed (Favourites); live hits.
+/// `label`: the trade window it came from ("" for the side list).
+fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
     let st = app.state::<AppState>();
+    let _lock = MARKS_LOCK.lock().unwrap();
     let mut all = load_marks(&st);
     let m = if poe2 { &mut all.poe2 } else { &mut all.poe1 };
-    let mut changed = false;
+    let mut changed = false; // pins or ignore list: the pages need them
+    let mut lists = false;   // only the side list shows it
     for e in events {
         match e["t"].as_str().unwrap_or("") {
             "pin" => if let Some(p) = clean_pin(&e["pin"]) {
@@ -546,13 +703,74 @@ fn handle(app: &AppHandle, poe2: bool, events: &[Value]) {
             "unignore" => { let n = m.ignored.len(); m.ignored.retain(|x| x["account"] != e["account"]); changed |= n != m.ignored.len(); }
             "wish" => { let _ = app.emit("trade-wish-add", json!({ "poe2": poe2, "item": e["item"] })); }
             "open" => if let Some(u) = e["url"].as_str().filter(|u| may_open(u)) { let _ = in_browser(u); },
+            "search" => if let Some(body) = clean_body(&e["body"]) {
+                let id = search_id(&body);
+                let label = search_label(&st, poe2, &body);
+                let opening = OPENING.lock().unwrap().take().filter(|(o, t)| *o == id && t.elapsed().as_secs() < 60).is_some();
+                if opening {
+                    if let Some(x) = m.recent.iter_mut().find(|x| x["id"] == id.as_str()) {
+                        if let Some(n) = e["total"].as_u64() { x["total"] = json!(n); }
+                        lists = true;
+                        continue;
+                    }
+                }
+                m.recent.retain(|x| x["id"] != id.as_str());
+                m.recent.insert(0, json!({ "id": id, "label": label, "league": clean_league(&e["league"]), "body": body,
+                    "total": e["total"].as_u64(), "at": unix_now() }));
+                m.recent.truncate(50);
+                lists = true;
+            },
+            "save" => {
+                // From the page (its search now) or from the side list's Recent tab (by id).
+                let from = match clean_body(&e["body"]) {
+                    Some(body) => Some(json!({ "id": search_id(&body), "label": search_label(&st, poe2, &body), "league": clean_league(&e["league"]), "body": body })),
+                    None => m.recent.iter().find(|x| x["id"] == e["id"]).cloned(),
+                };
+                if let Some(r) = from {
+                    if !m.saved.iter().any(|x| x["id"] == r["id"]) {
+                        m.saved.insert(0, json!({ "id": r["id"], "label": r["label"], "folder": "", "league": r["league"], "body": r["body"], "at": unix_now() }));
+                        m.saved.truncate(200);
+                        lists = true;
+                    }
+                }
+            }
+            "unsave" => { let n = m.saved.len(); m.saved.retain(|x| x["id"] != e["id"]); lists |= n != m.saved.len(); }
+            "rename" | "folder" => {
+                let (k, max) = if e["t"] == "rename" { ("label", 120) } else { ("folder", 40) };
+                let v: String = e["name"].as_str().unwrap_or("").trim().chars().take(max).collect();
+                if k == "label" && v.is_empty() { continue; }
+                if let Some(x) = m.saved.iter_mut().find(|x| x["id"] == e["id"]) { x[k] = json!(v); lists = true; }
+            }
+            "opening" => if let Some(id) = e["id"].as_str() { *OPENING.lock().unwrap() = Some((id.to_string(), std::time::Instant::now())); },
+            "clear_recent" => { lists |= !m.recent.is_empty(); m.recent.clear(); }
+            "live" => {
+                let key = tab_key(label);
+                let url = e["url"].as_str().filter(|u| u.starts_with("https://")).unwrap_or("");
+                let search = clean_body(&e["body"]).map(|b| search_label(&st, poe2, &b)).unwrap_or_default();
+                let mut live = LIVE.lock().unwrap();
+                for h in e["hits"].as_array().into_iter().flatten().take(20) {
+                    let Some(mut p) = clean_pin(h) else { continue };
+                    if live.iter().any(|(_, x)| x["id"] == p["id"]) { continue; }
+                    p["url"] = json!(url.chars().take(6000).collect::<String>());
+                    p["tab"] = json!(key);
+                    p["search"] = json!(search);
+                    p["at"] = json!(unix_now());
+                    live.insert(0, (poe2, p));
+                }
+                live.truncate(150);
+                lists = true;
+            }
+            "clear_live" => { LIVE.lock().unwrap().retain(|(p, _)| *p != poe2); lists = true; }
             _ => {}
         }
     }
-    if changed {
-        if let Ok(t) = serde_json::to_string(&all) { let _ = std::fs::write(marks_path(&st), t); }
-        push_marks(app);
+    if changed || lists {
+        if !(lists && !changed && events.iter().all(|e| e["t"] == "live" || e["t"] == "clear_live")) {
+            if let Ok(t) = serde_json::to_string(&all) { let _ = std::fs::write(marks_path(&st), t); }
+        }
+        let _ = app.emit("trade-lists", json!({ "poe2": poe2 }));
     }
+    if changed { push_marks(app); }
 }
 
 static WATCHED: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -567,16 +785,23 @@ fn watch(app: &AppHandle, label: String) {
         loop {
             std::thread::sleep(std::time::Duration::from_millis(900));
             let Some(w) = app.get_webview_window(&label) else { break };
-            if !w.is_visible().unwrap_or(false) { std::thread::sleep(std::time::Duration::from_millis(1500)); continue; }
             let Ok(url) = w.url() else { continue };
             let poe2 = url.host_str().is_some_and(|h| h.ends_with("pathofexile2.com")) || url.path().starts_with("/trade2");
+            // A tab in the background still runs its live search: take its events (searches, live hits), nothing more.
+            if !w.is_visible().unwrap_or(false) {
+                std::thread::sleep(std::time::Duration::from_millis(1500));
+                if let Ok(ev) = crate::webtools::eval_json(&w, "window.__lodestone ? window.__lodestone.drainEvents() : []") {
+                    if let Some(ev) = ev.as_array().filter(|e| !e.is_empty()) { handle(&app, poe2, &label, ev); }
+                }
+                continue;
+            }
             let fp = fingerprint(&app, poe2);
             if fp != seen {
                 if !seen.is_empty() { let _ = crate::webtools::eval_json(&w, "window.__lodestone ? (window.__lodestone.resend(), 1) : 0"); }
                 seen = fp;
             }
             let Ok(v) = crate::webtools::eval_json(&w, "window.__lodestone ? window.__lodestone.drain() : {}") else { continue };
-            if let Some(ev) = v["events"].as_array().filter(|e| !e.is_empty()) { handle(&app, poe2, ev); }
+            if let Some(ev) = v["events"].as_array().filter(|e| !e.is_empty()) { handle(&app, poe2, &label, ev); }
             let Some(list) = v["items"].as_array().filter(|l| !l.is_empty()) else { continue };
             let a = answer(&app, poe2, list);
             let _ = w.eval(&format!("window.__lodestone && window.__lodestone.answer({a})"));
@@ -728,6 +953,43 @@ mod tests {
         assert_eq!(p["art"], "https://web.poecdn.com/x.png");
         assert!(p.get("extra").is_none());
         assert!(clean_pin(&json!({ "name": "no id" })).is_none());
+    }
+
+    #[test]
+    fn saved_searches_follow_the_league() {
+        let body = json!({ "query": { "type": "Dragonscale Boots" }, "sort": { "price": "asc" } });
+        let old = search_link(true, "Rise of the Abyssal", Some("Conquerors of Wraeclast"), &body);
+        assert!(old.starts_with("https://pathofexile2.com/trade/search/poe2/Conquerors%20of%20Wraeclast/"), "{old}");
+        let std = search_link(true, "Standard", Some("Conquerors of Wraeclast"), &body);
+        assert!(std.contains("/poe2/Standard/"), "{std}");
+        let p1 = search_link(false, "Keepers", None, &body);
+        assert!(p1.starts_with("https://www.pathofexile.com/trade/search/Keepers?q=%7B"), "{p1}");
+        assert_eq!(search_id(&body), search_id(&json!({ "query": { "type": "Dragonscale Boots" } })), "the sort doesn't make it another search");
+        assert_eq!(tab_key("webtool-trade"), Some(0));
+        assert_eq!(tab_key("webtool-trade-t7"), Some(7));
+        assert_eq!(tab_key("webtool-mobalytics"), None);
+        assert!(clean_body(&json!({ "query": "nope" })).is_none());
+        assert_eq!(clean_league(&json!("Conquerors of Wraeclast<script>")), "Conquerors of Wraeclastscript");
+    }
+
+    #[test]
+    fn searches_get_names_in_words() {
+        let words = |id: &str| match id {
+            "explicit.stat_2250533757" => Some("#% increased Movement Speed".to_string()),
+            "explicit.stat_3299347043" => Some("+# to maximum Life".to_string()),
+            "explicit.stat_3372524247" => Some("+#% to Fire Resistance".to_string()),
+            _ => None,
+        };
+        let boots = json!({ "query": { "filters": { "type_filters": { "filters": { "category": { "option": "armour.boots" } } } },
+            "stats": [{ "type": "and", "filters": [{ "id": "explicit.stat_2250533757", "value": { "min": 25 } }, { "id": "explicit.stat_3299347043", "value": { "min": 70 } }] },
+                      { "type": "not", "filters": [{ "id": "explicit.stat_3372524247" }] }] } });
+        assert_eq!(label_with(&boots, words), "Boots · 25+% increased Movement Speed, 70+ to maximum Life, not +#% to Fire Resistance");
+        let unique = json!({ "query": { "name": "Demon Road", "type": "Dragonscale Boots", "filters": { "type_filters": { "filters": { "rarity": { "option": "unique" } } } } } });
+        assert_eq!(label_with(&unique, words), "Demon Road · Dragonscale Boots");
+        assert_eq!(label_with(&json!({ "query": { "status": { "option": "online" } } }), words), "Any item");
+        let many = json!({ "query": { "stats": [{ "type": "and", "filters": [{ "id": "explicit.stat_2250533757" }, { "id": "explicit.stat_3299347043" },
+            { "id": "explicit.stat_3372524247" }, { "id": "explicit.stat_1" }, { "id": "explicit.stat_2", "disabled": true }] }] } });
+        assert_eq!(label_with(&many, words), "#% increased Movement Speed, +# to maximum Life, +#% to Fire Resistance, 1 more");
     }
 
     #[test]

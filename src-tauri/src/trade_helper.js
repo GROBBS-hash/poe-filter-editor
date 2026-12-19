@@ -8,7 +8,8 @@
 //   - each listing against the gear you wear (or your build's), and a gold edge when it meets a wishlist item;
 //   - buttons on each listing (pin, + wishlist, copy for Path of Building, ignore the seller, wiki, PoEDB), + and −
 //     on each mod to search again with it or without it, one seller's copies of the same item folded into one row,
-//     and a "new" badge on listings under 5 minutes old.
+//     and a "new" badge on listings under 5 minutes old;
+//   - every search and live search hit told to Lodestone (the side list's Recent and Live tabs), and "Save this search".
 // Lodestone pushes its data in with window.__lodestone.set({...}) after each page load. For the comparisons it
 // collects the listings with drain() (about once a second, while the tab is on screen) and answers with answer({...}).
 (() => {
@@ -24,6 +25,11 @@
     events: [],            // what the buttons ask Lodestone to do: { t: 'pin' | 'unpin' | 'ignore' | 'unignore' | 'wish' | 'open', ... }
     query: null,           // the last search's body ({ query, sort }), for the mod buttons
     showIgnored: false,
+    league: '',            // the league of the last search (from the site's own address for it)
+    searchIds: null,       // the listing ids the last search found (a fetched id outside it is a live hit)
+    liveOpen: false,       // a live search is running on this page (its websocket is open)
+    liveIds: new Set(),    // ids the live search announced
+    savedNow: '',          // the search saved from this page (its words), so the button says "Saved"
     unfolded: new Set(),   // folded groups he opened
     stats: { rows: 0, done: 0, errors: 0, last: '', answered: 0 },
     set(d) { this.data = d; if (d && d.marks) this.marks = d.marks; soon(); },
@@ -42,6 +48,8 @@
       }
       return { items: out, events };
     },
+    // A tab in the background: only what it has to tell (searches, live hits).
+    drainEvents() { const e = this.events; this.events = []; return e; },
     answer(m) {
       for (const id of Object.keys(m || {})) { this.answers.set(id, m[id]); this.asked.delete(id); this.stats.answered++; }
       soon();
@@ -65,12 +73,36 @@
       L.searched = ids;
     } catch (e) { /* not a search body */ }
   }
+  // "/api/trade2/search/poe2/Conquerors%20of%20Wraeclast" -> "Conquerors of Wraeclast".
+  function leagueOf(url) {
+    const m = /\/api\/trade2?\/search\/(?:poe2\/)?([^/?#]+)/.exec(url);
+    try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; }
+  }
+  function liveHit(r) {
+    const it = r.item || {};
+    return { id: r.id, name: plain(it.name) || plain(it.typeLine), base: it.baseType || it.typeLine || '', art: it.icon || '',
+      price: priceText(r.listing && r.listing.price), seller: seller(r), mods: modTexts(it).slice(0, 8) };
+  }
   function noteAnswer(url, j) {
     if (!j || typeof j !== 'object') return;
     if (j.query) noteQuery({ query: j.query });
+    // A search's answer: the ids it found (strings). Told to Lodestone for the Recent tab.
+    if (/\/search\//.test(url) && Array.isArray(j.result) && j.id && (j.result.length === 0 || typeof j.result[0] === 'string')) {
+      L.searchIds = new Set(j.result);
+      L.league = leagueOf(url) || L.league;
+      if (L.query) L.events.push({ t: 'search', league: L.league, body: L.query, total: typeof j.total === 'number' ? j.total : j.result.length });
+      soon();
+      return;
+    }
     if (Array.isArray(j.result)) {
       let any = false;
-      for (const r of j.result) if (r && r.id && r.item) { L.items.delete(r.id); L.items.set(r.id, r); any = true; }
+      const hits = [];
+      for (const r of j.result) if (r && r.id && r.item) {
+        // A live search's new listing: announced by its websocket, or simply not among what the search found.
+        if (L.liveOpen && (L.liveIds.has(r.id) || (L.searchIds && !L.searchIds.has(r.id)))) hits.push(liveHit(r));
+        L.items.delete(r.id); L.items.set(r.id, r); any = true;
+      }
+      if (hits.length) L.events.push({ t: 'live', hits, body: L.query, url: location.href });
       // Keep the last 400 (a long session of searches shouldn't grow without end).
       while (L.items.size > 400) { const k = L.items.keys().next().value; L.items.delete(k); L.answers.delete(k); }
       if (any) soon();
@@ -85,6 +117,25 @@
     if (hit) p.then((res) => res.clone().json().then((j) => noteAnswer(url, j)).catch(() => {})).catch(() => {});
     return p;
   };
+  // Live search: the site keeps a websocket open and fetches each new listing it announces.
+  const OWS = window.WebSocket;
+  if (OWS) {
+    const WS = function (url, protocols) {
+      const ws = protocols === undefined ? new OWS(url) : new OWS(url, protocols);
+      if (/live/i.test(String(url))) {
+        ws.addEventListener('open', () => { L.liveOpen = true; });
+        ws.addEventListener('close', () => { L.liveOpen = false; });
+        ws.addEventListener('message', (e) => {
+          try { const j = JSON.parse(e.data); for (const id of (j && j.new) || []) if (typeof id === 'string') L.liveIds.add(id); } catch (x) { /* another kind of message */ }
+          while (L.liveIds.size > 300) L.liveIds.delete(L.liveIds.values().next().value);
+        });
+      }
+      return ws;
+    };
+    WS.prototype = OWS.prototype;
+    for (const k of ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED']) WS[k] = OWS[k];
+    window.WebSocket = WS;
+  }
   const XO = XMLHttpRequest.prototype.open, XS = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function (m, url) { this.__lsUrl = String(url || ''); return XO.apply(this, arguments); };
   XMLHttpRequest.prototype.send = function (body) {
@@ -306,7 +357,6 @@
   // ---- step 3: buttons on each listing ----
   const POE2 = /(^|\.)pathofexile2\.com$/.test(location.hostname) || location.pathname.startsWith('/trade2');
   const SHORT = { exalted: 'ex', divine: 'div', chaos: 'c' };
-  function plain(t) { return String(t || '').replace(/\[(?:[^|\]]*\|)?([^\]]*)\]/g, '$1'); }
   function priceText(p) { return p && p.amount ? p.amount + ' ' + (SHORT[p.currency] || p.currency) : ''; }
   function modTexts(it) {
     const out = [];
@@ -509,11 +559,19 @@
     if (!rs || !rs.parentNode) return;
     let bar = rs.parentNode.querySelector(':scope > .ls-top');
     const pins = L.marks.pins || [];
-    const sig = pins.map((p) => p.id).join(',') + '|' + hidden + '|' + L.showIgnored + '|' + L.marks.ignored.length;
+    const qs = L.query && L.query.query ? JSON.stringify(L.query.query) : '';
+    const sig = pins.map((p) => p.id).join(',') + '|' + hidden + '|' + L.showIgnored + '|' + L.marks.ignored.length + '|' + qs + '|' + L.savedNow;
     if (bar && bar.dataset.sig === sig && bar.nextSibling === rs) return;
     if (bar) bar.remove();
-    if (!pins.length && !hidden && !L.showIgnored) return;
+    if (!pins.length && !hidden && !L.showIgnored && !qs) return;
     bar = el('div', 'ls-top'); bar.dataset.sig = sig;
+    if (qs) {
+      const saved = L.savedNow === qs;
+      bar.append(btn(saved ? '★ Saved' : '☆ Save this search', saved ? "It's in Favourites in Lodestone's side list" : "Keep this search in Favourites in Lodestone's side list", () => {
+        if (saved) return;
+        L.events.push({ t: 'save', league: L.league, body: L.query }); L.savedNow = qs; flash('Saved: it is in Favourites in the side list'); soon();
+      }, saved ? 'on' : ''));
+    }
     if (pins.length) {
       bar.append(el('span', null, '★ Pinned (' + pins.length + '):'));
       for (const p of pins.slice(0, 12)) {

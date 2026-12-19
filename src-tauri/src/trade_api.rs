@@ -287,6 +287,9 @@ fn data(data_dir: &Path, poe2: bool, kind: &str) -> Result<std::sync::Arc<Value>
 /// The trade site's "static" list as it is (currency ids and names), for the trade helper.
 pub fn static_data(data_dir: &Path, poe2: bool) -> Result<std::sync::Arc<Value>, String> { data(data_dir, poe2, "static") }
 
+/// The trade site's stat list as it is (ids and words), for the trade helper's search names.
+pub fn stats_json(data_dir: &Path, poe2: bool) -> Result<std::sync::Arc<Value>, String> { data(data_dir, poe2, "stats") }
+
 /// The trade site's stat list.
 pub fn stats(data_dir: &Path, poe2: bool) -> Result<StatIndex, String> {
     Ok(StatIndex::from_json(&*data(data_dir, poe2, "stats")?))

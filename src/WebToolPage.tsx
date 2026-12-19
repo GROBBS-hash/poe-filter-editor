@@ -6,7 +6,8 @@ import { friendly } from "./errors";
 import { addGuideFromPage, loadGuides } from "./GuideView";
 import { ItemIcon } from "./icons";
 import type { WebTool } from "./webTools";
-import TradeWish, { addToWishlist, useTradeTabs, type TradeTabsState } from "./TradeWish";
+import { addToWishlist, useTradeTabs, type TradeTabsState } from "./TradeWish";
+import TradeSide from "./TradeSide";
 import type { WishItem } from "./wishlistGuides";
 import { usePersist } from "./usePersist";
 import "./web-tools.css";
@@ -227,7 +228,7 @@ export default function WebToolPage({ tool, covered, game, pin }: { tool: WebToo
         <button title="Reload the page" disabled={exts} onClick={() => nav("reload")}>⟳</button>
         <button title={`Back to ${tool.name}'s start page`} disabled={exts} onClick={() => nav("home")}>Home</button>
         {wishTool && <button className={wishShown ? "on" : ""} disabled={exts} onClick={() => setWishOn(!wishOn)}
-          title={wishShown ? "Fold the wishlist away for a wider trade site" : "Show your wishlist beside the trade site"}>★ Wishlist</button>}
+          title={wishShown ? "Fold the side list away for a wider trade site" : "Show the side list beside the trade site: your wishlist, favourites, recent searches, live hits and ignored sellers"}>★ Side list</button>}
         <span className="webtool-fan muted small" title={tool.hint}>{tool.by}</span>
         {guide && <button className="small" disabled={exts} onClick={() => invoke("webtool_go", { id: tool.id, url: guide.url }).catch((e) => setError(friendly(e)))}
           title={`Open ${guide.title}, the guide in My build`}>Your guide</button>}
@@ -266,7 +267,7 @@ export default function WebToolPage({ tool, covered, game, pin }: { tool: WebToo
       {added && <div className="note small">{added} <button className="link small" onClick={() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "build" }))}>Open My build</button></div>}
       {exts ? <Extensions /> : (
         <div ref={split} className="webtool-split">
-          {wishShown && <TradeWish game={game as "Poe1" | "Poe2"} tabs={tabs} />}
+          {wishShown && <TradeSide game={game as "Poe1" | "Poe2"} tabs={tabs} />}
           <div className="webtool-col">
             {tool.id === "trade" && <TradeTabs t={tabs} />}
             <div ref={area} className={`webtool-area ${tool.id === "trade" ? "tabbed" : ""}`}>

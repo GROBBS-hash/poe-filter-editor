@@ -64,8 +64,9 @@ const plain = (md: string) => md.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace
 /** The wishlist down the side of the trade page (19 Dec 2026, he picked A of mockups/wishlist-trade.html: "integrate our
  *  wish list on the same page as the trade site so it's like a very easy swap"). The same lists and ticks as the
  *  Wishlist page. Click an item: its trade tab comes forward if it's open, or opens. Prices are the ones the Wishlist
- *  page last checked (this side list never asks the trade site itself: that limit is shared with Ctrl+D). */
-export default function TradeWish({ game, tabs }: { game: "Poe1" | "Poe2"; tabs: TradeTabsState | null }) {
+ *  page last checked (this side list never asks the trade site itself: that limit is shared with Ctrl+D).
+ *  Since step 4 of the trade helper it is the first tab of TradeSide (hidden, not unmounted, on the other tabs). */
+export default function TradeWish({ game, tabs, hidden }: { game: "Poe1" | "Poe2"; tabs: TradeTabsState | null; hidden?: boolean }) {
   const p2 = game === "Poe2";
   const sfx = p2 ? ".poe2" : "";
   const START = p2 ? START_POE2 : START_POE1;
@@ -179,7 +180,7 @@ export default function TradeWish({ game, tabs }: { game: "Poe1" | "Poe2"; tabs:
   const priced = items.some((it) => it.div > 0);
 
   return (
-    <aside className="twish" aria-label="Wishlist">
+    <div className="twish-pane" style={hidden ? { display: "none" } : undefined} aria-label="Wishlist">
       <div className="twish-head">
         <select className="twish-pick" value={list.id} aria-label="Which wishlist" onChange={(e) => { setActiveId(e.target.value); setAsking(null); }}>
           {shown.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
@@ -253,6 +254,6 @@ export default function TradeWish({ game, tabs }: { game: "Poe1" | "Poe2"; tabs:
         {items.every((it) => it.md) && <p className="muted small">Nothing to buy on this list.</p>}
       </div>
       <button className="link small twish-all" onClick={() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "wishlist" }))}>The whole list, with notes and prices →</button>
-    </aside>
+    </div>
   );
 }

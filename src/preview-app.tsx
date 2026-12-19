@@ -329,6 +329,29 @@ mockIPC((cmd, args) => {
   if (cmd === "trade_gear") return new URLSearchParams(location.search).get("gear") === "pob"
     ? { source: "pob", who: "Your gear: Pathfinder level 64, 9 pieces, from Path of Building", at: Math.floor(Date.now() / 1000) - 7200, poe2: true }
     : { source: "", who: "", at: null, poe2: true };
+  // The trade page's side list tabs (trade helper step 4): ?page=trade&side=fav|recent|live|ignored.
+  if (cmd === "trade_lists" || cmd === "trade_lists_edit") {
+    const now = Math.floor(Date.now() / 1000);
+    const boots = "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9CYXNldHlwZXMvQm9vdHNEZXgwNSIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/316987efab/BootsDex05.png";
+    const hit = (id: string, name: string, price: string, seller: string, mins: number, search = "") => ({ id, name, base: "Dragonscale Boots", price, seller, art: boots,
+      url: "https://pathofexile2.com/trade/search/poe2/Standard", mods: ["30% increased Movement Speed", "+78 to maximum Life"], at: now - mins * 60, tab: 0, search });
+    return {
+      pins: [{ ...hit("p1", "Wrath Tread", "2 ex", "Anarok-_-X#1238", 20), at: Date.now() - 1200000 }],
+      ignored: [{ account: "BopOwns#7849", at: now - 3600 }, { account: "PriceFixer#0001", at: now - 86400 * 2 }],
+      recent: [
+        { id: "r1", label: "Boots · 25+% increased Movement Speed, 70+ to maximum Life", league: "Conquerors of Wraeclast", total: 1243, at: now - 120 },
+        { id: "r2", label: "Ring · 30+% to Fire Resistance, 30+% to Cold Resistance, +# to maximum Life, 1 more", league: "Conquerors of Wraeclast", total: 88, at: now - 900 },
+        { id: "r3", label: "Demon Road · Dragonscale Boots", league: "Conquerors of Wraeclast", total: 12, at: now - 3600 },
+      ],
+      saved: [
+        { id: "r1", label: "Boots · 25+% increased Movement Speed, 70+ to maximum Life", league: "Conquerors of Wraeclast", folder: "Upgrades", at: now - 7200 },
+        { id: "s2", label: "Quarterstaff · 150+% increased Physical Damage", league: "Rise of the Abyssal", folder: "Upgrades", at: now - 86400 * 40 },
+        { id: "s3", label: "Unique · Tacati's Ire", league: "Conquerors of Wraeclast", folder: "", at: now - 86400 },
+      ],
+      live: [hit("l1", "Gale Stride", "5 ex", "Seller#1111", 1, "Boots · 25+% increased Movement Speed"), hit("l2", "Doom Track", "1 div", "Seller#2222", 4, "Boots · 25+% increased Movement Speed")],
+    };
+  }
+  if (cmd === "trade_search_url") return "https://pathofexile2.com/trade/search/poe2/Standard";
   if (cmd === "trade_gear_paste") return { source: "pob", who: "Your gear: Pathfinder level 64, 9 pieces, from Path of Building", at: Math.floor(Date.now() / 1000), poe2: true };
   if (cmd === "get_settings") return { key_atlas:"F7", key_quick_edit:"F2",key_batch:"F3",key_reload:"F4",key_cycle:"F5",key_build:"F6",cycle_enabled:true, fallback_area_level:83,claude_api_key:"" };
   // ?play=level: the F8 window at his 17 Dec screenshot's place (Clearfell, Act 1), to check resizing and see-through.

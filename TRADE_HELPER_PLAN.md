@@ -47,7 +47,7 @@ PoE Trade Extension (formerly TFT), TierFill, Poe Trade Plus, PoE2 Trade Compare
    - Ignore this seller.
    - Fold one seller's duplicate listings into one row, and group by seller.
    - A warning when one seller lists the same item at two prices, and a "new" badge on listings under 5 minutes old.
-4. **The side list's tabs** (named after the in-game Market's tabs; the wishlist column already exists)
+4. **The side list's tabs** (BUILT 19 Dec, waiting for his check: `TradeSide.tsx`; live hits merge from every tab, background ones too)
    - Wishlist; Favourites (saved searches in folders, plus pinned items); Recent (every search, with Back and Forward);
      Live (live searches merged into one list); Ignore list.
    - Saved searches open in the new league when a league changes.
