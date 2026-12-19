@@ -734,6 +734,22 @@ input[type=range] { accent-color: var(--gold); }
 .tw-save { display: flex; gap: 6px; margin: 6px 0; }
 .tw-save input { flex: 1; }
 .th-live .th-item { color: #ff9b9b; }
+/* Trade helper step 6: buying (a whisper's timer, what the seller did, "Bought it?"). */
+.th-buy.done { opacity: 0.75; }
+.th-buy .th-btns, .th-ask .th-btns { display: flex; gap: 6px; }
+.th-buy .th-btns button, .th-ask .th-btns button { padding: 3px 10px; white-space: nowrap; }
+.th-buy-state { margin-top: 3px; color: var(--gold, #dcb25a); }
+.th-buy-state.bad { color: #e09a8a; }
+.th-buy-state.good { color: #8fd18f; }
+.th-reply { margin-top: 2px; color: #d8d0c0; font-style: italic; overflow-wrap: anywhere; }
+.th-timer { height: 3px; margin-top: 4px; border-radius: 2px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.th-timer > span { display: block; height: 100%; background: var(--gold, #dcb25a); transition: width 1s linear; }
+.th-ask { border: 1px solid var(--gold, #dcb25a); border-radius: 6px; padding: 6px 8px; margin: 4px 0; background: rgba(220,178,90,0.06); }
+.th-ask-row + .th-ask-row { border-top: 1px solid rgba(255,255,255,0.07); margin-top: 4px; padding-top: 4px; }
+.th-ask-paid { display: flex; align-items: center; gap: 5px; margin-top: 3px; }
+.th-ask-paid input { width: 62px; padding: 2px 4px; }
+.th-ask-paid select { padding: 2px; }
+.th-ask-paid button { padding: 2px 8px; font-size: 12px; margin-left: auto; }
 /* Trade helper step 5: a live hit from Lodestone's trade page, with its picture and an upgrade line. */
 .th-hit { display: flex; gap: 8px; align-items: center; margin: 4px 0 0; padding: 3px; border-radius: 6px; cursor: pointer; }
 .th-hit:hover { background: rgba(255,255,255,0.05); }

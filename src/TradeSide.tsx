@@ -15,8 +15,10 @@ type Hit = { id: string; name: string; base: string; price: string; seller: stri
 type Search = { id: string; label: string; league: string; total?: number | null; at: number; folder?: string };
 /** A live search running in a trade tab, with its alert switches (step 5). */
 type Running = { id: string; label: string; tab: number | null; alert: boolean; sound: boolean; game: boolean };
+/** A seller who didn't answer your whispers more often than they did (step 6). */
+type Silent = { account: string; key: string; char?: string; s: number; a?: number; w?: number; last: number };
 type Lists = { pins: Hit[]; ignored: { account: string; at: number }[]; recent: Search[]; saved: Search[]; live: Hit[];
-  searches: Running[]; sound: Sound };
+  searches: Running[]; sound: Sound; silent?: Silent[] };
 type Room = { left: number; of: number; window: number; blocked: number };
 type Side = "wish" | "fav" | "recent" | "live" | "ignored";
 
@@ -174,6 +176,18 @@ export default function TradeSide({ game, tabs }: { game: "Poe1" | "Poe2"; tabs:
               <button className="small" onClick={() => edit({ t: "unignore", account: x.account })}>Stop ignoring</button>
             </div>
           ))}
+          {(lists.silent?.length ?? 0) > 0 && <>
+            <div className="tside-group static" title="Sellers you whispered who didn't answer within two minutes. Their listings say so, and Next cheapest skips them.">
+              <span>⌛ Didn't answer you</span><span className="tside-count">{lists.silent!.length}</span></div>
+            {lists.silent!.map((x) => (
+              <div key={x.key} className="tside-row plain">
+                <div className="tside-text"><span className="tside-nm">{x.char || x.account}</span>
+                  <span className="tside-sub">{x.s}× no answer{x.a ? `, answered ${x.a}×` : ""} · last {ago(x.last)}{x.char && !x.key.startsWith("@") ? ` · ${x.account}` : ""}</span></div>
+                {!x.key.startsWith("@") && <button className="small" title="Hide all their listings" onClick={() => edit({ t: "ignore", account: x.account })}>⦸</button>}
+                <button className="small" title="Take them off this list" onClick={() => edit({ t: "forget_seller", key: x.key })}>×</button>
+              </div>
+            ))}
+          </>}
         </div>
       )}
       {room && <RoomMeter room={room} />}

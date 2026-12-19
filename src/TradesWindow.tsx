@@ -19,6 +19,12 @@ type Trip = { busy?: boolean; ok?: boolean; cont?: string; note?: string };
 /** A live hit's item, from Lodestone's trade page (trade helper step 5): its picture and whether it beats your gear. */
 type Vs = { whose: string; slot: string; up: number; down: number; rows: { t: string; up: boolean }[] };
 type HitItem = { id: string; name: string; base: string; art: string; vs?: Vs | null; wish?: { name: string } | null };
+/** Trade helper step 6: a whisper or Travel to Hideout you made, and what the game's log says happened since. */
+type Contact = { key: number; poe2: boolean; id: string; name: string; base: string; art: string; price: string; amount: number; currency: string;
+  account: string; char: string; how: "whisper" | "travel"; at: number; state: string; reply: string; tab: number | null; url: string;
+  wish: { name: string } | null; kind: string; paid: Paid | null };
+type Paid = { n: number; cur: "chaos" | "exalted" | "divine" };
+type Buys = { contacts: Contact[]; ask: { keys: number[]; why: "trade" | "back" | "late"; at: number } | null; wait: number; now: number };
 type Hit = { id: number; search: string; listings: Listing[]; url: string; at: number; sent: number[];
   /** From a live search on Lodestone's trade page: one item per listing, the trade tab it came in on, a sound. */
   lodestone?: boolean; items?: HitItem[]; tab?: number | null; sound?: Sound | null };
@@ -45,6 +51,24 @@ export default function TradesWindow() {
   const [now, setNow] = useState(Date.now());
   const next = useRef(1);
   const box = useRef<HTMLDivElement | null>(null);
+  // Step 6: what you're buying (kept by Lodestone: the log and the trade page tell it what happened).
+  const [buys, setBuys] = useState<Buys | null>(null);
+  const skew = useRef(0); // Lodestone's clock minus this window's (seconds), for the timers
+  useEffect(() => {
+    const take = (b: Buys) => { skew.current = b.now - Date.now() / 1000; setBuys(b); };
+    invoke<Buys>("trade_buys").then(take).catch(() => {});
+    const un = listen<Buys>("trade-buys", (e) => take(e.payload));
+    return () => { un.then((f) => f()).catch(() => {}); };
+  }, []);
+  const contacts = buys?.contacts ?? [];
+  const asking = buys?.ask ? buys.ask.keys.map((k) => contacts.find((c) => c.key === k)).filter((c): c is Contact => !!c) : [];
+  // The timer ticks each second while a whisper waits for an answer.
+  const ticking = contacts.some((c) => c.state === "waiting");
+  useEffect(() => {
+    if (!ticking) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [ticking]);
 
   useEffect(() => {
     const un = listen<LogEvent>("trade-event", (e) => {
@@ -73,8 +97,9 @@ export default function TradesWindow() {
   }, []);
 
   // Fit the window to the list; hide it when there's nothing left.
+  const empty = list.length === 0 && hits.length === 0 && alerts.length === 0 && contacts.length === 0;
   useEffect(() => {
-    if (list.length === 0 && hits.length === 0 && alerts.length === 0) { invoke("hide_trades_window"); return; }
+    if (empty) { invoke("hide_trades_window"); return; }
     if (!box.current) return;
     const h = Math.ceil(box.current.getBoundingClientRect().height) + 4;
     getCurrentWindow().setSize(new LogicalSize(340, Math.max(80, Math.min(700, h)))).then(() => invoke("keep_on_screen")).catch(() => {});
@@ -98,6 +123,8 @@ export default function TradesWindow() {
     try {
       const r = await invoke<{ ok: boolean; cont: string | null; note: string | null }>("trade_travel", { token: h.listings[i].travel, cont: t?.cont ?? null, url: h.url });
       setTrips((x) => ({ ...x, [k]: { ok: r.ok, cont: r.cont ?? undefined, note: r.note ?? undefined } }));
+      // Step 6: when you come back from the shop, "Bought it?".
+      if (r.ok) invoke("trade_buy_travel", { listing: h.listings[i], item: h.items?.[i] ?? null, search: h.search, url: h.url, tab: h.tab ?? null }).catch(() => {});
     } catch (e) { setTrips((x) => ({ ...x, [k]: { note: friendly(e) } })); }
   };
   const whisper = async (h: Hit, i: number) => {
@@ -111,12 +138,17 @@ export default function TradesWindow() {
   useEffect(() => { invoke<Record<string, string>>("get_settings").then((s) => setLiveKey(keyOf(s, "key_live_hit"))).catch(() => {}); }, [hits.length]);
   const openHere = (h: Hit, i = 0) => invoke("trade_live_open", { tab: h.tab ?? null, id: h.items?.[i]?.id ?? "", url: h.url }).catch(() => {});
 
-  if (list.length === 0 && hits.length === 0 && alerts.length === 0) return null;
+  if (empty) return null;
+  const clock = now / 1000 + skew.current;
   return (
     <div className="qm th" ref={box}>
       <WinBar compact title="Trades" onClose={() => invoke("hide_trades_window")} closeTip="Hide (new trades show it again)">
-        <button className="link small" onClick={() => { setList([]); setHits([]); setAlerts([]); }} title="Clear the list">Clear all</button>
+        <button className="link small" onClick={() => { setList([]); setHits([]); setAlerts([]); invoke("trade_buy_dismiss", { key: null }).catch(() => {}); }} title="Clear the list">Clear all</button>
       </WinBar>
+      {asking.length > 0 && <BoughtAsk why={buys!.ask!.why} items={asking} />}
+      {contacts.filter((c) => c.state !== "not").slice(0, 6).map((c) => (
+        <BuyRow key={c.key} c={c} clock={clock} wait={buys?.wait ?? 120} onErr={setErr} />
+      ))}
       {alerts.map((a) => (
         <div key={a.id} className="th-row th-live">
           <div className="th-top"><b className="th-item">● Price alert</b>
@@ -193,6 +225,73 @@ function LiveItem({ it, onClick }: { it: HitItem; onClick: () => void }) {
         {it.wish && <div className="th-hit-wish small">★ On your wishlist: {it.wish.name}</div>}
         {vs && <div className={`small ${better ? "th-hit-up" : "muted"}`}>{better ? `Upgrade for ${vs.whose} ${slot}: ${words}` : vs.up || vs.down ? `vs ${vs.whose} ${slot}: ${vs.up} better, ${vs.down} worse` : `Same as ${vs.whose} ${slot}`}</div>}
       </div>
+    </div>
+  );
+}
+
+/** "Whispered · 1:23 left", "No answer in 2 minutes", "At their shop"…: one thing you're buying and how it's going. */
+function BuyRow({ c, clock, wait, onErr }: { c: Contact; clock: number; wait: number; onErr: (e: string) => void }) {
+  const left = Math.max(0, Math.round(c.at + wait - clock));
+  const words: Record<string, string> = {
+    waiting: `Whispered ${c.char || c.account} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left`,
+    answered: `${c.char || "The seller"} answered`, afk: `${c.char || "The seller"} is AFK (the game's auto-reply)`,
+    offline: `${c.char || "The seller"} isn't online`, met: `${c.char || "The seller"} is in your area`, visiting: "You went to their hideout",
+    silent: `No answer from ${c.char || c.account} in ${Math.round(wait / 60)} minutes`, going: "Travelling to their shop…",
+    there: `At their shop${c.reply ? ` (${c.reply})` : ""}`, back: "Back from their shop", bought: `Bought${c.price ? ` for ${c.price}` : ""}`,
+  };
+  const bad = c.state === "silent" || c.state === "offline" || c.state === "afk";
+  const nextCheapest = () => invoke("trade_buy_next", { key: c.key }).catch((e) => onErr(friendly(e)));
+  return (
+    <div className={`th-row th-buy ${c.state === "bought" ? "done" : ""}`}>
+      <div className="th-top">
+        <b className="th-item">{c.how === "travel" ? "→ Buying" : "✉ Buying"}</b>
+        <button className="th-x" onClick={() => invoke("trade_buy_dismiss", { key: c.key }).catch(() => {})} title="Forget this one">×</button>
+      </div>
+      <div className="th-hit">
+        {c.art && <img src={c.art} alt="" width={34} height={34} />}
+        <div className="th-hit-text">
+          <b>{c.name}</b>{c.base && c.base !== c.name && <span className="muted small"> {c.base}</span>}
+          <div className="small"><span className="th-price">{c.price}</span>{c.account && <span className="muted"> · {c.account}</span>}</div>
+          {c.wish && <div className="th-hit-wish small">★ On your wishlist: {c.wish.name}</div>}
+        </div>
+      </div>
+      <div className={`small th-buy-state ${bad ? "bad" : c.state === "bought" ? "good" : ""}`}>{words[c.state] ?? c.state}</div>
+      {c.state === "waiting" && <div className="th-timer"><span style={{ width: `${Math.round((100 * left) / wait)}%` }} /></div>}
+      {c.reply && c.how === "whisper" && c.state !== "afk" && <div className="small th-reply">“{c.reply}”</div>}
+      {bad && c.url && <div className="th-btns"><button onClick={nextCheapest} title="Lodestone's trade page, scrolled to the next listing worth whispering (not this seller, not one you ignore or who doesn't answer)">Next cheapest</button></div>}
+    </div>
+  );
+}
+
+/** "Bought it?": after "Trade accepted" (which of your whispers it was), or when you come back from a shop you
+ *  travelled to. Yes ticks the wishlist item and puts what you paid on Resell. */
+function BoughtAsk({ why, items }: { why: "trade" | "back" | "late"; items: Contact[] }) {
+  const [paid, setPaid] = useState<Record<number, Paid>>({});
+  const p = (c: Contact): Paid => paid[c.key] ?? c.paid ?? { n: c.amount || 0, cur: c.poe2 ? "exalted" : "chaos" };
+  const yes = (c: Contact) => invoke("trade_buy_answer", { key: c.key, paid: p(c) }).catch(() => {});
+  const no = () => items.forEach((c) => invoke("trade_buy_answer", { key: c.key, paid: null }).catch(() => {}));
+  const title = why === "trade" ? (items.length > 1 ? "Trade done: which did you buy?" : "Trade done: did you buy this?") : "Back from the shop: did you buy it?";
+  return (
+    <div className="th-row th-ask">
+      <div className="th-top"><b className="th-item">{title}</b></div>
+      {items.map((c) => (
+        <div key={c.key} className="th-ask-row">
+          <div className="th-hit">
+            {c.art && <img src={c.art} alt="" width={30} height={30} />}
+            <div className="th-hit-text"><b>{c.name}</b><div className="muted small">{c.price}{c.char || c.account ? ` · ${c.char || c.account}` : ""}</div></div>
+          </div>
+          <div className="th-ask-paid">
+            <span className="muted small">Paid</span>
+            <input type="number" min={0} step="any" value={p(c).n} onChange={(e) => setPaid((x) => ({ ...x, [c.key]: { ...p(c), n: Number(e.target.value) } }))} />
+            <select value={p(c).cur} onChange={(e) => setPaid((x) => ({ ...x, [c.key]: { ...p(c), cur: e.target.value as Paid["cur"] } }))}>
+              {(c.poe2 ? ["exalted", "chaos", "divine"] : ["chaos", "divine"]).map((k) => <option key={k} value={k}>{k}</option>)}
+            </select>
+            <button className="primary" onClick={() => yes(c)} title={c.wish ? "Ticks it on your wishlist and puts it on Resell with this price" : "Puts it on Resell with this price"}>
+              {items.length > 1 ? "This one" : "Yes, bought it"}</button>
+          </div>
+        </div>
+      ))}
+      <div className="th-btns"><button onClick={no}>{items.length > 1 ? "None of these" : "No"}</button></div>
     </div>
   );
 }

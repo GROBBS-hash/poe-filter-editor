@@ -61,7 +61,7 @@ pub fn push(app: &AppHandle, w: &tauri::WebviewWindow, url: &tauri::Url) {
         let Ok(statics) = crate::trade_api::static_data(&state.data_dir, poe2) else { return };
         let icons = state.icons.lock().unwrap().get(&game).cloned().unwrap_or_default();
         let mut d = { let prices = state.prices.lock().unwrap(); let Some(file) = prices.get(&game) else { return }; data(file, &statics, &icons) };
-        d["marks"] = page_marks(&marks_for(&state, poe2));
+        d["marks"] = page_marks(&marks_for(&state, poe2), poe2);
         let _ = w.eval(&format!("window.__lodestone && window.__lodestone.set({d})"));
     });
 }
@@ -144,6 +144,11 @@ fn in_category(cat: &str, want: &str) -> bool {
 #[derive(Debug, Clone, serde::Deserialize, PartialEq)]
 pub struct Wish {
     pub name: String,
+    /// The wishlist item and its list (step 6: "Bought it?" ticks it).
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub list: String,
     #[serde(default)]
     pub art: Option<String>,
     #[serde(default)]
@@ -154,6 +159,16 @@ pub struct Wish {
 }
 
 static WISHES: Mutex<(u64, Vec<(bool, Vec<Wish>)>)> = Mutex::new((0, Vec::new()));
+
+/// Step 6: the wishlist item a whispered item is, by name ("Hypnotic Grinder, Omen Sceptre" is "Hypnotic Grinder"),
+/// for a whisper only the game's log saw (no item data to check against the searches).
+pub(crate) fn wish_named(poe2: bool, item: &str) -> Value {
+    let item = item.to_lowercase();
+    let w = WISHES.lock().unwrap();
+    let Some((_, list)) = w.1.iter().find(|(g, _)| *g == poe2) else { return Value::Null };
+    list.iter().filter(|x| x.name.len() >= 4 && item.starts_with(&x.name.to_lowercase())).max_by_key(|x| x.name.len())
+        .map(|x| json!({ "name": x.name, "id": x.id, "list": x.list, "art": x.art })).unwrap_or(Value::Null)
+}
 
 /// The trade page's wishlist column sends the items still to get, so listings that meet one get a gold edge.
 #[tauri::command(async)]
@@ -441,7 +456,7 @@ fn versus(mine: &Mine, text: &str, class: &str, lines: &[String], icons: &HashMa
 }
 
 /// What to draw on each listing the page handed over: { id: { vs, wish } }.
-pub fn answer(app: &AppHandle, poe2: bool, list: &[Value]) -> Value {
+pub(crate) fn answer(app: &AppHandle, poe2: bool, list: &[Value]) -> Value {
     let st = app.state::<AppState>();
     let vs_on = st.store.lock().unwrap().settings.trade_vs;
     let icons = st.icons.lock().unwrap().get(&if poe2 { Game::Poe2 } else { Game::Poe1 }).cloned().unwrap_or_default();
@@ -460,7 +475,7 @@ fn answer_with(list: &[Value], mine: &Mine, wishes: &[Wish], icons: &HashMap<Str
         let vs = if vs_on && !mine.whose.is_empty() { versus(mine, &text, &class, &lines, icons) } else { None };
         let totals = compare::totals(&lines);
         let wish = wishes.iter().find(|w| w.q.iter().any(|q| meets(q, item, cat.as_deref(), &totals)))
-            .map(|w| json!({ "name": w.name, "art": w.art.clone().or_else(|| w.icon.as_ref().and_then(|i| icons.get(i).cloned())) }));
+            .map(|w| json!({ "name": w.name, "id": w.id, "list": w.list, "art": w.art.clone().or_else(|| w.icon.as_ref().and_then(|i| icons.get(i).cloned())) }));
         out.insert(id.into(), json!({ "vs": vs, "wish": wish, "text": text }));
     }
     Value::Object(out)
@@ -489,6 +504,10 @@ struct Marks {
     /// Step 5: the alert sound (the sound picker's value; the game's own "Exalted" drop sound when missing).
     #[serde(default)]
     live_sound: Value,
+    /// Step 6: sellers he whispered or travelled to, by account ("@Character" when only the game's log knew them):
+    /// {char, w: whispered, a: answered, s: didn't answer in two minutes, b: bought from, last}.
+    #[serde(default)]
+    sellers: Map<String, Value>,
 }
 
 /// A live search's switch: alert / sound / only while he plays. On unless he turned it off.
@@ -502,8 +521,49 @@ static RUNNING: Mutex<Vec<(bool, Value)>> = Mutex::new(Vec::new());
 /// The newest live hit that popped up in game, for the "Open the newest live hit" key: {tab, id, url}.
 static LAST_ALERT: Mutex<Option<Value>> = Mutex::new(None);
 
-/// What the pages need: the pins and the ignore list (the searches stay with Lodestone).
-fn page_marks(m: &Marks) -> Value { json!({ "pins": m.pins, "ignored": m.ignored }) }
+/// What the pages need: the pins, the ignore list, sellers he contacted and the whispers going on now (the searches
+/// stay with Lodestone).
+fn page_marks(m: &Marks, poe2: bool) -> Value {
+    let sellers: Map<String, Value> = m.sellers.iter().filter(|(k, _)| !k.starts_with('@')).map(|(k, v)| (k.clone(), v.clone())).collect();
+    json!({ "pins": m.pins, "ignored": m.ignored, "sellers": sellers, "contacts": crate::trade_buy::page_contacts(poe2) })
+}
+
+/// Step 6: a seller's record. `what`: "w" whispered (or travelled to), "a" answered, "s" didn't answer in time,
+/// "b" bought from them; "-s" takes back a "didn't answer" (they answered late). Keyed by account; a seller only the
+/// game's log knew ("@Character") joins their account's record once the trade page names it.
+pub(crate) fn note_seller(app: &AppHandle, poe2: bool, account: &str, char_name: &str, what: &str) {
+    if account.is_empty() && char_name.is_empty() { return; }
+    let st = app.state::<AppState>();
+    let lock = MARKS_LOCK.lock().unwrap();
+    let mut all = load_marks(&st);
+    let m = if poe2 { &mut all.poe2 } else { &mut all.poe1 };
+    let by_char = format!("@{char_name}");
+    let key = if !account.is_empty() { account.to_string() }
+        else { m.sellers.iter().find(|(k, v)| !k.starts_with('@') && v["char"] == char_name).map(|(k, _)| k.clone()).unwrap_or(by_char.clone()) };
+    let mut e = m.sellers.remove(&key).unwrap_or_else(|| json!({}));
+    if !account.is_empty() && !char_name.is_empty() {
+        if let Some(old) = m.sellers.remove(&by_char) {
+            for k in ["w", "a", "s", "b"] { e[k] = json!(e[k].as_u64().unwrap_or(0) + old[k].as_u64().unwrap_or(0)); }
+        }
+    }
+    match what.strip_prefix('-') {
+        Some(k) => e[k] = json!(e[k].as_u64().unwrap_or(0).saturating_sub(1)),
+        None => e[what] = json!(e[what].as_u64().unwrap_or(0) + 1),
+    }
+    if !char_name.is_empty() { e["char"] = json!(char_name.chars().take(60).collect::<String>()); }
+    e["last"] = json!(unix_now());
+    m.sellers.insert(key, e);
+    // The newest 400 sellers are plenty.
+    if m.sellers.len() > 400 {
+        let mut by_age: Vec<(String, i64)> = m.sellers.iter().map(|(k, v)| (k.clone(), v["last"].as_i64().unwrap_or(0))).collect();
+        by_age.sort_by_key(|x| x.1);
+        for (k, _) in by_age.into_iter().take(m.sellers.len() - 400) { m.sellers.remove(&k); }
+    }
+    if let Ok(t) = serde_json::to_string(&all) { let _ = std::fs::write(marks_path(&st), t); }
+    drop(lock);
+    let _ = app.emit("trade-lists", json!({ "poe2": poe2 }));
+    push_marks(app);
+}
 
 /// One file for every window's thread: read, change, write under one lock.
 static MARKS_LOCK: Mutex<()> = Mutex::new(());
@@ -662,8 +722,12 @@ fn lists_view(st: &AppState, poe2: bool) -> Value {
         let id = r["id"].as_str().unwrap_or("");
         json!({ "id": id, "label": r["label"], "tab": r["tab"], "alert": live_on(&m, id, "alert"), "sound": live_on(&m, id, "sound"), "game": live_on(&m, id, "game") })
     }).collect();
+    // Step 6: sellers who didn't answer more often than they did (his own list; the trade page marks them).
+    let mut silent: Vec<Value> = m.sellers.iter().filter(|(_, v)| v["s"].as_u64().unwrap_or(0) > v["a"].as_u64().unwrap_or(0) + v["b"].as_u64().unwrap_or(0))
+        .map(|(k, v)| json!({ "account": k.trim_start_matches('@'), "key": k, "char": v["char"], "s": v["s"], "a": v["a"], "w": v["w"], "last": v["last"] })).collect();
+    silent.sort_by_key(|v| std::cmp::Reverse(v["last"].as_i64().unwrap_or(0)));
     json!({ "pins": m.pins, "ignored": m.ignored, "recent": strip(&m.recent), "saved": strip(&m.saved), "live": live,
-        "searches": searches, "sound": live_sound(&m) })
+        "searches": searches, "sound": live_sound(&m), "silent": silent })
 }
 
 /// The trade site's requests left, by its tightest limit, counting Ctrl+D's and the trade page's own (the side
@@ -728,6 +792,13 @@ pub fn trade_live_open(app: AppHandle, tab: Option<u32>, id: String, url: String
 }
 
 fn open_hit(app: &AppHandle, tab: Option<u32>, id: &str, url: String) {
+    let Ok(id) = serde_json::to_string(id) else { return };
+    open_and_run(app, tab, url, &format!("window.__lodestone ? window.__lodestone.focus({id}) : false"));
+}
+
+/// The trade page in front on tab `tab` (or `url` in a new tab), then `js` run on it until it answers true (the
+/// page may still be loading). Waits on windows: only ever from a thread of its own.
+pub(crate) fn open_and_run(app: &AppHandle, tab: Option<u32>, url: String, js: &str) {
     open_editor(app.clone(), Some("trade".into()));
     let label = match tab.filter(|k| crate::webtools::has_tab(*k)) {
         Some(k) => { let _ = tauri::async_runtime::block_on(crate::webtools::webtool_tab_select(app.clone(), k)); crate::webtools::tab_label(k) }
@@ -736,12 +807,11 @@ fn open_hit(app: &AppHandle, tab: Option<u32>, id: &str, url: String) {
             crate::webtools::tab_label(crate::webtools::webtool_tabs().active)
         }
     };
-    let Ok(id) = serde_json::to_string(id) else { return };
     // The window may still be loading: ask it a few times.
     for _ in 0..20 {
         std::thread::sleep(std::time::Duration::from_millis(500));
         let Some(w) = app.get_webview_window(&label) else { continue };
-        if crate::webtools::eval_json(&w, &format!("window.__lodestone ? window.__lodestone.focus({id}) : false")).ok().and_then(|v| v.as_bool()) == Some(true) { break; }
+        if crate::webtools::eval_json(&w, js).ok().is_some_and(|v| v.as_bool() == Some(true) || v.is_string()) { break; }
     }
 }
 
@@ -753,14 +823,14 @@ pub fn open_last(app: &AppHandle) {
 }
 
 /// Gives every trade window its game's pins and ignored sellers.
-fn push_marks(app: &AppHandle) {
+pub(crate) fn push_marks(app: &AppHandle) {
     let st = app.state::<AppState>();
     let all = load_marks(&st);
     for (label, w) in app.webview_windows() {
         if !label.starts_with("webtool-trade") { continue; }
         let Ok(url) = w.url() else { continue };
         let poe2 = url.host_str().is_some_and(|h| h.ends_with("pathofexile2.com")) || url.path().starts_with("/trade2");
-        let m = page_marks(if poe2 { &all.poe2 } else { &all.poe1 });
+        let m = page_marks(if poe2 { &all.poe2 } else { &all.poe1 }, poe2);
         let _ = w.eval(&format!("window.__lodestone && window.__lodestone.setMarks({m})"));
     }
 }
@@ -778,6 +848,7 @@ fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
     let mut lists = false;   // only the side list shows it
     // Live hits to pop up over the game: shown after the lock is let go (showing a window waits on the main thread).
     let mut alerts: Vec<(String, String, Option<u32>, Vec<(Value, Value)>, Option<Value>)> = Vec::new();
+    let mut contacts: Vec<(&str, Value, String, Option<u32>)> = Vec::new();
     for e in events {
         match e["t"].as_str().unwrap_or("") {
             "pin" => if let Some(p) = clean_pin(&e["pin"]) {
@@ -885,11 +956,18 @@ fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
                 if let (Some(k), Some(r), Some(s)) = (e["kind"].as_str(), e["arules"].as_str(), e["astate"].as_str()) { crate::trade_api::note_page(k, r, s); }
             }
             "clear_live" => { LIVE.lock().unwrap().retain(|(p, _)| *p != poe2); lists = true; }
+            // Step 6: the page's own Whisper or Travel to Hideout went through (after the lock, like alerts).
+            "contact" => if e["raw"].is_object() {
+                let how = if e["how"] == "travel" { "travel" } else { "whisper" };
+                let url = e["url"].as_str().filter(|u| u.starts_with("https://")).unwrap_or("").chars().take(6000).collect::<String>();
+                contacts.push((how, e["raw"].clone(), url, tab_key(label)));
+            },
+            "forget_seller" => if let Some(k) = e["key"].as_str() { lists |= m.sellers.remove(k).is_some(); changed = true; },
             _ => {}
         }
     }
     if changed || lists {
-        if !(lists && !changed && events.iter().all(|e| ["live", "clear_live", "live_on", "live_off", "limits"].contains(&e["t"].as_str().unwrap_or("")))) {
+        if !(lists && !changed && events.iter().all(|e| ["live", "clear_live", "live_on", "live_off", "limits", "contact"].contains(&e["t"].as_str().unwrap_or("")))) {
             if let Ok(t) = serde_json::to_string(&all) { let _ = std::fs::write(marks_path(&st), t); }
         }
     }
@@ -899,6 +977,7 @@ fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
     if changed || lists { let _ = app.emit("trade-lists", json!({ "poe2": poe2 })); }
     if changed { push_marks(app); }
     for (search, url, key, fresh, sound) in alerts { alert(app, poe2, &search, &url, key, &fresh, sound); }
+    for (how, raw, url, tab) in contacts { crate::trade_buy::from_page(app, poe2, how, &raw, &url, tab); }
 }
 
 static WATCHED: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -1063,7 +1142,7 @@ mod tests {
             let (gear, b) = pob_gear(&code).expect("a PoB code with gear");
             Mine { worn: None, gear, whose: "your", who: format!("Your gear: {} level {}", b.class, b.level), source: "pob", at: None }
         };
-        let wishes = vec![Wish { name: "Boots: life, speed, resistance".into(), art: None, icon: None,
+        let wishes = vec![Wish { name: "Boots: life, speed, resistance".into(), id: "boots".into(), list: "ky".into(), art: None, icon: None,
             q: vec![json!({ "filters": { "type_filters": { "filters": { "category": { "option": "armour.boots" } } } },
                 "stats": [{ "type": "and", "filters": [{ "id": "pseudo.pseudo_total_life", "value": { "min": 100 } }, { "id": "pseudo.pseudo_increased_movement_speed", "value": { "min": 30 } }] }] })] }];
         let a = answer_with(fetch["result"].as_array().unwrap(), &mine, &wishes, &HashMap::new(), true);

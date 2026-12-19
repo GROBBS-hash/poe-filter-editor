@@ -11,7 +11,10 @@
 //     and a "new" badge on listings under 5 minutes old;
 //   - every search and live search hit told to Lodestone (the side list's Recent and Live tabs), and "Save this search";
 //   - live hits pop up over the game (Lodestone's Trades box); the site's rate-limit answers go to Lodestone, so
-//     Ctrl+D counts what this page used.
+//     Ctrl+D counts what this page used;
+//   - step 6, buying: the site's own Whisper and Travel to Hideout buttons are told to Lodestone (a two-minute timer
+//     in the Trades box), listings say "Whispered · 1:23 left", "Didn't answer you", "You bought from them", and
+//     "Next cheapest" scrolls to the next listing worth whispering.
 // Lodestone pushes its data in with window.__lodestone.set({...}) after each page load. For the comparisons it
 // collects the listings with drain() (about once a second, while the tab is on screen) and answers with answer({...}).
 (() => {
@@ -23,7 +26,7 @@
     answers: new Map(),    // listing id -> { vs, wish } from Lodestone
     queue: new Set(),      // listings on screen still to be answered
     asked: new Map(),      // listing id -> when Lodestone took it (asked again after 15 s without an answer)
-    marks: { pins: [], ignored: [] }, // kept by Lodestone (trade_marks.json)
+    marks: { pins: [], ignored: [], sellers: {}, contacts: [] }, // kept by Lodestone (trade_marks.json; contacts: whispers now)
     events: [],            // what the buttons ask Lodestone to do: { t: 'pin' | 'unpin' | 'ignore' | 'unignore' | 'wish' | 'open', ... }
     query: null,           // the last search's body ({ query, sort }), for the mod buttons
     showIgnored: false,
@@ -36,7 +39,7 @@
     unfolded: new Set(),   // folded groups he opened
     stats: { rows: 0, done: 0, errors: 0, last: '', answered: 0 },
     set(d) { this.data = d; if (d && d.marks) this.marks = d.marks; soon(); },
-    setMarks(m) { this.marks = m && m.pins ? m : { pins: [], ignored: [] }; soon(); },
+    setMarks(m) { this.marks = m && m.pins ? m : { pins: [], ignored: [], sellers: {}, contacts: [] }; soon(); },
     // For Lodestone: up to 20 listings ({ id, item }, the site's own item data) and what the buttons asked for.
     drain() {
       const out = [], events = this.takeEvents();
@@ -69,6 +72,26 @@
       setTimeout(() => row.classList.remove('ls-focus'), 4000);
       return true;
     },
+    // "Next cheapest" after a seller didn't answer: the next listing down (the page is cheapest first) that isn't
+    // theirs, an ignored seller's, one who doesn't answer, or one you've whispered already. Its id, or false.
+    next(id, account) {
+      const rows = [...document.querySelectorAll('.resultset > div.row[data-id]')];
+      const from = rows.findIndex((r) => r.dataset.id === id);
+      const ignored = new Set((this.marks.ignored || []).map((x) => x.account));
+      const asked = new Set((this.marks.contacts || []).map((c) => c.account));
+      const sellers = this.marks.sellers || {};
+      for (const row of rows.slice(from + 1)) {
+        const r = this.items.get(row.dataset.id);
+        const who = r ? seller(r) : '';
+        if (!r || who === account || ignored.has(who) || asked.has(who) || row.classList.contains('ls-folded')) continue;
+        const s = sellers[who];
+        if (s && (s.s || 0) > (s.a || 0) + (s.b || 0)) continue;
+        this.focus(row.dataset.id);
+        return row.dataset.id;
+      }
+      if (rows.length) flash('No more listings below on this page: scroll down or search again');
+      return rows.length ? 'none' : false;
+    },
     answer(m) {
       for (const id of Object.keys(m || {})) { this.answers.set(id, m[id]); this.asked.delete(id); this.stats.answered++; }
       soon();
@@ -77,6 +100,20 @@
     resend() { this.answers.clear(); this.asked.clear(); soon(); },
   };
   const API = /\/api\/trade2?\/(search|fetch)\//;
+  // The site's Whisper (direct whisper) and Travel to Hideout buttons both post a listing's token here.
+  const WHISPER = /\/api\/trade2?\/whisper\b/;
+  function noteWhisper(body, j) {
+    let token = '';
+    try { const b = typeof body === 'string' ? JSON.parse(body) : body; token = (b && b.token) || ''; } catch (e) { return; }
+    // Not through: an error, "in demand: click again" (continue), or the site saying no.
+    if (!token || !j || typeof j !== 'object' || j.error || j.continue || j.success === false) return;
+    for (const r of L.items.values()) {
+      const ls = r.listing || {};
+      if (ls.whisper_token !== token && ls.hideout_token !== token) continue;
+      L.events.push({ t: 'contact', how: ls.hideout_token === token ? 'travel' : 'whisper', raw: r, url: location.href });
+      return;
+    }
+  }
 
   // ---- what the page fetches ----
   function noteQuery(body) {
@@ -142,6 +179,7 @@
     const hit = API.test(url);
     if (hit && init && init.body) noteQuery(init.body);
     const p = ofetch.apply(this, arguments);
+    if (WHISPER.test(url)) { const body = init && init.body; p.then((res) => res.clone().json().then((j) => noteWhisper(body, j)).catch(() => {})).catch(() => {}); }
     if (hit) p.then((res) => {
       try { noteLimits(url, (h) => res.headers.get(h)); } catch (e) { /* no headers */ }
       return res.clone().json().then((j) => noteAnswer(url, j)).catch(() => {});
@@ -170,6 +208,11 @@
   const XO = XMLHttpRequest.prototype.open, XS = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function (m, url) { this.__lsUrl = String(url || ''); return XO.apply(this, arguments); };
   XMLHttpRequest.prototype.send = function (body) {
+    if (this.__lsUrl && WHISPER.test(this.__lsUrl)) {
+      this.addEventListener('load', () => {
+        try { noteWhisper(body, typeof this.response === 'object' && this.response ? this.response : JSON.parse(this.responseText)); } catch (e) { /* not JSON */ }
+      });
+    }
     if (this.__lsUrl && API.test(this.__lsUrl)) {
       if (body) noteQuery(body);
       this.addEventListener('load', () => {
@@ -213,6 +256,10 @@
 .ls-btn{font:12px/18px Verdana,sans-serif;padding:1px 7px;color:#ddd;background:#222;border:1px solid #444;border-radius:2px;cursor:pointer;white-space:nowrap}
 .ls-btn:hover{background:#090909;border-color:#252525}
 .ls-btn.on{color:#e2c27a;border-color:#7a5a12}
+.ls-stag{font:11px/18px Verdana,sans-serif;padding:1px 6px;border:1px solid;border-radius:2px;white-space:nowrap}
+.ls-tag-now{color:#e2c27a;border-color:#7a5a12;background:#1c1609}
+.ls-tag-bad{color:#e09a8a;border-color:#6b3f35;background:#241310}
+.ls-tag-good{color:#8fd18f;border-color:#3f6b3f;background:#14240f}
 .ls-modbtns{position:absolute;top:50%;right:40px;transform:translateY(-50%);display:none;gap:2px}
 .ls-host:hover .ls-modbtns{display:inline-flex}
 .ls-modbtns .ls-btn{padding:0 5px;font-size:11px;line-height:15px}
@@ -442,15 +489,51 @@
       : { wiki: 'https://www.poewiki.net/wiki/' + encodeURIComponent(wiki), db: 'https://poedb.tw/us/' + encodeURIComponent(db) };
   }
 
+  // Step 6: what you've had to do with this listing or its seller: a whisper going on now (with its timer), else
+  // the seller's record.
+  function sellerTag(r) {
+    const who = seller(r);
+    const c = (L.marks.contacts || []).find((x) => x.id === r.id) || (L.marks.contacts || []).find((x) => who && x.account === who);
+    if (c) {
+      const words = { waiting: '✉ Whispered', answered: '💬 Answered you', afk: '✉ AFK (the game\'s auto-reply)', offline: '✉ Not online', met: '✓ In your area',
+        visiting: '→ You went to them', silent: '⌛ No answer in 2 minutes', going: '→ Travelling', there: '→ At their shop', back: '→ Back from their shop',
+        bought: '✓ Bought', not: 'Not bought' }[c.state] || '✉ Whispered';
+      return { text: words, cls: c.state === 'silent' || c.state === 'offline' ? 'ls-tag-bad' : c.state === 'bought' ? 'ls-tag-good' : 'ls-tag-now',
+        at: c.state === 'waiting' ? c.at : 0, wait: c.wait || 120 };
+    }
+    const s = (L.marks.sellers || {})[who];
+    if (!s) return null;
+    if (s.b) return { text: '✓ You bought from them' + (s.b > 1 ? ' (' + s.b + '×)' : ''), cls: 'ls-tag-good' };
+    if ((s.s || 0) > (s.a || 0)) return { text: '⌛ Didn\'t answer you' + (s.s > 1 ? ' (' + s.s + '×)' : ''), cls: 'ls-tag-bad' };
+    if (s.a) return { text: '💬 Answered you before', cls: 'ls-tag-now' };
+    if (s.w && Date.now() / 1000 - (s.last || 0) < 3600) return { text: '✉ You whispered them', cls: 'ls-tag-now' };
+    return null;
+  }
+  // "1:23 left" on a whisper's tag, ticking (cheap: only those few spans).
+  function tick() {
+    for (const t of document.querySelectorAll('.ls-timer[data-at]')) {
+      const left = Math.max(0, Number(t.dataset.at) + Number(t.dataset.wait) - Math.floor(Date.now() / 1000));
+      t.textContent = left > 0 ? ' · ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' left' : ' · no answer yet';
+    }
+  }
+  setInterval(tick, 1000);
+
   function actions(row, r) {
     const id = r.id, it = r.item || {}, who = seller(r);
     const pinned = L.marks.pins.some((x) => x.id === id);
     const ignored = L.marks.ignored.some((x) => x.account === who);
     const box = row.querySelector('.ls-acts');
-    const sig = (pinned ? 'p' : '') + (ignored ? 'i' : '');
+    const tag = sellerTag(r);
+    const sig = (pinned ? 'p' : '') + (ignored ? 'i' : '') + (tag ? tag.text + tag.at : '');
     if (box && box.dataset.sig === sig) return;
     if (box) box.remove();
     const b = el('div', 'ls-acts'); b.dataset.sig = sig;
+    if (tag) {
+      const t = el('span', 'ls-stag ' + tag.cls, tag.text);
+      t.title = 'Lodestone keeps track of the sellers you whisper (Trades box, side list › Ignored)';
+      if (tag.at) { const tm = el('span', 'ls-timer', ''); tm.dataset.at = tag.at; tm.dataset.wait = tag.wait; t.appendChild(tm); }
+      b.append(t);
+    }
     b.append(btn(pinned ? '★ Pinned' : '☆ Pin', pinned ? 'Unpin it' : 'Keep it at the top of the trade page, whatever you search next', () => {
       if (pinned) { L.marks.pins = L.marks.pins.filter((x) => x.id !== id); L.events.push({ t: 'unpin', id }); }
       else { const p = pinOf(r); L.marks.pins = [p, ...L.marks.pins]; L.events.push({ t: 'pin', pin: p }); }

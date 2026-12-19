@@ -37,6 +37,7 @@
 .tside-row:hover .tside-acts { display: flex; }
 .tside-acts button { min-height: 0; height: 22px; padding: 0 6px; font-size: 12px; line-height: 1; }
 .tside-acts button.on { color: var(--gold); border-color: var(--gold); }
+.tside-group.static { cursor: default; color: var(--muted); }
 .tside-group { display: flex; justify-content: space-between; width: 100%; margin: 6px 0 0; padding: 6px 6px 4px; border: 0; border-radius: 0;
   background: transparent; color: var(--muted); font-size: 11.5px; min-height: 0; }
 .tside-group:hover { color: var(--text); background: transparent; }

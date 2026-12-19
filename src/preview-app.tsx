@@ -352,6 +352,8 @@ mockIPC((cmd, args) => {
       searches: [{ id: "r1", label: "Boots · 25+% increased Movement Speed, 70+ to maximum Life", tab: 0, alert: true, sound: true, game: true },
         { id: "r2", label: "Ring · 30+% to Fire Resistance, 30+% to Cold Resistance", tab: 3, alert: true, sound: false, game: false }],
       sound: { kind: "Builtin", id: "ShExalted", volume: 220 },
+      silent: [{ account: "Quiet#4321", key: "Quiet#4321", char: "QuietSeller", s: 2, a: 0, w: 2, last: Date.now() / 1000 - 3600 },
+        { account: "SlowChar", key: "@SlowChar", char: "SlowChar", s: 1, w: 1, last: Date.now() / 1000 - 86400 }],
     };
   }
   if (cmd === "trade_room") return { search: { left: 6, of: 7, window: 10, blocked: 0 }, fetch: { left: 11, of: 11, window: 4, blocked: 0 } };

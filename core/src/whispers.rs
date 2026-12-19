@@ -91,6 +91,69 @@ fn read_trade(w: &mut Whisper) {
     }
 }
 
+/// What the game's log says while you buy something (trade helper step 6, 20 Dec 2026). Checked on his own logs:
+/// sellers mostly answer with a party invite (not logged), so the signs are: their whisper (or the game's AFK / DND
+/// auto-reply), "is not online", them joining or leaving your area, the hideout you go to, and "Trade accepted.".
+/// Buying from a shop with Travel to Hideout logs only the hideout you went to.
+#[derive(Debug, Clone, PartialEq)]
+pub enum BuySignal {
+    /// You whispered someone ("@To Name: Hi, I would like to buy your …"): `from` is who you whispered.
+    Sent(Whisper),
+    /// A whisper to you. `away`: the game's auto-reply ("This player is AFK.", "… has DND mode enabled.").
+    Reply { from: String, message: String, away: bool },
+    /// ": Name is not online." after a whisper.
+    NotOnline(String),
+    Joined(String),
+    Left(String),
+    /// You went somewhere: "[SCENE] Set Source [Canal Hideout]" (both games write it).
+    Scene(String),
+    TradeAccepted,
+    TradeCancelled,
+}
+
+/// Reads one Client.txt line for the buying helper.
+pub fn buy_signal(line: &str) -> Option<BuySignal> {
+    let line = line.trim_end();
+    if let Some(i) = line.find("[SCENE] Set Source [") {
+        let name = line[i + "[SCENE] Set Source [".len()..].trim_end_matches(']').trim();
+        return (!name.is_empty() && name != "(null)").then(|| BuySignal::Scene(name.to_string()));
+    }
+    let time = line.get(..19).filter(|t| t.as_bytes().get(4) == Some(&b'/')).unwrap_or("").to_string();
+    let body = match line.find("] ") { Some(i) => &line[i + 2..], None => return None };
+    if let Some(rest) = body.strip_prefix("@To ") {
+        let (who, message) = rest.split_once(": ")?;
+        let to = name_of(who);
+        if to.is_empty() { return None; }
+        let mut w = Whisper { time, from: to, message: message.to_string(), item: None, price: None, league: None, tab: None, left: None, top: None };
+        read_trade(&mut w);
+        return Some(BuySignal::Sent(w));
+    }
+    if let Some(rest) = body.strip_prefix("@From ") {
+        let (who, message) = rest.split_once(": ")?;
+        let from = name_of(who);
+        if from.is_empty() { return None; }
+        let m = message.trim();
+        // Only the game's own words: a custom auto-reply can't be told from a real answer.
+        let away = m == "This player is AFK." || m == "This player has DND mode enabled.";
+        return Some(BuySignal::Reply { from, message: m.to_string(), away });
+    }
+    let msg = body.strip_prefix(": ")?;
+    match msg {
+        "Trade accepted." => return Some(BuySignal::TradeAccepted),
+        "Trade cancelled." => return Some(BuySignal::TradeCancelled),
+        _ => {}
+    }
+    if let Some(n) = msg.strip_suffix(" is not online.") { return Some(BuySignal::NotOnline(n.trim().into())); }
+    if let Some(n) = msg.strip_suffix(" has joined the area.") { return Some(BuySignal::Joined(n.trim().into())); }
+    if let Some(n) = msg.strip_suffix(" has left the area.") { return Some(BuySignal::Left(n.trim().into())); }
+    None
+}
+
+/// "<GLD> Name" → "Name".
+fn name_of(who: &str) -> String {
+    match who.strip_prefix('<') { Some(r) => r.split_once("> ").map(|x| x.1).unwrap_or(r), None => who }.trim().to_string()
+}
+
 /// The chat line each trade button types (one per button press).
 pub fn command(action: &str, name: &str, thanks: &str) -> Option<String> {
     Some(match action {
@@ -131,6 +194,28 @@ mod tests {
         assert_eq!(parse_line("2026/11/18 19:51:00 1 a [DEBUG Client 1] Generating level 83 area"), None);
         assert_eq!(command("invite", "Bob", "").as_deref(), Some("/invite Bob"));
         assert_eq!(command("thanks", "Bob", "").as_deref(), Some("@Bob thanks, good luck!"));
+    }
+
+    #[test]
+    fn reads_what_happens_while_buying() {
+        // Lines as his own logs have them (names changed).
+        let sent = r#"2026/06/09 09:39:56 6534562 3ef23347 [INFO Client 25664] @To SellerChar: Hi, I would like to buy your Hypnotic Grinder, Omen Sceptre listed for 1 exalted in Runes of Aldur (stash tab "~b/o 1 exalted"; position: left 11, top 5)"#;
+        let Some(BuySignal::Sent(w)) = buy_signal(sent) else { panic!("not read") };
+        assert_eq!((w.from.as_str(), w.item.as_deref(), w.price.as_deref(), w.league.as_deref()), ("SellerChar", Some("Hypnotic Grinder, Omen Sceptre"), Some("1 exalted"), Some("Runes of Aldur")));
+        let chat = "2026/12/19 13:28:54 456258906 3ef23181 [INFO Client 37104] @To Friend: its nuts";
+        assert!(matches!(buy_signal(chat), Some(BuySignal::Sent(w)) if w.item.is_none()));
+        assert_eq!(buy_signal("2026/12/04 20:35:02 1 a [INFO Client 1] @From <GLD> Ellysta: This player is AFK."),
+            Some(BuySignal::Reply { from: "Ellysta".into(), message: "This player is AFK.".into(), away: true }));
+        assert!(matches!(buy_signal("2026/12/04 20:35:02 1 a [INFO Client 1] @From Bob: This player has DND mode enabled."), Some(BuySignal::Reply { away: true, .. })));
+        assert!(matches!(buy_signal("2026/12/04 20:35:02 1 a [INFO Client 1] @From Bob: sold sorry"), Some(BuySignal::Reply { away: false, .. })));
+        assert_eq!(buy_signal("2026/11/22 17:41:21 1 a [INFO Client 1] : Trade accepted."), Some(BuySignal::TradeAccepted));
+        assert_eq!(buy_signal("2026/11/22 17:41:21 1 a [INFO Client 1] : Trade cancelled."), Some(BuySignal::TradeCancelled));
+        assert_eq!(buy_signal("2026/11/22 17:41:21 1 a [INFO Client 1] : Koreancy is not online."), Some(BuySignal::NotOnline("Koreancy".into())));
+        assert_eq!(buy_signal("2026/11/22 17:41:21 1 a [INFO Client 1] : Epxlfr has left the area."), Some(BuySignal::Left("Epxlfr".into())));
+        assert_eq!(buy_signal("2026/12/19 17:52:23 472067625 775ae813 [INFO Client 30716] [SCENE] Set Source [Canal Hideout]"), Some(BuySignal::Scene("Canal Hideout".into())));
+        assert_eq!(buy_signal("2026/12/19 17:52:23 472067625 775ae813 [INFO Client 30716] [SCENE] Set Source [(null)]"), None);
+        assert_eq!(buy_signal("2026/12/19 17:52:24 1 a [INFO Client 1] [EShopResource] Attempting to request shop data"), None);
+        assert_eq!(buy_signal("2026/12/19 17:50:51 1 a [INFO Client 1] $Someone: WTS stuff"), None);
     }
 }
 

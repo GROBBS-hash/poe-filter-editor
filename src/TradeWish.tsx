@@ -130,7 +130,7 @@ export default function TradeWish({ game, tabs, hidden }: { game: "Poe1" | "Poe2
     if (!list) return;
     const wishes = items
       .filter((it) => !it.md && keys(it).some((k, i) => !(list.ticks[k] || (found[it.id] ?? 0) > i)))
-      .map((it) => ({ name: plainName(it.name, it.kind), art: it.art ?? null, icon: it.icon || null, q: buysOf(it).filter((b) => b.q && !b.ex).map((b) => b.q) }))
+      .map((it) => ({ name: plainName(it.name, it.kind), id: it.id, list: list.id, art: it.art ?? null, icon: it.icon || null, q: buysOf(it).filter((b) => b.q && !b.ex).map((b) => b.q) }))
       .filter((w) => w.q.length > 0);
     invoke("trade_helper_wishes", { poe2: p2, wishes }).catch(() => {});
   }, [items, list, found, p2]);

@@ -44,6 +44,7 @@ import WebToolPage from "./WebToolPage";
 import { startGuideWatch } from "./guideWatch";
 import { WEB_TOOLS, type WebToolId } from "./webTools";
 import { HOTKEYS, keyOf, pressed } from "./hotkeys";
+import { recordBought, type BoughtEvent } from "./tradeBought";
 
 /** Where the main window's look is kept (Settings writes it too). */
 export const APP_LOOK_KEY = "app.look";
@@ -464,6 +465,12 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     try { setOv(await invoke<Overview>("overview")); } catch (e) { setError(String(e)); }
+  }, []);
+
+  // Trade helper step 6: "Bought it?" said yes over the game: tick the wishlist item, put it on Resell.
+  useEffect(() => {
+    const un = listen<BoughtEvent>("trade-bought", (e) => { recordBought(e.payload); });
+    return () => { un.then((f) => f()).catch(() => {}); };
   }, []);
 
   useEffect(() => {

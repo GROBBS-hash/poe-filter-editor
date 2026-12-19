@@ -56,7 +56,7 @@ PoE Trade Extension (formerly TFT), TierFill, Poe Trade Plus, PoE2 Trade Compare
      in Lodestone.
    - Each live search can be switched on or off, set to sound or no sound, and set to alert only while he plays.
    - A "requests left" meter shared with Ctrl+D.
-6. **Buying**
+6. **Buying** (BUILT 20 Dec, waiting for his check: Buying cards and "Bought it?" in the Trades box, seller tags and Next cheapest on the trade page, "Didn't answer you" in the side list)
    - After a whisper: a 2-minute timer, and a mark on sellers he has already contacted.
    - From the game's chat log (Client.txt, which `whispers.rs` already reads): did the seller answer or trade? Sellers
      who never answer go on his own list, and it suggests the next-cheapest listing.
