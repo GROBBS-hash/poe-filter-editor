@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Wishlist next to the trade site: three ways</title>
+<style>
+  :root { --bg:#0c1016; --side:#10141b; --panel:#151b23; --raised:#202832; --input:#0d1219; --line:#28313c; --line-2:#394655;
+    --text:#f1f1ef; --text-2:#c9d0da; --muted:#9aa7b8; --gold:#ebbf79; --gold-bg:#e6b26218; --green:#83d7ae; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #05070a; font: 14px/1.4 Inter, "Segoe UI", sans-serif; color: var(--text); }
+  .frame { width: 1400px; height: 860px; display: grid; grid-template-columns: 196px 1fr; background: var(--bg); overflow: hidden; }
+  .side { background: var(--side); border-right: 1px solid var(--line); padding: 16px 12px; }
+  .logo { font: 600 17px Cinzel, Georgia, serif; color: var(--gold); letter-spacing: .04em; margin: 0 6px 18px; }
+  .nav div { padding: 7px 10px; border-radius: 7px; color: var(--text-2); margin-bottom: 2px; }
+  .nav .sub { padding-left: 24px; font-size: 13px; }
+  .nav .on { background: var(--gold-bg); color: var(--gold); }
+  .main { padding: 14px 18px; display: flex; flex-direction: column; min-width: 0; }
+  .head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+  .head h1 { margin: 0; font: 600 21px Cinzel, Georgia, serif; color: var(--gold); }
+  .tag { font-size: 12px; color: var(--muted); }
+  .bar { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .btn { background: var(--raised); border: 1px solid var(--line-2); color: var(--text); border-radius: 7px; padding: 5px 10px; font-size: 13px; }
+  .btn.gold { border-color: var(--gold); color: var(--gold); }
+  .grow { flex: 1; }
+  .linky { color: var(--muted); font-size: 13px; }
+  .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 7px; overflow: hidden; font-size: 12.5px; }
+  .seg span { padding: 4px 9px; color: var(--muted); }
+  .seg .on { background: var(--gold-bg); color: var(--gold); }
+  .label { font-size: 12.5px; color: var(--muted); margin-right: 2px; }
+  /* tabs (A) */
+  .tabs { display: flex; gap: 4px; align-items: flex-end; border-bottom: 1px solid var(--line); padding-left: 2px; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 6px 10px 7px; border: 1px solid var(--line); border-bottom: none;
+    border-radius: 8px 8px 0 0; background: var(--panel); color: var(--text-2); font-size: 13px; max-width: 230px; }
+  .tab img { width: 22px; height: 22px; object-fit: contain; }
+  .tab .x { color: var(--muted); margin-left: 4px; }
+  .tab.on { background: #0f0d0b; color: var(--text); border-color: var(--line-2); box-shadow: inset 0 2px 0 var(--gold); }
+  .tab .from { font-size: 11px; color: var(--muted); }
+  .plus { color: var(--muted); padding: 6px 10px; }
+  /* chips (B) */
+  .recent { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .chip { display: flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px 3px 4px; font-size: 12.5px; color: var(--text-2); }
+  .chip img { width: 20px; height: 20px; object-fit: contain; }
+  .chip.on { border-color: var(--gold); color: var(--gold); }
+  /* list (C) */
+  .split { display: grid; grid-template-columns: 250px 1fr; gap: 10px; flex: 1; min-height: 0; }
+  .list { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; overflow: hidden; }
+  .list h2 { margin: 2px 4px 8px; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .row { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; padding: 7px 6px; border-radius: 7px; }
+  .row img { width: 32px; height: 32px; object-fit: contain; }
+  .row .n { font-size: 13px; }
+  .row .s { font-size: 11.5px; color: var(--muted); }
+  .row .t { font-size: 11px; color: var(--muted); }
+  .row.on { background: var(--gold-bg); }
+  .row.on .n { color: var(--gold); }
+  /* the trade site stand-in */
+  .site { flex: 1; min-height: 0; background: #0f0d0b; border: 1px solid var(--line-2); border-top: none; border-radius: 0 0 8px 8px;
+    font-family: "Fontin SmallCaps", Georgia, serif; color: #c8b9a1; overflow: hidden; position: relative; }
+  .site.round { border-top: 1px solid var(--line-2); border-radius: 8px; }
+  .s-top { display: flex; align-items: center; gap: 18px; padding: 10px 18px; border-bottom: 1px solid #2a221a; background: #15110d; }
+  .s-top b { color: #e2c48b; font-size: 17px; letter-spacing: .03em; }
+  .s-top span { font-size: 14px; color: #a89780; }
+  .s-top .act { color: #e2c48b; border-bottom: 2px solid #b3773b; padding-bottom: 2px; }
+  .s-search { display: flex; gap: 10px; padding: 14px 18px; }
+  .s-box { flex: 1; background: #1c1712; border: 1px solid #3a2f23; padding: 8px 12px; color: #e8dcc4; font-size: 15px; }
+  .s-go { background: #4a2a12; border: 1px solid #a8612a; color: #f0d3a6; padding: 8px 22px; font-size: 15px; }
+  .s-live { background: #1c1712; border: 1px solid #3a2f23; color: #a89780; padding: 8px 14px; font-size: 14px; }
+  .s-res { padding: 0 18px; }
+  .s-item { display: grid; grid-template-columns: 70px 1fr 170px; gap: 14px; padding: 12px 0; border-top: 1px solid #2a221a; align-items: center; }
+  .s-item img { width: 64px; height: 64px; object-fit: contain; }
+  .s-name { color: #af6025; font-size: 16px; }
+  .s-mod { color: #8888ff; font-size: 13px; font-family: Georgia, serif; }
+  .s-price { text-align: right; color: #e8dcc4; font-size: 15px; }
+  .s-price small { display: block; color: #a89780; font-size: 12px; }
+  .ext { position: absolute; right: 16px; bottom: 14px; background: #23301f; border: 1px solid #4c6b3f; color: #b9e0a5; font: 12px Inter, sans-serif; padding: 3px 8px; border-radius: 5px; }
+  .note { background: var(--gold-bg); border: 1px solid var(--line-2); border-radius: 8px; padding: 9px 12px; font-size: 13px; color: var(--text-2); margin-bottom: 10px; }
+  .note b { color: var(--text); }
+  .badge { font: 600 12px Inter, sans-serif; color: #0c1016; background: var(--gold); border-radius: 5px; padding: 2px 7px; margin-right: 8px; }
+  .v { display: none; height: 100%; flex-direction: column; min-height: 0; }
+  .v.show { display: flex; }
+
+  .star { color: var(--gold); }
+  .wpanel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
+  .wpick { font-size: 13px; color: var(--text); padding: 2px 4px 8px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+  .wpick .caret { color: var(--muted); }
+  .wpick .ph { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+  .wgroup { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 8px 4px 4px; }
+  .wrow { display: grid; grid-template-columns: 36px 1fr auto; gap: 8px; align-items: center; padding: 6px; border-radius: 7px; }
+  .wrow img { width: 34px; height: 34px; object-fit: contain; }
+  .wrow .n { font-size: 13px; color: #e08b43; }
+  .wrow .s { font-size: 11.5px; color: var(--muted); }
+  .wrow.on { background: var(--gold-bg); box-shadow: inset 2px 0 0 var(--gold); }
+  .wrow.done { opacity: .55; }
+  .buy { font-size: 12px; color: var(--gold); border: 1px solid var(--gold); border-radius: 6px; padding: 2px 8px; }
+  .dot { font-size: 11.5px; color: var(--green); }
+  .tick { font-size: 11.5px; color: var(--muted); }
+  .tab.pin { background: #1a1710; border-color: #5a4a2a; color: var(--gold); }
+  .tab.pin.on { background: var(--panel); box-shadow: inset 0 2px 0 var(--gold); color: var(--gold); }
+  .wfull { flex: 1; min-height: 0; background: var(--panel); border: 1px solid var(--line-2); border-top: none; border-radius: 0 0 8px 8px; padding: 14px 18px; overflow: hidden; }
+  .wfull .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
+  .strip { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+  .strip .lab { font-size: 12.5px; color: var(--muted); margin-right: 4px; white-space: nowrap; }
+  .ico { position: relative; width: 46px; height: 46px; border-radius: 7px; background: var(--raised); border: 1px solid var(--line-2); display: grid; place-items: center; }
+  .ico img { width: 38px; height: 38px; object-fit: contain; }
+  .ico.open { border-color: var(--green); }
+  .ico.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+  .ico.done { opacity: .4; }
+  .ico .mark { position: absolute; right: -4px; top: -6px; font-size: 11px; background: var(--bg); border-radius: 50%; padding: 0 2px; }
+  .ico .mark.g { color: var(--green); } .ico .mark.t { color: var(--muted); }
+  .strip .more { font-size: 12.5px; color: var(--gold); margin-left: auto; white-space: nowrap; }
+  .toggle { border-color: var(--gold); color: var(--gold); }
+</style></head><body>
+<div class="frame">
+  <div class="side"><div class="logo">Lodestone</div><div class="nav">
+    <div>Loot filter</div><div>Wishlist</div><div>Money</div><div>My build</div><div>Endgame</div><div>Web tools</div>
+    <div class="sub">Solved Exile</div><div class="sub">Mobalytics</div><div class="sub on">Trade site</div><div>Settings</div></div></div>
+  <div class="main"><div class="head"><h1>Trade site</h1><span class="tag">pathofexile2.com/trade · with your extensions</span></div><div class="v" id="a">
+  <div class="note"><span class="badge">A</span><b>Wishlist down the side of the trade site.</b> Your active list sits on the left with pictures, prices and ticks. Click an item: its trade tab opens (or comes forward if it's already open, marked <span style="color:var(--green)">● tab</span>). The ★ button folds it away for a wider trade page.</div>
+  <div class="bar"><span class="btn">←</span><span class="btn">→</span><span class="btn">⟳</span><span class="btn">Home</span><span class="btn toggle">★ Wishlist</span><span class="grow"></span>
+<span class="label">Buy links open</span><span class="seg"><span class="on">Here</span><span>In your browser</span></span><span class="btn gold">Extensions</span><span class="linky">Open in browser ↗</span></div>
+  <div class="split" style="grid-template-columns: 290px 1fr">
+    <div class="wpanel"><div class="wpick"><span class="star">★</span> Ky's poison BV Pathfinder <span class="caret">▾</span><span class="ph">Twink levelling · 2 of 6 bought · ~9 div left</span></div>
+      <div class="wgroup">Speed</div><div class="wrow on"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9VbmlxdWVzL1NldmVuTGVhZ3VlU3RlcCIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/e9b4c7a81a/SevenLeagueStep.png"><div><div class="n">Seven-League Step</div><div class="s">Boots · 40% move speed · ~2.4 div</div></div><span class="dot" title="open in a tab">● tab</span></div><div class="wrow done"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9VbmlxdWVzL1dhbmRlcmx1c3QiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/3a2a185e0f/Wanderlust.png"><div><div class="n">Wanderlust</div><div class="s">Boots · budget pick · 3 ex</div></div><span class="tick">✓ bought</span></div><div class="wrow"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ2hhcm1zL1VuaXF1ZXMvU2lsdmVyVW5pcXVlQ2hhcm0iLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/b1ede8589d/SilverUniqueCharm.png"><div><div class="n">The Fall of the Axe</div><div class="s">Charm · Onslaught · ~6 div</div></div><span class="buy">Buy</span></div>
+      <div class="wgroup">Damage and defence</div><div class="wrow"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL1RhYnVsYVJhc2EiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8b21a046ec/TabulaRasa.png"><div><div class="n">Tabula Rasa</div><div class="s">Body · 6 jewel sockets · ~40 ex</div></div><span class="dot" title="open in a tab">● tab</span></div><div class="wrow done"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9IZWxtZXRzL1VuaXF1ZXMvR29sZHJpbSIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/0e0b09916b/Goldrim.png"><div><div class="n">Goldrim</div><div class="s">Helmet · all res · 1 ex</div></div><span class="tick">✓ bought</span></div><div class="wrow"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9HbG92ZXMvVW5pcXVlcy9QbGFndWVmaW5nZXIiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/f88ef1cca5/Plaguefinger.png"><div><div class="n">Plaguefinger</div><div class="s">Gloves · poison · ~8 ex</div></div><span class="dot" title="open in a tab">● tab</span></div>
+    </div>
+    <div style="display:flex;flex-direction:column;min-height:0"><div class="tabs"><div class="tab on"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9VbmlxdWVzL1NldmVuTGVhZ3VlU3RlcCIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/e9b4c7a81a/SevenLeagueStep.png"><span>Seven-League Step</span><span class="x">×</span></div><div class="tab"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL1RhYnVsYVJhc2EiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8b21a046ec/TabulaRasa.png"><span>Tabula Rasa</span><span class="x">×</span></div><div class="tab"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9HbG92ZXMvVW5pcXVlcy9QbGFndWVmaW5nZXIiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/f88ef1cca5/Plaguefinger.png"><span>Plaguefinger</span><span class="x">×</span></div><span class="plus">+</span></div><div class="site" data-fill></div></div>
+  </div></div><div class="v" id="b">
+  <div class="note"><span class="badge">B</span><b>Wishlist as the first tab.</b> A ★ Wishlist tab is always first in the tab row. Click it to see your list full size; click a trade tab to go back. One click either way, and both get the whole width.</div>
+  <div class="bar"><span class="btn">←</span><span class="btn">→</span><span class="btn">⟳</span><span class="btn">Home</span><span class="grow"></span>
+<span class="label">Buy links open</span><span class="seg"><span class="on">Here</span><span>In your browser</span></span><span class="btn gold">Extensions</span><span class="linky">Open in browser ↗</span></div>
+  <div class="tabs"><div class="tab pin on"><span class="star">★</span><span>Wishlist</span></div><div class="tab"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9VbmlxdWVzL1NldmVuTGVhZ3VlU3RlcCIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/e9b4c7a81a/SevenLeagueStep.png"><span>Seven-League Step</span><span class="x">×</span></div><div class="tab"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL1RhYnVsYVJhc2EiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8b21a046ec/TabulaRasa.png"><span>Tabula Rasa</span><span class="x">×</span></div><div class="tab"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9HbG92ZXMvVW5pcXVlcy9QbGFndWVmaW5nZXIiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/f88ef1cca5/Plaguefinger.png"><span>Plaguefinger</span><span class="x">×</span></div><span class="plus">+</span></div>
+  <div class="wfull"><div class="wpick"><span class="star">★</span> Ky's poison BV Pathfinder <span class="caret">▾</span><span class="ph">Twink levelling · 2 of 6 bought · ~9 div left</span></div><div class="grid">
+    <div><div class="wgroup">Speed</div><div class="wrow"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9VbmlxdWVzL1NldmVuTGVhZ3VlU3RlcCIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/e9b4c7a81a/SevenLeagueStep.png"><div><div class="n">Seven-League Step</div><div class="s">Boots · 40% move speed · ~2.4 div</div></div><span class="dot" title="open in a tab">● tab</span></div><div class="wrow done"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9VbmlxdWVzL1dhbmRlcmx1c3QiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/3a2a185e0f/Wanderlust.png"><div><div class="n">Wanderlust</div><div class="s">Boots · budget pick · 3 ex</div></div><span class="tick">✓ bought</span></div><div class="wrow"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ2hhcm1zL1VuaXF1ZXMvU2lsdmVyVW5pcXVlQ2hhcm0iLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/b1ede8589d/SilverUniqueCharm.png"><div><div class="n">The Fall of the Axe</div><div class="s">Charm · Onslaught · ~6 div</div></div><span class="buy">Buy</span></div></div>
+    <div><div class="wgroup">Damage and defence</div><div class="wrow"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL1RhYnVsYVJhc2EiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8b21a046ec/TabulaRasa.png"><div><div class="n">Tabula Rasa</div><div class="s">Body · 6 jewel sockets · ~40 ex</div></div><span class="dot" title="open in a tab">● tab</span></div><div class="wrow done"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9IZWxtZXRzL1VuaXF1ZXMvR29sZHJpbSIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/0e0b09916b/Goldrim.png"><div><div class="n">Goldrim</div><div class="s">Helmet · all res · 1 ex</div></div><span class="tick">✓ bought</span></div><div class="wrow"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9HbG92ZXMvVW5pcXVlcy9QbGFndWVmaW5nZXIiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/f88ef1cca5/Plaguefinger.png"><div><div class="n">Plaguefinger</div><div class="s">Gloves · poison · ~8 ex</div></div><span class="dot" title="open in a tab">● tab</span></div></div>
+  </div></div></div><div class="v" id="c">
+  <div class="note"><span class="badge">C</span><b>A row of wishlist pictures above the tabs.</b> The items still to buy from your active list, as pictures. Hover for the name and price, click to open or jump to its tab. Takes the least room; the full list stays on the Wishlist page.</div>
+  <div class="bar"><span class="btn">←</span><span class="btn">→</span><span class="btn">⟳</span><span class="btn">Home</span><span class="grow"></span>
+<span class="label">Buy links open</span><span class="seg"><span class="on">Here</span><span>In your browser</span></span><span class="btn gold">Extensions</span><span class="linky">Open in browser ↗</span></div>
+  <div class="strip"><span class="lab"><span class="star">★</span> Ky's BV Pathfinder</span><div class="ico open on"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9VbmlxdWVzL1NldmVuTGVhZ3VlU3RlcCIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/e9b4c7a81a/SevenLeagueStep.png"><span class="mark g">●</span></div><div class="ico "><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ2hhcm1zL1VuaXF1ZXMvU2lsdmVyVW5pcXVlQ2hhcm0iLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/b1ede8589d/SilverUniqueCharm.png"></div><div class="ico open"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL1RhYnVsYVJhc2EiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8b21a046ec/TabulaRasa.png"><span class="mark g">●</span></div><div class="ico open"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9HbG92ZXMvVW5pcXVlcy9QbGFndWVmaW5nZXIiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/f88ef1cca5/Plaguefinger.png"><span class="mark g">●</span></div><div class="ico done"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9VbmlxdWVzL1dhbmRlcmx1c3QiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/3a2a185e0f/Wanderlust.png"><span class="mark t">✓</span></div><div class="ico done"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9IZWxtZXRzL1VuaXF1ZXMvR29sZHJpbSIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/0e0b09916b/Goldrim.png"><span class="mark t">✓</span></div><span class="more">Whole list →</span></div>
+  <div class="tabs"><div class="tab on"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb290cy9VbmlxdWVzL1NldmVuTGVhZ3VlU3RlcCIsInciOjIsImgiOjIsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/e9b4c7a81a/SevenLeagueStep.png"><span>Seven-League Step</span><span class="x">×</span></div><div class="tab"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL1RhYnVsYVJhc2EiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/8b21a046ec/TabulaRasa.png"><span>Tabula Rasa</span><span class="x">×</span></div><div class="tab"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9HbG92ZXMvVW5pcXVlcy9QbGFndWVmaW5nZXIiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/f88ef1cca5/Plaguefinger.png"><span>Plaguefinger</span><span class="x">×</span></div><span class="plus">+</span></div><div class="site" data-fill></div></div></div>
+</div>
+<template id="site">
+  <div class="s-top"><b>Path of Exile 2 · Trade</b><span class="act">Search Listed Items</span><span>Bulk Item Exchange</span><span style="flex:1"></span><span>Conquerors of Wraeclast</span></div>
+  <div class="ext">extension: real price in divine</div>
+  <div class="s-search"><div class="s-box">Rare Ring · level 43 or lower · flat damage to attacks</div><div class="s-live">Live</div><div class="s-go">Search</div></div>
+  <div class="s-res">
+    <div class="s-item"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvVW5pcXVlcy9FdmVyZ3Jhc3BpbmdSaW5nIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/2e75de4433/EvergraspingRing.png"><div><div class="s-name" style="color:#ffff77">Storm Loop · Amethyst Ring</div><div class="s-mod">Adds 4 to 9 Physical Damage to Attacks<br>Adds 2 to 31 Lightning Damage to Attacks<br>+38 to maximum Life</div></div><div class="s-price">~b/o 3 exalted<small>≈ 0.01 divine</small></div></div>
+    <div class="s-item"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvVW5pcXVlcy9FdmVyZ3Jhc3BpbmdSaW5nIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/2e75de4433/EvergraspingRing.png"><div><div class="s-name" style="color:#ffff77">Gale Band · Iron Ring</div><div class="s-mod">Adds 6 to 11 Physical Damage to Attacks<br>Adds 9 to 15 Fire Damage to Attacks<br>+21% to Cold Resistance</div></div><div class="s-price">~b/o 5 exalted<small>≈ 0.02 divine</small></div></div>
+    <div class="s-item"><img src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvVW5pcXVlcy9FdmVyZ3Jhc3BpbmdSaW5nIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/2e75de4433/EvergraspingRing.png"><div><div class="s-name" style="color:#ffff77">Doom Coil · Ruby Ring</div><div class="s-mod">Adds 1 to 33 Lightning Damage to Attacks<br>Adds 10 to 17 Fire Damage to Attacks</div></div><div class="s-price">~b/o 1 chaos<small>≈ 0.05 divine</small></div></div>
+  </div>
+</template>
+<script>
+  const t = document.getElementById("site").innerHTML;
+  document.querySelectorAll("[data-fill]").forEach((e) => e.innerHTML = t);
+  document.getElementById((location.hash || "#a").slice(1)).classList.add("show");
+</script></body></html>
