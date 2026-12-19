@@ -14,9 +14,9 @@
   border-radius: 8px; overflow: hidden; }
 /* Trade helper step 4: the side list's tabs (TradeSide.tsx). */
 .twish-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.tside-tabs { display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--line); flex: none; }
+.tside-tabs { display: grid; grid-template-columns: repeat(6, 1fr); border-bottom: 1px solid var(--line); flex: none; }
 .tside-tab { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 0; padding: 7px 0 5px;
-  border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-size: 10.5px; line-height: 1.1; }
+  border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-size: 9.5px; line-height: 1.1; letter-spacing: 0; }
 .tside-tab .ic { font-size: 14px; line-height: 1; }
 .tside-tab:hover { color: var(--text); background: transparent; }
 .tside-tab.on { color: var(--gold); border-bottom-color: var(--gold); }
@@ -130,3 +130,8 @@
 .webtool-pick img { flex: none; border-radius: 8px; }
 .webtool-pick .webtool-ext-text { flex: 1; min-width: 0; }
 .webtool-pick-have { color: var(--green); white-space: nowrap; }
+/* Step 7: the Build tab, one search per gear slot. */
+.tside-row.tbuild-row { display: grid; grid-template-columns: 32px 1fr auto; column-gap: 8px; row-gap: 3px; align-items: center; }
+.tbuild-buy { display: contents; }
+.tbuild-row .bv-buy { grid-column: 3; grid-row: 1; }
+.tbuild-row .bv-buynote { grid-column: 2 / -1; grid-row: 2; }

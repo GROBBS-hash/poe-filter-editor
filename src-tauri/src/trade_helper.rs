@@ -72,7 +72,7 @@ pub fn push(app: &AppHandle, w: &tauri::WebviewWindow, url: &tauri::Url) {
 
 /// The trade site's gear kinds: its category id, the word PoE 2 puts first on the item ("Boots"), the item class.
 /// (Categories as the PoE 2 site's own filter list names them, checked 19 Dec.)
-const KINDS: &[(&str, &str, &str)] = &[
+pub(crate) const KINDS: &[(&str, &str, &str)] = &[
     ("armour.helmet", "Helmet", "Helmets"), ("armour.chest", "Body Armour", "Body Armours"), ("armour.gloves", "Gloves", "Gloves"),
     ("armour.boots", "Boots", "Boots"), ("armour.quiver", "Quiver", "Quivers"), ("armour.focus", "Focus", "Foci"),
     ("armour.buckler", "Buckler", "Bucklers"), ("armour.towershield", "Tower Shield", "Tower Shields"), ("armour.targe", "Targe", "Targes"),
@@ -849,6 +849,8 @@ fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
     // Live hits to pop up over the game: shown after the lock is let go (showing a window waits on the main thread).
     let mut alerts: Vec<(String, String, Option<u32>, Vec<(Value, Value)>, Option<Value>)> = Vec::new();
     let mut contacts: Vec<(&str, Value, String, Option<u32>)> = Vec::new();
+    // Step 7 (paste an item, tiers): answered after the lock too.
+    let mut helpers: Vec<&Value> = Vec::new();
     for e in events {
         match e["t"].as_str().unwrap_or("") {
             "pin" => if let Some(p) = clean_pin(&e["pin"]) {
@@ -963,6 +965,7 @@ fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
                 contacts.push((how, e["raw"].clone(), url, tab_key(label)));
             },
             "forget_seller" => if let Some(k) = e["key"].as_str() { lists |= m.sellers.remove(k).is_some(); changed = true; },
+            "paste" | "paste_clip" | "tiers" => helpers.push(e),
             _ => {}
         }
     }
@@ -978,6 +981,7 @@ fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
     if changed { push_marks(app); }
     for (search, url, key, fresh, sound) in alerts { alert(app, poe2, &search, &url, key, &fresh, sound); }
     for (how, raw, url, tab) in contacts { crate::trade_buy::from_page(app, poe2, how, &raw, &url, tab); }
+    for e in helpers { crate::trade_search::on_event(app, poe2, label, e); }
 }
 
 static WATCHED: Mutex<Vec<String>> = Mutex::new(Vec::new());

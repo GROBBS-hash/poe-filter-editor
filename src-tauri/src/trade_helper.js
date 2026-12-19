@@ -14,7 +14,12 @@
 //     Ctrl+D counts what this page used;
 //   - step 6, buying: the site's own Whisper and Travel to Hideout buttons are told to Lodestone (a two-minute timer
 //     in the Trades box), listings say "Whispered · 1:23 left", "Didn't answer you", "You bought from them", and
-//     "Next cheapest" scrolls to the next listing worth whispering.
+//     "Next cheapest" scrolls to the next listing worth whispering;
+//   - step 7, search helpers: Ctrl+V an item copied in game searches for it (the stats Ctrl+D would pick), tiers on
+//     each stat filter's minimum (click it: T1, T2… fill in that tier's lowest roll), Quick filters above the results
+//     (instant buyout, corrupted or not, quality, listed today, your own saved sets), typed shortcuts ("q;20 ilvl;86",
+//     Enter), Shift+F (add a stat filter) and Shift+S (search), and "~" put in front of what you type in the site's
+//     search boxes so partial words match.
 // Lodestone pushes its data in with window.__lodestone.set({...}) after each page load. For the comparisons it
 // collects the listings with drain() (about once a second, while the tab is on screen) and answers with answer({...}).
 (() => {
@@ -38,6 +43,10 @@
     limits: {},            // the site's newest rate-limit headers per kind ("search", "fetch"), handed over once
     unfolded: new Set(),   // folded groups he opened
     stats: { rows: 0, done: 0, errors: 0, last: '', answered: 0 },
+    tierTables: {},        // step 7: page context key -> { "explicit|+# to maximum Life": [{ t, lvl, min, max }] }
+    tierAsked: {},         // context key -> when Lodestone was last asked
+    tierWhat: {},          // context key -> the item kind the tiers are for ("armour.chest", "Zodiac Leather")
+    fuzzy: (() => { try { return localStorage.getItem('lodestone-fuzzy') !== 'off'; } catch (e) { return true; } })(),
     set(d) { this.data = d; if (d && d.marks) this.marks = d.marks; soon(); },
     setMarks(m) { this.marks = m && m.pins ? m : { pins: [], ignored: [], sellers: {}, contacts: [] }; soon(); },
     // For Lodestone: up to 20 listings ({ id, item }, the site's own item data) and what the buttons asked for.
@@ -94,6 +103,14 @@
     },
     answer(m) {
       for (const id of Object.keys(m || {})) { this.answers.set(id, m[id]); this.asked.delete(id); this.stats.answered++; }
+      soon();
+    },
+    // Step 7: Lodestone's answers. A search to go to (a pasted item), something to say, a stat filter's tiers.
+    go(body, note, league) { go(body, note, league); },
+    say(text) { flash(text, 4000); },
+    setTiers(key, table, what) {
+      this.tierTables[key] = Object.assign(this.tierTables[key] || {}, table || {});
+      if (what) this.tierWhat[key] = what;
       soon();
     },
     // Your gear, build or wishlist changed: every listing on screen is asked again.
@@ -275,6 +292,20 @@
 .ls-pin .ls-x{color:#8a8a8a;margin-left:2px}
 .ls-pin .ls-x:hover{color:#e06a5a}
 .resultset>div.row.ls-focus{outline:2px solid #e2c27a;outline-offset:-2px;box-shadow:0 0 18px rgba(226,194,122,.45);transition:box-shadow .3s}
+.ls-quickrow{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px;padding-top:6px;border-top:1px solid #2a251c}
+.ls-quick-h{color:#a38d6d}
+.ls-set{color:#e2c27a}
+.ls-quick{font:12px/18px Verdana,sans-serif;width:200px;padding:1px 6px;color:#e8dfe2;background:#000;border:1px solid #444;border-radius:2px}
+.ls-quick:focus{outline:none;border-color:#7a5a12}
+input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
+.ls-tiers{position:fixed;z-index:99998;min-width:200px;max-height:340px;overflow:auto;background:#0d0b08;border:1px solid #7a5a12;box-shadow:0 6px 18px rgba(0,0,0,.6);font:12px/18px Verdana,sans-serif;color:#e8dfe2;padding:3px 0}
+.ls-tiers-h{padding:2px 9px 4px;color:#a38d6d;font-size:11px;border-bottom:1px solid #2a251c;margin-bottom:2px}
+.ls-tiers-row{display:flex;align-items:center;gap:8px;padding:2px 9px;cursor:pointer}
+.ls-tiers-row:hover{background:#1c1609}
+.ls-tiers-row.on{background:#241c0c}
+.ls-tchip{min-width:24px;text-align:center;border-radius:2px;padding:0 3px;font-size:10px;line-height:15px}
+.ls-tiers-v{flex:1;color:#fff8e1}
+.ls-tiers-l{color:#8a8a8a;font-size:11px}
 .ls-flash{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;padding:6px 12px;background:#14110c;border:1px solid #7a5a12;color:#e8dfe2;font:13px Verdana,sans-serif}
 `;
   function addStyle() {
@@ -446,10 +477,12 @@
   }
   function seller(r) { return (r.listing && r.listing.account && r.listing.account.name) || ''; }
   function isUnique(it) { return it.rarity === 'Unique' || it.frameType === 3; }
-  function flash(text) {
+  function flash(text, ms) {
+    if (!document.body) return;
+    document.querySelectorAll('.ls-flash').forEach((x) => x.remove());
     const f = el('div', 'ls-flash', text);
     document.body.appendChild(f);
-    setTimeout(() => f.remove(), 2200);
+    setTimeout(() => f.remove(), ms || 2200);
   }
   function btn(text, title, onClick, cls) {
     const b = el('button', 'ls-btn' + (cls ? ' ' + cls : ''), text);
@@ -616,12 +649,19 @@
       if (!not) { not = { type: 'not', filters: [] }; q.stats.push(not); }
       if (!not.filters.some((f) => f.id === id)) not.filters.push({ id });
     }
+    go(body);
+  }
+  // Go to a search: the page's own address for it, in this page's league (or `league` on a page without one). The
+  // site runs the search when it loads, as if you'd clicked Search. `note` is said once the new page is up.
+  async function go(body, note, league) {
     const parts = location.pathname.split('/');
+    const lg = (i) => (/^(search|exchange)$/.test(parts[2] || '') && parts[i]) || (L.league || league ? encodeURIComponent(L.league || league) : '');
     let url = null;
-    if (/pathofexile2\.com$/.test(location.hostname) && parts[2] === 'search' && parts[4]) url = '/trade/search/' + parts[3] + '/' + parts[4] + '/' + await pack(q);
-    else if (parts[1] === 'trade2' && parts[4]) url = '/trade2/search/' + parts[3] + '/' + parts[4] + '?q=' + encodeURIComponent(JSON.stringify(body));
-    else if (parts[1] === 'trade' && parts[3]) url = '/trade/search/' + parts[3] + '?q=' + encodeURIComponent(JSON.stringify(body));
-    if (!url) { flash("Couldn't make that search here"); return; }
+    if (/pathofexile2\.com$/.test(location.hostname)) { if (lg(4)) url = '/trade/search/poe2/' + lg(4) + '/' + await pack(body.query); }
+    else if (parts[1] === 'trade2') { if (lg(4)) url = '/trade2/search/poe2/' + lg(4) + '?q=' + encodeURIComponent(JSON.stringify(body)); }
+    else if (parts[1] === 'trade') { if (lg(3)) url = '/trade/search/' + lg(3) + '?q=' + encodeURIComponent(JSON.stringify(body)); }
+    if (!url) { flash("Couldn't make that search here: open a search on the trade site first"); return; }
+    try { if (note) sessionStorage.setItem('ls-note', note); } catch (e) { /* private mode */ }
     location.href = url;
   }
   function modButtons(row) {
@@ -676,7 +716,7 @@
     let bar = rs.parentNode.querySelector(':scope > .ls-top');
     const pins = L.marks.pins || [];
     const qs = L.query && L.query.query ? JSON.stringify(L.query.query) : '';
-    const sig = pins.map((p) => p.id).join(',') + '|' + hidden + '|' + L.showIgnored + '|' + L.marks.ignored.length + '|' + qs + '|' + L.savedNow;
+    const sig = pins.map((p) => p.id).join(',') + '|' + hidden + '|' + L.showIgnored + '|' + L.marks.ignored.length + '|' + qs + '|' + L.savedNow + '|' + L.fuzzy + '|' + sets().map((s) => s.name).join(',');
     if (bar && bar.dataset.sig === sig && bar.nextSibling === rs) return;
     if (bar) bar.remove();
     if (!pins.length && !hidden && !L.showIgnored && !qs) return;
@@ -710,8 +750,286 @@
       h.style.marginLeft = 'auto';
       bar.append(h);
     }
+    if (qs) bar.append(quickRow());
     rs.parentNode.insertBefore(bar, rs);
   }
+
+  // ---- step 7: tiers on the stat filters (TierFill's main feature) ----
+  // The stat filters on the page now: their minimum box, kind ("explicit") and words ("+# to maximum Life").
+  function statRows() {
+    const out = [];
+    for (const f of document.querySelectorAll('.filter-group-body .filter')) {
+      const title = f.querySelector('.filter-title'), min = f.querySelector('input.minmax');
+      const tag = title && title.querySelector('.mutate-type');
+      if (!min || !tag) continue;
+      const kind = ([...tag.classList].find((c) => c.indexOf('mutate-type-') === 0) || '').slice(12);
+      const c = title.cloneNode(true);
+      c.querySelectorAll('.mutate-type, .filter-tip').forEach((x) => x.remove());
+      const text = c.textContent.replace(/\s+/g, ' ').trim();
+      if (text) out.push({ min, kind, text, key: kind + '|' + text });
+    }
+    return out;
+  }
+  // Which item the tiers are for: the Item Category box as it is now, else the last search's category or base.
+  function tierCtx() {
+    const q = (L.query && L.query.query) || {};
+    let catText = '';
+    for (const t of document.querySelectorAll('.filter-title')) {
+      if (!/^\s*Item Category\s*$/i.test(t.textContent)) continue;
+      const f = t.closest('.filter'), s = f && f.querySelector('.multiselect__single');
+      catText = s ? s.textContent.trim() : '';
+      break;
+    }
+    const type = typeof q.type === 'string' ? q.type : (q.type && q.type.option) || '';
+    const tf = ((q.filters || {}).type_filters || {}).filters || {};
+    const category = (tf.category && tf.category.option) || '';
+    return { catText, type, category, key: JSON.stringify([catText, type, category]) };
+  }
+  function drawTiers() {
+    const rows = statRows();
+    if (!rows.length) return;
+    const ctx = tierCtx();
+    const tab = L.tierTables[ctx.key] || {};
+    const want = rows.filter((r) => !(r.key in tab)).map((r) => ({ kind: r.kind, text: r.text }));
+    if (want.length && Date.now() - (L.tierAsked[ctx.key] || 0) > 4000) { L.tierAsked[ctx.key] = Date.now(); L.events.push({ t: 'tiers', ctx, stats: want }); }
+    for (const r of rows) {
+      const list = tab[r.key], has = !!(list && list.length);
+      r.min.classList.toggle('ls-has-tiers', has);
+      if (has) { r.min.dataset.lsKey = r.key; r.min.dataset.lsCtx = ctx.key; }
+    }
+  }
+  let pop = null, popFor = null;
+  function closeTiers() { if (pop) pop.remove(); pop = null; popFor = null; }
+  function nice(v) { return Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : String(Math.round(v * 100) / 100); }
+  function fill(input, v) {
+    input.value = nice(v);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function openTiers(input) {
+    const list = (L.tierTables[input.dataset.lsCtx] || {})[input.dataset.lsKey];
+    if (!list || !list.length) return;
+    if (popFor === input && pop) return;
+    closeTiers();
+    addStyle();
+    pop = el('div', 'ls-tiers'); popFor = input;
+    const what = L.tierWhat[input.dataset.lsCtx];
+    pop.append(el('div', 'ls-tiers-h', 'Tiers' + (what ? ' on ' + what : '') + ': click one to fill in its lowest roll'));
+    const cur = input.value === '' ? null : Number(input.value);
+    for (const t of list) {
+      const row = el('div', 'ls-tiers-row' + (cur != null && cur >= t.min && cur <= t.max ? ' on' : ''));
+      row.append(el('span', 'ls-tchip ls-t' + (t.t <= 3 ? t.t : 'n'), 'T' + t.t), el('span', 'ls-tiers-v', nice(t.min) + (t.max !== t.min ? '–' + nice(t.max) : '')), el('span', 'ls-tiers-l', 'item level ' + t.lvl + '+'));
+      row.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); fill(input, t.min); closeTiers(); });
+      pop.append(row);
+    }
+    document.body.appendChild(pop);
+    const b = input.getBoundingClientRect(), h = pop.offsetHeight;
+    pop.style.left = Math.max(4, Math.min(b.left, innerWidth - pop.offsetWidth - 4)) + 'px';
+    pop.style.top = (b.bottom + h + 4 > innerHeight && b.top > h + 4 ? b.top - h - 2 : b.bottom + 2) + 'px';
+  }
+  document.addEventListener('focusin', (e) => {
+    const t = e.target;
+    if (t && t.classList && t.classList.contains('ls-has-tiers')) openTiers(t);
+    else if (pop && !pop.contains(t)) closeTiers();
+  }, true);
+  document.addEventListener('mousedown', (e) => {
+    const t = e.target;
+    if (t && t.classList && t.classList.contains('ls-has-tiers')) setTimeout(() => openTiers(t), 0);
+    else if (pop && !pop.contains(t)) closeTiers();
+  }, true);
+  document.addEventListener('focusout', (e) => { if (pop && e.target === popFor) setTimeout(() => { if (document.activeElement !== popFor) closeTiers(); }, 150); }, true);
+  window.addEventListener('scroll', (e) => { if (pop && !pop.contains(e.target)) closeTiers(); }, true);
+
+  // ---- step 7: paste an item, shortcuts, "~" ----
+  function typing(t) { return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '')); }
+  function isItem(text) { return /^\s*(Item Class|Rarity):/.test(text) && text.indexOf('--------') >= 0; }
+  let pasteWait = null;
+  document.addEventListener('paste', (e) => {
+    const text = (e.clipboardData && e.clipboardData.getData('text')) || '';
+    if (!isItem(text)) return;
+    e.preventDefault(); e.stopPropagation();
+    clearTimeout(pasteWait); pasteWait = null;
+    L.events.push({ t: 'paste', text: text.slice(0, 20000) });
+    flash('Reading the item you copied…');
+  }, true);
+  const SHORT_HELP = 'Shortcuts (type them in any box here, then Enter; several at once is fine):\n' +
+    'q;20  quality at least 20\nilvl;86  item level at least 86\nlvl;70  items you can wear at level 70\n' +
+    (POE2 ? 'soc;2  at least 2 rune sockets\n' : 'soc;6  six sockets (soc;6w six white, soc;3r2g three red two green)\nlink;6  six links\n') +
+    'gem;21  gem level at least 21\ncorr;n  not corrupted (corr;y corrupted, corr;any either)\nbuy;y  instant buyout only (buy;n any)\n' +
+    'max;5div  price at most 5 divine (also ex, c)\nnew;1d  listed in the last day (1h, 3d, 1w)\n' +
+    'Also: Ctrl+V an item copied in game, Shift+F add a stat filter, Shift+S search.';
+  function isShortcut(v) { return /^[a-z]+;[^\s;]+( +[a-z]+;[^\s;]+)*$/i.test(v); }
+  function setF(q, group, key, val) {
+    q.filters = q.filters || {};
+    const g = q.filters[group] = q.filters[group] || { filters: {} };
+    g.filters = g.filters || {}; g.disabled = false;
+    if (val == null) delete g.filters[key]; else g.filters[key] = val;
+  }
+  const CUR = { d: 'divine', div: 'divine', divine: 'divine', ex: 'exalted', exa: 'exalted', exalted: 'exalted', c: 'chaos', chaos: 'chaos' };
+  const AGE = { '1h': '1hour', '3h': '3hours', '12h': '12hours', '1d': '1day', '3d': '3days', '1w': '1week', '2w': '2weeks', '1m': '1month' };
+  async function applyShortcuts(v) {
+    const body = (await currentQuery()) || { query: { status: { option: 'online' }, stats: [{ type: 'and', filters: [] }] }, sort: { price: 'asc' } };
+    const q = body.query, bad = [], typ = POE2 ? 'type_filters' : 'misc_filters';
+    for (const tok of v.split(/\s+/)) {
+      const [k, raw] = tok.toLowerCase().split(';');
+      const n = parseFloat(raw), ok = !isNaN(n);
+      const yes = /^(y|yes|1|t|true)$/.test(raw), no = /^(n|no|0|f|false)$/.test(raw);
+      if ((k === 'q' || k === 'qual' || k === 'quality') && ok) setF(q, typ, 'quality', { min: n });
+      else if ((k === 'ilvl' || k === 'il') && ok) setF(q, typ, 'ilvl', { min: n });
+      else if ((k === 'lvl' || k === 'req') && ok) setF(q, 'req_filters', 'lvl', { max: n });
+      else if (k === 'gem' && ok) setF(q, 'misc_filters', 'gem_level', { min: n });
+      else if ((k === 'soc' || k === 'sock') && ok) {
+        if (POE2) setF(q, 'equipment_filters', 'rune_sockets', { min: n });
+        else {
+          const o = {};
+          for (const m of raw.match(/\d+[rgbw]?/g) || []) { const c = m.slice(-1); if (/[rgbw]/.test(c)) o[c] = parseInt(m, 10); else o.min = parseInt(m, 10); }
+          setF(q, 'socket_filters', 'sockets', o);
+        }
+      } else if ((k === 'link' || k === 'links' || k === 'l') && ok && !POE2) setF(q, 'socket_filters', 'links', { min: n });
+      else if ((k === 'corr' || k === 'corrupted') && (yes || no || raw === 'any')) setF(q, 'misc_filters', 'corrupted', raw === 'any' ? null : { option: yes ? 'true' : 'false' });
+      else if (k === 'buy' && (yes || no)) q.status = { option: yes ? 'securable' : 'online' };
+      else if ((k === 'max' || k === 'price') && /^[\d.]+[a-z]*$/.test(raw)) {
+        const m = /^([\d.]+)([a-z]*)$/.exec(raw), cur = m[2] ? CUR[m[2]] : (POE2 ? 'exalted' : 'chaos');
+        if (cur) setF(q, 'trade_filters', 'price', { max: parseFloat(m[1]), option: cur }); else bad.push(tok);
+      } else if (k === 'new' && AGE[raw]) setF(q, 'trade_filters', 'indexed', { option: AGE[raw] });
+      else bad.push(tok);
+    }
+    if (bad.length) flash("Didn't know " + bad.join(' ') + ': hover the Quick box for the list', 5000);
+    if (bad.length === v.split(/\s+/).length) return;
+    go(body, 'Searching with ' + v);
+  }
+  function addStatBox() {
+    const box = document.querySelector('.filter-select-mutate .multiselect') || document.querySelector('.filter-select-mutate');
+    if (!box) { flash('Open the stat filters first'); return; }
+    box.scrollIntoView({ block: 'center' });
+    if (box.focus) box.focus();
+    const i = box.querySelector('input');
+    if (i) i.focus();
+  }
+  function clickSearch() {
+    const b = document.querySelector('button.search-btn') || [...document.querySelectorAll('button')].find((x) => /^\s*search\s*$/i.test(x.textContent));
+    if (b) b.click(); else flash("Couldn't find the Search button");
+  }
+  document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (e.key === 'Escape') closeTiers();
+    if (e.key === 'Enter' && t && t.tagName === 'INPUT' && !e.shiftKey) {
+      const v = String(t.value || '').replace(/^~/, '').trim();
+      if (isShortcut(v)) {
+        e.preventDefault(); e.stopPropagation();
+        t.value = ''; t.dispatchEvent(new Event('input', { bubbles: true }));
+        applyShortcuts(v);
+        return;
+      }
+      if (t.classList.contains('ls-quick')) { e.preventDefault(); flash(SHORT_HELP.split('\n').slice(1, 4).join(' · ') + ' …', 6000); return; }
+    }
+    if (typing(t)) return;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === 'KeyV') {
+      clearTimeout(pasteWait);
+      pasteWait = setTimeout(() => { pasteWait = null; L.events.push({ t: 'paste_clip' }); flash('Reading the item you copied…'); }, 250);
+      return;
+    }
+    if (!e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code === 'KeyF') { e.preventDefault(); addStatBox(); }
+    else if (e.code === 'KeyS') { e.preventDefault(); clickSearch(); }
+  }, true);
+  // "~" in front of what you type in the site's search boxes: partial words match ("~life reg").
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (!L.fuzzy || !t || t.tagName !== 'INPUT' || !t.classList.contains('multiselect__input')) return;
+    const v = t.value;
+    if (v && v[0] !== '~' && v.indexOf(';') < 0 && !/^\s/.test(v)) t.value = '~' + v;
+  }, true);
+
+  // ---- step 7: Quick filters above the results ----
+  const SETS_KEY = 'lodestone-sets-' + (POE2 ? '2' : '1');
+  function sets() { try { return JSON.parse(localStorage.getItem(SETS_KEY) || '[]'); } catch (e) { return []; } }
+  function keepSets(v) { try { localStorage.setItem(SETS_KEY, JSON.stringify(v.slice(0, 10))); } catch (e) { /* full */ } soon(); }
+  // A search's filters without its stats, item kind or rarity: what can go on any other search.
+  function filtersOf(q) {
+    const f = JSON.parse(JSON.stringify(q.filters || {}));
+    if (f.type_filters && f.type_filters.filters) { delete f.type_filters.filters.category; delete f.type_filters.filters.rarity; }
+    for (const k of Object.keys(f)) if (!f[k] || !f[k].filters || !Object.keys(f[k].filters).length || f[k].disabled) delete f[k];
+    return { status: q.status && q.status.option === 'securable' ? q.status : null, filters: f };
+  }
+  function describe(s) {
+    const w = [];
+    if (s.status && s.status.option === 'securable') w.push('Instant buyout');
+    const name = { quality: 'Quality', ilvl: 'Item level', gem_level: 'Gem level', links: 'Links', sockets: 'Sockets', lvl: 'Level', rune_sockets: 'Rune sockets' };
+    for (const g of Object.values(s.filters || {})) for (const [k, x] of Object.entries((g && g.filters) || {})) {
+      if (!x || typeof x !== 'object') continue;
+      const r = x.min != null && x.max != null ? x.min + '–' + x.max : x.min != null ? x.min + '+' : x.max != null ? 'up to ' + x.max : '';
+      const o = x.option;
+      if (k === 'corrupted') w.push(o === 'true' ? 'Corrupted' : 'Not corrupted');
+      else if (k === 'indexed') w.push('Listed in ' + String(o).replace(/(\d+)/, '$1 '));
+      else if (k === 'price') w.push('Price ' + r + (o ? ' ' + o : ''));
+      else if (k === 'sockets' && !r) w.push('Sockets ' + ['r', 'g', 'b', 'w'].filter((c) => x[c]).map((c) => x[c] + c.toUpperCase()).join(''));
+      else if (r) w.push((name[k] || k.replace(/_/g, ' ')) + ' ' + r);
+      else if (o != null && o !== '') w.push(k.replace(/_/g, ' ') + ': ' + o);
+    }
+    return w.join(' · ');
+  }
+  async function edit(change, note) {
+    const body = await currentQuery();
+    if (!body || !body.query) { flash('Search once with the Search button first'); return; }
+    change(body.query);
+    go(body, note);
+  }
+  function quickRow() {
+    const row = el('div', 'ls-quickrow');
+    const q = (L.query && L.query.query) || {};
+    const g = (grp, k) => (((q.filters || {})[grp] || {}).filters || {})[k];
+    const typ = POE2 ? 'type_filters' : 'misc_filters';
+    const st = (q.status || {}).option, corr = g('misc_filters', 'corrupted'), qual = g(typ, 'quality'), links = g('socket_filters', 'links'), idx = g('trade_filters', 'indexed');
+    const chip = (text, title, on, change) => row.append(btn((on ? '✓ ' : '') + text, title + (on ? ' (on: click to take it off)' : ''), () => edit(change), on ? 'on' : ''));
+    row.append(el('span', 'ls-quick-h', 'Quick:'));
+    chip('Instant buyout', 'Only listings you can buy at once (Travel to Hideout)', st === 'securable', (x) => { x.status = { option: st === 'securable' ? 'online' : 'securable' }; });
+    const notC = !!corr && corr.option === 'false', isC = !!corr && corr.option === 'true';
+    chip('Not corrupted', 'Leave out corrupted items', notC, (x) => setF(x, 'misc_filters', 'corrupted', notC ? null : { option: 'false' }));
+    chip('Corrupted', 'Only corrupted items', isC, (x) => setF(x, 'misc_filters', 'corrupted', isC ? null : { option: 'true' }));
+    const q20 = !!qual && qual.min >= 20;
+    chip('Quality 20+', 'Quality at least 20%', q20, (x) => setF(x, typ, 'quality', q20 ? null : { min: 20 }));
+    if (!POE2) { const l6 = !!links && links.min >= 6; chip('6 links', 'Six linked sockets', l6, (x) => setF(x, 'socket_filters', 'links', l6 ? null : { min: 6 })); }
+    const today = !!idx && idx.option === '1day';
+    chip('Listed today', 'Listed in the last day: sellers who are still around', today, (x) => setF(x, 'trade_filters', 'indexed', today ? null : { option: '1day' }));
+    for (const s of sets()) {
+      const c = el('span', 'ls-pin ls-set');
+      c.title = 'Your set: puts these filters on this search\n' + s.name;
+      c.append(el('span', null, '☆ ' + s.name));
+      const x = el('span', 'ls-x', '×'); x.title = 'Forget this set';
+      x.addEventListener('click', (e) => { e.stopPropagation(); keepSets(sets().filter((y) => y.name !== s.name)); });
+      c.append(x);
+      c.addEventListener('click', () => edit((qq) => {
+        if (s.status) qq.status = s.status;
+        qq.filters = qq.filters || {};
+        for (const [grp, v] of Object.entries(s.filters || {})) {
+          const gg = qq.filters[grp] = qq.filters[grp] || { filters: {} };
+          gg.filters = Object.assign(gg.filters || {}, (v && v.filters) || {}); gg.disabled = false;
+        }
+      }, 'Searching with your set: ' + s.name));
+      row.append(c);
+    }
+    row.append(btn('＋ Save these filters', "Keep this search's filters (not its stats or item kind) as a set you can put on any search with one click", () => {
+      const s = filtersOf(q), name = describe(s);
+      if (!name) { flash('This search has no filters to keep, only stats'); return; }
+      keepSets([Object.assign({ name }, s), ...sets().filter((y) => y.name !== name)]);
+      flash('Saved under Quick: ' + name, 3500);
+    }));
+    const inp = el('input', 'ls-quick'); inp.type = 'text'; inp.spellcheck = false;
+    inp.placeholder = 'q;20 ilvl;86 max;5div + Enter'; inp.title = SHORT_HELP;
+    row.append(inp);
+    row.append(btn((L.fuzzy ? '✓ ' : '') + '~ partial words', 'Puts "~" in front of what you type in the site\'s search boxes, so partial words match ("~life reg" finds life regeneration)', () => {
+      L.fuzzy = !L.fuzzy;
+      try { localStorage.setItem('lodestone-fuzzy', L.fuzzy ? 'on' : 'off'); } catch (e) { /* private */ }
+      soon();
+    }, L.fuzzy ? 'on' : ''));
+    return row;
+  }
+  // Said after a search Lodestone made (a pasted item, a shortcut): the page it was said on is gone.
+  try {
+    const n = sessionStorage.getItem('ls-note');
+    if (n) { sessionStorage.removeItem('ls-note'); setTimeout(() => flash(n, 5000), 1200); }
+  } catch (e) { /* private mode */ }
 
   function draw() {
     addStyle();
@@ -742,6 +1060,7 @@
       } catch (e) { L.stats.errors++; L.stats.last = String(e && e.message || e); }
     });
     try { fold(shown); topBar(hidden); } catch (e) { L.stats.errors++; L.stats.last = String(e && e.message || e); }
+    try { drawTiers(); } catch (e) { L.stats.errors++; L.stats.last = String(e && e.message || e); }
     L.stats.done = done;
     L.stats.hidden = hidden;
   }

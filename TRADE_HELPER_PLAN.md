@@ -62,7 +62,7 @@ PoE Trade Extension (formerly TFT), TierFill, Poe Trade Plus, PoE2 Trade Compare
      who never answer go on his own list, and it suggests the next-cheapest listing.
    - After Travel to hideout or a whisper: "Bought it?" ticks the wishlist item with the price paid and logs it for
      Resell.
-7. **Search helpers**
+7. **Search helpers** (BUILT 20 Dec, waiting for his check: Ctrl+V an item, tier list on stat minimums, Quick filters and saved sets, typed shortcuts, Shift+F / Shift+S, automatic "~", the side list's Build tab)
    - Paste an item copied in game (Ctrl+C) and the search filters fill in.
    - A tier picker on stat filters that fills in the minimum (TierFill's main feature).
    - Quick filter presets (instant buyout, corrupted or not, quality, your own saved sets).

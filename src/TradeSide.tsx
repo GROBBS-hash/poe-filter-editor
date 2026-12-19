@@ -6,6 +6,7 @@ import { SoundButton } from "./SoundPicker";
 import type { Sound } from "./StyleEditor";
 import { ItemIcon } from "./icons";
 import { usePersist } from "./usePersist";
+import { BuyButton, RARITY, slotName, type PobState } from "./BuildView";
 
 /** A pinned item or a live search hit (trade_helper.rs keeps them; the page sent them). */
 type Hit = { id: string; name: string; base: string; price: string; seller: string; art: string; url: string; mods: string[]; at: number;
@@ -20,10 +21,11 @@ type Silent = { account: string; key: string; char?: string; s: number; a?: numb
 type Lists = { pins: Hit[]; ignored: { account: string; at: number }[]; recent: Search[]; saved: Search[]; live: Hit[];
   searches: Running[]; sound: Sound; silent?: Silent[] };
 type Room = { left: number; of: number; window: number; blocked: number };
-type Side = "wish" | "fav" | "recent" | "live" | "ignored";
+type Side = "wish" | "build" | "fav" | "recent" | "live" | "ignored";
 
 const SIDES: { id: Side; icon: string; name: string; tip: string }[] = [
   { id: "wish", icon: "★", name: "Wishlist", tip: "Your wishlist: click an item to search for it" },
+  { id: "build", icon: "⚔", name: "Build", tip: "Your Path of Building build's gear: one search per slot" },
   { id: "fav", icon: "♥", name: "Favourites", tip: "Searches you saved (in folders) and items you pinned" },
   { id: "recent", icon: "↺", name: "Recent", tip: "Every search you ran, newest first, with Back and Forward" },
   { id: "live", icon: "●", name: "Live", tip: "New listings from every live search you run, in one list" },
@@ -102,6 +104,7 @@ export default function TradeSide({ game, tabs }: { game: "Poe1" | "Poe2"; tabs:
         ))}
       </div>
       <TradeWish game={game} tabs={tabs} hidden={side !== "wish"} />
+      {side === "build" && <BuildGear />}
       {side === "fav" && lists && <Favourites lists={lists} league={league} p2={p2} edit={edit} openSearch={openSearch} openHit={openHit} />}
       {side === "recent" && lists && (
         <>
@@ -294,5 +297,52 @@ function Favourites({ lists, league, p2, edit, openSearch, openHit }: { lists: L
         </section>
       )}
     </div>
+  );
+}
+
+/** Step 7: your Path of Building build's gear, one trade search per slot (the same Buy as My build: the base and its
+ *  mods, wearable at the stage's level). Starts at the stage you're at; the picker only changes what's shown here. */
+function BuildGear() {
+  const [st, setSt] = useState<PobState | null | undefined>(undefined);
+  const [pick, setPick] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = () => invoke<PobState | null>("pob_get").then((s) => { if (live) setSt(s); }).catch(() => { if (live) setSt(null); });
+    load();
+    const un = listen("pob-stage", load);
+    return () => { live = false; un.then((f) => f()).catch(() => {}); };
+  }, []);
+  if (st === undefined) return <div className="tside-list"><p className="tside-empty">Reading your build…</p></div>;
+  if (!st || !st.build.stages.length) return (
+    <div className="tside-list">
+      <p className="tside-empty">No build yet. Add your Path of Building build on My build, and its gear shows here: one search per slot.</p>
+      <button className="small" onClick={() => invoke("open_editor", { tab: "build" }).catch(() => {})}>Open My build</button>
+    </div>
+  );
+  const i = Math.min(pick ?? st.stage, st.build.stages.length - 1);
+  const stage = st.build.stages[i];
+  const gear = stage.gear.filter((g) => g.copy);
+  return (
+    <>
+      <div className="tside-head">
+        <select className="twish-pick" value={i} aria-label="Which stage of your build" onChange={(e) => setPick(Number(e.target.value))}>
+          {st.build.stages.map((s, k) => <option key={k} value={k}>{s.title}{k === st.stage ? " (now)" : ""}</option>)}
+        </select>
+      </div>
+      <div className="tside-list">
+        {gear.length === 0 && <p className="tside-empty">This stage has no gear in Path of Building.</p>}
+        {gear.map((g) => (
+          <div key={g.slot} className="tside-row tbuild-row" title={[g.name, g.base !== g.name ? g.base : "", ...g.lines].filter(Boolean).join("\n")}>
+            <ItemIcon name={g.rarity === "unique" ? g.name : null} base={g.base} size={32} />
+            <div className="tside-text">
+              <span className="tside-sub">{slotName(g.slot)}</span>
+              <span className="tside-nm" style={{ color: RARITY[g.rarity] ?? undefined }}>{g.name}</span>
+              {g.base !== g.name && <span className="tside-sub">{g.base}</span>}
+            </div>
+            <span className="tbuild-buy"><BuyButton it={g} stage={stage.title} /></span>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

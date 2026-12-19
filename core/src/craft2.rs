@@ -42,6 +42,9 @@ pub(crate) fn install(text: &str) -> Result<(), String> { DATA.set(parse(text)?)
 /// Most prefixes (and suffixes) on a rare.
 pub const SIDE: usize = 3;
 
+/// The base's item class as the crafting data writes it ("Body Armour", PoE 2's "TowerShield").
+pub fn base_class(base: &str) -> Option<String> { data().bases.get(base).map(|b| b.0.clone()) }
+
 pub fn base_names() -> Vec<String> {
     let mut v: Vec<String> = data().bases.keys().cloned().collect();
     v.sort();
@@ -143,6 +146,20 @@ fn tier_numbers(list: &[usize]) -> HashMap<usize, u32> {
         for (n, i) in v.into_iter().enumerate() { out.insert(i, n as u32 + 1); }
     }
     out
+}
+
+/// Every mod that can roll on this base, tier 1 (best) first: (prefix?, [(tier, item level, text)]), one list per
+/// mod type ("IncreasedLife"). For the trade helper's tier picker (TRADE_HELPER_PLAN.md step 7).
+pub fn tier_lists(base: &str) -> Vec<(bool, Vec<(u32, u32, String)>)> {
+    let d = data();
+    let Some((_, list)) = base_mods(base) else { return vec![] };
+    let mut by: std::collections::BTreeMap<&str, Vec<usize>> = Default::default();
+    for &i in &list { by.entry(d.mods[i].r#type.as_str()).or_default().push(i) }
+    by.into_values().map(|mut v| {
+        v.sort_by(|a, b| d.mods[*b].lvl.cmp(&d.mods[*a].lvl));
+        let prefix = d.mods[v[0]].gen == "prefix";
+        (prefix, v.into_iter().enumerate().map(|(n, i)| (n as u32 + 1, d.mods[i].lvl, d.mods[i].text.clone())).collect())
+    }).collect()
 }
 
 /// The mod (of `list`) a line of item text is, picking the tier whose range holds its number.

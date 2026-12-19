@@ -202,6 +202,9 @@ pub fn find_base(name: &str) -> Option<String> {
 }
 
 /// Base names for the search box.
+/// The base's item class as the crafting data writes it ("Body Armour", PoE 2's "TowerShield").
+pub fn base_class(base: &str) -> Option<String> { data().bases.get(base).map(|b| b.0.clone()) }
+
 pub fn base_names() -> Vec<String> {
     let mut v: Vec<String> = data().bases.keys().cloned().collect();
     v.sort();
@@ -221,6 +224,20 @@ fn tagset(base: &str, influences: &[String]) -> Option<(String, HashSet<String>)
         }
     }
     Some((class.clone(), set))
+}
+
+/// Every mod that can roll on this base (no influence), tier 1 (best) first: (prefix?, [(tier, item level, text)]), one
+/// list per mod type ("IncreasedLife"). For the trade helper's tier picker (TRADE_HELPER_PLAN.md step 7).
+pub fn tier_lists(base: &str) -> Vec<(bool, Vec<(u32, u32, String)>)> {
+    let d = data();
+    let Some((_, tags)) = tagset(base, &[]) else { return vec![] };
+    let mut by: std::collections::BTreeMap<&str, Vec<&RawMod>> = Default::default();
+    for m in d.mods.iter().filter(|m| m.src.is_empty() && weight(m, &tags) > 0.0) { by.entry(m.r#type.as_str()).or_default().push(m) }
+    by.into_values().map(|mut v| {
+        v.sort_by(|a, b| b.lvl.cmp(&a.lvl));
+        let prefix = v[0].gen == "p";
+        (prefix, v.into_iter().enumerate().map(|(n, m)| (n as u32 + 1, m.lvl, m.text.clone())).collect())
+    }).collect()
 }
 
 /// Which influence a mod's weight came from ("helmet_shaper" -> Shaper), if any.

@@ -43,7 +43,7 @@ function CheckBadge({ c }: { c: StageCheck }) {
   return <>{bad > 0 && <span className="bv-cbadge bad" title={`${bad} won't work`}>{bad}</span>}{warn > 0 && <span className="bv-cbadge warn" title={`${warn} to watch`}>{warn}</span>}</>;
 }
 
-const RARITY: Record<string, string> = { normal: "#c8c8c8", magic: "#8888ff", rare: "#ffff77", unique: "#af6025", relic: "#82ad6a" };
+export const RARITY: Record<string, string> = { normal: "#c8c8c8", magic: "#8888ff", rare: "#ffff77", unique: "#af6025", relic: "#82ad6a" };
 const SLOT_ORDER = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Belt",
   "Flask 1", "Flask 2", "Flask 3", "Flask 4", "Flask 5"];
 const SLOT_NAME: Record<string, string> = { "Weapon 1": "Weapon", "Weapon 2": "Off hand", "Body Armour": "Body" };
@@ -97,7 +97,7 @@ function BuyBaseButton({ it }: { it: PobGear }) {
   );
 }
 
-function BuyButton({ it, stage }: { it: PobGear; stage?: string }) {
+export function BuyButton({ it, stage }: { it: PobGear; stage?: string }) {
   const [state, setState] = useState<"idle" | "busy" | BuyResult | string>("idle");
   const go = (e: { stopPropagation(): void }) => {
     e.stopPropagation();
@@ -384,7 +384,7 @@ const DOLL: Record<string, [number, number, number, number]> = {
   "Gloves": [2, 3, 1, 1], "Boots": [4, 3, 1, 1], "Belt": [3, 4, 1, 1],
 };
 const FLASKS = ["Flask 1", "Flask 2", "Flask 3", "Flask 4", "Flask 5"];
-const slotName = (slot: string) => SLOT_NAME[slot] ?? slot;
+export const slotName = (slot: string) => SLOT_NAME[slot] ?? slot;
 const itemClass = (it: PobGear) => (it.copy ?? "").match(/^Item Class: (.+)$/m)?.[1]?.trim() ?? "";
 
 /** The gear as the game's character screen: item pictures in their places, flasks under them. Click one to see it on the
