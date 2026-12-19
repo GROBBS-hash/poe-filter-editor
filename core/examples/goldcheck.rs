@@ -37,7 +37,7 @@ fn main() {
         // Levelling (19 Dec: "no rares showing" in the campaign at 450 a square).
         (rare("Rings", "Iron Ring", 30), 30), (rare("Amulets", "Bloodstone Amulet", 33), 33), (rare("Body Armours", "Leather Vest", 30), 30),
         (rare("Boots", "Rawhide Boots", 31), 31), (rare("Bows", "Recurve Bow", 34), 34), (rare("Daggers", "Simple Dagger", 32), 32),
-        (rare("Spears", "Hunting Spear", 35), 35), (rare("Helmets", "Felt Cap", 36), 36), (rare("Traps", "Medallion Trap", 57), 57),
+        (rare("Spears", "Hunting Spear", 35), 35), (rare("Helmets", "Felt Cap", 36), 36), (rare("Traps", "Medallion Trap", 57), 57), (rare("Bucklers", "Pearl Buckler", 59), 59),
     ];
     let ids: Vec<String> = store.profiles.values().filter(|p| p.game == Game::Poe2).map(|p| p.id.clone()).collect();
     for id in ids {
