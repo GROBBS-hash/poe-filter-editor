@@ -51,7 +51,7 @@ pub fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     }
     if !matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_)) { return; }
     let label = window.label().to_string();
-    if label == "main" { save_main_soon(window.app_handle()); return; }
+    if label == "main" { back_maximised(window); save_main_soon(window.app_handle()); return; }
     if !PLACED.contains(&label.as_str()) { return; }
     if PLACING.load(Ordering::Relaxed) || !window.is_visible().unwrap_or(false) || window.is_minimized().unwrap_or(false) { return; }
     let (Ok(p), Ok(s)) = (window.outer_position(), window.outer_size()) else { return };
@@ -83,25 +83,35 @@ fn too_small(p: &MainPlace) -> bool { p.r - p.l < 600 || p.b - p.t < 400 }
 /// while the window is maximised or minimised, so a window maximised on the other screen comes back there (10 Dec:
 /// the window-state plugin put it back on his main screen after updates, as it only saves on a normal quit and loses
 /// the screen of a maximised window).
+/// Minimised or in the tray, a window isn't maximised as far as Windows says, so then the saved answer stays: he can't
+/// have changed it meanwhile. (19 Dec: a restart behind the game minimises the editor, that minimise was saved as "not
+/// maximised", and every restart after opened it at its smaller normal size.)
 pub fn save_main(app: &AppHandle) {
     let Some(w) = app.get_webview_window("main") else { return };
-    let Some(p) = read_main(&w) else { return };
+    let Some((mut p, says_max)) = read_main(&w) else { return };
     if too_small(&p) { return; }
+    if !says_max { p.max = saved_main(app).map_or(p.max, |s| s.max); }
     if let Ok(t) = serde_json::to_string(&p) { let _ = std::fs::write(main_path(app), t); }
 }
 
+fn saved_main(app: &AppHandle) -> Option<MainPlace> {
+    serde_json::from_str(&std::fs::read_to_string(main_path(app)).ok()?).ok()
+}
+
+/// Its place now, and whether that tells if it's maximised (only while it's on screen and not minimised).
 #[cfg(windows)]
-fn read_main(w: &tauri::WebviewWindow) -> Option<MainPlace> {
+fn read_main(w: &tauri::WebviewWindow) -> Option<(MainPlace, bool)> {
     use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, WINDOWPLACEMENT};
-    let h = w.hwnd().ok()?;
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, IsIconic, IsWindowVisible, IsZoomed, WINDOWPLACEMENT};
+    let h = HWND(w.hwnd().ok()?.0 as _);
     let mut wp = WINDOWPLACEMENT { length: std::mem::size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
-    unsafe { GetWindowPlacement(HWND(h.0 as _), &mut wp).ok()? };
+    unsafe { GetWindowPlacement(h, &mut wp).ok()? };
     let r = wp.rcNormalPosition;
-    Some(MainPlace { l: r.left, t: r.top, r: r.right, b: r.bottom, max: w.is_maximized().unwrap_or(false) })
+    let (shown, min, max) = unsafe { (IsWindowVisible(h).as_bool(), IsIconic(h).as_bool(), IsZoomed(h).as_bool()) };
+    Some((MainPlace { l: r.left, t: r.top, r: r.right, b: r.bottom, max }, shown && !min))
 }
 #[cfg(not(windows))]
-fn read_main(_: &tauri::WebviewWindow) -> Option<MainPlace> { None }
+fn read_main(_: &tauri::WebviewWindow) -> Option<(MainPlace, bool)> { None }
 
 /// Puts the (still hidden) main window back where it was. The first time, takes the old plugin file's spot.
 /// Returns whether it should be maximised once shown.
@@ -240,6 +250,17 @@ pub fn start_main(app: &AppHandle) {
 
 /// The editor was maximised before a restart that left it in the tray or minimised: maximise it when it's brought up.
 static MAX_ON_SHOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The main window has been minimised since it was last up.
+static MAIN_WAS_MIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Brought back from the taskbar after a restart that minimised it: maximised again if it was before. Windows is told
+/// that when it's minimised (show_minimised_quietly), but on 19 Dec it came back at its smaller normal size anyway.
+/// Only on the way back from minimised, so it never pops up over the game by itself.
+fn back_maximised(window: &tauri::Window) {
+    if window.is_minimized().unwrap_or(false) { MAIN_WAS_MIN.store(true, Ordering::Relaxed); return; }
+    if !window.is_visible().unwrap_or(false) || !MAIN_WAS_MIN.swap(false, Ordering::Relaxed) { return; }
+    if MAX_ON_SHOW.swap(false, Ordering::Relaxed) && !window.is_maximized().unwrap_or(false) { let _ = window.maximize(); }
+}
 
 /// Brings the editor up (tray "Open", a second start, "Open the editor" from a window over the game), maximised if it
 /// was before the restart.
