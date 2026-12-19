@@ -613,8 +613,55 @@ fn add_from_bytes(app: &AppHandle, bytes: &[u8], hint: &str, store: Option<Strin
     res
 }
 
+/// PoE 2's trade site moved from pathofexile.com/trade2 to pathofexile2.com/trade (19 Dec 2026), and many extensions
+/// only list the old address. The page's trade app is the same code, so the new site is added wherever an extension
+/// asks for the old one (or for all of pathofexile.com). A PoE 1-only pattern (`/trade/…`) isn't copied: the new
+/// site is PoE 2 only. Unpacked extensions aren't checked against the store's signature, so editing is fine.
+fn new_site_pattern(p: &str) -> Option<String> {
+    let (scheme, rest) = p.split_once("://")?;
+    let (host, path) = rest.split_once('/').map(|(h, r)| (h, format!("/{r}")))?;
+    if !matches!(host, "pathofexile.com" | "www.pathofexile.com" | "*.pathofexile.com") { return None; }
+    let path = if let Some(r) = path.strip_prefix("/trade2") { format!("/trade{r}") }
+        else if let Some(r) = path.strip_prefix("/api/trade2") { format!("/api/trade{r}") }
+        else if path.starts_with("/*") || path == "/trade*" { path }
+        else { return None };
+    Some(format!("{scheme}://pathofexile2.com{path}"))
+}
+
+/// Adds the new site's patterns to a manifest; true when it changed.
+fn widen_manifest(m: &mut serde_json::Value) -> bool {
+    fn widen(list: Option<&mut serde_json::Value>) -> bool {
+        let Some(list) = list.and_then(|l| l.as_array_mut()) else { return false };
+        let have: Vec<String> = list.iter().filter_map(|v| v.as_str().map(String::from)).collect();
+        let mut add: Vec<String> = have.iter().filter_map(|p| new_site_pattern(p)).filter(|n| !have.contains(n)).collect();
+        add.dedup();
+        let changed = !add.is_empty();
+        list.extend(add.into_iter().map(serde_json::Value::String));
+        changed
+    }
+    let mut changed = false;
+    for key in ["host_permissions", "optional_host_permissions", "permissions", "optional_permissions"] {
+        changed |= widen(m.get_mut(key));
+    }
+    for key in ["content_scripts", "web_accessible_resources"] {
+        if let Some(items) = m.get_mut(key).and_then(|v| v.as_array_mut()) {
+            for it in items { changed |= widen(it.get_mut("matches")); changed |= widen(it.get_mut("exclude_matches")); }
+        }
+    }
+    if let Some(ec) = m.get_mut("externally_connectable") { changed |= widen(ec.get_mut("matches")); }
+    changed
+}
+
+fn widen_dir(dir: &Path) {
+    let path = dir.join("manifest.json");
+    let Ok(text) = std::fs::read_to_string(&path) else { return };
+    let Ok(mut m) = serde_json::from_str::<serde_json::Value>(text.trim_start_matches('\u{feff}')) else { return };
+    if widen_manifest(&mut m) { if let Ok(t) = serde_json::to_string_pretty(&m) { let _ = std::fs::write(&path, t); } }
+}
+
 fn add_listed(app: &AppHandle, dir: &Path, name: &str, store: Option<String>) -> Result<Ext, String> {
     let at = manifest_dir(dir).ok_or("No manifest.json in it: not a Chrome extension")?;
+    widen_dir(&at);
     let (title, version, description) = read_manifest(&at)?;
     let rel = at.strip_prefix(ext_root(app)).map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_else(|_| name.to_string());
     let e = Ext { dir: rel, name: title, version, description, on: true, id: None, error: None, store };
@@ -688,6 +735,28 @@ pub fn webtool_ext_remove(app: AppHandle, dir: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_trade_site_patterns_get_the_new_one() {
+        assert_eq!(new_site_pattern("https://www.pathofexile.com/trade2/*").as_deref(), Some("https://pathofexile2.com/trade/*"));
+        assert_eq!(new_site_pattern("*://*.pathofexile.com/trade2*").as_deref(), Some("*://pathofexile2.com/trade*"));
+        assert_eq!(new_site_pattern("https://www.pathofexile.com/*").as_deref(), Some("https://pathofexile2.com/*"));
+        assert_eq!(new_site_pattern("https://www.pathofexile.com/trade*").as_deref(), Some("https://pathofexile2.com/trade*"));
+        assert_eq!(new_site_pattern("https://www.pathofexile.com/api/trade2/*").as_deref(), Some("https://pathofexile2.com/api/trade/*"));
+        assert_eq!(new_site_pattern("https://www.pathofexile.com/trade/*"), None);
+        assert_eq!(new_site_pattern("https://poe.ninja/*"), None);
+        assert_eq!(new_site_pattern("<all_urls>"), None);
+        let mut m = serde_json::json!({ "manifest_version": 3, "host_permissions": ["https://www.pathofexile.com/api/trade2/*", "https://poe.ninja/*"],
+            "permissions": ["storage"],
+            "content_scripts": [{ "matches": ["https://www.pathofexile.com/trade2/*"], "js": ["a.js"] }],
+            "web_accessible_resources": [{ "resources": ["x.png"], "matches": ["https://www.pathofexile.com/*"] }] });
+        assert!(widen_manifest(&mut m));
+        assert_eq!(m["content_scripts"][0]["matches"], serde_json::json!(["https://www.pathofexile.com/trade2/*", "https://pathofexile2.com/trade/*"]));
+        assert_eq!(m["host_permissions"][2], "https://pathofexile2.com/api/trade/*");
+        assert_eq!(m["web_accessible_resources"][0]["matches"][1], "https://pathofexile2.com/*");
+        assert_eq!(m["permissions"], serde_json::json!(["storage"]));
+        assert!(!widen_manifest(&mut m), "a second pass changes nothing");
+    }
 
     #[test]
     fn store_links() {
