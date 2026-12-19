@@ -700,6 +700,45 @@ function SpoilsPreview() {
     {v && <div style={{ position: "absolute", left: 33, top: 97, width: 106.3 * (v.cols ?? 8), height: 106.3 * (v.rows ?? 5), transform: "translateZ(0)" }}><WarSpoilsWindow start={v} /></div>}
   </div>;
 }
+// ?favours: PoE 2 Ritual "Favours" prices over his 19 Dec Alt+R picture (mockups/favours-shot.png, kept out of git: his
+// read-1797666594.bmp cut at 560,200). Squares cut out the way runeshape_app::start_favours does (inside the gold lines:
+// 102.9 px squares every 105.36 px from 55,334.5 in that picture); the three uniques are the ones the app's test found
+// (favours_shot): Atziri's Disdain, Midnight Braid, and the faded Oaksworn.
+function FavoursPreview() {
+  const [v, setV] = useStateWs<SpoilsView | null>(null);
+  const [gx, gy, pitch, size] = [55, 334.5, 105.36, 102.86];
+  useEffectWs(() => { (async () => {
+    const base = "https://raw.githubusercontent.com/GROBBS-hash/poe-filter-editor/prices/";
+    const [prices, icons] = await Promise.all([fetch(base + "poe2.json").then((r) => r.json()), fetch(base + "poe2_icons.json").then((r) => r.json())]);
+    const orbs = { ex_icon: icons["Exalted Orb"] ?? null, div_icon: icons["Divine Orb"] ?? null };
+    const divine = prices.items.find((i: { name: string }) => i.name === "Divine Orb")?.value ?? null;
+    const CATS = ["Currency", "Fragments", "Essences", "SoulCores", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Abyss", "Idols", "Forgemarks"];
+    const cands = (prices.items as { name: string; cat: string; value: number; variant?: string }[]).filter((i) => CATS.includes(i.cat) && !i.variant && icons[i.name]).map((i) => ({ name: i.name, icon: icons[i.name], value: i.value }));
+    for (let n = 1; n <= 16; n++) cands.push({ name: `Waystone (Tier ${n})`, icon: `/mockups/spoil/waystone-${n}.png`, value: -1 });
+    for (const n of ["Abyss", "Boss", "Breach", "Delirium", "Expedition", "Generic", "Incursion", "MasteredDomain", "Ritual"]) cands.push({ name: `Tablet ${n}`, icon: `/mockups/spoil/tablet-${n}.webp`, value: -1 });
+    const un = (row: number, col: number, w: number, h: number, name: string, more: number | null) => {
+      const all = (prices.items as { name: string; value: number; listings?: number }[]).filter((i) => i.name === name);
+      const main = all.reduce((a, b) => ((b.listings ?? 0) > (a.listings ?? 0) ? b : a));
+      return { row, col, w, h, name, value: main.value, more, sure: true };
+    };
+    const taken = new Set(["0,0", "0,1", "1,0", "1,1", "2,0", "2,1", "3,0", "3,1", "4,0", "4,1", "5,0", "5,1"]);
+    const img = new Image(); img.src = "/mockups/favours-shot.png"; await img.decode();
+    const c = document.createElement("canvas"); c.width = 20; c.height = 20; const ctx = c.getContext("2d", { willReadFrequently: true })!;
+    const cells = [];
+    for (let row = 0; row < 10; row++) for (let col = 0; col < 12; col++) {
+      if (taken.has(`${row},${col}`)) continue;
+      ctx.drawImage(img, gx + col * pitch, gy + row * pitch, size, size, 0, 0, 20, 20);
+      const d = ctx.getImageData(0, 0, 20, 20).data; const px: number[] = [];
+      for (let i = 0; i < 400; i++) px.push(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+      cells.push({ row, col, px, count: null });
+    }
+    setV({ cells, pitch, size, cands, divine, cols: 12, rows: 10, ...orbs, favours: true,
+      uniques: [un(0, 0, 2, 2, "Atziri's Disdain", 268.4), un(2, 0, 2, 1, "Midnight Braid", null), un(3, 0, 2, 3, "Oaksworn", 35.51)] });
+  })(); }, []);
+  return <div style={{ width: 1400, height: 1500, position: "relative", background: "url(/mockups/favours-shot.png)" }}>
+    {v && <div style={{ position: "absolute", left: gx, top: gy, width: pitch * 12, height: pitch * 10, transform: "translateZ(0)" }}><WarSpoilsWindow start={v} /></div>}
+  </div>;
+}
 // ?runeshape: the Runeshape prices over his 15 Dec screenshot (mockups/runeshape-shot.png, kept out of git), placed
 // the way runeshape_app::show places the window at 4K (u = 2160).
 function RunePreview() {
@@ -741,4 +780,4 @@ function RuneGemsPreview() {
     <div style={{ position: "absolute", left: 1073 + 0.025 * u, top, width: 0.17 * u, height: 1060 - top, transform: "translateZ(0)" }}><RuneshapeWindow start={panel} /></div>
   </div>;
 }
-createRoot(document.getElementById("root")!).render(location.search.includes("warspoils") ? <SpoilsPreview /> : location.search.includes("runeshape") ? <RunePreview /> : location.search.includes("guidetree") ? <GuideTreeWindow /> : playWin ? <PlayPreview /> : atlasWindow ? <AtlasOverlay /> : buildWin ? <BuildOverlay /> : <App />);
+createRoot(document.getElementById("root")!).render(location.search.includes("favours") ? <FavoursPreview /> : location.search.includes("warspoils") ? <SpoilsPreview /> : location.search.includes("runeshape") ? <RunePreview /> : location.search.includes("guidetree") ? <GuideTreeWindow /> : playWin ? <PlayPreview /> : atlasWindow ? <AtlasOverlay /> : buildWin ? <BuildOverlay /> : <App />);

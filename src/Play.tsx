@@ -970,7 +970,7 @@ export default function PlayTools({ view = "tools" }: { view?: "tools" | "maps" 
         <label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={altarAuto} onChange={(e) => { setAltarAuto(e.target.checked); invoke("altar_auto_set", { on: e.target.checked }); }} />
           <span>Mark Eldritch altars by themselves in maps: rest the mouse on an altar and the better option gets a green tick, the other a red cross (no key, no pausing)</span></label>
         <label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={runeAuto} onChange={(e) => { setRuneAuto(e.target.checked); invoke("runeshape_auto_set", { on: e.target.checked }); }} />
-          <span>PoE 2: show prices beside each Runeshape Combinations row and on each War Spoils stack, with a star on the best pick (no key needed)</span></label>
+          <span>PoE 2: show prices beside each Runeshape Combinations row and on each item in War Spoils and the Ritual Favours window, with a star on the best pick (no key needed)</span></label>
       </div>
       <ChatCommands /></>}
 
