@@ -202,7 +202,7 @@ fn price_item(app: AppHandle, text: String, payload: crate::PriceCheck) {
         let _turn = QUEUE.lock().unwrap();
         let (chaos, how, listed) = match payload.ninja {
             Some((c, _)) => (Some(c), "ninja", None),
-            None => match payload.setup.as_ref().map(|s| crate::trade_search(app.clone(), s.clone())) {
+            None => match payload.setup.as_ref().map(|s| crate::trade_search(app.clone(), s.clone(), None)) {
                 Some(Ok(r)) => match r.summary { Some((_, typical)) => (Some(typical), "trade", Some(r.total)), None => (None, "none", Some(r.total)) },
                 Some(Err(_)) => (None, "error", None),
                 None => (None, "none", None),
@@ -226,7 +226,7 @@ fn price_recruit(app: AppHandle) {
             // Its skills too, not just the Tier 3 supports.
             for f in s.filters.iter_mut().filter(|f| f.kind == "mercenary" && f.tier.is_none()) { f.enabled = true; }
             if s.filters.iter().any(|f| f.kind == "mercenary" && f.enabled) {
-                result = match crate::trade_search(app.clone(), s) {
+                result = match crate::trade_search(app.clone(), s, None) {
                     Ok(r) => match r.summary { Some((_, t)) => (Some(t), Some(r.total), "trade"), None => (None, Some(r.total), "none") },
                     Err(_) => (None, None, "error"),
                 };

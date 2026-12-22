@@ -18,6 +18,8 @@ import WornCompare, { Resists, type Comparison } from "./WornCompare";
 import { Item, RARITY_COLOUR, itemTitle } from "./types";
 import { CRAFT_ITEM_KEY } from "./Craft";
 import { MapChallenges, type Hit } from "./Challenges";
+import { canShow, columnIndex, columnName, mustWait, rollText, RoomBar, Seller, statKey, tagOf, useColumn, useKnown, useRoom } from "./TradeExtras";
+import type { Pinned } from "./TradePin";
 
 type StatFilter = { id: string; label: string; value: number; min: number | null; enabled: boolean; kind: string; tier: number | null; junk?: boolean; roll?: number | null; range?: string | null; affix?: string | null;
   /** An upper limit too: a cluster jewel's passive count is searched exactly. */
@@ -49,7 +51,7 @@ function SourceTag({ s }: { s: string }) {
   if (!x) return null;
   return <span className={`tw-src tw-src-${s}`} title={x[2]}>{x[1] && <img src={`/mod-icons/${x[1]}.png`} alt="" width={16} height={16} />}{x[0]}</span>;
 }
-type Setup = { buyout?: boolean | null; item: Item; filters: StatFilter[]; unknown_kinds?: string[]; base_only: boolean; ilvl_min: number | null; ilvl_max?: number | null; links_min: number | null;
+export type Setup = { buyout?: boolean | null; item: Item; filters: StatFilter[]; unknown_kinds?: string[]; base_only: boolean; ilvl_min: number | null; ilvl_max?: number | null; links_min: number | null;
   /** "Requires: Level N" and the twink limit (18 Dec): search only gear wearable by req_max or lower. */ req_level?: number | null; req_max?: number | null;
   gem_level: number | null; unknown: string[]; category: string | null; raw?: string; misc?: string[]; base?: string; affix_max?: [number, number] | null;
   /** Awakened-style "search as a base": why it's a crafting base, which mods to keep, item level, influences. */
@@ -64,10 +66,14 @@ type Offer = { pay: number; pay_currency: string; get: number; get_currency: str
 type Bulk = { offers: Offer[]; url: string; divine: number | null;
   /** What sellers ask, when poe.ninja's price comes from too few sales to go by (chaos each). */
   asking?: { each: number; wait?: number | null; under: number; sellers: number } | null };
-type Listing = { amount: number; currency: string; chaos: number | null; account: string; indexed: string; whisper: string; instant?: boolean; ilvl: number | null; mods?: string[];
+export type Listing = { amount: number; currency: string; chaos: number | null; account: string; indexed: string; whisper: string; instant?: boolean; ilvl: number | null; mods?: string[];
   /** Blood-filled Vessels: the unique monsters, how many others, and whether it has all of yours. */
-  monsters?: string[]; others?: number | null; same?: boolean };
-type Result = { same?: [number, number] | null; listings: Listing[]; summary: [number, number] | null; total: number; url: string; divine: number | null; widened?: boolean };
+  monsters?: string[]; others?: number | null; same?: boolean;
+  /** The seller's account ("Name#1234"; `account` is their character), and what it has for each of the search's stats. */
+  seller?: string; rolls?: (number | null)[] };
+export type Result = { same?: [number, number] | null; listings: Listing[]; summary: [number, number] | null; total: number; url: string; divine: number | null; widened?: boolean;
+  /** The same search ran this many seconds ago: its prices, no search used. */
+  cached?: number | null };
 
 const UNIT: Record<string, string> = { chaos: "c", exalted: "ex", divine: "div" };
 const KIND: Record<string, string> = { pseudo: "total", implicit: "implicit", crafted: "crafted", enchant: "enchant", fractured: "fractured", mutated: "foulborn", property: "" };
@@ -85,7 +91,7 @@ function money(c: number, divine: number | null) { return moneyText(c, divine); 
 
 /** A price with its orb picture, e.g. "180 [chaos]". An amount in "chaos" is the app's money and shows in PoE 2 as
  *  exalted; `real`: it's what a seller asks in that very currency, shown as it is. */
-function Price({ n: n0, cur: cur0, real }: { n: number; cur: string; real?: boolean }) {
+export function Price({ n: n0, cur: cur0, real }: { n: number; cur: string; real?: boolean }) {
   const sm = useSmall();
   const [n, cur] = cur0 === "chaos" && !real ? [inSmall(n0), sm.id] : [n0, cur0];
   const v = n < 0.1 ? +n.toFixed(3) : n < 10 ? +n.toFixed(2) : n < 100 ? +n.toFixed(1) : Math.round(n);
@@ -746,6 +752,15 @@ export default function TradeWindow() {
   const toggleHidden = () => { const n = !showHidden; setShowHidden(n); try { localStorage.setItem("tw-hidden", n ? "1" : "0"); } catch { /* not kept */ } };
   // Like Awakened: change a filter after a search and the old prices go, until you search again.
   useEffect(() => { if (res && setup && searched && searchKey(setup) !== searched) setRes(null); }, [setup, res, searched]);
+  const room = useRoom(!!check && !check.bulk, busy);
+  const [column, setColumn] = useColumn();
+  const [known, setKnown] = useKnown();
+  const [pinned, setPinned] = useState<Pinned | null>(null);
+  useEffect(() => {
+    invoke<Pinned | null>("trade_pinned").then((p) => setPinned(p ?? null)).catch(() => {});
+    const a = listen<Pinned | null>("trade-pinned", (e) => setPinned(e.payload));
+    return () => { a.then((f) => f()); };
+  }, []);
   const box = useRef<HTMLDivElement | null>(null);
   const [style, setStyle] = useState<string>(() => { try { return localStorage.getItem(TW_STYLE_KEY) || "eclipse"; } catch { return "eclipse"; } });
   useEffect(() => {
@@ -778,9 +793,11 @@ export default function TradeWindow() {
     setBusy(false);
   }, []);
 
-  const run = useCallback(async (s: Setup) => {
+  // When these prices were looked up (the same search again within five minutes reuses them).
+  const [resAt, setResAt] = useState(0);
+  const run = useCallback(async (s: Setup, fresh = false) => {
     setBusy(true); setErr(""); setRes(null); setUntick(null); setNear(null); setSearched(searchKey(s));
-    try { setRes(await invoke<Result>("trade_search", { setup: s })); } catch (e) { setErr(friendly(e)); }
+    try { const r = await invoke<Result>("trade_search", { setup: s, fresh }); setRes(r); setResAt(Date.now() - (r.cached ?? 0) * 1000); } catch (e) { setErr(friendly(e)); }
     setBusy(false);
   }, []);
 
@@ -800,7 +817,8 @@ export default function TradeWindow() {
       else if (c.setup && needsTrade(c) && !c.map?.no_sale) run(c.setup);
     });
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-    const onBlur = () => close();
+    // Clicking the pinned price beside it isn't clicking away.
+    const onBlur = () => { invoke<boolean>("trade_pin_clicked").then((p) => { if (!p) close(); }).catch(close); };
     window.addEventListener("keydown", onKey);
     window.addEventListener("blur", onBlur);
     return () => { a.then((f) => f()); window.removeEventListener("keydown", onKey); window.removeEventListener("blur", onBlur); };
@@ -880,9 +898,14 @@ export default function TradeWindow() {
   // Item listings: the same seller at the same price several times in a row shows once, with "× N" (like Awakened).
   // The item level column only when the listings' levels differ.
   const ilvls = new Set((res?.listings ?? []).map((l) => l.ilvl).filter(Boolean)).size > 1;
+  // "Show in list": what each listing has for one of your stats.
+  const col = columnIndex(setup.filters, column);
+  const colStat = res && res.listings.some((l) => l.rolls?.length) ? setup.filters[col] : undefined;
+  const avoided = known?.hide ? (res?.listings ?? []).filter((l) => tagOf(l.seller, known) === "avoid").length : 0;
   const collapsed = (res?.listings ?? []).reduce<{ l: Listing; n: number; i: number }[]>((acc, l, i) => {
+    if (avoided && tagOf(l.seller, known) === "avoid") return acc;
     const last = acc[acc.length - 1];
-    if (last && last.l.account === l.account && last.l.amount === l.amount && last.l.currency === l.currency && !l.monsters?.length) last.n += 1; else acc.push({ l, n: 1, i });
+    if (last && (!colStat || last.l.rolls?.[col] === l.rolls?.[col]) && last.l.account === l.account && last.l.amount === l.amount && last.l.currency === l.currency && !l.monsters?.length) last.n += 1; else acc.push({ l, n: 1, i });
     return acc;
   }, []);
   const copy = (text: string, key: string) => { invoke("copy_text", { text }); setCopied(key); };
@@ -893,6 +916,18 @@ export default function TradeWindow() {
     patch(i, f.max != null ? { min: v, max: v, enabled: true } : { min: v, enabled: true });
   };
 
+  const wait = mustWait(room);
+  // Pinned: a small copy stays over the game while Ctrl+D checks the next item.
+  const pinKey = itemTitle(it) + "|" + (searched ?? "");
+  const isPinned = pinned?.key === pinKey;
+  const pin = () => {
+    if (isPinned) { invoke("trade_unpin").catch(() => {}); return; }
+    if (!res) return;
+    const data: Pinned = { key: pinKey, title: itemTitle(it), colour: RARITY_COLOUR[it.rarity] ?? "#ddd",
+      sub: `${["Rare", "Magic"].includes(it.rarity) && it.base_type && it.name ? it.base_type : it.item_class}${it.item_level ? ` · ilvl ${it.item_level}` : ""}`,
+      stats: setup.filters.filter((f) => f.enabled).map((f) => f.label).slice(0, 5), column: col, setup, res, at: resAt };
+    invoke("trade_pin", { data }).catch((e) => setErr(friendly(e)));
+  };
   const selectedStats = setup.filters.filter(f => f.enabled).length;
   const hero = (
     <PriceHero res={res} bulk={check.bulk ? bulk : null} busy={busy} err={err} divine={divine}
@@ -918,6 +953,12 @@ export default function TradeWindow() {
           <div className="qm-name" style={{ color: RARITY_COLOUR[it.rarity] ?? "#ddd" }}>{itemTitle(it)}</div>
           <div className="qm-sub">{["Rare", "Magic"].includes(it.rarity) && it.base_type && it.name ? it.base_type : it.item_class}{it.item_level ? ` · ilvl ${it.item_level}` : ""}{setup.links_min ? ` · ${setup.links_min}-link` : ""}</div>
         </div>
+        {!check.bulk && (res || isPinned) && (
+          <button className={`tw-pin ${isPinned ? "on" : ""}`} onClick={pin}
+            title={isPinned ? "Take the pinned copy away" : "Leaves a small copy of these prices over the game, so you can check another item beside it"}>
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 3h6l-1 7 4 4H6l4-4z" /><path d="M12 14v7" /></svg>
+            {isPinned ? "Pinned" : "Pin"}</button>
+        )}
       </div>
 
       {awk && !check.bulk && (setup.category || hidden.length > 0 || it.rarity === "Unique") && (
@@ -960,7 +1001,7 @@ export default function TradeWindow() {
           <span>{selectedStats} {selectedStats === 1 ? "stat" : "stats"} selected</span>
           <button className="link small" onClick={() => box.current?.querySelector(".tw-stats")?.scrollIntoView({block:"nearest"})}
             disabled={!setup.filters.some(shown)}>Review stats</button>
-          <button className="tw-search" disabled={busy} onClick={() => run(setup)}>{busy ? "Searching…" : searched ? "Search again" : "Search trade"}</button>
+          <button className="tw-search" disabled={busy || wait > 0} onClick={() => run(setup)}>{busy ? "Searching…" : wait ? `Wait ${wait}s` : searched ? "Search again" : "Search trade"}</button>
         </div>
         {res && <MarketStats res={res} divine={divine} />}
       </>}
@@ -1087,13 +1128,17 @@ export default function TradeWindow() {
             return (
               <React.Fragment key={f.id + i}>
                 {head && <div className="tw-group"><span>{g[0]}</span>{g[1] && <span className="tw-group-hint">{g[1]}</span>}</div>}
-                <label className={`tw-stat ${f.enabled ? "on" : ""} ${f.junk ? "junk" : ""} ${open ? "open" : ""}`} title={f.junk ? "Rarely changes the price" : undefined}>
+                <label className={`tw-stat ${f.enabled ? "on" : ""} ${f.enabled && !check.bulk && canShow(f) ? "cb" : ""} ${f.junk ? "junk" : ""} ${open ? "open" : ""}`} title={f.junk ? "Rarely changes the price" : undefined}>
                   <input type="checkbox" checked={f.enabled} onChange={(e) => patch(i, { enabled: e.target.checked })} />
                   <span className={`tw-label mod-${f.kind}`}>{label}{open && <span className="tw-room"> room to craft</span>}
                     {f.source && <SourceTag s={f.source} />}
                     {!flat && KIND[f.kind] && f.kind !== "pseudo" && f.kind !== "implicit" && <span className={`tw-kind tw-kind-${f.kind}`}>{KIND[f.kind]}</span>}
                     {f.tier != null && <span className={`tw-tier ${tierClass(f.tier)}`} title={f.kind === "pseudo" ? "The best tier among the mods adding up to this total (tier 1 is the best a mod can roll)" : "Tier 1 is the best this mod can roll"}>T{f.tier}</span>}
                     {f.roll != null && <Roll r={f.roll} range={f.range} tier={f.tier} />}</span>
+                  {f.enabled && !check.bulk && canShow(f) && (
+                    <button type="button" className={`tw-colbtn ${i === col ? "on" : ""}`} title={i === col ? "Take this stat's column out of the list" : "Adds a column to the list with what each listing has for this stat"}
+                      onClick={(e) => { e.preventDefault(); setColumn(i === col ? "" : statKey(f)); }}>{i === col ? "In list" : "Show in list"}</button>
+                  )}
                   {flat && <span className={`tw-tag ${tag.split(" ").pop()} ${tag.includes("crafted") ? "crafted" : ""}`}>{tag}</span>}
                   {f.id.startsWith("ult.") ? <span className="tw-min" /> : <input className="tw-min" type="number" value={f.min ?? ""} placeholder="min" onWheel={(e) => wheel(i, f, e)}
                     title={f.max != null ? "Exactly this many" : undefined}
@@ -1142,13 +1187,13 @@ export default function TradeWindow() {
         )}
         <span className="tw-actions">
         {!awk && saveBtn}
-        <button className="tw-search" disabled={busy} onClick={() => run(setup)}
+        <button className="tw-search" disabled={busy || wait > 0} onClick={() => run(setup)}
           title="Move your mouse onto this button to search (or click)"
           onMouseEnter={(e) => {
             // Hover to search, like Awakened, but only when coming from inside the window (not when it opens under the mouse).
             const from = e.relatedTarget as Node | null;
-            if (!busy && !res && from && box.current?.contains(from)) run(setup);
-          }}>{busy ? <><Spinner /> Searching…</> : searched ? "Search again" : "Search trade"}</button>
+            if (!busy && !wait && !res && from && box.current?.contains(from)) run(setup);
+          }}>{busy ? <><Spinner /> Searching…</> : wait ? `Wait ${wait}s` : searched ? "Search again" : "Search trade"}</button>
         </span>
       </div>}
       {!awk && !check.bulk && hidden.length > 0 && (
@@ -1234,16 +1279,18 @@ export default function TradeWindow() {
           {res.widened && <div className="small muted">No one sells this by instant buyout yet, so these include sellers you whisper (new league).</div>}
           {res.same && <div className="small muted">{res.same[0] > 0 ? <><b className="tw-monsters same">{res.same[0]}</b> of the {res.same[1]} cheapest have the same unique monsters{res.same[0] >= 3 ? ": the price above is theirs" : ", too few to price by"}</> : `None of the ${res.same[1]} cheapest have the same unique monsters (the site only searches how many)`}</div>}
           {style === "compare" && <PriceSpread res={res} divine={divine} />}
-          <div className="tw-table">
-            <div className="tw-th"><span>Price</span><span>{ilvls ? "ilvl" : ""}</span><span>Listed</span><span>Seller</span><span /></div>
+          {avoided > 0 && <div className="small muted">{avoided} hidden from sellers you avoid.</div>}
+          <div className={`tw-table ${colStat ? "roll" : ""}`}>
+            <div className="tw-th"><span>Price</span>{colStat && <span className="tw-roll-h" title={colStat.label}>{columnName(colStat.label)}</span>}<span>{ilvls ? "ilvl" : ""}</span><span>Listed</span><span>Seller</span><span /></div>
             {collapsed.map(({ l, n, i }) => (
-              <div key={i} className="tw-tr">
+              <div key={i} className={`tw-tr ${tagOf(l.seller, known) ?? ""}`}>
                 <span className="tw-price"><span className="tw-price-own"><Price n={l.amount} cur={l.currency} real /></span>
                   {l.chaos != null && ![smallUnit().id, "divine"].includes(l.currency) && <span className="tw-eq">= <Price n={l.chaos} cur="chaos" /></span>}
                   {n > 1 && <span className="tw-times" title={`The same seller lists ${n} of these at this price`}>× {n}</span>}</span>
+                {colStat && <span className="tw-roll-v">{rollText(colStat.label, l.rolls?.[col])}</span>}
                 <span className="muted">{ilvls ? l.ilvl || "" : ""}</span>
                 <span className="muted">{ago(l.indexed)}</span>
-                <span className="tw-seller muted">{l.account}</span>
+                <Seller l={l} known={known} setKnown={setKnown} />
                 {l.instant ? <span />
                   : l.whisper ? <button className="link small" onClick={() => copy(l.whisper, "l" + i)}>
                   {copied === "l" + i ? "Copied" : "Whisper"}</button> : <span />}
@@ -1306,6 +1353,7 @@ export default function TradeWindow() {
             <button type="button" className="link small" onClick={() => setReporting(null)}>Cancel</button></div>
         </form>
       )}
+      {!check.bulk && <RoomBar room={room} cached={res && res.cached != null ? Math.round((Date.now() - resAt) / 1000) : null} onFresh={() => run(setup, true)} />}
     </div>
     {style === "split" && (
       <aside className="qm tw-market">

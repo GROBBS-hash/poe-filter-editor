@@ -1,3 +1,5 @@
+import { KeysWorking } from "./KeysCheck";
+import { SellersCard } from "./TradeExtras";
 import { GuardRow } from "./SafetyNet";
 import { Tip } from "./Help";
 import ErrorBoundary from "./ErrorBoundary";
@@ -16,7 +18,7 @@ type Settings = {
   key_quick_edit: string; key_batch: string; key_reload: string; key_cycle: string; key_build: string; key_price?: string; key_atlas?: string;
   cycle_enabled: boolean; fallback_area_level: number; claude_api_key: string; map_avoid?: string[] | null;
   trade_helper?: boolean; thanks_message?: string; chat_keys?: { key: string; command: string }[];
-  price_compare?: boolean; price_rolls?: boolean; price_instant_all?: boolean; price_buyout_only?: boolean; price_challenges?: boolean; build_with_tree?: boolean; key_tree?: string;
+  price_compare?: boolean; price_rolls?: boolean; price_instant_all?: boolean; price_buyout_only?: boolean; hide_avoided?: boolean; price_challenges?: boolean; build_with_tree?: boolean; key_tree?: string;
   key_level?: string; key_tracker?: string; key_searches?: string; key_sheet?: string; key_notes?: string; key_splits?: string; key_challenges?: string; key_next?: string; key_wiki?: string; key_read?: string; key_find?: string; key_editor?: string; key_live_hit?: string;
   clicker_autostart?: boolean; clicker_script?: string;
   hide_guard_chaos?: number;
@@ -151,6 +153,7 @@ export default function SettingsPage() {
         </div>
       </div>}
 
+      {sec === "keys" && <KeysWorking settings={s as unknown as Record<string, unknown>} />}
       {sec === "keys" && <ClickerCard s={s} set={set} />}
 
       {sec === "price" && <><LeaguePicker /><div className="card">
@@ -206,6 +209,8 @@ export default function SettingsPage() {
         <datalist id="chat-ideas">{CHAT_IDEAS.map((c) => <option key={c} value={c} />)}</datalist>
         <div className="row"><button onClick={() => set({ chat_keys: [...(s.chat_keys ?? []), { key: "", command: "/hideout" }] })}>Add a chat hotkey</button></div>
       </div>}
+
+      {sec === "trade" && <SellersCard hide={s.hide_avoided ?? false} setHide={(v) => set({ hide_avoided: v })} />}
 
       {sec === "maps" && <><MapCheckLink />
 

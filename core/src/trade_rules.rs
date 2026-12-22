@@ -142,6 +142,44 @@ pub fn totals(mods: &[ModLine], item: &Item, index: &StatIndex, skip: &[usize]) 
     (out, hide)
 }
 
+/// What a listing has for one of the search's stats (22 Dec, "Show in list"): a total is added up from its mods the
+/// way yours was, damage and defences are the trade site's own numbers (at 20% quality), anything else is the same
+/// mod's roll. None: it isn't on that listing (or can't be read from it).
+pub fn roll_of(f: &StatFilter, l: &crate::trade::Listing) -> Option<f64> {
+    if let Some(p) = f.id.strip_prefix("prop.") {
+        return l.props.iter().find(|(k, _)| k == p).map(|(_, v)| (v * 10.0).round() / 10.0);
+    }
+    let words = |t: &str| { let (t, v) = template(t); (t.to_lowercase(), v) };
+    let (want, _) = words(&f.label);
+    if f.kind == "pseudo" {
+        let rule = RULES.iter().find(|r| r.text.to_lowercase() == want)?;
+        let mut total = 0.0;
+        let mut found = false;
+        for (kind, m) in &l.by_kind {
+            if kind == "enchant" { continue; }
+            let (t, v) = words(m);
+            let Some(s) = rule.sources.iter().find(|s| s.t == t) else { continue };
+            total += v.first().copied().unwrap_or(0.0) * s.times;
+            found = true;
+        }
+        return found.then(|| total.floor());
+    }
+    // An implicit only counts as an implicit, an enchant as an enchant; explicit, crafted and fractured are one lot.
+    let lot = |k: &str| match k { "implicit" => 0, "enchant" => 1, _ => 2 };
+    let mut out: Option<f64> = None;
+    for (kind, m) in &l.by_kind {
+        if lot(kind) != lot(&f.kind) { continue; }
+        // One mod can be two lines; yours is matched line by line.
+        for line in m.lines() {
+            let (t, v) = words(line);
+            if t != want || v.is_empty() { continue; }
+            let one = if v.len() == 2 && t.contains("# to #") { (v[0] + v[1]) / 2.0 } else { v[0] };
+            out = Some(out.unwrap_or(0.0) + one);
+        }
+    }
+    out
+}
+
 /// The numbers at the top of a weapon or armour's text.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Props {
@@ -329,6 +367,27 @@ mod tests {
     use super::*;
     use crate::trade::{mods, setup, query};
     use serde_json::json;
+
+    #[test]
+    fn rolls_of_a_listing() {
+        let v = serde_json::json!({ "result": [{ "listing": { "price": { "amount": 5.0, "currency": "chaos" }, "account": { "name": "Someone#1234", "lastCharacterName": "Zed" } },
+            "item": { "implicitMods": ["+25 to maximum Life"], "fracturedMods": ["+41% to Fire Resistance"], "craftedMods": ["+12% to Fire and Cold Resistances"],
+                "explicitMods": ["+90 to maximum Life", "+[Strength|Strength] is nothing", "Adds 10 to 20 Fire Damage to Attacks", "+30 to [Strength|Strength]"],
+                "extended": { "pdps": 312.44, "ar": 900 } } }] });
+        let l = &crate::trade::listings(&v, &Default::default())[0];
+        assert_eq!((l.seller.as_str(), l.account.as_str()), ("Someone#1234", "Zed"));
+        let f = |id: &str, label: &str, kind: &str| roll_of(&StatFilter { id: id.into(), label: label.into(), kind: kind.into(), ..Default::default() }, l);
+        // A total: both life mods and half of 30 strength; +41 fire and +12 twice.
+        assert_eq!(f("pseudo.life", "+97 total maximum Life", "pseudo"), Some(130.0));
+        assert_eq!(f("pseudo.res", "+71% total Elemental Resistance", "pseudo"), Some(65.0));
+        assert_eq!(f("explicit.life", "+80 to maximum Life", "explicit"), Some(90.0));
+        assert_eq!(f("implicit.life", "+20 to maximum Life", "implicit"), Some(25.0));
+        assert_eq!(f("explicit.fire", "+30% to Fire Resistance", "explicit"), Some(41.0));
+        assert_eq!(f("explicit.adds", "Adds 5 to 9 Fire Damage to Attacks", "explicit"), Some(15.0));
+        assert_eq!(f("explicit.str", "+12 to Strength", "explicit"), Some(30.0));
+        assert_eq!(f("prop.pdps", "Physical DPS: 300", "property"), Some(312.4));
+        assert_eq!(f("explicit.mana", "+50 to maximum Mana", "explicit"), None);
+    }
 
     #[test]
     fn flask_quality() {

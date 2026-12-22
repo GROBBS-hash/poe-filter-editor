@@ -13,7 +13,7 @@ use std::collections::HashMap;
 /// Windows whose size is remembered too.
 const SIZED: [&str; 5] = ["build", "atlas", "sheet", "notes", "level"];
 /// Windows whose place is remembered.
-const PLACED: [&str; 15] = ["build", "atlas", "trades", "earnings", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next", "merc", "pricesearch"];
+const PLACED: [&str; 16] = ["build", "atlas", "trades", "earnings", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next", "merc", "pricesearch", "tradepin"];
 
 #[derive(Serialize, serde::Deserialize, Clone, Copy, PartialEq)]
 struct Place { x: i32, y: i32, w: u32, h: u32 }

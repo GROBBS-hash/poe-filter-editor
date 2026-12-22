@@ -25,7 +25,9 @@
     "runeshape",
     "warspoils",
     "pricesearch",
-    "guidetree"
+    "guidetree",
+    "gamenote",
+    "tradepin"
   ],
   "permissions": [
     "core:default",

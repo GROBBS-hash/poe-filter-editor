@@ -118,6 +118,8 @@ pub struct Settings {
     pub price_instant_all: bool,
     /// Ctrl+D prices only from instant buyout listings (sellers you can't whisper or haggle with). On by default.
     pub price_buyout_only: bool,
+    /// Price checks leave out listings from sellers marked Avoid (22 Dec).
+    pub hide_avoided: bool,
     /// Ctrl+D on a map: list the league challenges it counts for (assumes 8 Threads and a tier 3 Fate). Off by default.
     pub price_challenges: bool,
     /// Challenges: read your progress from pathofexile.com again (quietly) after each map. On by default.
@@ -190,7 +192,7 @@ impl Default for Settings {
             key_price: "Ctrl+D".into(), map_avoid: None,
             trade_helper: true, thanks_message: "thanks, good luck!".into(), chat_keys: vec![], map_tool: Default::default(), poe2_searches: Default::default(),
             poe_account: String::new(), poesessid: String::new(), leagues: BTreeMap::new(), wealth_tabs: vec![], wealth_min: 10.0, earn_minutes: 3,
-            price_compare: true, price_rolls: true, price_instant_all: false, price_buyout_only: true, price_challenges: false, challenges_auto: true, build_with_tree: false, key_tree: "P".into(), key_atlas: "F7".into(),
+            price_compare: true, price_rolls: true, price_instant_all: false, price_buyout_only: true, hide_avoided: false, price_challenges: false, challenges_auto: true, build_with_tree: false, key_tree: "P".into(), key_atlas: "F7".into(),
             key_level: "F8".into(), key_tracker: "F9".into(), key_searches: "F10".into(), key_sheet: "F11".into(), key_notes: String::new(), key_splits: "Alt+T".into(), key_challenges: String::new(), key_next: "Alt+N".into(), key_wiki: "Alt+W".into(), key_read: "Alt+R".into(), key_find: "Alt+F".into(), key_editor: "`".into(), key_live_hit: "Alt+L".into(), game_auto: true, hide_guard_chaos: 20.0, hide_guard_unit: "chaos".into(), hide_guard_poe2: 0.1, hide_guard_poe2_unit: "divine".into(),
             gold_rares: Default::default(), trade_links_here: true, trade_vs: true,
             clicker_autostart: true, clicker_script: String::new() }

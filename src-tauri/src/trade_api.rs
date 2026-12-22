@@ -109,6 +109,29 @@ pub fn room(kind: &'static str) -> (u32, u32, u64, u64) {
     (best.0, best.1, best.2, blocked)
 }
 
+/// For the bar at the bottom of the price window (22 Dec): searches left as (left, of, window seconds) by the tightest
+/// limit of a minute or more (the few-seconds one fills and empties by itself), and how many seconds until the next
+/// price check could go, counting the listings it has to fetch too.
+pub fn search_room() -> (u32, u32, u64, u64) {
+    let mut l = limiter().lock().unwrap();
+    let now = Instant::now();
+    let mut wait = 0;
+    for kind in ["search", "fetch"] {
+        let blocked = l.blocked_until.get(kind).filter(|u| **u > now).map(|u| (*u - now).as_secs() + 1).unwrap_or(0);
+        wait = wait.max(blocked).max(wait_for(&mut l, kind, now).as_secs_f64().ceil() as u64);
+    }
+    let rules = l.rules.get("search").cloned().unwrap_or_else(|| default_rules("search"));
+    let long: Vec<_> = rules.iter().copied().filter(|r| r.1 >= 60).collect();
+    let mut best: Option<(u32, u32, u64)> = None;
+    for (max, window) in if long.is_empty() { rules } else { long } {
+        let of = max.saturating_sub(1);
+        let left = of.saturating_sub(l.used("search", window, now) as u32);
+        if best.is_none_or(|b| left < b.0) { best = Some((left, of, window)); }
+    }
+    let (left, of, window) = best.unwrap_or((0, 0, 60));
+    (left, of, window, wait)
+}
+
 fn limiter() -> &'static Mutex<Limiter> {
     static L: OnceLock<Mutex<Limiter>> = OnceLock::new();
     L.get_or_init(|| Mutex::new(Limiter::default()))
@@ -138,6 +161,38 @@ fn parse_rules(h: &str) -> Vec<(u32, u64)> {
     }).collect()
 }
 
+/// How long until a request of this kind fits under every limit (nothing: now). Not the site's own "slow down".
+fn wait_for(l: &mut Limiter, kind: &'static str, now: Instant) -> Duration {
+    let rules = l.rules.get(kind).cloned().unwrap_or_else(|| default_rules(kind));
+    let sent = l.sent.entry(kind).or_default();
+    // Kept as long as the longest limit (the site's 6-hour one: 600 searches in 21600s), so it's counted too
+    // (17 Dec: only 30 minutes were kept, and three live searches could use up the 6 hours unseen).
+    let longest = rules.iter().map(|r| r.1).max().unwrap_or(1800).max(1800);
+    sent.retain(|t| now.duration_since(*t) < Duration::from_secs(longest));
+    let mut wait = Duration::ZERO;
+    let mut page_full = 0u64;
+    for (max, window) in rules.iter().copied() {
+        let win = Duration::from_secs(window);
+        let recent: Vec<&Instant> = sent.iter().filter(|t| now.duration_since(**t) < win).collect();
+        // Keep one request spare under every limit.
+        let allowed = max.saturating_sub(1).max(1) as usize;
+        if recent.len() >= allowed {
+            let oldest = recent[recent.len() - allowed];
+            wait = wait.max(win.saturating_sub(now.duration_since(*oldest)));
+        }
+    }
+    // The trade page's own use: if it filled a window, wait for that window (we don't know its oldest request).
+    // Only its own count: ours is timed exactly above (22 Dec: a limit we filled ourselves always waited the whole
+    // window, so a price check could be refused for 10 seconds when 2 would do).
+    if let Some((page, at)) = l.page.get(kind) {
+        for (max, window) in rules {
+            let full = page.iter().any(|r| r.1 == window && r.2 >= max.saturating_sub(1).max(1));
+            if full { page_full = page_full.max(window.saturating_sub(now.duration_since(*at).as_secs())); }
+        }
+    }
+    wait.max(Duration::from_secs(page_full))
+}
+
 /// Waits (briefly) until a request of this kind is safe, or says how long to wait.
 fn wait_turn(kind: &'static str) -> Result<(), String> {
     let wait = {
@@ -146,32 +201,7 @@ fn wait_turn(kind: &'static str) -> Result<(), String> {
         if let Some(until) = l.blocked_until.get(kind) {
             if *until > now { return Err(format!("The trade site asked us to slow down: try again in {}s", (*until - now).as_secs() + 1)); }
         }
-        let rules = l.rules.get(kind).cloned().unwrap_or_else(|| default_rules(kind));
-        let sent = l.sent.entry(kind).or_default();
-        // Kept as long as the longest limit (the site's 6-hour one: 600 searches in 21600s), so it's counted too
-        // (17 Dec: only 30 minutes were kept, and three live searches could use up the 6 hours unseen).
-        let longest = rules.iter().map(|r| r.1).max().unwrap_or(1800).max(1800);
-        sent.retain(|t| now.duration_since(*t) < Duration::from_secs(longest));
-        let mut wait = Duration::ZERO;
-        let mut page_full = 0u64;
-        for (max, window) in rules.iter().copied() {
-            let win = Duration::from_secs(window);
-            let recent: Vec<&Instant> = sent.iter().filter(|t| now.duration_since(**t) < win).collect();
-            // Keep one request spare under every limit.
-            let allowed = max.saturating_sub(1).max(1) as usize;
-            if recent.len() >= allowed {
-                let oldest = recent[recent.len() - allowed];
-                wait = wait.max(win.saturating_sub(now.duration_since(*oldest)));
-            }
-        }
-        // The trade page's own use: if it filled a window, wait for that window (we don't know its oldest request).
-        for (max, window) in rules {
-            if l.used(kind, window, now) >= max.saturating_sub(1).max(1) as usize {
-                let at = l.page.get(kind).map(|(_, at)| *at).unwrap_or(now);
-                page_full = page_full.max(window.saturating_sub(now.duration_since(at).as_secs()));
-            }
-        }
-        wait.max(Duration::from_secs(page_full))
+        wait_for(&mut l, kind, now)
     };
     if wait > Duration::from_secs(6) {
         return Err(format!("Waiting on the trade site's limit: try again in {}s", wait.as_secs() + 1));
@@ -411,6 +441,20 @@ mod for_game_tests {
 
 #[cfg(test)]
 mod tests {
+    /// 22 Dec: five requests allowed in 10 s (we use four), all four made 8 s ago: 2 seconds to go, not the whole 10.
+    #[test]
+    fn a_limit_we_filled_ourselves_waits_only_for_the_oldest() {
+        use std::time::{Duration, Instant};
+        let mut l = super::Limiter::default();
+        let now = Instant::now() + Duration::from_secs(100);
+        l.rules.insert("whisper", vec![(5, 10)]);
+        l.sent.insert("whisper", vec![now - Duration::from_secs(8); 4]);
+        assert_eq!(super::wait_for(&mut l, "whisper", now), Duration::from_secs(2));
+        // The trade page filled it: we don't know when its oldest one was, so the whole window from what it told us.
+        l.page.insert("whisper", (vec![(5, 10, 4)], now - Duration::from_secs(3)));
+        assert_eq!(super::wait_for(&mut l, "whisper", now), Duration::from_secs(7));
+    }
+
     #[test]
     fn the_trade_pages_use_counts_with_ours() {
         // "fetch" here: no other test sends fetches (the limiter is shared by the whole test run).

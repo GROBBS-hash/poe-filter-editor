@@ -492,6 +492,9 @@ struct Marks {
     pins: Vec<Value>,
     #[serde(default)]
     ignored: Vec<Value>,
+    /// Sellers tagged "Friend" in price checks (22 Dec).
+    #[serde(default)]
+    friends: Vec<Value>,
     /// Step 4: every search he ran, newest first ({id, label, league, body, total, at}).
     #[serde(default)]
     recent: Vec<Value>,
@@ -509,6 +512,9 @@ struct Marks {
     #[serde(default)]
     sellers: Map<String, Value>,
 }
+
+/// Account names ignore upper and lower case.
+fn same_account(v: &Value, a: &str) -> bool { v.as_str().is_some_and(|x| x.eq_ignore_ascii_case(a)) }
 
 /// A live search's switch: alert / sound / only while he plays. On unless he turned it off.
 fn live_on(m: &Marks, id: &str, field: &str) -> bool { m.live_set.get(id).and_then(|s| s[field].as_bool()).unwrap_or(true) }
@@ -738,6 +744,47 @@ pub fn trade_room() -> Value {
     json!({ "search": one("search"), "fetch": one("fetch") })
 }
 
+/// The bar at the bottom of the price window (22 Dec): searches left, and seconds until the next one could go.
+#[tauri::command(async)]
+pub fn search_room() -> Value {
+    let (left, of, window, wait) = crate::trade_api::search_room();
+    json!({ "left": left, "of": of, "window": window, "wait": wait })
+}
+
+/// Sellers you know (22 Dec): you, friends, and the ones to avoid. Avoid is the trade page's own ignored list, so
+/// marking a seller in one place does it in both; both games share the marks (it's the same account).
+#[tauri::command(async)]
+pub fn known_sellers(app: AppHandle) -> Value {
+    let st = app.state::<AppState>();
+    let all = load_marks(&st);
+    let names = |a: &[Value], b: &[Value]| {
+        let mut out: Vec<String> = Vec::new();
+        for n in a.iter().chain(b).filter_map(|x| x["account"].as_str()) {
+            if !out.iter().any(|o| o.eq_ignore_ascii_case(n)) { out.push(n.to_string()); }
+        }
+        out
+    };
+    let s = st.store.lock().unwrap();
+    json!({ "me": s.settings.poe_account.trim(), "hide": s.settings.hide_avoided,
+        "friends": names(&all.poe1.friends, &all.poe2.friends), "avoid": names(&all.poe1.ignored, &all.poe2.ignored) })
+}
+
+/// Marks a seller "friend" or "avoid", or takes the mark off (None).
+#[tauri::command(async)]
+pub fn mark_seller(app: AppHandle, account: String, tag: Option<String>) -> Result<Value, String> {
+    let a = account.trim();
+    if a.is_empty() || a.chars().count() > 60 || a.chars().any(char::is_control) { return Err("Type the seller's account name first".into()); }
+    // The site always lists the number too, and the trade page matches the whole name.
+    let numbered = a.rsplit_once('#').is_some_and(|(n, d)| !n.trim().is_empty() && !d.is_empty() && d.chars().all(|c| c.is_ascii_digit()));
+    if tag.is_some() && !numbered { return Err("Add the number at the end too, like Name#1234".into()); }
+    for poe2 in [false, true] {
+        let mut ev = vec![json!({ "t": "unignore", "account": a }), json!({ "t": "unfriend", "account": a })];
+        match tag.as_deref() { Some("friend") => ev.push(json!({ "t": "friend", "account": a })), Some("avoid") => ev.push(json!({ "t": "ignore", "account": a })), _ => {} }
+        handle(&app, poe2, "", &ev);
+    }
+    Ok(known_sellers(app))
+}
+
 // The side list's commands run off the main thread (`async`): `handle` waits on the trade windows (`push_marks`), and
 // a page's watch loop can be in `handle` waiting on the main thread at the same moment (19 Dec: Buy froze the editor).
 #[tauri::command(async)]
@@ -861,12 +908,18 @@ fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
             },
             "unpin" => { let n = m.pins.len(); m.pins.retain(|x| x["id"] != e["id"]); changed |= n != m.pins.len(); }
             "ignore" => if let Some(a) = e["account"].as_str().filter(|a| !a.is_empty() && a.len() <= 80) {
+                m.friends.retain(|x| !same_account(&x["account"], a));
                 if !m.ignored.iter().any(|x| x["account"] == a) {
                     m.ignored.insert(0, json!({ "account": a, "at": unix_now() }));
                     changed = true;
                 }
             },
-            "unignore" => { let n = m.ignored.len(); m.ignored.retain(|x| x["account"] != e["account"]); changed |= n != m.ignored.len(); }
+            "unignore" => { let n = m.ignored.len(); m.ignored.retain(|x| !same_account(&x["account"], e["account"].as_str().unwrap_or(""))); changed |= n != m.ignored.len(); }
+            "friend" => if let Some(a) = e["account"].as_str().filter(|a| !a.is_empty() && a.len() <= 80) {
+                m.friends.insert(0, json!({ "account": a, "at": unix_now() }));
+                changed = true;
+            },
+            "unfriend" => { let n = m.friends.len(); m.friends.retain(|x| !same_account(&x["account"], e["account"].as_str().unwrap_or(""))); changed |= n != m.friends.len(); }
             "wish" => { let _ = app.emit("trade-wish-add", json!({ "poe2": poe2, "item": e["item"] })); }
             "open" => if let Some(u) = e["url"].as_str().filter(|u| may_open(u)) { let _ = in_browser(u); },
             "search" => if let Some(body) = clean_body(&e["body"]) {

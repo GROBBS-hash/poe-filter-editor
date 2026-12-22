@@ -1,3 +1,4 @@
+import { AdminCard } from "./KeysCheck";
 import CompareDrops from "./CompareDrops";
 import type { Item as SampleItem } from "./types";
 import { ChevronDown, ChevronsLeft, ChevronsRight, Pin, PinOff } from "lucide-react";
@@ -631,6 +632,7 @@ export default function App() {
 
       <main className={`content ${tab === "craft" || tab === "build" || isWeb ? "wide" : ""} ${isWeb ? "webpage" : ""}`}>
         <UpdateBar />
+        <AdminCard />
         <TroubleBar />
         <LoginBar />
         <RebuiltBar />

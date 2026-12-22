@@ -1147,6 +1147,17 @@ pub struct Listing {
     /// buyouts have one, and only in a fetch made logged in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub travel: Option<String>,
+    /// The seller's account ("Name#1234"): what the friend / avoid tags go by (`account` is their character).
+    #[serde(default)]
+    pub seller: String,
+    /// What this listing has for each of the search's stats, in the same order (the "Show in list" column).
+    #[serde(default)]
+    pub rolls: Vec<Option<f64>>,
+    /// Its mods again with their kind ("explicit", "implicit"…), and its damage and defences: what `rolls` is worked out from.
+    #[serde(skip)]
+    pub by_kind: Vec<(String, String)>,
+    #[serde(skip)]
+    pub props: Vec<(String, f64)>,
 }
 
 /// Reads the trade site's fetch answer.
@@ -1171,6 +1182,14 @@ pub fn listings(fetched: &Value, rates: &HashMap<String, f64>) -> Vec<Listing> {
             whisper: l["whisper"].as_str().unwrap_or("").to_string(),
             ilvl: r["item"]["ilvl"].as_u64().map(|v| v as u32),
             travel: l["hideout_token"].as_str().filter(|t| !t.is_empty()).map(String::from),
+            seller: l["account"]["name"].as_str().unwrap_or("").to_string(),
+            rolls: Vec::new(),
+            by_kind: [("implicitMods", "implicit"), ("enchantMods", "enchant"), ("fracturedMods", "fractured"), ("explicitMods", "explicit"),
+                ("craftedMods", "crafted"), ("mutatedMods", "mutated")].iter()
+                .flat_map(|(k, kind)| r["item"][*k].as_array().into_iter().flatten()
+                    .filter_map(|m| m.as_str().or_else(|| m["description"].as_str()).map(|t| (kind.to_string(), plain(t))))).collect(),
+            props: ["dps", "pdps", "edps", "ar", "ev", "es", "ward"].iter()
+                .filter_map(|k| r["item"]["extended"][*k].as_f64().map(|v| (k.to_string(), v))).collect(),
             instant: l.get("fee").is_some() || l["whisper"].as_str().map(str::is_empty).unwrap_or(true),
             mods: ["implicitMods", "fracturedMods", "explicitMods", "craftedMods"].iter()
                 .flat_map(|k| r["item"][*k].as_array().into_iter().flatten()
@@ -1178,6 +1197,21 @@ pub fn listings(fetched: &Value, rates: &HashMap<String, f64>) -> Vec<Listing> {
                     .filter_map(|m| m.as_str().or_else(|| m["description"].as_str()).map(String::from))).collect(),
         })
     }).collect()
+}
+
+/// PoE 2's mods name their keywords twice, "[Resistances|Fire Resistance]": the words the item shows.
+fn plain(t: &str) -> String {
+    let mut out = String::new();
+    let mut rest = t;
+    while let Some(a) = rest.find('[') {
+        let Some(b) = rest[a..].find(']') else { break };
+        out.push_str(&rest[..a]);
+        let inside = &rest[a + 1..a + b];
+        out.push_str(inside.rsplit('|').next().unwrap_or(inside));
+        rest = &rest[a + b + 1..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// "Close enough" (17 Dec, from Arbiter): a search that found nothing, loosened one step further. Step 0 and 1 lower
@@ -2264,7 +2298,8 @@ Right click this item to view Mercenary details.
         assert_eq!(summary(&ls), Some((50.0, 200.0)));
         // One price fixer listing six cheap copies counts once: the typical price comes from the real sellers.
         let l = |acc: &str, c: f64| Listing { amount: c, currency: "chaos".into(), chaos: Some(c), account: acc.into(), indexed: String::new(),
-            whisper: String::new(), ilvl: None, instant: false, mods: vec![], monsters: vec![], others: None, same: false, travel: None };
+            whisper: String::new(), ilvl: None, instant: false, mods: vec![], monsters: vec![], others: None, same: false, travel: None,
+            seller: String::new(), rolls: vec![], by_kind: vec![], props: vec![] };
         let mut fixed: Vec<Listing> = (0..6).map(|_| l("fixer", 0.1)).collect();
         fixed.extend([l("a", 3.0), l("b", 3.0), l("c", 4.0), l("d", 5.0)]);
         assert_eq!(summary(&fixed), Some((0.1, 3.0)));

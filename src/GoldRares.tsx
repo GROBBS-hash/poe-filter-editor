@@ -261,7 +261,7 @@ export function GoldTile({ settings: openSettings }: { settings: () => void }) {
   );
 }
 
-/** The small note at the top of the game (no user since Alt+G went on 19 Dec). */
+/** The small note at the top of the game ("your hotkeys won't work", keys_check.rs). */
 export function GameNote() {
   const [text, setText] = useState("");
   useEffect(() => {
@@ -270,5 +270,5 @@ export function GameNote() {
     return () => { un.then((f) => f()); };
   }, []);
   if (!text) return null;
-  return <div className="game-note" data-tauri-drag-region><img src={COIN} alt="" />{text}</div>;
+  return <div className="game-note" data-tauri-drag-region>{text}</div>;
 }

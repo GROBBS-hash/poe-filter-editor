@@ -67,6 +67,8 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+mod keys_check;
+mod pin_app;
 #[cfg(windows)]
 mod key_hook;
 
@@ -209,9 +211,12 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
     // pressed while the game came back to the front, so the focus watcher was re-registering).
     let mut map = std::collections::HashMap::new();
     let mut taken: Vec<Shortcut> = Vec::new();
+    keys_check::start();
     let result = (|| {
     for (sc, action) in parsed {
-        match gs.register(sc) {
+        let r = gs.register(sc);
+        if r.is_err() { keys_check::failed(action); }
+        match r {
             Ok(()) => { map.insert(sc.id(), action); taken.push(sc); }
             // Another price checker (e.g. Awakened PoE Trade) may own Ctrl+D: carry on without it.
             Err(e) if action == HotAction::Price => {
@@ -243,6 +248,7 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
 fn fire_hotkey(app: &AppHandle, id: u32) {
     let Some(state) = app.try_state::<AppState>() else { return };
     let action = state.hotkeys.lock().unwrap().get(&id).copied();
+    if let Some(a) = action { keys_check::heard(a); }
     if action == Some(HotAction::Cycle) {
         let app = app.clone();
         thread::spawn(move || cycle_filter(&app));
@@ -1427,7 +1433,8 @@ fn start_trade_closer(app: AppHandle) {
                     (Ok(o), Ok(sz)) => p.x >= o.x && p.x < o.x + sz.width as i32 && p.y >= o.y && p.y < o.y + sz.height as i32,
                     _ => true,
                 };
-                if !inside { hide_trade(&w); }
+                // Refresh or dragging the pinned price beside it isn't clicking away.
+                if !inside && !pin_app::covers(&app, p.x, p.y) { hide_trade(&w); }
             }
             was_down = down;
         }
@@ -1436,7 +1443,7 @@ fn start_trade_closer(app: AppHandle) {
 #[cfg(not(windows))]
 fn start_trade_closer(_app: AppHandle) {}
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 struct TradeResult {
     listings: Vec<filter_core::trade::Listing>,
     /// Vessels: (how many of the listings have all of yours' unique monsters, how many were looked at).
@@ -1450,6 +1457,26 @@ struct TradeResult {
     /// Instant buyout found nothing, so this is instant buyout and in-person sellers (a new league's first hours:
     /// 12 Dec, PoE 2 1.0 launch, no one had an instant-buyout tab yet, so every price check said "none listed").
     widened: bool,
+    /// The very same search ran this many seconds ago: these are its prices, no search used (22 Dec).
+    cached: Option<u64>,
+}
+
+/// The last price searches and what they found, kept five minutes: checking the same thing again (or a second copy of
+/// it) uses none of the trade site's allowance.
+static SEARCHED: Mutex<Vec<(String, std::time::Instant, TradeResult)>> = Mutex::new(Vec::new());
+const SEARCH_KEPT: Duration = Duration::from_secs(300);
+
+fn searched_before(key: &str) -> Option<TradeResult> {
+    let mut s = SEARCHED.lock().unwrap();
+    s.retain(|x| x.1.elapsed() < SEARCH_KEPT);
+    s.iter().find(|x| x.0 == key).map(|x| TradeResult { cached: Some(x.1.elapsed().as_secs()), ..x.2.clone() })
+}
+
+fn keep_search(key: String, r: &TradeResult) {
+    let mut s = SEARCHED.lock().unwrap();
+    s.retain(|x| x.0 != key && x.1.elapsed() < SEARCH_KEPT);
+    if s.len() >= 40 { s.remove(0); }
+    s.push((key, std::time::Instant::now(), r.clone()));
 }
 
 /// Chaos value of each trade currency, from the latest poe.ninja prices.
@@ -1499,43 +1526,59 @@ fn trade_hidden(app: AppHandle, setup: filter_core::trade::TradeSetup) -> Vec<St
     filter_core::trade::describe(&trade_query(&app, poe2, &setup))
 }
 
-/// Runs the price search on the trade site (from the price window).
+/// Runs the price search on the trade site (from the price window). The same search again within five minutes gives
+/// the prices it found then, unless `fresh`.
 #[tauri::command(async)]
-fn trade_search(app: AppHandle, setup: filter_core::trade::TradeSetup) -> Result<TradeResult, String> {
-    *LAST_MANUAL.lock().unwrap() = Some(std::time::Instant::now());
+fn trade_search(app: AppHandle, setup: filter_core::trade::TradeSetup, fresh: Option<bool>) -> Result<TradeResult, String> {
     let (poe2, league) = trade_league(&app);
-    let mut q = trade_query(&app, poe2, &setup);
-    let (mut id, mut ids, mut total) = trade_api::search(poe2, &league, &q)?;
-    // Instant buyout by your Settings (not the window's chip) and none listed: in-person sellers too.
-    let mut widened = false;
-    if total == 0 && setup.buyout.is_none() && q["query"]["status"]["option"] == "securable" {
-        q["query"]["status"]["option"] = serde_json::json!("available");
-        if let Ok((i2, ids2, t2)) = trade_api::search(poe2, &league, &q) {
-            if t2 > 0 { (id, ids, total, widened) = (i2, ids2, t2, true); }
-        }
-    }
-    let fetched = trade_api::fetch(poe2, &ids, &id)?;
-    let rates = currency_rates(&app);
-    let mut listings = filter_core::trade::listings(&fetched, &rates);
-    // A vessel's uniques can't be searched by name: look through the thirty cheapest for ones with yours.
     let uniques = filter_core::trade::vessel(&setup.raw).map(|v| v.0).unwrap_or_default();
-    let mut same = None;
-    if !uniques.is_empty() {
-        for more in ids.chunks(10).skip(1).take(2) {
-            if let Ok(v) = trade_api::fetch(poe2, more, &id) { listings.extend(filter_core::trade::listings(&v, &rates)); }
+    let key = format!("{poe2}|{league}|{}|{}|{uniques:?}", setup.buyout.is_none(), trade_query(&app, poe2, &setup));
+    let mut r = match searched_before(&key).filter(|_| !fresh.unwrap_or(false)) {
+        Some(r) => r,
+        None => {
+            let r = search_trade(&app, poe2, &league, &setup, &uniques)?;
+            keep_search(key, &r);
+            r
         }
-        same = Some((filter_core::trade::same_monsters(&mut listings, &uniques), listings.len()));
-    }
-    // Three or more like yours decide the price; fewer and it's every one found.
-    let like: Vec<_> = if same.is_some_and(|s| s.0 >= 3) { listings.iter().filter(|l| l.same).cloned().collect() } else { listings.clone() };
-    let r = TradeResult { same, summary: filter_core::trade::summary(&like), total, url: trade_api::site_url(poe2, &league, &id),
-        divine: rates.get("divine").copied(), listings, widened };
+    };
+    // For this window's stats, in its order: the same search can come from a window that lists them differently.
+    for l in &mut r.listings { l.rolls = setup.filters.iter().map(|f| filter_core::trade_rules::roll_of(f, l)).collect(); }
     // Copied in the Ritual window: its price tag there takes this price.
     if let Some((_, typical)) = r.summary {
         runeshape_app::checked_price(&app, &setup.raw, setup.item.name.as_deref().unwrap_or(&setup.item.base_type), typical);
     }
     save_sample(&app.state::<AppState>().data_dir, &setup.item, ".result", &r);
     Ok(r)
+}
+
+/// `uniques`: a Blood-filled Vessel's unique monsters (empty for anything else).
+fn search_trade(app: &AppHandle, poe2: bool, league: &str, setup: &filter_core::trade::TradeSetup, uniques: &[String]) -> Result<TradeResult, String> {
+    *LAST_MANUAL.lock().unwrap() = Some(std::time::Instant::now());
+    let mut q = trade_query(app, poe2, setup);
+    let (mut id, mut ids, mut total) = trade_api::search(poe2, league, &q)?;
+    // Instant buyout by your Settings (not the window's chip) and none listed: in-person sellers too.
+    let mut widened = false;
+    if total == 0 && setup.buyout.is_none() && q["query"]["status"]["option"] == "securable" {
+        q["query"]["status"]["option"] = serde_json::json!("available");
+        if let Ok((i2, ids2, t2)) = trade_api::search(poe2, league, &q) {
+            if t2 > 0 { (id, ids, total, widened) = (i2, ids2, t2, true); }
+        }
+    }
+    let fetched = trade_api::fetch(poe2, &ids, &id)?;
+    let rates = currency_rates(app);
+    let mut listings = filter_core::trade::listings(&fetched, &rates);
+    // A vessel's uniques can't be searched by name: look through the thirty cheapest for ones with yours.
+    let mut same = None;
+    if !uniques.is_empty() {
+        for more in ids.chunks(10).skip(1).take(2) {
+            if let Ok(v) = trade_api::fetch(poe2, more, &id) { listings.extend(filter_core::trade::listings(&v, &rates)); }
+        }
+        same = Some((filter_core::trade::same_monsters(&mut listings, uniques), listings.len()));
+    }
+    // Three or more like yours decide the price; fewer and it's every one found.
+    let like: Vec<_> = if same.is_some_and(|s| s.0 >= 3) { listings.iter().filter(|l| l.same).cloned().collect() } else { listings.clone() };
+    Ok(TradeResult { same, summary: filter_core::trade::summary(&like), total, url: trade_api::site_url(poe2, league, &id),
+        divine: rates.get("divine").copied(), listings, widened, cached: None })
 }
 
 /// A white base an Orb of Chance could make a pricey unique (14 Dec: "the bases for mageblood and headhunter to chance
@@ -1609,7 +1652,7 @@ fn trade_close_enough(app: AppHandle, setup: filter_core::trade::TradeSetup) -> 
         let Some((s, why)) = filter_core::trade::loosen(&cur, step) else { continue };
         let (_, _, total) = trade_api::search(poe2, &league, &trade_query(&app, poe2, &s))?;
         if total > 0 {
-            let result = trade_search(app.clone(), s.clone())?;
+            let result = trade_search(app.clone(), s.clone(), None)?;
             return Ok(Some(CloseEnough { setup: s, why: why.to_string(), result }));
         }
         cur = s;
@@ -1869,7 +1912,7 @@ async fn map_tool_trade(app: AppHandle, bad: Vec<i64>, wants: filter_core::mapre
         let fetched = trade_api::fetch(poe2, &ids, &id)?;
         let rates = currency_rates(&app);
         let listings = filter_core::trade::listings(&fetched, &rates);
-        Ok(TradeResult { same: None, widened: false, summary: filter_core::trade::summary(&listings), total, url: trade_api::site_url(poe2, &league, &id),
+        Ok(TradeResult { same: None, widened: false, cached: None, summary: filter_core::trade::summary(&listings), total, url: trade_api::site_url(poe2, &league, &id),
             divine: rates.get("divine").copied(), listings })
     }).await.map_err(err)?
 }
@@ -4207,7 +4250,7 @@ fn craft_buy(app: AppHandle, text: String) -> Result<TradeResult, String> {
     let (poe2, _) = trade_league(&app);
     let index = trade_api::stats(&app.state::<AppState>().data_dir, poe2)?;
     let setup = filter_core::trade::setup(&text, &index).ok_or("That doesn't look like an item")?;
-    trade_search(app, setup)
+    trade_search(app, setup, None)
 }
 
 /// Crafting page with no copied item: what an item with the planned mods costs to buy (each mod at its chosen tier's
@@ -4222,7 +4265,7 @@ fn craft_buy_plan(app: AppHandle, base: String, ilvl: u32, influences: Vec<Strin
     let mut setup = filter_core::trade::setup(&text, &index).ok_or("Couldn't make a search for these mods")?;
     // Every planned mod counts, at least the tier's lowest roll.
     for f in setup.filters.iter_mut() { if !f.junk { f.enabled = true; f.min = Some(f.value); } }
-    trade_search(app, setup)
+    trade_search(app, setup, None)
 }
 
 /// Crafting page calculator: the chance each method gives several mods at once.
@@ -4783,11 +4826,10 @@ static GAME_NOTE_SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU3
 #[tauri::command]
 fn game_note_text() -> String { GAME_NOTE.lock().unwrap().clone() }
 
-/// A short note at the top middle of the game for 3 seconds. Its small window is made the first time it's needed and
-/// never takes focus from the game. Alt+G was its only user until that key went (19 Dec 2026, he agreed: the switch on
-/// Home does it); kept for the next note over the game.
-#[allow(dead_code)]
-fn game_note(app: &AppHandle, text: String) {
+/// A short note at the top middle of the game for a few seconds. Its small window is made the first time it's needed and
+/// never takes focus from the game. Used for "your hotkeys won't work" (keys_check.rs).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn game_note(app: &AppHandle, text: String, secs: u64) {
     *GAME_NOTE.lock().unwrap() = text.clone();
     let w = match app.get_webview_window("gamenote") {
         Some(w) => w,
@@ -4808,7 +4850,7 @@ fn game_note(app: &AppHandle, text: String) {
     if front { focus_game(); }
     let n = GAME_NOTE_SEQ.fetch_add(1, Ordering::Relaxed) + 1;
     thread::spawn(move || {
-        thread::sleep(Duration::from_secs(3));
+        thread::sleep(Duration::from_secs(secs));
         if GAME_NOTE_SEQ.load(Ordering::Relaxed) == n { let _ = w.hide(); }
     });
 }
@@ -4888,6 +4930,7 @@ fn load_state() -> AppState {
 pub fn run() {
     // Started as the Path of Building worker (pob_worker.rs): no window, no editor.
     if pob_worker::worker_main() { return; }
+    keys_check::wait_for_old();
     let builder = tauri::Builder::default();
     // One editor at a time (6 Dec: a second copy meant two map trackers, hotkeys fighting and files saved over).
     // Opening it again just brings up the one that's running. First plugin, so the second copy stops before anything
@@ -4908,7 +4951,7 @@ pub fn run() {
             .with_state_flags(tauri_plugin_window_state::StateFlags::SIZE | tauri_plugin_window_state::StateFlags::POSITION
                 | tauri_plugin_window_state::StateFlags::MAXIMIZED)
             // "main" too since 10 Dec: win_place keeps it with Windows' own placement (the plugin lost its screen).
-            .with_denylist(&["main", "overlay", "build", "trade", "trades", "earnings", "atlas", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next", "poechallenges", "merc", "stashbox", "choice", "altar", "runeshape", "warspoils", "pricesearch"]).build())
+            .with_denylist(&["main", "overlay", "build", "trade", "trades", "earnings", "atlas", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next", "poechallenges", "merc", "stashbox", "choice", "altar", "runeshape", "warspoils", "pricesearch", "tradepin", "gamenote"]).build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, sc, ev| {
@@ -4956,6 +4999,7 @@ pub fn run() {
             #[cfg(windows)]
             key_hook::start(app.handle().clone());
             start_trade_closer(app.handle().clone());
+            keys_check::watch(app.handle().clone());
             start_whisper_watcher(app.handle().clone());
             splits_app::start(app.handle().clone());
             play_app::start_watchers(app.handle().clone());
@@ -5109,7 +5153,7 @@ pub fn run() {
             play_app::searches_save, play_app::search_type, stash_price_list, guides_app::guides_get, guides_app::guides_save, guides_app::guide_tree_window, play_app::stash_highlight, play_app::sheets_list, play_app::sheets_add, play_app::lab_layout, play_app::show_lab,
             play_app::sheets_remove, play_app::notes_get, play_app::notes_save, play_app::play_toggle, play_app::play_windows_state, play_app::play_hide,
             play_app::trade_price_check, play_app::show_stash_spot, play_app::hide_stash_spot, play_app::alerts_get, play_app::alerts_save, play_app::play_prefs, play_app::play_prefs_get, play_app::altar_auto_get, play_app::altar_auto_set, play_app::runeshape_auto_get, play_app::runeshape_auto_set, play_app::price_names,
-            play_app::chat_prefs, play_app::chat_get, splits_app::splits_view, splits_app::splits_hide, challenges_app::challenges_view, data_feed::game_data_text, challenges_app::challenges_tick, challenges_app::challenges_clear_ticks, challenges_app::challenges_read, webtools::webtool_show, webtools::webtool_tabs, webtools::webtool_tab_select, webtools::webtool_tab_new, webtools::webtool_tab_open, webtools::webtool_tab_close, trade_helper::trade_helper_wishes, trade_helper::trade_gear, trade_helper::trade_gear_paste, trade_helper::trade_lists, trade_helper::trade_lists_edit, trade_helper::trade_search_url, trade_helper::trade_live_open, trade_helper::trade_room,
+            play_app::chat_prefs, play_app::chat_get, splits_app::splits_view, splits_app::splits_hide, challenges_app::challenges_view, data_feed::game_data_text, challenges_app::challenges_tick, challenges_app::challenges_clear_ticks, challenges_app::challenges_read, webtools::webtool_show, webtools::webtool_tabs, webtools::webtool_tab_select, webtools::webtool_tab_new, webtools::webtool_tab_open, webtools::webtool_tab_close, trade_helper::trade_helper_wishes, trade_helper::trade_gear, trade_helper::trade_gear_paste, trade_helper::trade_lists, trade_helper::trade_lists_edit, trade_helper::trade_search_url, trade_helper::trade_live_open, trade_helper::trade_room, trade_helper::search_room, trade_helper::known_sellers, trade_helper::mark_seller, pin_app::trade_pin, pin_app::trade_pinned, pin_app::trade_unpin, pin_app::trade_pin_done, pin_app::trade_pin_clicked, keys_check::hotkey_states, keys_check::admin_blocked, keys_check::admin_not_now, keys_check::restart_as_admin,
             trade_buy::trade_buys, trade_buy::trade_buy_answer, trade_buy::trade_buy_dismiss, trade_buy::trade_buy_next, trade_buy::trade_buy_travel, webtools::webtool_hide, webtools::webtool_nav, webtools::webtool_url, webtools::webtool_relogin, webtools::webtool_go, webtools::webtool_read_guide, webtools::webtool_fetch_guide, webtools::webtool_ext_list, webtools::webtool_ext_add_folder, webtools::webtool_ext_add_file, webtools::webtool_ext_add_store, webtools::webtool_ext_set, webtools::webtool_ext_remove, merc_app::merc_view, merc_app::merc_remove, merc_app::merc_details, merc_app::merc_recruit_details, merc_app::merc_hide, phone_app::phone_get, phone_app::phone_save, phone_app::phone_test, phone_app::phone_check_shop, phone_app::phone_new_key, play_app::pause_setup, play_app::pause_prefs, play_app::tracker_over_panels, play_app::tracker_use_atlas, play_app::tracker_set_tracking, play_app::maps_set_atlas, play_app::loot_prefs_save, wealth_app::poe_login,
             open_rule,
             gear_picks,
