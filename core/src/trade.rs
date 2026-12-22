@@ -176,6 +176,8 @@ pub struct StatIndex {
     all: HashMap<(String, String), Vec<String>>,
     /// The "Mercenary" stats' words as the site writes them (its skills, and supports like "Pierce (Tier 2)").
     pub merc: Vec<String>,
+    /// The PoE 2 site's list (it says "Critical Damage Bonus" where PoE 1 says "Critical Strike Multiplier").
+    pub poe2: bool,
 }
 
 impl StatIndex {
@@ -204,7 +206,8 @@ impl StatIndex {
                 if flat != key.1 { by_text.entry((kind.to_string(), flat)).or_insert_with(|| id.to_string()); }
             }
         }
-        StatIndex { by_text, all, merc }
+        let poe2 = by_text.keys().any(|(_, t)| t.contains("critical damage bonus"));
+        StatIndex { by_text, all, merc, poe2 }
     }
     pub fn len(&self) -> usize { self.by_text.len() }
     /// Every trade id listed with exactly these words under this kind.
@@ -544,6 +547,29 @@ const VALUABLE: &[&str] = &["to Level of", "Movement Speed", "Spell Damage", "Cr
     "Attack Speed", "Cast Speed", "maximum Energy Shield", "Suppress", "Damage over Time Multiplier", "to Level of all", "Minion",
     "Adds # to # Physical", "Life Regeneration", "Mana Regeneration", "Elemental Damage with Attack"];
 
+/// PoE 2: mods that set a rare's price at any tier (its words, lower case, no "+").
+const PRICE_ANY_TIER: &[&str] = &["# to spirit", "#% increased rarity of items found"];
+/// PoE 2: mods that set a rare's price when the roll is decent (tier 3 or better; their ladders have 4 to 9 tiers).
+const PRICE_GOOD_TIER: &[&str] = &["#% increased spell damage", "#% increased elemental damage", "#% increased fire damage",
+    "#% increased cold damage", "#% increased lightning damage", "#% increased chaos damage", "#% increased physical damage",
+    "#% increased elemental damage with attacks", "adds # to # physical damage to attacks", "adds # to # fire damage to attacks",
+    "adds # to # cold damage to attacks", "adds # to # lightning damage to attacks", "adds # to # chaos damage to attacks",
+    "#% increased critical hit chance", "#% to critical hit chance", "#% increased critical hit chance for attacks",
+    "#% increased critical hit chance for spells", "#% increased critical damage bonus", "#% to critical damage bonus",
+    "#% increased critical damage bonus for attack damage", "#% increased critical spell damage bonus",
+    "#% increased attack speed", "#% increased cast speed", "#% increased movement speed"];
+
+/// Does this mod set what a PoE 2 rare sells for? (23 Dec: only tier 1-2 mods were ticked, so a tier 3 Spirit or +2
+/// skill levels was left out and good rares looked cheap.) Whole wording only: "Minions have …" and "… during any Flask
+/// Effect" are other, cheaper mods. The idea is Kalandra's (AGPL, so none of its code).
+pub fn sets_price_poe2(m: &ModLine) -> bool {
+    if !matches!(m.kind.as_str(), "explicit" | "fractured" | "desecrated" | "crafted") { return false; }
+    let t = template(&m.text).0.to_lowercase();
+    let t = t.trim_start_matches('+');
+    PRICE_ANY_TIER.contains(&t) || (t.starts_with("# to level of all ") && t.ends_with("skills"))
+        || (PRICE_GOOD_TIER.contains(&t) && m.tier.map_or(true, |n| n <= 3))
+}
+
 /// The search minimum starts at the item's own roll (you can lower it in the window).
 fn min_for(v: f64) -> f64 {
     v
@@ -611,7 +637,9 @@ pub fn setup(text: &str, index: &StatIndex) -> Option<TradeSetup> {
         let (t, _) = template(&m.text);
         // Flasks: both of a magic flask's mods are what you pay for, so without tiers every one counts.
         let good = if has_tiers { m.tier.map(|t| t <= 2).unwrap_or(false) } else { (flask && !(value < 0.0)) || VALUABLE.iter().any(|k| t.contains(k)) };
-        let junk = is_junk(&t);
+        let good = good || (index.poe2 && item.rarity == "Rare" && sets_price_poe2(m));
+        // Item rarity is worth nothing on PoE 1 gear, but it's one of the mods people pay for in PoE 2.
+        let junk = is_junk(&t) && !(index.poe2 && t.contains("increased Rarity of Items found"));
         // Maps: price by tier and rarity; mods are there to tick, never ticked for you.
         let mut enabled = !unique && !is_map(&item) && !is_invitation(&item) && m.kind != "enchant" && good && !junk && !counted.contains(&i);
         // A mod with no number (or listed word for word, value NaN) is just "has it": no minimum.
@@ -1673,6 +1701,40 @@ mod tests {
         assert!(s.filters.iter().any(|f| f.id == "explicit.charm"), "{:?}", s.filters);
         let m = ModLine { text: "Leech Life 30% slower".into(), kind: "explicit".into(), tier: None, values: vec![30.0], roll: None, range: None, affix: None, width: None, source: None };
         assert_eq!(idx.find(&m), Some(("explicit.leech".into(), -30.0)));
+    }
+
+    /// The words on the PoE 2 (or PoE 1) site for the rare-stat tests.
+    fn rare_stats(texts: &[&str]) -> StatIndex {
+        let e: Vec<Value> = texts.iter().map(|t| json!({ "id": format!("explicit.{t}"), "text": t, "type": "explicit" })).collect();
+        StatIndex::from_json(&json!({ "result": [ { "label": "Explicit", "entries": e } ] }))
+    }
+    fn ticked(s: &TradeSetup) -> Vec<&str> { s.filters.iter().filter(|f| f.enabled).map(|f| f.label.as_str()).collect() }
+
+    #[test]
+    fn poe2_rares_tick_what_sets_their_price() {
+        let words = ["+# to Spirit", "+# to Level of all Minion Skills", "#% increased Rarity of Items found", "#% increased Cast Speed",
+            "#% increased Critical Damage Bonus", "+# to Accuracy Rating", "Minions have #% increased Movement Speed"];
+        let mut all = words.to_vec();
+        let t = concat!("Item Class: Amulets\nRarity: Rare\nHate Charm\nLunar Amulet\n--------\nItem Level: 80\n--------\n",
+            "{ Prefix Modifier \"Lady's\" (Tier: 5) }\n+31(30-33) to Spirit\n",
+            "{ Prefix Modifier \"Collector's\" (Tier: 4) }\n14(12-15)% increased Rarity of Items found\n",
+            "{ Prefix Modifier \"X\" (Tier: 1) }\n+400(390-410) to Accuracy Rating\n",
+            "{ Suffix Modifier \"X\" (Tier: 3) }\n+1 to Level of all Minion Skills\n",
+            "{ Suffix Modifier \"of Sortilege\" (Tier: 3) }\n18(17-18)% increased Cast Speed\n",
+            "{ Suffix Modifier \"of Ire\" (Tier: 6) }\n12(10-14)% increased Critical Damage Bonus\n",
+            "{ Suffix Modifier \"X\" (Tier: 3) }\nMinions have 9(8-10)% increased Movement Speed\n");
+        let s = setup(t, &rare_stats(&all)).unwrap();
+        assert_eq!(ticked(&s), ["+31 to Spirit", "14% increased Rarity of Items found", "+1 to Level of all Minion Skills", "18% increased Cast Speed"]);
+        // Two sources of a stat become one total: that's ticked too when one of them is worth it.
+        let two = t.replace("{ Suffix Modifier \"of Ire\"", "{ Suffix Modifier \"X\" (Tier: 7) }\n9(9-12)% increased Cast Speed\n{ Suffix Modifier \"of Ire\"");
+        let mut idx = json!({ "result": [ { "entries": [ { "id": "pseudo.cast", "text": "+#% total Cast Speed", "type": "pseudo" } ] } ] });
+        for w in &all { idx["result"][0]["entries"].as_array_mut().unwrap().push(json!({ "id": w, "text": w, "type": "explicit" })); }
+        let s = setup(&two, &StatIndex::from_json(&idx)).unwrap();
+        assert!(s.filters.iter().any(|f| f.id == "pseudo.cast" && f.enabled && f.value == 27.0));
+        // PoE 1 keeps its own rules: tier 1-2 only, item rarity is junk.
+        all.retain(|w| !w.contains("Critical Damage Bonus"));
+        let s = setup(t, &rare_stats(&all)).unwrap();
+        assert!(ticked(&s).is_empty(), "{:?}", ticked(&s));
     }
 
     #[test]

@@ -124,6 +124,8 @@ pub fn totals(mods: &[ModLine], item: &Item, index: &StatIndex, skip: &[usize]) 
         // and hidden, so chaos vanished: 21 Nov, his Demon Cowl.)
         let bench_only = std::ptr::eq(rule.sources, CHAOS_RES) && used.len() == 1 && mods[used[0].0].kind == "crafted";
         let total = total.floor();
+        // PoE 2: a total made of a mod that sets a rare's price ("total Cast Speed") counts like the mod itself.
+        let sets_price = index.poe2 && item.rarity == "Rare" && used.iter().any(|(i, _)| crate::trade::sets_price_poe2(&mods[*i]));
         // The tier badge (23 Nov: totals had none): the best tier among the mods adding up to it; with a single mod, its
         // roll bar and affix too.
         let tiered: Vec<&ModLine> = used.iter().map(|(i, _)| &mods[*i]).filter(|m| m.tier.is_some()).collect();
@@ -131,7 +133,7 @@ pub fn totals(mods: &[ModLine], item: &Item, index: &StatIndex, skip: &[usize]) 
         let one = (used.len() == 1).then(|| &mods[used[0].0]);
         out.push(StatFilter {
             id, label: rule.text.replace('#', &total.to_string()), value: total, min: Some(total),
-            enabled: !unique && !bench_only && rule.tick_at.map(|t| total >= t).unwrap_or(false),
+            enabled: !unique && !bench_only && (sets_price || rule.tick_at.map(|t| total >= t).unwrap_or(false)),
             kind: "pseudo".into(), tier, junk: false, roll: one.and_then(|m| m.roll), range: one.and_then(|m| m.range.clone()),
             affix: one.and_then(|m| m.affix.clone()), max: None, source: None,
         });
