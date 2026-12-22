@@ -29,6 +29,8 @@ export type Bought = {
   buy?: Buy;
   league?: string;
   sold?: Paid & { at: number };
+  /** Said in the Trades box ("Bought it?"): never taken for the same purchase again. */
+  via?: "trade";
 };
 
 export const resellKey = (poe2: boolean) => `resell${poe2 ? ".poe2" : ""}`;
@@ -66,10 +68,16 @@ export function claimBought(bs: Bought[], name: string, tie: { list: string; lis
   const b = [...bs].reverse().find((x) => !x.tick && !x.sold && x.name.toLowerCase() === n && now - x.at < 24 * 3600_000);
   return b ? bs.map((x) => (x === b ? { ...x, ...tie } : x)) : null;
 }
+/** The other way round (22 Dec 2026: his Greymake, ticked and priced at 10:48, then answered in the Trades box at 10:50,
+ *  was there twice): a purchase you priced on the wishlist in the last half hour is the one the box asks about. */
+export const samePurchase = (bs: Bought[], name: string, now = Date.now()): Bought | undefined => {
+  const n = name.toLowerCase();
+  return [...bs].reverse().find((b) => !!b.tick && !b.via && !b.sold && b.name.toLowerCase() === n && now - b.at < 30 * 60_000);
+};
 /** Unticking takes the box's purchase off Resell; one that came from the Trades box stays there, only untied. */
 export const untickBought = (bs: Bought[], list: string, tick: string): Bought[] => bs.flatMap((b) => {
   if (b.list !== list || b.tick !== tick || b.sold) return [b];
-  return b.id.startsWith("trade-") ? [{ ...b, list: undefined, listName: undefined, tick: undefined }] : [];
+  return b.via === "trade" || b.id.startsWith("trade-") ? [{ ...b, list: undefined, listName: undefined, tick: undefined }] : [];
 });
 
 /** A wishlist row's item name: a unique's name alone ("Goldrim (helmet): +25-35%…" → "Goldrim"); other rows keep what

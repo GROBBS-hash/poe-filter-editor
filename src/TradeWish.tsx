@@ -167,7 +167,11 @@ export default function TradeWish({ game, tabs, hidden }: { game: "Poe1" | "Poe2
     update((l) => ({ ...l, ticks: tickLevelRow(l.ticks, k) }));
   };
   const record = (it: WishItem, k: string, paid: Paid) => {
-    setBought((bs) => [...bs, { id: `${k}-${Date.now().toString(36)}`, name: plainName(it.name, it.kind), art: it.art, icon: it.icon || undefined,
+    // Answered in the Trades box while this was open: the same purchase, with the price you just gave.
+    const tie = { list: list.id, listName: list.name, tick: k };
+    const had = claimBought(bought, plainName(it.name, it.kind), tie);
+    if (had) setBought(had.map((b) => (b.list === tie.list && b.tick === k && !b.sold ? { ...b, paid } : b)));
+    else setBought((bs) => [...bs, { id: `${k}-${Date.now().toString(36)}`, name: plainName(it.name, it.kind), art: it.art, icon: it.icon || undefined,
       kind: it.kind, paid, at: Date.now(), list: list.id, listName: list.name, tick: k, buy: buysOf(it)[0], league }]);
     setAsking(null);
   };

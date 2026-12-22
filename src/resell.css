@@ -17,7 +17,7 @@
 .rs-bar-end { margin-left: auto; }
 
 .rs-list { padding: 4px 0 2px; }
-.rs-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 90px 116px 84px auto; gap: 10px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); }
+.rs-row { display: grid; grid-template-columns: 40px minmax(150px, 1fr) 90px 116px 84px minmax(0, 330px); gap: 10px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); }
 .rs-row.rs-head { color: var(--muted); font-size: 12px; border-top: 0; padding-top: 4px; padding-bottom: 4px; }
 .rs-row .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rs-row .cur-icon { width: 18px; height: 18px; vertical-align: -4px; margin-left: 3px; }
@@ -29,6 +29,9 @@ button.rs-paid:hover:not(:disabled) { border-color: var(--line-2); background: n
 .rs-acts { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .rs-acts button.small { font-size: 12px; padding: 4px 10px; }
 .rs-sold-btn { border-color: var(--gold) !important; color: var(--gold) !important; background: none; }
+.rs-acts button.rs-x { padding: 4px 9px; background: none; color: var(--muted); font-size: 15px; line-height: 1; }
+.rs-acts button.rs-x:hover:not(:disabled) { color: var(--red); border-color: var(--red); }
+.rs-undo { margin-bottom: 8px; color: var(--text-2); font-size: 13px; }
 .rs-sold-btn.on { background: var(--gold) !important; color: #1a0f0b !important; }
 .rs-open { background: color-mix(in srgb, var(--gold) 4%, transparent); }
 .rs-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 14px 10px 64px; padding: 9px 12px;

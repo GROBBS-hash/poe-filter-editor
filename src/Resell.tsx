@@ -138,6 +138,10 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
 
   const edit = (id: string, f: (b: Bought) => Bought | null) =>
     setBought((bs) => bs.flatMap((b) => { if (b.id !== id) return [b]; const n = f(b); return n ? [n] : []; }));
+  // The × on a row (22 Dec 2026, "i have no way to delete one": it was only inside the Sold box), with an undo.
+  const [removed, setRemoved] = useState<{ b: Bought; at: number } | null>(null);
+  const remove = (b: Bought) => { setRemoved({ b, at: bought.findIndex((x) => x.id === b.id) }); edit(b.id, () => null); if (open?.id === b.id) setOpen(null); };
+  const undo = () => { if (removed) setBought((bs) => [...bs.slice(0, removed.at), removed.b, ...bs.slice(removed.at)]); setRemoved(null); };
   const copy = async (b: Bought) => {
     const lp = liveOf(b);
     const note = priceNote(lp?.typical != null ? bestCur(lp.typical, lp, p2) : b.paid);
@@ -200,6 +204,8 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
         </span>}
       </div>
 
+      {removed && <div className="rs-undo" role="status">Removed {removed.b.name}. <button className="link small" onClick={undo}>Undo</button></div>}
+
       {bought.length === 0 ? (
         <div className="card rs-empty">
           <h3>Nothing bought yet</h3>
@@ -225,6 +231,7 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
                   <button className="small" title="Opens the trade site: the same search the wishlist used, cheapest first, so you see who you're up against"
                     onClick={() => tradeUrl(league, tradeOf(b), p2).then((url) => invoke("open_url", { url, title: b.name, icon: b.art ?? null })).catch(() => {})}>Trade ↗</button>
                   <button className={`small rs-sold-btn ${open?.id === b.id && open.what === "sold" ? "on" : ""}`} onClick={() => setOpen(open?.id === b.id && open.what === "sold" ? null : { id: b.id, what: "sold" })}>Sold</button>
+                  <button className="small rs-x" title="Remove from this list (a double, a mistake, or you kept it)" aria-label={`Remove ${b.name}`} onClick={() => remove(b)}>×</button>
                 </span>
               </div>
               {open?.id === b.id && open.what === "sold" && (
@@ -232,7 +239,7 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
                   start={liveOf(b)?.typical != null ? bestCur(liveOf(b)!.typical!, liveOf(b)!, p2) : b.paid}
                   save={(p) => { edit(b.id, (x) => ({ ...x, sold: { ...p, at: Date.now() } })); setOpen(null); }}>
                   <span className="muted small">Moves it to Sold, with what you made or lost.</span>
-                  <button className="link small rs-remove" title="Take it off this page without selling it (you kept it, or it was a mistake)" onClick={() => { edit(b.id, () => null); setOpen(null); }}>Remove from the list</button>
+                  <button className="link small rs-remove" title="Take it off this page without selling it (you kept it, or it was a mistake)" onClick={() => remove(b)}>Remove from the list</button>
                 </MoneyBox>
               )}
               {open?.id === b.id && open.what === "paid" && (

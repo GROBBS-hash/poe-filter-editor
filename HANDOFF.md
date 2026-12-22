@@ -129,6 +129,7 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 
 ## Done (recent sessions)
 - **Freeze on opening the trade page, real cause (22 Dec, he said: "crashed every time I've ever done this").** `trade_helper::fingerprint` held the store's lock and called `active_game`, which takes the same lock: it waited on itself, then everything else waited on it. In since 19 Dec 4:50 pm (step 2), so the 19 Dec `async` fix treated the wrong thing. Found with freeze.txt plus a live stack. Checked every other place that takes that lock: no other case. freeze.txt now keeps 160 calls per thread (48 cut the main thread off). Rule: never call `active_game` (or anything taking the store) while holding `store.lock()`.
+- **Resell: × removes a row, with Undo; no more doubles (22 Dec, "i have no way to delete one, you dupliacted them").** Priced on the wishlist first and then answered in the Trades box counts as one (`samePurchase`, within 30 min), and the other way round (`claimBought`).
 - **"I bought it" button in the Trades box (22 Dec, "ive left their shop, and it hasnt let me put in that i bought it").** On everything you are buying, whatever state it shows (`BuyRow` in TradesWindow.tsx). The cause (shop missed when the game loads before the page reports the travel) and the trade limit fix went in the same evening: `already_there` / `home` in trade_buy.rs (your hideout is read from the log's end at start), and `has_half` / `page_in_use` in trade_api.rs (wishlist price checks use at most half of each limit and wait while the trade page is in use; our requests since the page's last report are counted).
 - **"Bought it?" and the wishlist tick don't both ask the price (22 Dec, his Surefooted Sigil).** `recordBought` looks at the wishlist again when you answer (the list may have changed since the whisper), and ticking a box takes over a purchase priced in the Trades box in the last day (`claimBought`, resellStore.ts).
 - **Wishlist: Radiant Grief appears by itself, and no more jumping to the empty list (22 Dec, "why is there no wishlist?").** It was only under "+ New list": now a built-in list, and a new built-in list opens once, on the Wishlist and beside the trade page (`useNewLists`). `leagueKnown`: before prices load the app says "Standard" and every list looked like an old league's.
@@ -1421,6 +1422,7 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 
 
 ## Still to check in game (keep this list current)
+- [ ] (22 Dec) **Resell ×:** Money > Resell: × on the second Greymake removes it; Undo brings it back.
 - [ ] (22 Dec) **Shop trips:** Travel to a shop from the trade page, come home: the Trades box asks "Bought it?" every time.
 - [ ] (22 Dec) **Trade limit:** shop from the wishlist beside the trade page for a while: no limit message.
 - [ ] (22 Dec) **I bought it button:** Trades box over the game: press it on something you are buying, fill in the price: wishlist ticks.
