@@ -2710,7 +2710,7 @@ const RADIANT_GRIEF: Guide = {
         { id: "rg-52", icon: "", name: "**Level 52: Flameblast can take over on bosses**", kind: "normal", md: true, cost: "uncut gem", div: 0,
           what: "Mathil's swap from Incinerate. KallTorak stays on Incinerate, so do whichever feels better.", gems: [{ skill: "Flameblast", sups: [] }] },
       ] }, { name: "Instead of the crossbow", items: [
-        { id: "rg-dusk", icon: "", art: RG_ART.dusk, name: "Easier: Dusk Vigil (staff), the way Mathil did it", kind: "unique", cost: "~1 ex", div: 0.003,
+        { id: "rg-dusk", icon: "", art: RG_ART.dusk, name: "Dusk Vigil (staff): easier, the way Mathil did it", kind: "unique", cost: "~1 ex", div: 0.003,
           what: "One button instead of two. It comes with Firebolt, and every spell you cast also fires Ember Fusillade for free. Mathil: cosy up to about level 12.",
           rolls: ["The highest Ember Fusillade and Firebolt level you can find: his was 18"],
           find: "Dusk Vigil", buy: [{ label: "Dusk Vigil", q: uq("Dusk Vigil", "Ashen Staff") }] },

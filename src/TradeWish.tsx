@@ -9,7 +9,7 @@ import { plainName, ratesOf, resellKey, type Bought, type Paid } from "./resellS
 import type { WealthView } from "./Wealth";
 import type { LogChar } from "./forLevel";
 import { tickLevelRow } from "./forLevel";
-import { KIND_CLASS, PaidAsk, Price, START_POE1, START_POE2, allItems, buysOf, gemLevel, guideOf, hasLevelRows, keys, levelPhases, resellable,
+import { KIND_CLASS, PaidAsk, Price, START_POE1, START_POE2, allItems, buysOf, gemLevel, guideOf, hasLevelRows, keys, levelPhases, resellable, leagueKnown, useNewLists,
   type FindResult, type SavedList } from "./Wishlist";
 
 export type TradeTab = { key: number; title: string; icon: string | null };
@@ -72,10 +72,16 @@ export default function TradeWish({ game, tabs, hidden }: { game: "Poe1" | "Poe2
   const START = p2 ? START_POE2 : START_POE1;
   const [lists, setLists] = usePersist<SavedList[]>(`wishlists${sfx}`, START);
   const [activeId, setActiveId] = usePersist<string>(`wishlist.active${sfx}`, START[0].id);
+  useNewLists(p2, setLists, setActiveId);
   const [wealth, setWealth] = useState<WealthView | null>(null);
-  useEffect(() => { invoke<WealthView>("wealth_get").then(setWealth).catch(() => {}); }, []);
+  useEffect(() => {
+    const load = () => { invoke<WealthView>("wealth_get").then(setWealth).catch(() => {}); };
+    load();
+    const un = ["prices-updated", "game-changed"].map((e) => listen(e, load));
+    return () => un.forEach((u) => u.then((f) => f()).catch(() => {}));
+  }, []);
   const leagueOf = (l: SavedList) => l.league ?? guideOf(l)?.league;
-  const isOld = (l: SavedList) => !!wealth?.league && !!leagueOf(l) && leagueOf(l) !== wealth.league;
+  const isOld = (l: SavedList) => leagueKnown(wealth?.league, p2) && !!leagueOf(l) && leagueOf(l) !== wealth?.league;
   const shown = lists.filter((l) => !isOld(l) || l.id === activeId);
   const list = lists.find((l) => l.id === activeId) ?? shown[0] ?? lists[0];
 

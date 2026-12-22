@@ -92,7 +92,27 @@ export const START_POE2: SavedList[] = [
   { id: "twister-gemling", name: "Twister Gemling (Forbidden Rites)", guide: "twister-gemling", extra: [], ticks: {} },
   { id: "rage-poison-assassin", name: "Rage poison Assassin", guide: "rage-poison-assassin", extra: [], ticks: {}, league: "Conquerors of Wraeclast" },
   { id: "ky-bv-pathfinder", name: "Ky's Blade Vortex Pathfinder", guide: "ky-bv-pathfinder", extra: [], ticks: {}, league: "Conquerors of Wraeclast" },
+  { id: "radiant-grief-ritualist", name: "Radiant Grief Ritualist", guide: "radiant-grief-ritualist", extra: [], ticks: {}, league: "Conquerors of Wraeclast" },
 ];
+
+/** Whether the league the app gave is really this game's. Just after a start it's "Standard" (prices not loaded yet), or
+ *  the other game's while you switch: every list looked old then, and the page jumped to the empty "My wishlist" (22 Dec 2026). */
+export const leagueKnown = (league: string | undefined, p2: boolean) =>
+  !!league && league !== "Standard" && !GUIDES.some((g) => !!g.poe2 !== p2 && g.league === league);
+
+/** Built-in lists added after you first opened the Wishlist appear once and open (one you delete stays deleted). Also
+ *  run by the trade page's side list (22 Dec 2026: Radiant Grief was only under "+ New list": "why is there no wishlist?"). */
+export function useNewLists(p2: boolean, setLists: (f: (ls: SavedList[]) => SavedList[]) => void, setActiveId: (id: string) => void) {
+  const START = p2 ? START_POE2 : START_POE1;
+  const [offered, setOffered] = usePersist<string[]>(`wishlist.offered${p2 ? ".poe2" : ""}`, p2 ? ["mine"] : ["sebk-fireball", "mastert-tendrils"]);
+  useEffect(() => {
+    const fresh = START.filter((s) => !offered.includes(s.id));
+    if (!fresh.length) return;
+    setLists((ls) => [...ls, ...fresh.filter((s) => !ls.some((l) => l.id === s.id))]);
+    setActiveId(fresh[fresh.length - 1].id);
+    setOffered([...offered, ...fresh.map((s) => s.id)]);
+  }, [offered]); // eslint-disable-line react-hooks/exhaustive-deps
+}
 
 export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
   // Each game keeps its own lists (7 Dec).
@@ -101,14 +121,7 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
   const START = p2 ? START_POE2 : START_POE1;
   const [lists, setLists] = usePersist<SavedList[]>(`wishlists${sfx}`, START);
   const [activeId, setActiveId] = usePersist<string>(`wishlist.active${sfx}`, START[0].id);
-  // Built-in lists added after you first opened the tab appear once (one you delete stays deleted).
-  const [offered, setOffered] = usePersist<string[]>(`wishlist.offered${sfx}`, p2 ? ["mine"] : ["sebk-fireball", "mastert-tendrils"]);
-  useEffect(() => {
-    const fresh = START.filter((s) => !offered.includes(s.id));
-    if (!fresh.length) return;
-    setLists((ls) => [...ls, ...fresh.filter((s) => !ls.some((l) => l.id === s.id))]);
-    setOffered([...offered, ...fresh.map((s) => s.id)]);
-  }, [offered, setLists, setOffered]);
+  useNewLists(p2, setLists, setActiveId);
   // A merged list's ticks move to the list it went into, then the old one goes.
   useEffect(() => {
     if (!lists.some((l) => l.guide && MERGED[l.guide])) return;
@@ -145,15 +158,21 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
   const [adding, setAdding] = useState(false);
   const [confirm, setConfirm] = useState<"clear" | "delete" | null>(null);
 
-  useEffect(() => { invoke<WealthView>("wealth_get").then(setWealth).catch(() => {}); }, []);
+  useEffect(() => {
+    const load = () => { invoke<WealthView>("wealth_get").then(setWealth).catch(() => {}); };
+    load();
+    const un = ["prices-updated", "game-changed"].map((e) => listen(e, load));
+    return () => un.forEach((u) => u.then((f) => f()).catch(() => {}));
+  }, []);
   // Lists from an older league (11 Dec, PoE 2 1.0: "get rid of the wish lists and the builds for old leagues unless we
   // click back to them"): hidden behind "Old leagues" until you show them. Your own lists without a league stay.
   const [showOld, setShowOld] = useState(false);
   const leagueOf = (l: SavedList) => l.league ?? guideOf(l)?.league;
-  const isOld = (l: SavedList) => !!wealth?.league && !!leagueOf(l) && leagueOf(l) !== wealth.league;
+  const isOld = (l: SavedList) => leagueKnown(wealth?.league, p2) && !!leagueOf(l) && leagueOf(l) !== wealth?.league;
   const old = lists.filter(isOld);
   useEffect(() => {
-    if (!showOld && list && isOld(list)) { const now = lists.find((l) => !isOld(l)); if (now) setActiveId(now.id); }
+    // Only to a list of the league you're in: never to the empty one because the app gave another game's league.
+    if (!showOld && list && isOld(list)) { const now = lists.find((l) => leagueOf(l) === wealth?.league); if (now) setActiveId(now.id); }
   }, [wealth?.league, showOld, list?.id]);
 
   const phases = useMemo(() => (list ? levelPhases(list, chars) : []), [list, chars]);
