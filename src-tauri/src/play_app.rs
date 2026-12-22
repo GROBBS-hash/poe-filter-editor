@@ -311,6 +311,7 @@ pub fn prime(app: &AppHandle, log: &std::path::Path) {
     let mut buf = Vec::new();
     if f.read_to_end(&mut buf).is_err() { return; }
     let text = String::from_utf8_lossy(&buf);
+    crate::trade_buy::prime(&text);
     with_live(|l| {
         for line in text.lines() {
             match journey::parse_line(line) {

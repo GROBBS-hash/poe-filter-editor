@@ -93,7 +93,7 @@ fn rates_for(app: &AppHandle, poe2: bool) -> std::collections::HashMap<String, f
 #[tauri::command(async)]
 pub fn wish_price(app: AppHandle, query: Option<Value>, ex: Option<String>, league: String, poe2: bool) -> Result<WishPrice, String> {
     if let Some(want) = ex { return wish_bulk_price(&app, &want, &league, poe2); }
-    if !trade_api::has_room("search", 4) || !trade_api::has_room("fetch", 4) { return Err("busy".into()); }
+    if !trade_api::has_half("search") || !trade_api::has_half("fetch") { return Err("busy".into()); }
     let mut q = query.ok_or("Nothing to search for")?;
     if q.get("query").is_none() { q = serde_json::json!({ "query": q }); }
     q["sort"] = serde_json::json!({ "price": "asc" });
@@ -110,7 +110,7 @@ pub fn wish_price(app: AppHandle, query: Option<Value>, ex: Option<String>, leag
 /// same bulk exchange search as the Buy button (people online selling it for exalted, chaos or divines; chaos or divines in
 /// PoE 1), each seller counted once at their cheapest, and the 3rd cheapest seller is what it sells for.
 fn wish_bulk_price(app: &AppHandle, want: &str, league: &str, poe2: bool) -> Result<WishPrice, String> {
-    if !trade_api::has_room("exchange", 4) { return Err("busy".into()); }
+    if !trade_api::has_half("exchange") { return Err("busy".into()); }
     let have: &[&str] = if poe2 { &["exalted", "chaos", "divine"] } else { &["chaos", "divine"] };
     let q = serde_json::json!({ "query": { "status": { "option": "online" }, "have": have, "want": [want] }, "sort": { "have": "asc" }, "engine": "new" });
     let (_, v) = trade_api::exchange(poe2, league, &q)?;
