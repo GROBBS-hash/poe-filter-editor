@@ -2621,7 +2621,7 @@ const RADIANT_GRIEF: Guide = {
   poe2: true,
   league: "Conquerors of Wraeclast",
   classes: ["Huntress", "Ritualist"],
-  name: "Potential build: Radiant Grief Ritualist (KallTorak)",
+  name: "Radiant Grief Ritualist (KallTorak)",
   intro: "Huntress → Ritualist, a Righteous Fire-style build. The Radiant Grief helmet gives you Radiance, which sets everything " +
     "around you on fire. A bigger light radius means a bigger area and stronger ignites. In maps you just walk into packs. On " +
     "bosses you fill Incinerate's fuel, hit once to blind, then channel Incinerate without stopping. Defence comes from blinding " +
@@ -2634,6 +2634,9 @@ const RADIANT_GRIEF: Guide = {
   phases: [
     { id: "rg-level", title: "Levelling", sub: "Two-hand sword to level 16, then the helmet takes over",
       groups: [{ name: "In order", items: [
+        { id: "rg-owned", icon: "", name: "**Wear from level 1: your Seven-League Step and Tabula Rasa**", kind: "normal", md: true, cost: "you own them", div: 0,
+          what: "Boots for 40% movement speed, and a body armour with 6 jewel sockets. Take them off the Pathfinder. Not part of KallTorak's guide, just your twink gear reused.",
+          warn: "Swap the Tabula for real armour before you put Fireflower on." },
         { id: "rg-act1", icon: "", name: "**Act 1: two-handed sword with Charged Slash, Earthrend and Sand Scour**", kind: "normal", md: true, cost: "vendors", div: 0,
           what: "Charged Slash is the main levelling and clear skill until the helmet.",
           gems: [{ skill: "Charged Slash", sups: ["Elemental Armament I", "Chain I"] }] },
