@@ -349,7 +349,10 @@ fn pob_gear(code: &str) -> Option<(Vec<Gear>, filter_core::pob::Build)> {
 /// Changes whenever the answers would: your gear, your build or its stage, the wishlist, the on/off switch.
 fn fingerprint(app: &AppHandle, poe2: bool) -> String {
     let st = app.state::<AppState>();
-    let (vs, stage, game) = { let s = st.store.lock().unwrap(); (s.settings.trade_vs, s.settings.pob_stage, active_game(&st)) };
+    // The game first: `active_game` takes the store's lock itself, so asking it while holding that lock waited forever
+    // and froze the whole editor whenever the trade page opened (19 to 22 Dec).
+    let game = active_game(&st);
+    let (vs, stage) = { let s = st.store.lock().unwrap(); (s.settings.trade_vs, s.settings.pob_stage) };
     let wishes = WISHES.lock().unwrap().0;
     format!("{poe2}|{vs}|{stage:?}|{game:?}|{}|{}|{}|{}|{wishes}", modified(&crate::worn_app::path_of(&st.data_dir, poe2)), modified(&pob_file(&st)),
         modified(&my_gear_path(&st)), modified(&st.data_dir.join("guides.json")))

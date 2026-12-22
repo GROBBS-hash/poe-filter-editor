@@ -82,7 +82,8 @@ mod stacks {
 
     use std::os::windows::ffi::OsStrExt;
 
-    const DEPTH: usize = 48;
+    /// Deep enough to reach what started the wait (48 cut off the main thread's own calls, 22 Dec).
+    const DEPTH: usize = 160;
 
     pub fn this_thread() -> u32 { unsafe { GetCurrentThreadId() } }
 
