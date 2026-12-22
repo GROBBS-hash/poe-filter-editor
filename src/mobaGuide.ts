@@ -61,7 +61,9 @@ export function findDocument(state: Any): Any | null {
     for (const q of Object.values(qs) as Any[]) {
       const data = q?.state?.data;
       for (const d of Array.isArray(data) ? data : [data]) {
-        const doc = d?.game?.documents?.userGeneratedDocumentBySlug?.data;
+        const ds = d?.game?.documents;
+        // A guide on a writer's own profile page (/profile/<name>/builds/...) comes under the second name (22 Dec).
+        const doc = (ds?.userGeneratedDocumentBySlug ?? ds?.userGeneratedDocumentBySlugifiedName)?.data;
         if (doc?.data?.buildVariants) return { doc, game: key === "poe2State" ? "Poe2" : "Poe1" };
       }
     }
