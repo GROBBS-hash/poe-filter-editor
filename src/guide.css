@@ -361,3 +361,6 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .gw-item.buyable, .gp-slot.buyable { cursor: pointer; }
 .gw-item.buyable:hover, .gw-item.buyable:focus-visible { border-color: var(--gold); }
 .gp-slot.buyable:hover .gp-slot-name, .gp-slot.buyable:focus-visible .gp-slot-name { color: var(--gold); }
+/* The same pills in the F6 window: smaller, and at most two rows before they scroll. */
+.bo-builds { flex: none; margin: 0 0 8px; max-height: 70px; overflow-y: auto; scrollbar-width: thin; }
+.bo-builds .gw-guide { padding: 4px 11px; font-size: 13px; max-width: 280px; }

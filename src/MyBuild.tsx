@@ -7,6 +7,7 @@ import { Menu } from "./GuideSteps";
 import { Tip } from "./Help";
 import { GUIDE_READ } from "./mobaGuide";
 import { checkGuide, watchState, type WatchState } from "./guideWatch";
+import { shortTitle } from "./BuildPicker";
 import { NextPage } from "./NextSteps";
 import { isOwn, makeRageGuide, RAGE_URL } from "./ownGuide";
 
@@ -118,7 +119,6 @@ export default function MyBuild() {
     : watch.error ? <span className="gw-bad" title={watch.error.replace(/^Error: /, "")}>couldn't check for changes</span>
     : watch.checked ? <span><span className="gw-ok">✓ up to date</span> (checked {ago(watch.checked)})</span> : null;
   // The guides as tabs you can see (17 Dec 2026): in a "Switch guide" menu he couldn't find Ky's guide.
-  const shortTitle = (s: string) => s.replace(/^\s*\[[^\]]*\]\s*/, "").replace(/\s+level\s+1\s+to\s+endgame$/i, "").trim();
   const guideTabs = (
     <div className="gw-guides" role="tablist" aria-label="Your build guides">
       {guides.list.map((x) => (
