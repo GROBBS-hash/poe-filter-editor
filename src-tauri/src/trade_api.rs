@@ -64,12 +64,14 @@ struct Limiter {
 }
 
 impl Limiter {
-    /// Requests counted in a window: ours, or what the trade page last reported if that's more (while it can still
-    /// be in the window).
+    /// Requests counted in a window: ours, or what the trade page last reported (the site's count, ours up to then
+    /// included, while it can still be in the window) and what we sent since, if that's more. 22 Dec 2026: ours since
+    /// weren't added, so the wishlist's price checks and his own searches together ran into the limit.
     fn used(&mut self, kind: &'static str, window: u64, now: Instant) -> usize {
         let own = self.sent.entry(kind).or_default().iter().filter(|t| now.duration_since(**t) < Duration::from_secs(window)).count();
+        let since = |at: Instant| self.sent.get(kind).map_or(0, |s| s.iter().filter(|t| **t > at).count());
         let page = self.page.get(kind).filter(|(_, at)| now.duration_since(*at) < Duration::from_secs(window))
-            .and_then(|(r, _)| r.iter().find(|x| x.1 == window).map(|x| x.2 as usize)).unwrap_or(0);
+            .and_then(|(r, at)| r.iter().find(|x| x.1 == window).map(|x| x.2 as usize + since(*at))).unwrap_or(0);
         own.max(page)
     }
 }
@@ -185,8 +187,9 @@ fn wait_for(l: &mut Limiter, kind: &'static str, now: Instant) -> Duration {
     // Only its own count: ours is timed exactly above (22 Dec: a limit we filled ourselves always waited the whole
     // window, so a price check could be refused for 10 seconds when 2 would do).
     if let Some((page, at)) = l.page.get(kind) {
+        let since = l.sent.get(kind).map_or(0, |s| s.iter().filter(|t| **t > *at).count()) as u32;
         for (max, window) in rules {
-            let full = page.iter().any(|r| r.1 == window && r.2 >= max.saturating_sub(1).max(1));
+            let full = page.iter().any(|r| r.1 == window && r.2 > 0 && r.2 + since >= max.saturating_sub(1).max(1));
             if full { page_full = page_full.max(window.saturating_sub(now.duration_since(*at).as_secs())); }
         }
     }
@@ -210,6 +213,15 @@ fn wait_turn(kind: &'static str) -> Result<(), String> {
     limiter().lock().unwrap().sent.entry(kind).or_default().push(Instant::now());
     Ok(())
 }
+
+/// Were you searching on the trade page in the last two minutes? Then the wishlist's own price checks wait (22 Dec).
+pub fn page_in_use() -> bool {
+    limiter().lock().unwrap().page.values().any(|(_, at)| at.elapsed() < Duration::from_secs(120))
+}
+
+/// For the wishlist's own price checks (22 Dec: they went on until 4 searches were left, and his next few hit the
+/// site's limit): never while you use the trade page, and at most half of every limit, the rest is yours.
+pub fn has_half(kind: &'static str) -> bool { !page_in_use() && has_room(kind, usize::MAX) }
 
 /// For background checks (live searches): is there room for a request of this kind
 /// right now, leaving `spare` requests free under every limit for your own price checks?
@@ -465,6 +477,23 @@ mod tests {
         super::note_page("fetch", "12:4:10", "3:4:60");
         assert!(super::room("fetch").3 > 50, "a penalty from the site blocks Lodestone too");
         super::note_page("bogus", "1:1:1", "1:1:1");
+    }
+
+    #[test]
+    fn ours_after_the_pages_report_are_added() {
+        use std::time::{Duration, Instant};
+        let mut l = super::Limiter::default();
+        let now = Instant::now() + Duration::from_secs(1000);
+        l.rules.insert("search", vec![(30, 300)]);
+        // The page reported 20 used 100 s ago; we sent 3 before that (in the 20) and 6 since: 26.
+        l.page.insert("search", (vec![(30, 300, 20)], now - Duration::from_secs(100)));
+        let mut sent = vec![now - Duration::from_secs(150); 3];
+        sent.extend(vec![now - Duration::from_secs(50); 6]);
+        l.sent.insert("search", sent);
+        assert_eq!(l.used("search", 300, now), 26);
+        assert_eq!(super::wait_for(&mut l, "search", now), Duration::ZERO);
+        l.sent.get_mut("search").unwrap().extend(vec![now - Duration::from_secs(10); 3]);
+        assert_eq!(super::wait_for(&mut l, "search", now), Duration::from_secs(200), "29 of 30: waits");
     }
 
     #[test]

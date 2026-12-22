@@ -80,10 +80,12 @@ struct Buying {
     /// Hideouts you went to and how often (your own is the one you're in most), and where you are now.
     places: std::collections::BTreeMap<String, u32>,
     here: String,
+    /// When you arrived there (from the log watcher).
+    came: i64,
 }
 
 static BUY: Mutex<Buying> = Mutex::new(Buying { contacts: Vec::new(), ask: None, next: 1, buyers: Vec::new(), buyer_here: 0,
-    places: std::collections::BTreeMap::new(), here: String::new() });
+    places: std::collections::BTreeMap::new(), here: String::new(), came: 0 });
 static SWEEPING: AtomicBool = AtomicBool::new(false);
 
 fn now() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) }
@@ -182,12 +184,37 @@ fn paid_of(app: &AppHandle, poe2: bool, amount: f64, currency: &str) -> Value {
     }
 }
 
+/// Your own hideout: the one you're in most (another player's has its own scene, often the same kind). None on a tie.
+fn home(b: &Buying) -> Option<String> {
+    let (p, n) = b.places.iter().max_by_key(|(_, n)| **n)?;
+    (*n >= 3 && b.places.values().filter(|x| *x == n).count() == 1).then(|| p.clone())
+}
+
+/// The end of the game's log when the watcher starts: which hideout is yours, before you go anywhere.
+pub fn prime(text: &str) {
+    let mut b = BUY.lock().unwrap();
+    b.places.clear();
+    for line in text.lines().filter(|l| l.contains("[SCENE]")) {
+        if let Some(BuySignal::Scene(p)) = buy_signal(line) { if p.contains("Hideout") { *b.places.entry(p).or_insert(0) += 1; } }
+    }
+}
+
+/// The page says "travelled" about a second after the click, and a fast load has you in the shop by then (22 Dec 2026:
+/// 22:47:46 in the log, 22:47:47 here, so his own hideout was taken for the shop). Just arrived in a hideout that
+/// isn't yours: that's the shop.
+fn already_there(b: &Buying, t: i64) -> bool {
+    b.here.contains("Hideout") && t - b.came <= 5 && home(b).is_some_and(|h| h != b.here)
+}
+
 fn add(app: &AppHandle, mut c: Contact) {
     if c.paid.is_null() && c.amount > 0.0 { c.paid = paid_of(app, c.poe2, c.amount, &c.currency); }
     let (poe2, account, char_name) = (c.poe2, c.account.clone(), c.char_name.clone());
     let new = {
         let mut b = BUY.lock().unwrap();
         let t = now();
+        let there = c.how == "travel" && already_there(&b, t);
+        let here = b.here.clone();
+        if there { c.state = "there".into(); c.reply = here.clone(); }
         // One whisper seen twice (the page's button, then the game's log), or the same seller whispered again: one
         // contact, with what each knew, and its timer started again.
         let same = b.contacts.iter_mut().find(|x| x.poe2 == c.poe2 && !matches!(x.state.as_str(), "bought" | "not") && (
@@ -205,7 +232,7 @@ fn add(app: &AppHandle, mut c: Contact) {
                 if x.wish.is_null() { x.wish = c.wish; }
                 // A second whisper (not the log's copy of the first): a new two minutes.
                 if c.how == "whisper" && t - x.at > 15 { x.at = t; x.state = "waiting".into(); x.reply.clear(); x.shown = false; }
-                if c.how == "travel" { x.how = "travel".into(); x.state = "going".into(); x.at = t; }
+                if c.how == "travel" { x.how = "travel".into(); x.state = if there { "there" } else { "going" }.into(); x.at = t; if there { x.reply = here; } }
                 false
             }
             None => {
@@ -282,12 +309,13 @@ fn apply(b: &mut Buying, poe2: bool, sig: &BuySignal, t: i64) -> Step {
         BuySignal::Scene(place) => {
             let hideout = place.contains("Hideout");
             if hideout { *b.places.entry(place.clone()).or_insert(0) += 1; }
-            // Your own hideout: the one you're in most (another player's has its own scene, often the same kind).
-            let home = b.places.iter().filter(|(_, n)| **n >= 3).max_by_key(|(_, n)| **n).map(|(p, _)| p.clone());
+            let home = home(b);
             let elsewhere = hideout && home.as_deref() != Some(place.as_str());
             let mut back = Vec::new();
             for c in b.contacts.iter_mut().filter(|c| open(c)) {
                 match (c.how.as_str(), c.state.as_str()) {
+                    // Home without having seen the shop: you've been (or it didn't go through): ask.
+                    ("travel", "going") if hideout && home.as_deref() == Some(place.as_str()) => { c.state = "back".into(); back.push(c.key); st.any = true; }
                     ("travel", "going") if hideout && t - c.at < 300 => { c.state = "there".into(); c.reply = place.clone(); st.any = true; }
                     ("travel", "there") => { c.state = "back".into(); back.push(c.key); st.any = true; }
                     _ => {}
@@ -302,6 +330,7 @@ fn apply(b: &mut Buying, poe2: bool, sig: &BuySignal, t: i64) -> Step {
                 if let Some(c) = b.contacts.iter_mut().find(|c| Some(c.key) == k) { c.state = "visiting".into(); st.any = true; }
             }
             b.here = place.clone();
+            b.came = t;
             if !back.is_empty() { ask(b, back, "back", t); st.show = true; }
         }
         BuySignal::TradeAccepted => {
@@ -474,7 +503,7 @@ pub fn trade_buy_next(app: AppHandle, key: u64) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    fn fresh() -> Buying { Buying { contacts: Vec::new(), ask: None, next: 1, buyers: Vec::new(), buyer_here: 0, places: Default::default(), here: String::new() } }
+    fn fresh() -> Buying { Buying { contacts: Vec::new(), ask: None, next: 1, buyers: Vec::new(), buyer_here: 0, places: Default::default(), here: String::new(), came: 0 } }
     fn whisper(key: u64, ch: &str, at: i64) -> Contact {
         Contact { key, poe2: true, name: format!("Item {key}"), char_name: ch.into(), account: format!("{ch}#1"), how: "whisper".into(), state: "waiting".into(), at, ..Default::default() }
     }
@@ -521,6 +550,32 @@ mod tests {
         apply(&mut b, true, &BuySignal::TradeAccepted, 1030);
         assert!(b.ask.is_none());
         assert_eq!(b.contacts[0].state, "waiting");
+    }
+
+    #[test]
+    fn a_fast_load_beats_the_page() {
+        let mut b = fresh();
+        let go = |b: &mut Buying, p: &str, t: i64| apply(b, true, &BuySignal::Scene(p.into()), t);
+        for i in 0..4 { go(&mut b, "The Sovereign Hideout", 900 + i); }
+        // In the shop a second before the page says so.
+        go(&mut b, "Shoreline Hideout", 1000);
+        assert!(already_there(&b, 1001));
+        assert!(!already_there(&b, 1010), "been there a while: this is a new trip");
+        // Just home from one shop, off to the next: not there yet.
+        go(&mut b, "The Sovereign Hideout", 1100);
+        assert!(!already_there(&b, 1101));
+        // The shop missed altogether: coming home asks.
+        let mut t = whisper(7, "Shop", 1100);
+        t.how = "travel".into();
+        t.state = "going".into();
+        b.contacts = vec![t];
+        let s = go(&mut b, "The Sovereign Hideout", 1130);
+        assert_eq!(b.contacts[0].state, "back");
+        assert!(s.show && b.ask.is_some());
+        // As many visits to a popular shop hideout as to yours: yours isn't known.
+        let mut b = fresh();
+        for i in 0..3 { go(&mut b, "Shoreline Hideout", 900 + i); go(&mut b, "The Sovereign Hideout", 910 + i); }
+        assert_eq!(home(&b), None);
     }
 
     #[test]
