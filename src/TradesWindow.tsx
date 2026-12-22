@@ -133,6 +133,9 @@ export default function TradesWindow() {
     catch (e) { setErr(friendly(e)); }
   };
 
+  // The one you're saying "I bought it" about (here, not in its row, so the window grows to fit).
+  const [mine, setMine] = useState<number | null>(null);
+
   // The key that opens the newest live hit (Settings), shown on its button.
   const [liveKey, setLiveKey] = useState("Alt+L");
   useEffect(() => { invoke<Record<string, string>>("get_settings").then((s) => setLiveKey(keyOf(s, "key_live_hit"))).catch(() => {}); }, [hits.length]);
@@ -147,7 +150,7 @@ export default function TradesWindow() {
       </WinBar>
       {asking.length > 0 && <BoughtAsk why={buys!.ask!.why} items={asking} />}
       {contacts.filter((c) => c.state !== "not").slice(0, 6).map((c) => (
-        <BuyRow key={c.key} c={c} clock={clock} wait={buys?.wait ?? 120} onErr={setErr} />
+        <BuyRow key={c.key} c={c} clock={clock} wait={buys?.wait ?? 120} onErr={setErr} mine={mine === c.key} setMine={(on) => setMine(on ? c.key : null)} />
       ))}
       {alerts.map((a) => (
         <div key={a.id} className="th-row th-live">
@@ -230,7 +233,7 @@ function LiveItem({ it, onClick }: { it: HitItem; onClick: () => void }) {
 }
 
 /** "Whispered · 1:23 left", "No answer in 2 minutes", "At their shop"…: one thing you're buying and how it's going. */
-function BuyRow({ c, clock, wait, onErr }: { c: Contact; clock: number; wait: number; onErr: (e: string) => void }) {
+function BuyRow({ c, clock, wait, onErr, mine, setMine }: { c: Contact; clock: number; wait: number; onErr: (e: string) => void; mine: boolean; setMine: (on: boolean) => void }) {
   const left = Math.max(0, Math.round(c.at + wait - clock));
   const words: Record<string, string> = {
     waiting: `Whispered ${c.char || c.account} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left`,
@@ -240,6 +243,8 @@ function BuyRow({ c, clock, wait, onErr }: { c: Contact; clock: number; wait: nu
     there: `At their shop${c.reply ? ` (${c.reply})` : ""}`, back: "Back from their shop", bought: `Bought${c.price ? ` for ${c.price}` : ""}`,
   };
   const bad = c.state === "silent" || c.state === "offline" || c.state === "afk";
+  // "I bought it" by hand (22 Dec 2026: "ive left their shop, and it hasnt let me put in that i bought it").
+  if (mine && c.state !== "bought") return <BoughtAsk why="mine" items={[c]} onClose={() => setMine(false)} />;
   const nextCheapest = () => invoke("trade_buy_next", { key: c.key }).catch((e) => onErr(friendly(e)));
   return (
     <div className={`th-row th-buy ${c.state === "bought" ? "done" : ""}`}>
@@ -258,19 +263,22 @@ function BuyRow({ c, clock, wait, onErr }: { c: Contact; clock: number; wait: nu
       <div className={`small th-buy-state ${bad ? "bad" : c.state === "bought" ? "good" : ""}`}>{words[c.state] ?? c.state}</div>
       {c.state === "waiting" && <div className="th-timer"><span style={{ width: `${Math.round((100 * left) / wait)}%` }} /></div>}
       {c.reply && c.how === "whisper" && c.state !== "afk" && <div className="small th-reply">“{c.reply}”</div>}
-      {bad && c.url && <div className="th-btns"><button onClick={nextCheapest} title="Lodestone's trade page, scrolled to the next listing worth whispering (not this seller, not one you ignore or who doesn't answer)">Next cheapest</button></div>}
+      {c.state !== "bought" && <div className="th-btns">
+        <button onClick={() => setMine(true)} title="Say what you paid: ticks it on your wishlist and puts it on Resell">I bought it</button>
+        {bad && c.url && <button onClick={nextCheapest} title="Lodestone's trade page, scrolled to the next listing worth whispering (not this seller, not one you ignore or who doesn't answer)">Next cheapest</button>}
+      </div>}
     </div>
   );
 }
 
 /** "Bought it?": after "Trade accepted" (which of your whispers it was), or when you come back from a shop you
  *  travelled to. Yes ticks the wishlist item and puts what you paid on Resell. */
-function BoughtAsk({ why, items }: { why: "trade" | "back" | "late"; items: Contact[] }) {
+function BoughtAsk({ why, items, onClose }: { why: "trade" | "back" | "late" | "mine"; items: Contact[]; onClose?: () => void }) {
   const [paid, setPaid] = useState<Record<number, Paid>>({});
   const p = (c: Contact): Paid => paid[c.key] ?? c.paid ?? { n: c.amount || 0, cur: c.poe2 ? "exalted" : "chaos" };
   const yes = (c: Contact) => invoke("trade_buy_answer", { key: c.key, paid: p(c) }).catch(() => {});
   const no = () => items.forEach((c) => invoke("trade_buy_answer", { key: c.key, paid: null }).catch(() => {}));
-  const title = why === "trade" ? (items.length > 1 ? "Trade done: which did you buy?" : "Trade done: did you buy this?") : "Back from the shop: did you buy it?";
+  const title = why === "trade" ? (items.length > 1 ? "Trade done: which did you buy?" : "Trade done: did you buy this?") : why === "mine" ? "What did you pay?" : "Back from the shop: did you buy it?";
   return (
     <div className="th-row th-ask">
       <div className="th-top"><b className="th-item">{title}</b></div>
@@ -291,7 +299,7 @@ function BoughtAsk({ why, items }: { why: "trade" | "back" | "late"; items: Cont
           </div>
         </div>
       ))}
-      <div className="th-btns"><button onClick={no}>{items.length > 1 ? "None of these" : "No"}</button></div>
+      <div className="th-btns"><button onClick={onClose ?? no}>{onClose ? "Cancel" : items.length > 1 ? "None of these" : "No"}</button></div>
     </div>
   );
 }

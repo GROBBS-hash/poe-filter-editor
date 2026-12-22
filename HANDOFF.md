@@ -129,6 +129,7 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 
 ## Done (recent sessions)
 - **Freeze on opening the trade page, real cause (22 Dec, he said: "crashed every time I've ever done this").** `trade_helper::fingerprint` held the store's lock and called `active_game`, which takes the same lock: it waited on itself, then everything else waited on it. In since 19 Dec 4:50 pm (step 2), so the 19 Dec `async` fix treated the wrong thing. Found with freeze.txt plus a live stack. Checked every other place that takes that lock: no other case. freeze.txt now keeps 160 calls per thread (48 cut the main thread off). Rule: never call `active_game` (or anything taking the store) while holding `store.lock()`.
+- **"I bought it" button in the Trades box (22 Dec, "ive left their shop, and it hasnt let me put in that i bought it").** On everything you are buying, whatever state it shows (`BuyRow` in TradesWindow.tsx). The cause (shop missed when the game loads before the page reports the travel) and the trade limit fix are Rust, on branch `trade-shop-and-limits`, to merge when he is not playing (it restarts the editor).
 - **"Bought it?" and the wishlist tick don't both ask the price (22 Dec, his Surefooted Sigil).** `recordBought` looks at the wishlist again when you answer (the list may have changed since the whisper), and ticking a box takes over a purchase priced in the Trades box in the last day (`claimBought`, resellStore.ts).
 - **Wishlist: Radiant Grief appears by itself, and no more jumping to the empty list (22 Dec, "why is there no wishlist?").** It was only under "+ New list": now a built-in list, and a new built-in list opens once, on the Wishlist and beside the trade page (`useNewLists`). `leagueKnown`: before prices load the app says "Standard" and every list looked like an old league's.
 - **Radiant Grief levelling: freeze crossbow first for 1-15 (22 Dec, he asked by voice for the fastest way to 16).** Redviles' and Mathcrafting's kit (Mist Whisper, Rampart Raptor, Permafrost Bolts then Fragmentation Rounds) is the first group of `rg-level`; Mathil's Dusk Vigil staff is the easier option at the bottom.
@@ -1420,6 +1421,7 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
 
 
 ## Still to check in game (keep this list current)
+- [ ] (22 Dec) **I bought it button:** Trades box over the game: press it on something you are buying, fill in the price: wishlist ticks.
 - [ ] (22 Dec) **Bought it?, once:** buy a wishlist unique, answer the price in the Trades box: the wishlist ticks itself and doesn't ask again.
 - [ ] (22 Dec) **Radiant Grief Ritualist list:** opens by itself on Wishlist and beside the trade page; still the one showing after an editor restart.
 - [ ] (on main 22 Dec) **Buying from a build guide no longer freezes the editor (22 Dec):** My build, click any guide item: the trade page opens inside Lodestone on it.
