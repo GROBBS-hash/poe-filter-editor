@@ -104,7 +104,17 @@ static KEYS_QUIET: AtomicBool = AtomicBool::new(false);
 /// F2 panel…), not the editor's main window and not any other program.
 #[cfg(windows)]
 fn keys_zone(app: &AppHandle) -> bool {
-    game_in_front() || (ours_in_front() && !app.get_webview_window("main").is_some_and(|w| w.is_focused().unwrap_or(false)))
+    // Which window is really in front is asked of Windows itself (23 Dec: F6 opened the build window but a second F6
+    // didn't close it). `is_focused` on the editor also counts its web page's focus, which can stay "yes" after another
+    // of our windows comes forward, and then the keys were let go while the F6 window was in front.
+    game_in_front() || (ours_in_front() && !main_in_front(app))
+}
+/// Is the editor's main window the one in front?
+#[cfg(windows)]
+fn main_in_front(app: &AppHandle) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    let front = unsafe { GetForegroundWindow() }.0 as isize;
+    app.get_webview_window("main").and_then(|w| w.hwnd().ok()).is_some_and(|h| h.0 as isize == front)
 }
 #[cfg(not(windows))]
 fn keys_zone(_app: &AppHandle) -> bool { true }
@@ -2922,13 +2932,29 @@ fn open_rule(app: AppHandle, source: serde_json::Value) {
 fn toggle_build_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("build") {
         if w.is_visible().unwrap_or(false) {
+            let back = ours_in_front(); // it had the keyboard: give it back to the game
             let _ = w.hide();
+            if back { focus_game(); }
         } else {
             let _ = w.emit("build-shown", ());
             win_place::restore(app, &w);
             let _ = w.show();
             let _ = w.set_focus();
         }
+    }
+}
+
+/// A window over the game got its own key itself, so the hotkey didn't take it (23 Dec, he asked: the same key twice
+/// should close it, not only Esc). Only ever hides, so it can't open the window again if the hotkey ran as well.
+#[tauri::command]
+fn own_key_hide(app: AppHandle, label: String) {
+    match label.as_str() {
+        "pricesearch" => price_search_app::price_search_hide(app, true),
+        "build" | "atlas" | "level" | "tracker" | "searches" | "sheet" | "notes" | "splits" | "challenges" | "next" => {
+            play_app::play_hide(app, label);
+            focus_game();
+        }
+        _ => {}
     }
 }
 
@@ -5126,7 +5152,7 @@ pub fn run() {
             list_farm_presets,
             apply_farm_preset,
             list_level_presets,
-            get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, wealth_app::price_kinds, price_movers, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, clicker_status, clicker_start, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
+            own_key_hide, get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, wealth_app::price_kinds, price_movers, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, clicker_status, clicker_start, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
             move_tier_item,
             stack_choices,
             gear_setup,

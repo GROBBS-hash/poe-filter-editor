@@ -30,6 +30,10 @@ static KEYS: Mutex<Vec<(u32, bool, bool, bool, bool, u32)>> = Mutex::new(Vec::ne
 static APP: OnceLock<AppHandle> = OnceLock::new();
 /// The key whose press was eaten, so its release (and held-down repeats) are eaten too.
 static HELD: AtomicU32 = AtomicU32::new(0);
+/// When that key last came in (the hook's own clock, ms). A held key repeats at least once a second, so a longer gap
+/// means its release was missed and this is a new press; it used to be eaten as a repeat (23 Dec, F6 twice).
+static HELD_AT: AtomicU32 = AtomicU32::new(0);
+const REPEAT_GAP: u32 = 1100;
 /// Ask the hook thread to put the hook back (it may have been dropped by Windows).
 static REHOOK: AtomicBool = AtomicBool::new(false);
 /// How often the hook is put back anyway, in timer ticks of 1 s.
@@ -62,13 +66,18 @@ unsafe extern "system" fn proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             if msg == WM_KEYUP || msg == WM_SYSKEYUP {
                 if HELD.load(Ordering::Relaxed) == k.vkCode { HELD.store(0, Ordering::Relaxed); return LRESULT(1); }
             } else if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
-                if HELD.load(Ordering::Relaxed) == k.vkCode { return LRESULT(1); } // held down: repeats
+                if HELD.load(Ordering::Relaxed) == k.vkCode {
+                    let gap = k.time.wrapping_sub(HELD_AT.swap(k.time, Ordering::Relaxed));
+                    if gap < REPEAT_GAP { return LRESULT(1); } // held down: repeats
+                    HELD.store(0, Ordering::Relaxed);
+                }
                 let (c, a, s, w) = (down(VK_CONTROL), down(VK_MENU), down(VK_SHIFT), down(VK_LWIN) || down(VK_RWIN));
                 let hit = KEYS.lock().ok().and_then(|l| l.iter().find(|x| x.0 == k.vkCode && x.1 == c && x.2 == a && x.3 == s && x.4 == w).map(|x| x.5));
                 // On: the watcher has the keys on, or the game is in front right now (the watcher may not have caught up).
                 let on = hit.is_some() && (crate::KEYS_ON.load(Ordering::Relaxed) || crate::game_in_front());
                 if let (true, Some(id), Some(app)) = (on, hit, APP.get()) {
                     HELD.store(k.vkCode, Ordering::Relaxed);
+                    HELD_AT.store(k.time, Ordering::Relaxed);
                     // Never do the work inside the hook: Windows drops a hook that takes too long.
                     let app = app.clone();
                     std::thread::spawn(move || crate::fire_hotkey(&app, id));

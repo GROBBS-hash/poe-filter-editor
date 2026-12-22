@@ -23,6 +23,7 @@ import "./styles.css";
 import "./eclipse.css";
 import "./fonts.css";
 import { startFonts } from "./fonts";
+import { startOwnKey } from "./ownKey";
 
 const label = getCurrentWindow().label;
 const StashBox = () => <div className="stashbox" />;
@@ -44,5 +45,6 @@ if (label !== "main") {
   for (const ev of ["price-check", "item-picked", "build-shown", "play-shown", "choice-read", "pricesearch-shown"]) listen(ev, pop);
   pop();
 }
+startOwnKey(label);
 const Play = PLAY[label];
 createRoot(document.getElementById("root")!).render(Play ? <Play /> : label === "overlay" ? <QuickMenu /> : label === "build" ? <BuildOverlay /> : label === "trade" ? <TradeWindow /> : label === "trades" ? <TradesWindow /> : label === "earnings" ? <EarningsWindow /> : label === "atlas" ? <AtlasOverlay /> : label === "batch" ? <BatchWindow /> : label === "pricesearch" ? <PriceSearch /> : label === "guidetree" ? <GuideTreeWindow /> : label === "gamenote" ? <GameNote /> : label === "tradepin" ? <TradePin /> : <App />);
