@@ -29,9 +29,16 @@ export function recordBought(d: BoughtEvent): { ticked: string | null } {
   const resell = read<Bought[]>(resellKey(d.poe2)) ?? [];
   let entry: Bought | null = null;
   let ticked: string | null = null;
-  const w = d.wish;
-  const list = w ? lists.find((l) => l.id === w.list) ?? lists.find((l) => allItems(levelPhases(l, null)).some((x) => plainName(x.name, x.kind) === w.name)) : undefined;
-  if (w && list) {
+  // The Trades box looks at the wishlist when you contact the seller. A list added or switched to since then (22 Dec
+  // 2026: his Surefooted Sigil) is looked at here: a unique still to get, by name, the list showing first, then others of its league.
+  const w = d.wish ?? { name: d.name };
+  const active = read<string>(`wishlist.active${sfx}`);
+  const lg = (l?: SavedList) => l && (l.league ?? guideOf(l)?.league);
+  const league = lg(lists.find((l) => l.id === active));
+  const wants = (l: SavedList) => (l.id === active || (!!league && lg(l) === league)) && allItems(levelPhases(l, null)).some((x) => plainName(x.name, x.kind) === w.name && keys(x).some((k) => !l.ticks[k]));
+  const byName = d.wish ? undefined : [...lists].sort((a, b) => +(b.id === active) - +(a.id === active)).find(wants);
+  const list = d.wish ? lists.find((l) => l.id === d.wish!.list) ?? lists.find((l) => allItems(levelPhases(l, null)).some((x) => plainName(x.name, x.kind) === w.name)) : byName;
+  if (list) {
     const items = allItems(levelPhases(list, null));
     const it = items.find((x) => x.id === w.id) ?? items.find((x) => plainName(x.name, x.kind) === w.name);
     const k = it && keys(it).find((key) => !list.ticks[key]);

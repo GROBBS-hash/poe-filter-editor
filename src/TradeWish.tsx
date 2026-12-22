@@ -5,7 +5,7 @@ import { usePersist } from "./usePersist";
 import { ItemIcon } from "./icons";
 import { tradeUrl, type Buy, type WishItem } from "./wishlistGuides";
 import { priceKeyOf, pricesKey, type LivePrice } from "./wishPrices";
-import { plainName, ratesOf, resellKey, type Bought, type Paid } from "./resellStore";
+import { claimBought, plainName, untickBought, ratesOf, resellKey, type Bought, type Paid } from "./resellStore";
 import type { WealthView } from "./Wealth";
 import type { LogChar } from "./forLevel";
 import { tickLevelRow } from "./forLevel";
@@ -156,10 +156,13 @@ export default function TradeWish({ game, tabs, hidden }: { game: "Poe1" | "Poe2
   // Same as the Wishlist page: ticking something you bought asks what you paid, for the Resell page.
   const tick = (it: WishItem, i: number) => {
     const k = keys(it)[i], on = !list.ticks[k];
-    if (on && resellable(it) && !fromStash(it, i) && !boughtFor(k)) setAsking(k);
+    if (on && resellable(it) && !fromStash(it, i) && !boughtFor(k)) {
+      const had = claimBought(bought, plainName(it.name, it.kind), { list: list.id, listName: list.name, tick: k });
+      if (had) setBought(had); else setAsking(k);
+    }
     if (!on) {
       if (asking === k) setAsking(null);
-      setBought((bs) => bs.filter((b) => !(b.list === list.id && b.tick === k && !b.sold)));
+      setBought((bs) => untickBought(bs, list.id, k));
     }
     update((l) => ({ ...l, ticks: tickLevelRow(l.ticks, k) }));
   };

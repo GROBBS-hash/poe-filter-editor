@@ -58,6 +58,20 @@ export const tidy = (n: number) => (n >= 10 ? Math.round(n) : n >= 1 ? Math.roun
 /** The trade site's price note for a shop tab: "~price 28 chaos" ("exalted" and "divine" as the game spells them). */
 export const priceNote = (p: Paid) => `~price ${tidy(p.n)} ${p.cur}`;
 
+/** Ticking a wishlist box for something you already priced in the Trades box ("Bought it?") doesn't ask again (22 Dec
+ *  2026, he asked why it did): that purchase, bought in the last day and tied to no list yet, becomes this box's.
+ *  Null when there is none. */
+export function claimBought(bs: Bought[], name: string, tie: { list: string; listName: string; tick: string }, now = Date.now()): Bought[] | null {
+  const n = name.toLowerCase();
+  const b = [...bs].reverse().find((x) => !x.tick && !x.sold && x.name.toLowerCase() === n && now - x.at < 24 * 3600_000);
+  return b ? bs.map((x) => (x === b ? { ...x, ...tie } : x)) : null;
+}
+/** Unticking takes the box's purchase off Resell; one that came from the Trades box stays there, only untied. */
+export const untickBought = (bs: Bought[], list: string, tick: string): Bought[] => bs.flatMap((b) => {
+  if (b.list !== list || b.tick !== tick || b.sold) return [b];
+  return b.id.startsWith("trade-") ? [{ ...b, list: undefined, listName: undefined, tick: undefined }] : [];
+});
+
 /** A wishlist row's item name: a unique's name alone ("Goldrim (helmet): +25-35%…" → "Goldrim"); other rows keep what
  *  they are ("Speed jewel (Emerald)"), and the explanation too when the name alone says little ("Amulet: +2 to Level…"). */
 export function plainName(name: string, kind: Kind): string {

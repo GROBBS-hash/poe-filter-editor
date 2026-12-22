@@ -5,7 +5,7 @@ import { usePersist } from "./usePersist";
 import { CurrencyIcon, ItemIcon, useIcons } from "./icons";
 import { GUIDES, tradeUrl, type Buy, type Guide, type Kind, type WishItem, type WishPhase } from "./wishlistGuides";
 import { PRICE_AGE, WithOrbs, fmt, money, priceKeyOf, pricesKey, runPriceQueue, type LivePrice } from "./wishPrices";
-import { bestCur, plainName, ratesOf, resellKey, tidy, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
+import { bestCur, claimBought, plainName, untickBought, ratesOf, resellKey, tidy, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
 import { OrbPick } from "./Resell";
 import type { WealthView, Snapshot } from "./Wealth";
 import "./wishlist.css";
@@ -246,10 +246,13 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
   /** Ticking a box you buy asks what you paid; unticking takes it off the Resell page again (unless it's sold). */
   const tick = (it: WishItem, i: number) => {
     const k = keys(it)[i], on = !list.ticks[k];
-    if (on && resellable(it) && !fromStash(it, i) && !boughtFor(k)) setAsking(k);
+    if (on && resellable(it) && !fromStash(it, i) && !boughtFor(k)) {
+      const had = claimBought(bought, plainName(it.name, it.kind), { list: list.id, listName: list.name, tick: k });
+      if (had) setBought(had); else setAsking(k);
+    }
     if (!on) {
       if (asking === k) setAsking(null);
-      setBought((bs) => bs.filter((b) => !(b.list === list.id && b.tick === k && !b.sold)));
+      setBought((bs) => untickBought(bs, list.id, k));
     }
     toggle(k);
   };
