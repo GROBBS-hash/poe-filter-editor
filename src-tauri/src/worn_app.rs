@@ -6,27 +6,38 @@ use super::*;
 use filter_core::compare::{slots_for, Comparison};
 use filter_core::worn::{from_items, Worn};
 
-static WORN: Mutex<Option<Worn>> = Mutex::new(None);
+/// Per game (PoE 1, PoE 2): since 22 Dec each keeps its own, so telling Lodestone about PoE 2 gear leaves PoE 1's alone.
+static WORN: Mutex<[Option<Worn>; 2]> = Mutex::new([None, None]);
 /// When the site was last asked (unix seconds), answered or not.
 static ASKED: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
 /// Ask again after this long: the site only saves your gear when you change zone.
 const STALE: i64 = 300;
 
 fn unix() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) }
-fn path(app: &AppHandle) -> PathBuf { app.state::<AppState>().data_dir.join("worn.json") }
+pub fn path_of(dir: &std::path::Path, poe2: bool) -> PathBuf { dir.join(if poe2 { "worn_poe2.json" } else { "worn.json" }) }
 
 fn current(app: &AppHandle) -> Worn {
-    let mut w = WORN.lock().unwrap();
-    if w.is_none() { *w = Some(std::fs::read_to_string(path(app)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()); }
-    w.clone().unwrap_or_default()
+    let poe2 = active_game(&app.state::<AppState>()) == Game::Poe2;
+    current_of(app, poe2)
 }
 
-fn keep(app: &AppHandle, worn: Worn) {
+pub fn current_of(app: &AppHandle, poe2: bool) -> Worn {
+    let dir = app.state::<AppState>().data_dir.clone();
+    let read = |p: PathBuf| std::fs::read_to_string(p).ok().and_then(|t| serde_json::from_str::<Worn>(&t).ok()).filter(|w| w.poe2 == poe2);
+    WORN.lock().unwrap()[poe2 as usize]
+        // Both games shared worn.json before.
+        .get_or_insert_with(|| read(path_of(&dir, poe2)).or_else(|| read(path_of(&dir, false))).unwrap_or(Worn { poe2, ..Default::default() })).clone()
+}
+
+pub fn keep(app: &AppHandle, worn: Worn) {
     if let Ok(t) = serde_json::to_string(&worn) {
-        let (p, tmp) = (path(app), path(app).with_extension("json.tmp"));
+        let p = path_of(&app.state::<AppState>().data_dir, worn.poe2);
+        let tmp = p.with_extension("json.tmp");
         if std::fs::write(&tmp, t).is_ok() { let _ = std::fs::rename(tmp, p); }
     }
-    *WORN.lock().unwrap() = Some(worn);
+    let i = worn.poe2 as usize;
+    WORN.lock().unwrap()[i] = Some(worn);
+    let _ = app.emit("next-changed", ());
 }
 
 /// A character reply from the site (the map tracker reads one at each map): remember what it wears.
@@ -92,8 +103,6 @@ pub fn worn_refresh(app: AppHandle, text: String, class: String) -> Result<Optio
 #[tauri::command]
 pub fn worn_set(app: AppHandle, text: String, class: String, slot: String) -> Option<WornView> {
     let mut w = current(&app);
-    let poe2 = active_game(&app.state::<AppState>()) == Game::Poe2;
-    if w.poe2 != poe2 { w = Worn { poe2, ..Default::default() }; }
     if let Some(it) = filter_core::trade::setup(&text, &Default::default()).map(|s| s.item) {
         w.by_hand = true;
         w.wear(&text, &slot, it.name.as_deref().unwrap_or(&it.base_type), &it.base_type, &it.rarity, unix());

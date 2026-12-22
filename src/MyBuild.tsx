@@ -7,6 +7,7 @@ import { Menu } from "./GuideSteps";
 import { Tip } from "./Help";
 import { GUIDE_READ } from "./mobaGuide";
 import { checkGuide, watchState, type WatchState } from "./guideWatch";
+import { NextPage } from "./NextSteps";
 import { isOwn, makeRageGuide, RAGE_URL } from "./ownGuide";
 
 type Saved = { id: string; name: string; link: string; class: string; level: number; active: boolean; old?: string | null };
@@ -106,8 +107,8 @@ export default function MyBuild() {
   };
   // Step by step (17 Dec 2026, mock-up A): everything that isn't the guide itself sits in the bar's two menus.
   const [adding, setAdding] = useState(false);
-  const [page, setPageRaw] = useState<"guide" | "pob">(() => (localStorage.getItem("mybuild-page") === "pob" ? "pob" : "guide"));
-  const setPage = (p: "guide" | "pob") => { setPageRaw(p); try { localStorage.setItem("mybuild-page", p); } catch { /* not kept */ } };
+  const [page, setPageRaw] = useState<"now" | "guide" | "pob">(() => { const p = localStorage.getItem("mybuild-page"); return p === "pob" || p === "now" ? p : "guide"; });
+  const setPage = (p: "now" | "guide" | "pob") => { setPageRaw(p); try { localStorage.setItem("mybuild-page", p); } catch { /* not kept */ } };
   const findGuide = () => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "mobalytics" }));
   const okChange = () => { const v = { ...watch, change: null }; localStorage.setItem("guide-watch", JSON.stringify(v)); setWatch(v); };
   const status = activeOwn ? null
@@ -194,9 +195,11 @@ export default function MyBuild() {
   return (
     <>
       <div className="gw-seg mb-pages" role="tablist">
+        <button role="tab" aria-selected={page === "now"} className={page === "now" ? "on" : ""} onClick={() => setPage("now")}>What do I do now?</button>
         <button role="tab" aria-selected={page === "guide"} className={page === "guide" ? "on" : ""} onClick={() => setPage("guide")}>Build guide</button>
         <button role="tab" aria-selected={page === "pob"} className={page === "pob" ? "on" : ""} onClick={() => setPage("pob")}>Path of Building builds</button>
       </div>
+      {page === "now" && <NextPage />}
       {page === "guide" && guidePage}
       {page === "pob" && <>
       <div className="card">

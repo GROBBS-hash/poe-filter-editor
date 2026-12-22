@@ -1,7 +1,7 @@
 import CompareDrops from "./CompareDrops";
 import type { Item as SampleItem } from "./types";
 import { ChevronDown, ChevronsLeft, ChevronsRight, Pin, PinOff } from "lucide-react";
-import { usePersist } from "./usePersist";
+import { reloadPersisted, usePersist } from "./usePersist";
 import { friendly } from "./errors";
 import { PoeLogin, needsLogin } from "./LoginNeeded";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
@@ -470,7 +470,9 @@ export default function App() {
   // Trade helper step 6: "Bought it?" said yes over the game: tick the wishlist item, put it on Resell.
   useEffect(() => {
     const un = listen<BoughtEvent>("trade-bought", (e) => { recordBought(e.payload); });
-    return () => { un.then((f) => f()).catch(() => {}); };
+    // The next-steps window over the game ticked something on a wishlist (22 Dec).
+    const pc = listen<string>("persist-changed", (e) => reloadPersisted(e.payload));
+    return () => { for (const u of [un, pc]) u.then((f) => f()).catch(() => {}); };
   }, []);
 
   useEffect(() => {

@@ -69,7 +69,7 @@ export function levelPhases(l: SavedList, chars: LogChar[] | null): WishPhase[] 
 }
 
 /** Your stash worth in divines from the last scan, and how fast it grew over the last 3 days (divines a day). */
-function worth(v: WealthView | null): { now: number; perDay: number | null; when: number } | null {
+export function worth(v: WealthView | null): { now: number; perDay: number | null; when: number } | null {
   if (!v || v.snapshots.length === 0) return null;
   const whole = v.snapshots.filter((s) => !s.profile);
   const snaps: Snapshot[] = (whole.length ? whole : v.snapshots).filter((s) => s.league === v.league);

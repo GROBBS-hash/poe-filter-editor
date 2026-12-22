@@ -351,7 +351,7 @@ fn fingerprint(app: &AppHandle, poe2: bool) -> String {
     let st = app.state::<AppState>();
     let (vs, stage, game) = { let s = st.store.lock().unwrap(); (s.settings.trade_vs, s.settings.pob_stage, active_game(&st)) };
     let wishes = WISHES.lock().unwrap().0;
-    format!("{poe2}|{vs}|{stage:?}|{game:?}|{}|{}|{}|{}|{wishes}", modified(&st.data_dir.join("worn.json")), modified(&pob_file(&st)),
+    format!("{poe2}|{vs}|{stage:?}|{game:?}|{}|{}|{}|{}|{wishes}", modified(&crate::worn_app::path_of(&st.data_dir, poe2)), modified(&pob_file(&st)),
         modified(&my_gear_path(&st)), modified(&st.data_dir.join("guides.json")))
 }
 
@@ -360,7 +360,7 @@ fn mine(app: &AppHandle, poe2: bool) -> Arc<Mine> {
     if let Some((k, m)) = MINE.lock().unwrap().as_ref() { if *k == key { return m.clone(); } }
     let st = app.state::<AppState>();
     let none = || Mine { worn: None, gear: vec![], whose: "", who: String::new(), source: "", at: None };
-    let worn: Option<Worn> = std::fs::read_to_string(st.data_dir.join("worn.json")).ok().and_then(|t| serde_json::from_str(&t).ok())
+    let worn: Option<Worn> = std::fs::read_to_string(crate::worn_app::path_of(&st.data_dir, poe2)).ok().and_then(|t| serde_json::from_str(&t).ok())
         .filter(|w: &Worn| w.poe2 == poe2 && !w.pieces.is_empty());
     let paste = pasted(&st, poe2).and_then(|p| pob_gear(&p.code).map(|(g, _)| (p, g)));
     let m = match (worn, paste) {

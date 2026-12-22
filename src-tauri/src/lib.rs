@@ -17,6 +17,7 @@ mod webtools;
 mod guides_app;
 mod merc_app;
 mod worn_app;
+mod next_app;
 mod tonight_app;
 mod deaths_app;
 mod farming_app;
@@ -172,7 +173,7 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
     // Last, so a clash skips the atlas key and keeps the older ones.
     if !s.key_atlas.trim().is_empty() && !poe2 { wanted.push((s.key_atlas.as_str(), HotAction::Atlas)); }
     // The play windows' keys (22 Nov): new, so like the atlas key a clash or a key another program owns skips just that one.
-    for (key, label) in [(&s.key_level, "level"), (&s.key_tracker, "tracker"), (&s.key_searches, "searches"), (&s.key_sheet, "sheet"), (&s.key_notes, "notes"), (&s.key_splits, "splits"), (&s.key_challenges, "challenges")] {
+    for (key, label) in [(&s.key_level, "level"), (&s.key_tracker, "tracker"), (&s.key_searches, "searches"), (&s.key_sheet, "sheet"), (&s.key_notes, "notes"), (&s.key_splits, "splits"), (&s.key_challenges, "challenges"), (&s.key_next, "next")] {
         if !key.trim().is_empty() { wanted.push((key.as_str(), HotAction::Play(label))); }
     }
     if !s.key_wiki.trim().is_empty() { wanted.push((s.key_wiki.as_str(), HotAction::Wiki)); }
@@ -4907,7 +4908,7 @@ pub fn run() {
             .with_state_flags(tauri_plugin_window_state::StateFlags::SIZE | tauri_plugin_window_state::StateFlags::POSITION
                 | tauri_plugin_window_state::StateFlags::MAXIMIZED)
             // "main" too since 10 Dec: win_place keeps it with Windows' own placement (the plugin lost its screen).
-            .with_denylist(&["main", "overlay", "build", "trade", "trades", "earnings", "atlas", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "poechallenges", "merc", "stashbox", "choice", "altar", "runeshape", "warspoils", "pricesearch"]).build())
+            .with_denylist(&["main", "overlay", "build", "trade", "trades", "earnings", "atlas", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next", "poechallenges", "merc", "stashbox", "choice", "altar", "runeshape", "warspoils", "pricesearch"]).build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, sc, ev| {
@@ -5103,7 +5104,7 @@ pub fn run() {
             farming_app::farm_now, farming_app::farm_start, farming_app::farm_costs, farming_app::farm_use_tree, farming_app::farm_filter, farming_app::farm_stop,
             deaths_app::deaths_get, deaths_app::deaths_avoid, deaths_app::deaths_for,
             tonight_app::tonight_get,
-            bases_app::base_worth, bases_app::bases_get, bases_app::bases_save, dust_app::dust_picks, dust_app::unique_dust, worn_app::worn_compare, worn_app::worn_refresh, worn_app::worn_set, worn_app::upgrade_plans, worn_app::upgrade_search, worn_app::pob_check, worn_app::pob_power, gains_app::pob2_gains, gains_app::pob2_found, gains_app::gain_listings, gains_app::wish_price, tests_app::tests_get, tests_app::tests_save,
+            bases_app::base_worth, bases_app::bases_get, bases_app::bases_save, dust_app::dust_picks, dust_app::unique_dust, worn_app::worn_compare, worn_app::worn_refresh, worn_app::worn_set, next_app::next_view, next_app::next_sheet, next_app::next_copy, next_app::next_forget, next_app::next_read, worn_app::upgrade_plans, worn_app::upgrade_search, worn_app::pob_check, worn_app::pob_power, gains_app::pob2_gains, gains_app::pob2_found, gains_app::gain_listings, gains_app::wish_price, tests_app::tests_get, tests_app::tests_save,
             play_app::maps_done, play_app::maps_history, play_app::maps_clear, play_app::watch_action, play_app::searches_get,
             play_app::searches_save, play_app::search_type, stash_price_list, guides_app::guides_get, guides_app::guides_save, guides_app::guide_tree_window, play_app::stash_highlight, play_app::sheets_list, play_app::sheets_add, play_app::lab_layout, play_app::show_lab,
             play_app::sheets_remove, play_app::notes_get, play_app::notes_save, play_app::play_toggle, play_app::play_windows_state, play_app::play_hide,

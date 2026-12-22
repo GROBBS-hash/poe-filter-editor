@@ -52,6 +52,8 @@ export const HOTKEYS: Hotkey[] = [
     how: "Quick-look pictures over the game: Syndicate rewards, Blight oil recipes and any pictures you add." },
   { setting: "key_splits", def: "Alt+T", group: "windows", name: "Split timer", short: "Split timer",
     how: "Races your campaign against your best run, act by act (green ahead, red behind). Comes up by itself on a new character." },
+  { setting: "key_next", def: "Alt+N", group: "windows", name: "What do I do now?", short: "Next steps",
+    how: "The next few things worth doing for your character: a low resistance, an empty charm slot or socket, the next piece on your wishlist. Click one to search trade. Your gear is on My build." },
   { setting: "key_challenges", def: "", group: "windows", name: "Challenge tracker", short: "Challenges", extra: true,
     how: "Your league challenges over the game: the best next map run, and what the map you are in counts for." },
   { setting: "key_notes", def: "", group: "windows", name: "Notes", short: "Notes", extra: true,

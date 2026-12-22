@@ -13,7 +13,7 @@ use std::collections::HashMap;
 /// Windows whose size is remembered too.
 const SIZED: [&str; 5] = ["build", "atlas", "sheet", "notes", "level"];
 /// Windows whose place is remembered.
-const PLACED: [&str; 14] = ["build", "atlas", "trades", "earnings", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "merc", "pricesearch"];
+const PLACED: [&str; 15] = ["build", "atlas", "trades", "earnings", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next", "merc", "pricesearch"];
 
 #[derive(Serialize, serde::Deserialize, Clone, Copy, PartialEq)]
 struct Place { x: i32, y: i32, w: u32, h: u32 }
@@ -274,7 +274,7 @@ pub fn bring_up(app: &AppHandle) -> Option<tauri::WebviewWindow> {
 }
 
 /// Windows over the game that open again after a relaunch, where they were.
-const REOPEN: [&str; 10] = ["tracker", "level", "sheet", "notes", "searches", "splits", "challenges", "build", "atlas", "earnings"];
+const REOPEN: [&str; 11] = ["tracker", "level", "sheet", "notes", "searches", "splits", "challenges", "next", "build", "atlas", "earnings"];
 /// The last run's list has been read: from now on it's kept up to date.
 static REOPENED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 

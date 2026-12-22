@@ -1811,7 +1811,7 @@ pub fn toggle(app: &AppHandle, label: &str) {
 
 #[tauri::command]
 pub fn play_toggle(app: AppHandle, label: String) {
-    if ["level", "tracker", "searches", "sheet", "notes", "splits", "challenges"].contains(&label.as_str()) { toggle(&app, &label); }
+    if ["level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next"].contains(&label.as_str()) { toggle(&app, &label); }
 }
 
 /// Which game windows are up, for the Show / Hide buttons on the Game windows page (the whole-app design check
@@ -1819,7 +1819,7 @@ pub fn play_toggle(app: AppHandle, label: String) {
 #[tauri::command]
 pub fn play_windows_state(app: AppHandle) -> HashMap<String, String> {
     let away = HIDDEN_FOR_MAP.lock().map(|h| h.clone()).unwrap_or_default();
-    ["level", "tracker", "searches", "sheet", "notes", "splits", "challenges"].iter().map(|l| {
+    ["level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next"].iter().map(|l| {
         let open = app.get_webview_window(l).is_some_and(|w| w.is_visible().unwrap_or(false));
         let state = if open { "open" } else if away.iter().any(|x| x == l) { "map" } else { "closed" };
         (l.to_string(), state.to_string())
@@ -2062,7 +2062,7 @@ fn map_visibility(app: &AppHandle, changes: &[MapChange]) {
         match c {
             MapChange::Started | MapChange::Resumed => {
                 let mut hidden = HIDDEN_FOR_MAP.lock().unwrap();
-                for label in ["level", "searches", "sheet", "notes", "splits"] {
+                for label in ["level", "searches", "sheet", "notes", "splits", "next"] {
                     if let Some(w) = app.get_webview_window(label) {
                         if w.is_visible().unwrap_or(false) { let _ = w.hide(); if !hidden.iter().any(|h| h == label) { hidden.push(label.into()); } }
                     }
@@ -2111,7 +2111,7 @@ pub const CHAT_COMMANDS: &[(&str, &str)] = &[
     ("!reload", "load your filter again"),
     ("!done", "finish the map timer's current map"),
     ("!start / !stop / !lap / !reset", "the stopwatch"),
-    ("!level / !tracker / !sheet / !notes / !splits / !challenges", "show or hide that window"),
+    ("!level / !tracker / !sheet / !notes / !splits / !challenges / !steps", "show or hide that window"),
 ];
 
 fn run_chat_command(app: &AppHandle, cmd: &str) {
@@ -2144,6 +2144,7 @@ fn run_chat_command(app: &AppHandle, cmd: &str) {
             let _ = watch_action(app.clone(), a.into());
         }
         "level" | "tracker" | "sheet" | "notes" | "searches" | "splits" | "challenges" => toggle(app, word),
+        "steps" => toggle(app, "next"),
         _ => {}
     }
 }

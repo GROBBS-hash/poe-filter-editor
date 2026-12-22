@@ -19,6 +19,7 @@ startFonts(); // Settings › Looks › Font
 import { ChoiceWindow, LevelWindow, NotesWindow, SearchesWindow, SheetWindow, TrackerWindow } from "./Play";
 import { SplitsWindow } from "./Splits";
 import { ChallengesWindow } from "./Challenges";
+import { NextWindow } from "./NextSteps";
 import { MercWindow } from "./Merc";
 import { choiceView, playMock, previewPriceSearch } from "./preview-play";
 import PriceSearch from "./PriceSearch";
@@ -48,6 +49,20 @@ const wealth = {
   strategies: [["Strand alch and go", 3, 2.5, 212]],
 };
 
+// My build › What do I do now? and the Alt+N window (?page=guide / ?play=next). ?next=empty: no gear yet; ?next=copying: Add my gear is on.
+const nextMode = new URLSearchParams(location.search).get("next");
+let nextSheet: number[] | null = nextMode === "empty" || nextMode === "untyped" ? null : [75, 71, 48, 22];
+const nextView = () => {
+  const p = (slot: string, name: string, base: string, rarity = "rare") => ({ slot, name, base, rarity, icon: "" });
+  const s = (id: string, slots: string[], tone: string, title: string, text: string, button: string, art: string, ex: string | null = null) => ({ id, slots, tone, title, text, button, art, search: ex ? null : { type: art }, ex });
+  return { poe2: true, character: "", by_hand: true, at: nextMode === "empty" ? null : Math.floor(Date.now() / 1000) - 240, login: false, copying: nextMode === "copying", copied: nextMode === "copying" ? ["Helmet", "Ring 1"] : [], note: nextMode === "copying" ? "Added Doom Loop (Ring 1)" : "",
+    sheet: nextSheet, pieces: nextMode === "empty" ? [] : [p("Weapon 1", "Grim Barb", "Skinning Knife"), p("Weapon 2", "Death Fang", "Skinning Knife"), p("Helmet", "Dread Veil", "Hunter Hood"), p("Body Armour", "Doom Coat", "Waxed Jacket"),
+      p("Ring 1", "Doom Loop", "Iron Ring"), p("Ring 2", "Blackheart", "Iron Ring", "unique"), p("Amulet", "Hate Charm", "Lunar Amulet"), p("Gloves", "Rift Hold", "Suede Bracers"), p("Belt", "Bramble Cord", "Heavy Belt"), p("Boots", "Vortex Stride", "Lizardscale Boots"), p("Charm 1", "Ruby Charm", "Ruby Charm", "magic")],
+    steps: nextMode === "empty" ? [] : [...(nextSheet ? [s("res-lightning@Ring 1:Doom Loop", ["Ring 1"], "fix", "Lightning resistance is 48%", "A ring with 27% or more gets you to 75%. Your old one also gives 10% cold.", "Find a ring", "Topaz Ring"),
+      s("res-cold@Gloves:Rift Hold", ["Gloves"], "fix", "Cold resistance is 71%", "Gloves with 4% or more get you to 75%.", "Find gloves", "Suede Bracers")] : []),
+      s("charm", ["Charm 2"], "fix", "Empty charm slot", "Your belt holds 2 and Lodestone knows 1. Wearing one already? Add it with Ctrl+C.", "Find a charm", "Thawing Charm"),
+      s("sockets", ["Body Armour", "Boots"], "up", "2 empty sockets", "In your body armour and boots. Try a Storm Rune: on armour it adds lightning resistance.", "Buy runes", "Storm Rune", "storm-rune")] };
+};
 let savedSearches = [
   { id: 1, name: "Stygian Vise, life + res", live: true, setup: { filters: [{ enabled: true, label: "+# to maximum Life" }, { enabled: true, label: "+#% total Elemental Resistance" }] } },
   { id: 2, name: "Large Cluster Jewel: Lightning", live: false, setup: { filters: [{ enabled: true, label: "1 Added Passive Skill is Thunderstruck" }] } },
@@ -579,6 +594,8 @@ mockIPC((cmd, args) => {
       : { kind: "Highlight:", style: { text: [255, 255, 255, 255], border: [175, 96, 255, 255], background: [60, 20, 90, 255], font_size: 40, muted: false } };
     return { label: "ok", warnings: [] };
   }
+  if (cmd === "next_view") return nextView();
+  if (cmd === "next_sheet") { nextSheet = (args as { values: number[] }).values; setTimeout(() => window.dispatchEvent(new Event("next-reload"))); return null; }
   if (cmd === "get_map_tiers") return mapTiers();
   // Themes page: three built-in themes, six value levels each (Chase → Junk).
   if (cmd === "list_themes") {
@@ -661,8 +678,8 @@ if (sheetWin) document.body.classList.add("overlay");
 };
 if (buildWin) document.body.classList.add("overlay");
 if (atlasWindow) document.body.classList.add("overlay");
-const PLAY_WINS: Record<string, () => React.ReactElement> = { level: LevelWindow, tracker: TrackerWindow, searches: SearchesWindow, sheet: SheetWindow, notes: NotesWindow, splits: SplitsWindow, challenges: ChallengesWindow, merc: MercWindow, choice: ChoiceWindow, pricesearch: PriceSearch };
-function PlayPreview() { const W = PLAY_WINS[playWin ?? ""] ?? SheetWindow; if (playWin === "choice") setTimeout(() => emit("choice-read", choiceView), 300); const [w, h] = ({ level: [380, 440], tracker: [280, 360], searches: (localStorage.getItem("f10.tab") === "make" ? [1120, 860] : [320, 380]), sheet: [900, 600], notes: [360, 420], splits: [250, 350], challenges: [300, 460], merc: [380, 600], choice: [380, 480], pricesearch: [860, 520] } as Record<string, number[]>)[playWin ?? ""] ?? [900, 600]; return <div style={{ width: w, height: h, position: "relative", transform: "translateZ(0)" }}><style>{`.bo,.ps{height:${h}px !important}`}</style><W /></div>; }
+const PLAY_WINS: Record<string, () => React.ReactElement> = { level: LevelWindow, tracker: TrackerWindow, searches: SearchesWindow, sheet: SheetWindow, notes: NotesWindow, splits: SplitsWindow, challenges: ChallengesWindow, next: NextWindow, merc: MercWindow, choice: ChoiceWindow, pricesearch: PriceSearch };
+function PlayPreview() { const W = PLAY_WINS[playWin ?? ""] ?? SheetWindow; if (playWin === "choice") setTimeout(() => emit("choice-read", choiceView), 300); const [w, h] = ({ level: [380, 440], tracker: [280, 360], searches: (localStorage.getItem("f10.tab") === "make" ? [1120, 860] : [320, 380]), sheet: [900, 600], notes: [360, 420], splits: [250, 350], challenges: [300, 460], next: [380, 560], merc: [380, 600], choice: [380, 480], pricesearch: [860, 520] } as Record<string, number[]>)[playWin ?? ""] ?? [900, 600]; return <div style={{ width: w, height: h, position: "relative", transform: "translateZ(0)" }}><style>{`.bo,.ps{height:${h}px !important}`}</style><W /></div>; }
 // ?warspoils: the War Spoils prices over his 15 Dec screenshot (mockups/warspoils-shot.png, kept out of git): the cells
 // cut out here the way runeshape_app::start_spoils does (grid at 33,97 in that picture, 103 px cells every 106.3 px).
 // ?warspoils=waystones: his 15 Dec chest of three tier 10 waystones (not currency: nothing should be priced).
