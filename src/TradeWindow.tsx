@@ -18,7 +18,8 @@ import WornCompare, { Resists, type Comparison } from "./WornCompare";
 import { Item, RARITY_COLOUR, itemTitle } from "./types";
 import { CRAFT_ITEM_KEY } from "./Craft";
 import { MapChallenges, type Hit } from "./Challenges";
-import { canShow, columnIndex, columnName, mustWait, rollText, RoomBar, Seller, statKey, tagOf, useColumn, useKnown, useRoom } from "./TradeExtras";
+import { sellPrices } from "./sellPrice";
+import { canShow, columnIndex, columnName, mustWait, rollText, RoomBar, Seller, statKey, tagOf, useColumn, useKnown, useRoom, type Known } from "./TradeExtras";
 import type { Pinned } from "./TradePin";
 
 type StatFilter = { id: string; label: string; value: number; min: number | null; enabled: boolean; kind: string; tier: number | null; junk?: boolean; roll?: number | null; range?: string | null; affix?: string | null;
@@ -406,7 +407,30 @@ function TrendLine({ t, few }: { t: { points: number[]; change: number }; few?: 
   );
 }
 
-function PriceHero({ res, bulk, busy, err, divine, ninja, ninjaNote, waiting, stack, name, sold, card, high }: { sold?: number | null; card: boolean; high: number | null; res: Result | null; bulk: Bulk | null; busy: boolean; err: string; waiting?: string | null; stack?: number; name?: string;
+/** What to list yours for: to sell it now, or for more if you can wait (23 Dec, his ask: "sell now, to know what we
+ *  could list it for and probably sell it pretty instantly"). From the listings already found, no extra search. */
+function SellRow({ res, known, divine }: { res: Result; known: Known | null; divine: number | null }) {
+  const like = res.same && res.same[0] >= 3 ? res.listings.filter((l) => l.same) : res.listings;
+  const p = sellPrices(like, (l) => tagOf(l.seller, known) === "you");
+  if (!p) return null;
+  // Both in the sellers' own currency when they ask in the same one, so you can list at exactly that; else converted.
+  const real = !p.wait || p.wait.currency === p.now.currency;
+  const show = (l: Listing) => real ? <Price n={l.amount} cur={l.currency} real />
+    : divine && l.chaos! >= divine ? <Price n={l.chaos! / divine} cur="divine" /> : <Price n={l.chaos!} cur="chaos" />;
+  return (
+    <div className="tw-sell">
+      <div className="tw-tiles3" style={{ gridTemplateColumns: p.wait ? "repeat(2, minmax(0, 1fr))" : "1fr" }}>
+        <div className="tw-tile3 now" title="The cheapest real seller right now. Match it, or go just under, and yours is the first one buyers see"><div className="tw-tile3-lab">Sell now</div><div className="tw-tile3-val">{show(p.now)}</div></div>
+        {p.wait && <div className="tw-tile3" title="The middle of the cheapest sellers: it can take a while, and it's what people ask, not what it sold for"><div className="tw-tile3-lab">Can wait</div><div className="tw-tile3-val">{show(p.wait)}</div></div>}
+      </div>
+      {(p.days >= 3 || p.bait > 0 || !p.wait) && <div className="tw-sell-note muted small">
+        {[p.days >= 3 ? `The cheapest has sat for ${p.days} days: go a bit lower to sell now` : "", !p.wait ? "Everyone asks about the same: no gain in waiting" : "",
+          p.bait ? `${p.bait} very cheap one${p.bait > 1 ? "s" : ""} left out: likely bait` : ""].filter(Boolean).join(" · ")}</div>}
+    </div>
+  );
+}
+
+function PriceHero({ known, res, bulk, busy, err, divine, ninja, ninjaNote, waiting, stack, name, sold, card, high }: { known: Known | null; sold?: number | null; card: boolean; high: number | null; res: Result | null; bulk: Bulk | null; busy: boolean; err: string; waiting?: string | null; stack?: number; name?: string;
   divine: number | null; ninja: [number, string] | null; ninjaNote: string }) {
   const ninjaChaos = ninja ? (ninja[1] === "divine" && divine ? ninja[0] * divine : ninja[1] === "chaos" ? ninja[0] : null) : null;
   if (unsold(sold, ninjaChaos, bulk, card)) {
@@ -526,6 +550,7 @@ function PriceHero({ res, bulk, busy, err, divine, ninja, ninjaNote, waiting, st
           </div>
         );
       })()}
+      {res?.summary && <SellRow res={res} known={known} divine={divine} />}
       {res?.summary && sm.id === "exalted" && divine && (
         // PoE 2: today's rates, so a price in chaos or divines can be read in exalted (poe.ninja).
         <div className="tw-ratestrip" title="Today's rates on poe.ninja">
@@ -930,7 +955,7 @@ export default function TradeWindow() {
   };
   const selectedStats = setup.filters.filter(f => f.enabled).length;
   const hero = (
-    <PriceHero res={res} bulk={check.bulk ? bulk : null} busy={busy} err={err} divine={divine}
+    <PriceHero known={known} res={res} bulk={check.bulk ? bulk : null} busy={busy} err={err} divine={divine}
       waiting={!res && !busy && !check.bulk ? style === "eclipse"
         ? (searched ? "Stats changed. Search again to refresh prices." : "Choose the stats you want to price.")
         : (searched ? "Filters changed: move onto Search again" : "Pick the stats, then move your mouse onto Search") : null}

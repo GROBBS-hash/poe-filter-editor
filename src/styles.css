@@ -2857,6 +2857,10 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .tw-tile3-lab { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
 .tw-tile3-val { font-size: 22px; font-weight: 800; white-space: nowrap; color: var(--text); margin-top: 1px; font-variant-numeric: tabular-nums; }
 .tw-tile3.hi .tw-tile3-val { color: var(--gold); }
+/* Sell now / Can wait: green for the quick one. */
+.tw-tile3.now { border-color: rgba(98,207,128,.5); background: rgba(98,207,128,.08); }
+.tw-tile3.now .tw-tile3-val { color: var(--green); }
+.tw-sell-note { margin-top: 5px; }
 .tw-hero .tw-tile3-val .cur-icon { width: 25px !important; height: 25px !important; vertical-align: -6px !important; margin-left: 3px; }
 .tw-ratestrip { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 6px 12px; border-radius: 8px;
   background: rgba(121,180,255,.07); border: 1px solid rgba(121,180,255,.25); font-size: 15px; font-weight: 600; color: var(--text); white-space: nowrap; }
