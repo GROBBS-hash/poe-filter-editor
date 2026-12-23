@@ -59,3 +59,8 @@ button.rs-paid:hover:not(:disabled) { border-color: var(--line-2); background: n
 .rs-foot b { color: var(--text-2); }
 .rs-pic { width: 36px; height: 36px; display: grid; place-items: center; justify-self: center; }
 .rs-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Sales log (23 Dec). */
+.rs-row.sl-row { grid-template-columns: 40px minmax(150px, 1fr) 60px 100px 170px 130px; }
+.rs-row.sl-row.one { grid-template-columns: 40px minmax(150px, 1fr) 100px 130px; }
+.sl-usual { color: var(--gold); }
+.sl-sum { margin: 4px 0 10px; } .sl-sum b { font-size: 17px; } .sl-sum .cur-icon { width: 18px; height: 18px; vertical-align: -4px; margin-left: 3px; }

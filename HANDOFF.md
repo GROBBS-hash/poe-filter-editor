@@ -1447,7 +1447,7 @@ Everything from the cloud chat is on main. Next job: the shop tools below; his A
 - Rust changes restart his editor, and he may be mid-purchase: put them in one go and tell him first.
 - He plays while he talks: short answers, no gem lists read out, UI "clear and not cluttered".
 
-## Shop tools: all three built 23 Dec (none has listed or repriced anything in game yet)
+## Shop tools: all three built 23 Dec (repricing confirmed in game: 25 coins changed at 13:33; selling and Alt+S not yet)
 To build on: `shop_app.rs` (`Hand`: moves, clicks, stops on Escape / mouse move / game not in front; `find_box` reads the price box;
 `read_number` reads the number back), `src/shopPrice.ts` (which price; `wholePrice` steps down to a smaller orb), `roll_price` + `rollPrice`,
 `Bought.item` (his copy), `poe2_listed.rs` (everything he has for sale, from the trade site: tab name,
@@ -1475,11 +1475,19 @@ He asked (23 Dec) for a limit in 2 and 3: anything dearer than an amount he sets
    First try (13:17): right-click opens the box, right tab and items; nothing was changed because the number is SELECTED when it opens (white
    on orange, with the text cursor beside it), which `read_number` couldn't read. Fixed on his picture (`price-box-4.png`). He used to take
    everything out, list one, and Ctrl+right-click the rest back in; changing in place needs no bag room and checks every price.
-   A guess to check: the price stays locked about 10 minutes (one wiki says so).
+   Second try (13:33): 25 changed, 4 skipped (sold, or still locked), about 1.3 s each. A guess to check: the price stays locked about 10 minutes (one wiki says so).
+
+**One price for everything (he asked 23 Dec):** both halves of Alt+P can use "All at 1 chaos / 25 exalted / 1 divine" (`OnePrice`, `Opt.fix`).
+Selling then shows the whole bag, not only Resell (`wholeBag`; stacks left out, currency unticked), and identical things side by side all go in (`Sell.also`).
+**Sales log (he asked 23 Dec):** Resell page, second pill. `saleHistory.ts` keeps every sale the trade site's history gives (`sales.poe2` in the page's
+storage, from `checkSales`, every 25 minutes); by item: how often, usual price, lowest to highest. My shop shows "sold 8x for 4" on its rows.
+He asked whether repricing looks like a bot: it isn't disguised as a person, on purpose, and nothing here should claim it is.
 
 ## Still to check in game (keep this list current)
 - [ ] (23 Dec) **Sell from my bag (Alt+P, second half):** open a shop tab with room and your inventory, press Look in my bag, check the prices, Try the first one. Then List items.
-- [ ] (23 Dec) **Reprice my shop (Alt+P):** open a shop tab, press Alt+P, Read my shop, then Try the first one. The price box opens on that item with the new price filled in; click to confirm. If that works, Lower prices does the rest.
+- [ ] (23 Dec) **One price for all (Alt+P):** Sell from my bag, pick All at, type 1 and click the chaos orb, Look in my bag, untick what stays, Try the first one.
+- [ ] (23 Dec) **Sales log:** Resell page, Sales log, Check what sold: your sold coins are there with their prices.
+- [ ] (23 Dec, works) **Reprice my shop (Alt+P):** open a shop tab, press Alt+P, Read my shop, then Try the first one. The price box opens on that item with the new price filled in; click to confirm. If that works, Lower prices does the rest.
 - [ ] (23 Dec) **Price it in my shop (Alt+S):** with a shop tab open, hover an item in your bag and press Alt+S. It goes into the shop, the number and orb fill in, a note says where the price came from, and the mouse waits on List Item. Try one priced in chaos and one in exalted. Escape or moving the mouse stops it.
 - [ ] (on main 23 Dec) **Resell by your rolls (23 Dec):** Ctrl+D something that's on Resell, open Resell: under its price it says "your rolls" and the price matches the price window's Sell now. Buy something on the trade page: it says "your rolls" without Ctrl+D.
 - [ ] (on main 23 Dec) **Unleash (23 Dec):** My build: Elemental Weakness says Unleash, not Unleash 2.

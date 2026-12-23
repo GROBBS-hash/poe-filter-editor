@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { usePersist } from "./usePersist";
+import SalesLog from "./SalesLog";
 import { CurrencyIcon, ItemIcon } from "./icons";
 import { tradeUrl, type Buy, type Kind } from "./wishlistGuides";
 import { PRICE_AGE, fmt, money, priceKeyOf, pricesKey, runPriceQueue, type LivePrice } from "./wishPrices";
@@ -74,6 +75,7 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
   const [wl, setWl] = useState<string | null>(null);
   useEffect(() => { invoke<{ league?: string }>("wealth_get").then((v) => setWl(v?.league ?? "")).catch(() => setWl("")); }, []);
   const league = wl || bought.find((b) => b.league)?.league || "Standard";
+  const [page, setPage] = usePersist<"sell" | "log">("resell.page", "sell");
   const [show, setShow] = useState("all");
   const [open, setOpen] = useState<{ id: string; what: "sold" | "paid" } | null>(null);
   const [copied, setCopied] = useState<{ id: string; ok: boolean } | null>(null);
@@ -206,6 +208,12 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
 
   return (
     <div className="rs">
+      <div className="rs-bar" role="tablist">
+        <button role="tab" aria-selected={page === "sell"} className={`wish-pill ${page === "sell" ? "on" : ""}`} onClick={() => setPage("sell")}>Bought to resell</button>
+        <button role="tab" aria-selected={page === "log"} className={`wish-pill ${page === "log" ? "on" : ""}`} onClick={() => setPage("log")}>Sales log</button>
+        {(page === "log" || !unsold.length) && <span className="rs-bar-end"><button className="rs-look" disabled={asking} title="Lodestone looks by itself every 25 minutes. This asks now." onClick={() => lookSold(false)}>{asking ? "Checking…" : "Check what sold"}</button></span>}
+      </div>
+      {page === "log" ? <>{selling && <div className={`rs-found ${selling.startsWith("Sold:") ? "yes" : ""}`} role="status">{selling}</div>}<SalesLog poe2={p2} rates={rates} when={when} /></> : <>
       {bought.length > 0 && <div className="rs-tiles">
         <div className="rs-tile"><span className="muted small">You paid</span><b><Amount c={paidAll} r={rates} poe2={p2} /></b>
           <span className="muted small">{unsold.length + sold.length} {unsold.length + sold.length === 1 ? "item" : "items"}, {unsold.length} still to sell</span></div>
@@ -297,6 +305,7 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
         : bought.length > 0 && <button className="rs-add-btn" onClick={() => setAdding(true)}>+ Add something you bought</button>}
       {bought.length > 0 && <p className="muted small rs-foot">"Copy price note" copies a note like <b>~price 30 chaos</b> (what most sellers ask now) to paste on the item in your shop tab.
         "Trade ↗" opens the same search the wishlist used, cheapest first. <b>Any rolls</b>: press Ctrl+D on yours in game and it's priced by its own rolls.</p>}
+      </>}
     </div>
   );
 }

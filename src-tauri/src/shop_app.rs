@@ -422,7 +422,7 @@ fn bag_corners(rect: (i32, i32, i32, i32)) -> Vec<(i32, i32)> {
 
 /// Something in the bag: its first square and what the game says it is.
 #[derive(Serialize, Clone, Debug, PartialEq)]
-pub struct BagItem { id: String, x: u32, y: u32, text: String }
+pub struct BagItem { id: String, x: u32, y: u32, text: String, cells: Vec<u32> }
 
 /// Squares next to each other with the same words are one item.
 fn bag_items(squares: &[String]) -> Vec<BagItem> {
@@ -430,15 +430,16 @@ fn bag_items(squares: &[String]) -> Vec<BagItem> {
     let mut out = vec![];
     for i in 0..squares.len() {
         if seen[i] || squares[i].is_empty() { continue; }
-        let mut todo = vec![i];
+        let (mut todo, mut cells) = (vec![i], vec![]);
         seen[i] = true;
         while let Some(j) = todo.pop() {
+            cells.push(j as u32);
             let (x, y) = (j % 12, j / 12);
             for n in [(x > 0).then(|| j - 1), (x < 11).then_some(j + 1), (y > 0).then(|| j - 12), (j + 12 < squares.len()).then_some(j + 12)].into_iter().flatten() {
                 if !seen[n] && squares[n] == squares[i] { seen[n] = true; todo.push(n); }
             }
         }
-        out.push(BagItem { id: format!("bag{i}"), x: (i % 12) as u32, y: (i / 12) as u32, text: squares[i].clone() });
+        out.push(BagItem { id: format!("bag{i}"), x: (i % 12) as u32, y: (i / 12) as u32, text: squares[i].clone(), cells });
     }
     out
 }
@@ -487,7 +488,9 @@ fn read_bag(app: &AppHandle) -> Result<Vec<BagItem>, String> {
 
 /// One item to put in the shop: where it is, what it has to say it is, and what to ask.
 #[derive(Deserialize, Clone, Debug)]
-pub struct Sell { id: String, name: String, x: u32, y: u32, text: String, n: u32, cur: String }
+pub struct Sell { id: String, name: String, x: u32, y: u32, text: String, n: u32, cur: String,
+    /// Its other squares: what is still in them once it's listed is another one just like it, and goes in too.
+    #[serde(default)] also: Vec<u32> }
 
 /// Puts these in the open shop tab, one after another. `one`: only the first, and he clicks List Item himself.
 #[tauri::command]
@@ -507,11 +510,25 @@ fn sell(app: &AppHandle, jobs: &[Sell], one: bool, quick: bool) -> Result<String
     // The price the game used last, once it was read back and listed: Ctrl+right-click asks that again.
     let mut last: Option<(u32, String)> = None;
     let step = |j: &Sell, state, why: &str| { let _ = app.emit_to("shoptab", "shop-step", Step { id: j.id.clone(), state, why: why.into() }); key_log(app, &format!("sell {},{} {state} {why}", j.x, j.y)); };
-    for (i, j) in jobs.iter().enumerate() {
-        if i % 3 == 0 { game_note(app, format!("Selling: {} of {}. Escape or the mouse stops it.", i + 1, jobs.len()), 30); }
+    let mut todo: std::collections::VecDeque<Sell> = jobs.iter().cloned().collect();
+    let mut i = 0;
+    while let Some(j) = todo.pop_front() {
+        let (j, all) = (&j, i + todo.len() + 1);
+        if i % 3 == 0 { game_note(app, format!("Selling: {} of {}. Escape or the mouse stops it.", i + 1, all), 30); }
+        i += 1;
         let again = quick && last.as_ref().is_some_and(|l| l.0 == j.n && l.1 == j.cur);
         match sell_one(app, &mut hand, j, one, again) {
-            Ok(Done::Changed) => { done += 1; last = Some((j.n, j.cur.clone())); step(j, "done", ""); }
+            Ok(Done::Changed) => { 
+                done += 1;
+                last = Some((j.n, j.cur.clone()));
+                step(j, "done", "");
+                if !j.also.is_empty() {
+                    let full = full_squares(&screen::sample_points(&bag_corners(hand.rect))?);
+                    let mut left: Vec<u32> = j.also.iter().copied().filter(|c| full.get(*c as usize) == Some(&true)).collect();
+                    left.sort_unstable();
+                    if let Some((&c, rest)) = left.split_first() { todo.push_front(Sell { x: c % 12, y: c / 12, also: rest.to_vec(), ..j.clone() }); }
+                }
+            }
             Ok(Done::Waiting(m)) => { step(j, "wait", ""); return Ok(m); }
             Ok(Done::Skipped(why)) => { skipped += 1; step(j, "skip", &why); if one { return Err(why); } }
             // Anything else stops it all: the next item could go somewhere it shouldn't.
@@ -865,6 +882,9 @@ mod tests {
         sq[11] = "ring".into(); sq[12] = "ring".into(); // the end of one row and the start of the next aren't neighbours
         sq[0] = "coin".into(); sq[1] = "gem".into();
         let got: Vec<(String, u32, u32)> = bag_items(&sq).into_iter().map(|b| (b.text, b.x, b.y)).collect();
+        let mut horn = bag_items(&sq)[2].cells.clone();
+        horn.sort();
+        assert_eq!(horn, [4, 5, 16, 17]);
         assert_eq!(got, [("coin".into(), 0, 0), ("gem".into(), 1, 0), ("horn".into(), 4, 0), ("ring".into(), 11, 0), ("ring".into(), 0, 1)]);
     }
 

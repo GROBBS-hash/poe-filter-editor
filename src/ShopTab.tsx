@@ -8,6 +8,7 @@ import { useFitHeight, WinBar } from "./WinFrame";
 import { CURS, chaosOf, type Cur, type Paid, type Rates } from "./resellStore";
 import { dropPrice } from "./dropPrice";
 import { SellBag } from "./SellBag";
+import { groupSales, salesKey, soldBefore, type Group, type Sold } from "./saleHistory";
 import "./shop-tab.css";
 
 /** My shop (Alt+P, PoE 2, 23 Dec 2026). Sell from my bag is SellBag.tsx; Lower prices drops every price in the open shop tab by a percentage. Shows each new price
@@ -15,8 +16,10 @@ import "./shop-tab.css";
 
 type Item = { id: string; name: string; tab: string; icon: string; amount: number; currency: string; x: number; y: number; w: number; h: number; indexed: string };
 type View = { listed: { time: number; total: number; items: Item[] } | null; divine: number | null; exalted: number | null; open: string | null; poe2: boolean };
-export type Opt = { pct: number; low: Paid | null; dear: Paid | null; dearOk: boolean; hours: number; quick?: boolean };
-type Row = { it: Item; to: Paid | null; why: string; dear: boolean };
+export type Opt = { pct: number; low: Paid | null; dear: Paid | null; dearOk: boolean; hours: number; quick?: boolean;
+  /** One price for everything, and where it's on: lowering, selling. */
+  fix?: Paid; lowerFix?: boolean; sellFix?: boolean };
+type Row = { it: Item; to: Paid | null; why: string; dear: boolean; up?: boolean };
 export type State = { state: "done" | "skip" | "stop" | "wait"; why: string };
 
 /** The game locks a price for about this long after listing or changing it. */
@@ -24,6 +27,11 @@ const LOCK = 10 * 60_000;
 const START: Opt = { pct: 10, low: null, dear: { n: 1, cur: "divine" }, dearOk: false, hours: 0 };
 
 export const Orb = ({ p }: { p: { n: number; cur: string } }) => <span className="st-p">{p.n.toLocaleString()}<CurrencyIcon id={p.cur} size={18} /></span>;
+
+/** What it sold for before, from the sales log: a click asks that. */
+export const Before = ({ g, use }: { g?: Group; use?: (p: Paid) => void }) => g?.usual ? <em className="st-was" title={`You sold ${g.n} of these, usually for this${use ? ". Click to ask it" : ""}`}
+  onClick={use && ((e) => { e.preventDefault(); use(g.usual!); })}>sold {g.n}× for {g.usual.n}<CurrencyIcon id={g.usual.cur} size={14} /></em> : null;
+export const readSales = (r: Rates): Group[] => { try { return groupSales(JSON.parse(localStorage.getItem(salesKey(true)) || "[]") as Sold[], r); } catch { return []; } };
 
 export function Amount({ label, tip, v, set }: { label: string; tip: string; v: Paid | null; set: (p: Paid | null) => void }) {
   return (
@@ -36,6 +44,20 @@ export function Amount({ label, tip, v, set }: { label: string; tip: string; v: 
   );
 }
 
+/** By percent / by rolls, or one price for everything. */
+export function OnePrice({ o, set, on, pick, other }: { o: Opt; set: (p: Partial<Opt>) => void; on: boolean; pick: (on: boolean) => void; other: string }) {
+  const p = o.fix ?? { n: 1, cur: "chaos" as Cur };
+  return (
+    <div className="st-how">
+      <label><input type="radio" name="st-how" checked={!on} onChange={() => pick(false)} /> {other}</label>
+      <label><input type="radio" name="st-how" checked={on} onChange={() => pick(true)} /> All at</label>
+      <input className="text" inputMode="numeric" aria-label="One price for everything" value={p.n || ""} onFocus={() => pick(true)}
+        onChange={(e) => set({ fix: { ...p, n: Math.max(0, parseInt(e.target.value, 10) || 0) } })} />
+      <span className="st-orbs">{CURS.map((c) => <button key={c} aria-pressed={p.cur === c} title={c[0].toUpperCase() + c.slice(1)} aria-label={c} onClick={() => set({ fix: { ...p, cur: c } })}><CurrencyIcon id={c} size={20} /></button>)}</span>
+    </div>
+  );
+}
+
 export function rowsOf(items: Item[], o: Opt, r: Rates, now = Date.now()): Row[] {
   return items.map((it) => {
     const row = (to: Paid | null, why: string, dear = false): Row => ({ it, to, why, dear });
@@ -44,8 +66,13 @@ export function rowsOf(items: Item[], o: Opt, r: Rates, now = Date.now()): Row[]
     const age = now - Date.parse(it.indexed);
     if (age < LOCK) return row(null, "listed under 10 minutes ago, still locked");
     if (o.hours > 0 && age < o.hours * 3600_000) return row(null, `listed in the last ${o.hours} hours`);
-    const to = dropPrice(from, o.pct, r);
+    const all = o.lowerFix ? o.fix ?? { n: 1, cur: "chaos" as Cur } : null;
+    if (all && !(all.n > 0)) return row(null, "type a price");
+    if (all && all.n === from.n && all.cur === from.cur) return row(null, "already that price");
+    const to = all ?? dropPrice(from, o.pct, r);
     if (!to) return row(null, "can't go lower");
+    const up = all && (chaosOf(to, r) ?? 0) > (chaosOf(from, r) ?? Infinity);
+    if (up) return { ...row(to, ""), up: true };
     const c = chaosOf(to, r), low = o.low && chaosOf(o.low, r);
     if (low != null && c != null && c < low - 1e-9) return row(null, "would go under your lowest price");
     const was = chaosOf(from, r), dear = o.dear && chaosOf(o.dear, r);
@@ -83,11 +110,12 @@ export function ShopTabWindow() {
   const tabs = useMemo(() => [...new Set((v?.listed?.items ?? []).map((i) => i.tab))].sort(), [v]);
   const tab = pick ?? v?.open ?? null;
   const rates: Rates = { divine: v?.divine ?? undefined, exalted: v?.exalted ?? undefined };
+  const before = useMemo(() => readSales({ divine: v?.divine ?? undefined, exalted: v?.exalted ?? undefined }), [v]);
   const items = (v?.listed?.items ?? []).filter((i) => i.tab === tab);
   // An older read has no places in it: it has to be read again.
   const old = items.some((i) => !i.id);
   const rows = rowsOf(items, o, rates);
-  const isOn = (r: Row) => !!r.to && did[r.it.id]?.state !== "done" && (flip[r.it.id] ?? !r.dear);
+  const isOn = (r: Row) => !!r.to && did[r.it.id]?.state !== "done" && (flip[r.it.id] ?? !(r.dear || r.up));
   const on = rows.filter(isOn);
   const read = () => {
     setBusy("Reading…"); setSaid("");
@@ -111,13 +139,14 @@ export function ShopTabWindow() {
           <button role="tab" aria-selected={mode === "sell"} onClick={() => { setMode("sell"); setSaid(""); }}>Sell from my bag</button>
         </div>
         {mode === "sell" ? <SellBag o={o} set={set} did={did} setDid={setDid} said={said} setSaid={setSaid} /> : <>
-        <div className="st-pct">
+        <OnePrice o={o} set={set} on={!!o.lowerFix} pick={(lowerFix) => { set({ lowerFix }); setFlip({}); }} other="Drop by %" />
+        {!o.lowerFix && <div className="st-pct">
           <span className="st-lab">Drop prices by</span>
           <button aria-label="Less" onClick={() => pct(o.pct - 5)}>−</button>
           <b>{o.pct}%</b>
           <button aria-label="More" onClick={() => pct(o.pct + 5)}>+</button>
           <input type="range" min={1} max={50} value={Math.min(50, o.pct)} aria-label="Drop prices by, percent" onChange={(e) => pct(Number(e.target.value))} />
-        </div>
+        </div>}
         <div className="st-bar">
           <select value={tab ?? ""} aria-label="Shop tab" onChange={(e) => { setPick(e.target.value || null); setFlip({}); }}>
             {!tab && <option value="">Which shop tab?</option>}
@@ -141,7 +170,7 @@ export function ShopTabWindow() {
               <label key={r.it.id} className={`st-row ${r.to ? "" : "off"} ${d?.state ?? ""}`}>
                 <input type="checkbox" checked={isOn(r)} disabled={!r.to || d?.state === "done"} onChange={(e) => setFlip({ ...flip, [r.it.id]: e.target.checked })} />
                 {r.it.icon ? <img src={r.it.icon} alt="" loading="lazy" /> : <span />}
-                <span className="st-nm">{r.it.name}<small>{d?.state === "done" ? "Changed ✓" : d?.why || (d?.state === "wait" ? "Waiting for your click" : r.why || (r.dear && !isOn(r) ? "Over your limit: tick to lower it" : ""))}</small></span>
+                <span className="st-nm">{r.it.name}<small>{d?.state === "done" ? "Changed ✓" : d?.why || (d?.state === "wait" ? "Waiting for your click" : r.why || (r.up ? "This would raise it" : r.dear && !isOn(r) ? "Over your limit: tick to lower it" : ""))}</small><Before g={soldBefore(before, r.it.name)} /></span>
                 <Orb p={{ n: r.it.amount, cur: r.it.currency }} />
                 <span className="st-to">{r.to ? <>→ <Orb p={r.to} /></> : "stays"}</span>
               </label>
@@ -151,7 +180,7 @@ export function ShopTabWindow() {
         {said && <p className="st-said" role="status">{said}</p>}
         {tab && !old && <div className="st-go">
           <button disabled={!on.length || !!busy} onClick={() => go(true)} title="Fills in the first ticked item and leaves the last click to you">Try the first one</button>
-          <button className="primary" disabled={!on.length || !!busy} onClick={() => go(false)}>Lower {on.length} {on.length === 1 ? "price" : "prices"}</button>
+          <button className="primary" disabled={!on.length || !!busy} onClick={() => go(false)}>{o.lowerFix ? "Change" : "Lower"} {on.length} {on.length === 1 ? "price" : "prices"}</button>
         </div>}
         <p className="st-note">Keep that shop tab open in the game. Escape or moving the mouse stops it.</p>
         </>}

@@ -1077,7 +1077,8 @@ fn sales_of(v: &serde_json::Value) -> Vec<serde_json::Value> {
         let base = it["baseType"].as_str().or(it["typeLine"].as_str()).unwrap_or("");
         let name = it["name"].as_str().filter(|n| !n.is_empty()).or(it["typeLine"].as_str()).unwrap_or(base);
         Some(serde_json::json!({ "id": r["item_id"].as_str()?, "name": name, "base": base, "type": it["typeLine"].as_str().unwrap_or(base),
-            "n": p["amount"].as_f64()?, "cur": p["currency"].as_str()?, "at": r["time"].as_str()? }))
+            "n": p["amount"].as_f64()?, "cur": p["currency"].as_str()?, "at": r["time"].as_str()?,
+            "icon": it["icon"].as_str() }))
     }).collect()
 }
 #[test]

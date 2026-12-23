@@ -1,10 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import { keepCopy, matchSales, resellKey, type Bought, type Sale } from "./resellStore";
+import { addSales, salesKey, type Sold } from "./saleHistory";
 import { reloadPersisted } from "./usePersist";
 
-/** Asks the trade site what you sold and marks it on Resell (23 Dec 2026). Run by the main window every 25 minutes while
- *  something is still to sell, and by the Resell page when it opens (the site allows 15 of these in 3 hours). */
+/** Asks the trade site what you sold and marks it on Resell (23 Dec 2026). Run by the main window every 25
+ *  minutes, and by the Resell page when it opens (the site allows 15 of these in 3 hours). */
 
 export const SALES_EVERY = 25 * 60_000;
 const lastKey = (poe2: boolean) => `resell.checked${poe2 ? ".poe2" : ""}`;
@@ -14,10 +15,17 @@ const read = (poe2: boolean): Bought[] => { try { return JSON.parse(localStorage
 
 /** What it marked as sold; null when it didn't ask. */
 export async function checkSales(poe2: boolean, quiet: boolean): Promise<Bought[] | null> {
-  if (quiet && !read(poe2).some((b) => !b.sold)) return null;
+  // Asked even with nothing left to sell on Resell: every sale goes in the sales log (23 Dec).
   const sales = await invoke<Sale[] | null>("trade_sales", { quiet });
   if (!sales) return null;
   try { localStorage.setItem(lastKey(poe2), String(Date.now())); } catch { /* not kept */ }
+  let log: Sold[] = [];
+  try { log = JSON.parse(localStorage.getItem(salesKey(poe2)) || "[]") as Sold[]; } catch { /* starts again */ }
+  const more = addSales(log, sales);
+  if (more !== log) {
+    try { localStorage.setItem(salesKey(poe2), JSON.stringify(more)); } catch { /* not kept */ }
+    reloadPersisted(salesKey(poe2));
+  }
   // Read again: something may have been added while the site answered.
   const m = matchSales(read(poe2), sales);
   if (!m) return [];
