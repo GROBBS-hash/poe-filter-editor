@@ -61,6 +61,73 @@ struct Limiter {
     /// limit headers, (max, window, used) per rule and when they were read. Counted with ours, so Ctrl+D doesn't run
     /// into a limit the trade page used up.
     page: HashMap<&'static str, (Vec<(u32, u64, u32)>, Instant)>,
+    /// The site's own count in its last answer to us, the same way (23 Dec 2026). It knows what we don't: requests from
+    /// before a restart, or from your browser. For the background checks and the "searches left" bar.
+    told: HashMap<&'static str, (Vec<(u32, u64, u32)>, Instant)>,
+}
+
+// ---------- kept over a restart (23 Dec 2026: "we've been rate limited again and I've only made like 6 purchases") ----------
+// The count lived in memory only, so each restart (an update restarts the editor) began from nothing: the wishlist's
+// price checks then used up to half of every limit again on top of what the site still remembered.
+
+static KEPT: OnceLock<std::path::PathBuf> = OnceLock::new();
+const KINDS: [&str; 8] = ["search", "fetch", "exchange", "poeprices", "stash", "chars", "items", "whisper"];
+
+fn unix() -> u64 { SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
+
+/// At the start: what was sent (up to 6 hours back) and any "slow down" still running, from trade_use.json.
+pub fn keep_in(data_dir: &Path) {
+    let path = data_dir.join("trade_use.json");
+    if let Some(v) = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
+        restore(&mut limiter().lock().unwrap(), &v, unix(), Instant::now());
+    }
+    let _ = KEPT.set(path);
+}
+
+fn restore(l: &mut Limiter, v: &Value, at: u64, now: Instant) {
+    for kind in KINDS {
+        for t in v["sent"][kind].as_array().into_iter().flatten().filter_map(|t| t.as_u64()) {
+            let age = at.saturating_sub(t);
+            if age > 21_600 { continue; }
+            // None: the PC itself started after it was sent.
+            if let Some(i) = now.checked_sub(Duration::from_secs(age)) { l.sent.entry(kind).or_default().push(i); }
+        }
+        if let Some(until) = v["blocked"][kind].as_u64().filter(|u| *u > at) {
+            l.blocked_until.insert(kind, now + Duration::from_secs((until - at).min(7200)));
+        }
+    }
+}
+
+fn kept(l: &Limiter, at: u64, now: Instant) -> Value {
+    let sent: serde_json::Map<String, Value> = l.sent.iter().map(|(k, s)| (k.to_string(), s.iter()
+        .map(|t| now.saturating_duration_since(*t).as_secs()).filter(|a| *a <= 21_600).map(|a| Value::from(at.saturating_sub(a))).collect())).collect();
+    let blocked: serde_json::Map<String, Value> = l.blocked_until.iter().filter(|(_, u)| **u > now)
+        .map(|(k, u)| (k.to_string(), Value::from(at + (*u - now).as_secs() + 1))).collect();
+    serde_json::json!({ "sent": sent, "blocked": blocked })
+}
+
+fn save_use() {
+    let Some(path) = KEPT.get() else { return };
+    let v = kept(&limiter().lock().unwrap(), unix(), Instant::now());
+    let _ = std::fs::write(path, v.to_string());
+}
+
+/// The site said "slow down": what was used then, by whom, in trade_limits.log (the last 200 lines). `who`: "app" (our
+/// own requests) or "page" (the trade page in Lodestone).
+fn log_limit(l: &mut Limiter, who: &str, kind: &'static str, secs: u64, said: &str) {
+    let Some(path) = KEPT.get().map(|p| p.with_file_name("trade_limits.log")) else { return };
+    let now = Instant::now();
+    let rules = l.rules.get(kind).cloned().unwrap_or_else(|| default_rules(kind));
+    let ours: Vec<String> = rules.iter().map(|(max, w)| {
+        let n = l.sent.get(kind).map_or(0, |s| s.iter().filter(|t| now.saturating_duration_since(**t) < Duration::from_secs(*w)).count());
+        format!("{n} of {max} in {w}s")
+    }).collect();
+    let t = unix() as i64 + crate::play_app::utc_offset();
+    let old = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut lines: Vec<String> = old.lines().map(String::from).collect();
+    if lines.len() > 199 { lines.drain(..lines.len() - 199); }
+    lines.push(format!("{:02}:{:02}:{:02} {who} {kind}: wait {secs}s. Sent by the app itself: {}. The site: {said}", t / 3600 % 24, t / 60 % 60, t % 60, ours.join(", ")));
+    let _ = std::fs::write(&path, lines.join("\n") + "\n");
 }
 
 impl Limiter {
@@ -71,8 +138,10 @@ impl Limiter {
         let own = self.sent.entry(kind).or_default().iter().filter(|t| now.duration_since(**t) < Duration::from_secs(window)).count();
         let since = |at: Instant| self.sent.get(kind).map_or(0, |s| s.iter().filter(|t| **t > at).count());
         let page = self.page.get(kind).filter(|(_, at)| now.duration_since(*at) < Duration::from_secs(window))
-            .and_then(|(r, at)| r.iter().find(|x| x.1 == window).map(|x| x.2 as usize + since(*at))).unwrap_or(0);
-        own.max(page)
+            .and_then(|(r, at)| r.iter().filter(|x| x.1 == window).map(|x| x.2).max().map(|n| n as usize + since(*at))).unwrap_or(0);
+        let told = self.told.get(kind).filter(|(_, at)| now.duration_since(*at) < Duration::from_secs(window))
+            .and_then(|(r, at)| r.iter().filter(|x| x.1 == window).map(|x| x.2).max().map(|n| n as usize + since(*at))).unwrap_or(0);
+        own.max(page).max(told)
     }
 }
 
@@ -86,14 +155,25 @@ pub fn note_page(kind: &str, rules: &str, state: &str) {
         let used: u32 = p.next().and_then(|x| x.trim().parse().ok()).unwrap_or(0);
         let _ = p.next();
         let penalty: u64 = p.next().and_then(|x| x.trim().parse().ok()).unwrap_or(0);
-        if penalty > 0 { l.blocked_until.insert(kind, Instant::now() + Duration::from_secs(penalty)); }
+        if penalty > 0 {
+            if l.blocked_until.get(kind).is_none_or(|u| *u <= Instant::now()) { log_limit(&mut l, "page", kind, penalty, &format!("{rules} / {state}")); }
+            l.blocked_until.insert(kind, Instant::now() + Duration::from_secs(penalty));
+        }
         else if used >= max { l.blocked_until.insert(kind, Instant::now() + Duration::from_secs(window.min(60))); }
         out.push((max, window, used));
     }
     if out.is_empty() { return; }
     // The page's rules are the site's real ones: ours follow them until our own answers say otherwise.
     l.rules.entry(kind).or_insert_with(|| out.iter().map(|r| (r.0, r.1)).collect());
-    l.page.insert(kind, (out, Instant::now()));
+    // The page sends its two limits (per IP and per account) one after the other: keep both (23 Dec: the second used to
+    // replace the first).
+    let now = Instant::now();
+    if let Some((had, at)) = l.page.get(kind) {
+        if now.duration_since(*at) < Duration::from_millis(500) { out.extend(had.iter().filter(|h| !out.iter().any(|o| o.0 == h.0 && o.1 == h.1)).copied().collect::<Vec<_>>()); }
+    }
+    l.page.insert(kind, (out, now));
+    drop(l);
+    save_use();
 }
 
 /// How much is left for a kind of request, by its tightest limit: (left, of, window seconds, seconds blocked).
@@ -247,6 +327,7 @@ fn learn(kind: &'static str, resp: &ureq::Response) {
         if let Some(r) = resp.header(h) { rules.extend(parse_rules(r)); }
     }
     if !rules.is_empty() { l.rules.insert(kind, rules); }
+    let mut told = Vec::new();
     // The site's own count: if it says we're at a limit, stop until that window passes.
     for (rh, sh) in [("X-Rate-Limit-Ip", "X-Rate-Limit-Ip-State"), ("X-Rate-Limit-Account", "X-Rate-Limit-Account-State")] {
     if let (Some(r), Some(s)) = (resp.header(rh), resp.header(sh)) {
@@ -255,17 +336,20 @@ fn learn(kind: &'static str, resp: &ureq::Response) {
             let used: u32 = p.next().and_then(|x| x.trim().parse().ok()).unwrap_or(0);
             let _ = p.next();
             let penalty: u64 = p.next().and_then(|x| x.trim().parse().ok()).unwrap_or(0);
+            told.push((max, window, used));
             if penalty > 0 { l.blocked_until.insert(kind, Instant::now() + Duration::from_secs(penalty)); }
             else if used >= max { l.blocked_until.insert(kind, Instant::now() + Duration::from_secs(window)); }
         }
     }
     }
+    if !told.is_empty() { l.told.insert(kind, (told, Instant::now())); }
 }
 
 fn call(kind: &'static str, req: ureq::Request, body: Option<&Value>) -> Result<Value, String> {
     wait_turn(kind)?;
     let req = req.set("User-Agent", UA).set("Accept", "application/json").timeout(Duration::from_secs(15));
     let res = match body { Some(b) => req.send_json(b.clone()), None => req.call() };
+    save_use();
     match res {
         Ok(resp) => {
             learn(kind, &resp);
@@ -273,7 +357,14 @@ fn call(kind: &'static str, req: ureq::Request, body: Option<&Value>) -> Result<
         }
         Err(ureq::Error::Status(429, resp)) => {
             let secs: u64 = resp.header("Retry-After").and_then(|v| v.parse().ok()).unwrap_or(60);
-            limiter().lock().unwrap().blocked_until.insert(kind, Instant::now() + Duration::from_secs(secs));
+            {
+                let said = ["X-Rate-Limit-Ip", "X-Rate-Limit-Ip-State", "X-Rate-Limit-Account", "X-Rate-Limit-Account-State"].iter()
+                    .filter_map(|h| resp.header(h)).collect::<Vec<_>>().join(" / ");
+                let mut l = limiter().lock().unwrap();
+                l.blocked_until.insert(kind, Instant::now() + Duration::from_secs(secs));
+                log_limit(&mut l, "app", kind, secs, &said);
+            }
+            save_use();
             Err(format!("The trade site asked us to slow down: try again in {secs}s"))
         }
         Err(ureq::Error::Status(code, resp)) => {
@@ -477,6 +568,25 @@ mod tests {
         super::note_page("fetch", "12:4:10", "3:4:60");
         assert!(super::room("fetch").3 > 50, "a penalty from the site blocks Lodestone too");
         super::note_page("bogus", "1:1:1", "1:1:1");
+    }
+
+    /// 23 Dec: the count survives a restart, and so does a "slow down".
+    #[test]
+    fn the_count_survives_a_restart() {
+        use std::time::{Duration, Instant};
+        let now = Instant::now() + Duration::from_secs(100_000);
+        let mut l = super::Limiter::default();
+        l.sent.insert("search", vec![now - Duration::from_secs(30_000), now - Duration::from_secs(200), now - Duration::from_secs(5)]);
+        l.blocked_until.insert("fetch", now + Duration::from_secs(60));
+        let v = super::kept(&l, 1_000_000, now);
+        let mut l2 = super::Limiter::default();
+        super::restore(&mut l2, &v, 1_000_020, now + Duration::from_secs(20));
+        let later = now + Duration::from_secs(20);
+        assert_eq!((l2.used("search", 300, later), l2.used("search", 60, later), l2.used("search", 21600, later)), (2, 1, 2));
+        assert!(l2.blocked_until["fetch"] > later + Duration::from_secs(35));
+        // The site knows of more than we do (your browser): that counts.
+        l2.told.insert("search", (vec![(30, 300, 12)], later));
+        assert_eq!(l2.used("search", 300, later), 12);
     }
 
     #[test]
