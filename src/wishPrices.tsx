@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { CurrencyIcon } from "./icons";
 import { tradeQuery, type Buy } from "./wishlistGuides";
-import { sellPrices } from "./sellPrice";
+import { askChaos, sellPrices } from "./sellPrice";
 
 /** Live trade prices for wishlist searches, shared by the Wishlist and the Resell page (17 Dec 2026). */
 
@@ -11,7 +11,7 @@ import { sellPrices } from "./sellPrice";
 export type LivePrice = { at: number; total?: number; low?: number; typical?: number; divine?: number; exalted?: number; err?: string;
   /** Resell, priced by your copy's own rolls (23 Dec 2026): what to list it for in the seller's own money, what waiting
    *  could bring (chaos), how far the rolls were let down (0: as good as yours), which rolls. `typical` is `list` in chaos. */
-  rolls?: { list: { n: number; cur: string }; wait?: number; loose: number; sellers: number; by: string[] } };
+  rolls?: { list: { n: number; cur: string }; wait?: number; /** What the shop tools ask (chaos). */ ask?: number; loose: number; sellers: number; by: string[] } };
 /** Asked again after this long. */
 export const PRICE_AGE = 6 * 3600_000;
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -57,7 +57,7 @@ export function rollPrice(r: RollAnswer): Omit<LivePrice, "at"> | null {
   const now = p?.now ?? r.listings.filter((l) => (l.chaos ?? 0) > 0).sort((a, b) => a.chaos! - b.chaos!)[0];
   if (!now) return null;
   return { total: r.total, low: now.chaos!, typical: now.chaos!, divine: r.divine, exalted: r.exalted,
-    rolls: { list: { n: now.amount, cur: now.currency }, wait: p?.wait?.chaos ?? undefined, loose: r.loose, by: r.rolls,
+    rolls: { list: { n: now.amount, cur: now.currency }, wait: p?.wait?.chaos ?? undefined, ask: p ? askChaos(p) : now.chaos!, loose: r.loose, by: r.rolls,
       sellers: new Set(r.listings.map((l) => l.seller || l.account)).size } };
 }
 

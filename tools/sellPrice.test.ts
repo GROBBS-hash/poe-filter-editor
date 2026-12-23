@@ -1,7 +1,7 @@
 // node --test tools/sellPrice.test.ts (Sell now / Can wait, src/sellPrice.ts)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sellPrices } from "../src/sellPrice.ts";
+import { askChaos, sellPrices } from "../src/sellPrice.ts";
 
 const AT = Date.parse("2026-12-23T00:00:00Z");
 const ls = (...c: number[]) => c.map((chaos, i) => ({ chaos, account: `s${i}`, indexed: "2026-12-22T00:00:00Z" }));
@@ -38,4 +38,14 @@ test("no gain in waiting, and a listing nobody buys", () => {
   assert.deepEqual(got(sellPrices(ls(10, 10, 10, 10.2))), [10, null, 0]);
   const old = ls(10, 12, 14).map((l) => ({ ...l, indexed: "2026-12-18T00:00:00Z" }));
   assert.equal(sellPrices(old, undefined, AT)!.days, 5);
+});
+
+test("the shop tools ask a tenth under typical, never under Sell now", () => {
+  const p = (now: number, wait: number | null) => ({ now: { chaos: now }, wait: wait == null ? null : { chaos: wait } });
+  // His Queen of the Forest: Sell now 5, Typical 10, Can wait 11.3 (exalted).
+  assert.equal(askChaos(p(5, 11.3), 10), 9);
+  assert.equal(askChaos(p(5, 10)), 9);
+  assert.equal(askChaos(p(10, 10.5)), 10);
+  assert.equal(askChaos(p(10, null), 30), 10);
+  assert.equal(askChaos(p(10, 20), 3), 10);
 });

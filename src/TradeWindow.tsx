@@ -18,7 +18,7 @@ import WornCompare, { Resists, type Comparison } from "./WornCompare";
 import { Item, RARITY_COLOUR, itemTitle } from "./types";
 import { CRAFT_ITEM_KEY } from "./Craft";
 import { MapChallenges, type Hit } from "./Challenges";
-import { sellPrices } from "./sellPrice";
+import { askChaos, sellPrices } from "./sellPrice";
 import { keepForResell } from "./sales";
 import { keepChecked } from "./shopPrice";
 import { canShow, columnIndex, columnName, mustWait, rollText, RoomBar, Seller, statKey, tagOf, useColumn, useKnown, useRoom, type Known } from "./TradeExtras";
@@ -789,10 +789,11 @@ export default function TradeWindow() {
   const room = useRoom(!!check && !check.bulk, busy);
   const [column, setColumn] = useColumn();
   const [known, setKnown] = useKnown();
-  // The shop key (Alt+S) lists it for this Sell now price.
+  // The shop key (Alt+S) lists it a little under Typical, from here.
   useEffect(() => {
-    const now = res && setup?.raw && !check?.from_ground ? sellOf(res, known)?.now : null;
-    if (now) keepChecked(setup!.raw!, setup!.item, { n: now.amount, cur: now.currency, chaos: now.chaos });
+    const p = res && setup?.raw && !check?.from_ground ? sellOf(res, known) : null, now = p?.now;
+    const ex = [...(res?.listings ?? []), ...(res?.further ?? [])].find((l) => l.currency === "exalted" && l.chaos && l.amount);
+    if (now) keepChecked(setup!.raw!, setup!.item, { n: now.amount, cur: now.currency, chaos: now.chaos, ask: askChaos(p!, res!.summary?.[1]), divine: res!.divine, exalted: ex ? ex.chaos! / ex.amount : null });
   }, [res]); // eslint-disable-line react-hooks/exhaustive-deps
   const [pinned, setPinned] = useState<Pinned | null>(null);
   useEffect(() => {

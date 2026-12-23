@@ -75,9 +75,21 @@ const ROW: i32 = 653;
 const FIRST: i32 = 710;
 
 #[derive(Clone, PartialEq, Eq, Hash, Default)]
-struct Scene { shown: Option<(String, usize, String, bool, bool, bool)>, light: u32 }
+struct Scene { shown: Option<(String, usize, String, bool, bool, bool)>, light: u32, tall: bool }
+/// A tall item's box is higher at the top and lower at the bottom, by this much each (his pictures: 589 against 475).
+const TALLER: i32 = 57;
+/// Where a small item's box is pulled apart for it: under the item.
+const SPLIT: i32 = 560;
 
 fn paint(s: &Scene) -> Pic {
+    if s.tall {
+        let small = paint(&Scene { tall: false, ..s.clone() });
+        let mut out = Pic { px: small.px.clone(), w: 960, h: 1500 };
+        out.put(&small, (0, TALLER, 960, SPLIT - TALLER), (0, 0));
+        for y in SPLIT - TALLER..SPLIT + TALLER { out.put(&small, (0, SPLIT, 960, 1), (0, y)); }
+        out.put(&small, (0, SPLIT, 960, 1500 - SPLIT - TALLER), (0, SPLIT + TALLER));
+        return out;
+    }
     let mut out = Pic { px: CLOSED.px.clone(), w: 960, h: 1500 };
     // The floor under the box, over it.
     let bare = |p: &mut Pic| p.put(&CLOSED, (0, 740, 960, 600), (0, 130));
@@ -112,7 +124,8 @@ fn read(s: &Scene) -> Read {
     if let Some(r) = READ.lock().unwrap().get(s) { return r.clone(); }
     let p = paint(s);
     // Kept for the number: only the row it is in.
-    let row = p.px[p.row(0, ROW - 40, 960).start..p.row(0, ROW + 40, 960).start].to_vec();
+    let at = ROW + if s.tall { TALLER } else { 0 };
+    let row = p.px[p.row(0, at - 40, 960).start..p.row(0, at + 40, 960).start].to_vec();
     let r = (screen::read_bgra(p.px, p.w, p.h).unwrap(), row);
     READ.lock().unwrap().insert(s.clone(), r.clone());
     r
@@ -208,8 +221,9 @@ impl Pretend {
         let all = if w.bag { &s.bag } else { &s.shop };
         let name = all.iter().find(|x| x.id == w.id).map(|x| x.name.to_string()).unwrap_or_default();
         let light = if t >= w.open + self.ways.fade { 100 } else { 25 * (1 + 3 * (t - w.open) / self.ways.fade) as u32 };
-        Scene { shown: Some((name, w.orb, w.number.clone(), w.selected, w.focus && t / 530 % 2 == 0, w.list.is_some_and(|l| t >= l))), light }
+        Scene { shown: Some((name, w.orb, w.number.clone(), w.selected, w.focus && t / 530 % 2 == 0, w.list.is_some_and(|l| t >= l))), light, tall: self.tall(w) }
     }
+    fn tall(&self, w: &PriceWin) -> bool { let s = self.s.borrow(); s.bag.iter().chain(&s.shop).any(|i| i.id == w.id && i.h >= 3) }
     /// Free squares for this size, row by row. GUESS for the bag: the real one fills columns first.
     fn room(all: &[Thing], w: u32, h: u32, size: (u32, u32), columns: bool) -> Option<(u32, u32)> {
         let free = |x: u32, y: u32| x + w <= size.0 && y + h <= size.1 && !(x..x + w).any(|a| (y..y + h).any(|b| all.iter().any(|t| t.on(a, b))));
@@ -239,12 +253,14 @@ impl Pretend {
         if self.s.borrow().win.is_some() {
             if right || ctrl { return; }
             let mut list = None;
+            let tall = self.tall(self.s.borrow().win.as_ref().unwrap());
             {
                 let mut s = self.s.borrow_mut();
                 let w = s.win.as_mut().unwrap();
                 // Not there yet, or fading: it doesn't hear the click. GUESS, what his Chaos Orb trouble looked like.
                 if t < w.open + self.ways.fade || w.gone.is_some() { return; }
-                let q = (p.0 - AT.0, p.1 - AT.1);
+                let mut q = (p.0 - AT.0, p.1 - AT.1);
+                if tall { q.1 += if q.1 < SPLIT { TALLER } else { -TALLER }; }
                 let on = |x0: i32, x1: i32, y0: i32, y1: i32| (x0..x1).contains(&q.0) && (y0..y1).contains(&q.1);
                 if w.list.is_some_and(|l| t >= l) && on(141, 630, FIRST - 26, FIRST - 26 + 13 * 53) {
                     w.orb = ((q.1 - (FIRST - 26)) as f32 / 52.6) as usize;
@@ -321,7 +337,7 @@ impl World for Pretend {
         // The whole part is only grabbed to keep a picture of it.
         if h > 80 { return Ok(g(vec![])); }
         let row = Pic { px: read(&self.scene()).1, w: 960, h: 80 };
-        let (l, t) = (x - AT.0, y - AT.1 - (ROW - 40));
+        let (l, t) = (x - AT.0, y - AT.1 - (ROW + if self.scene().tall { TALLER } else { 0 } - 40));
         self.pass(8);
         Ok(g((0..h).flat_map(|r| row.px[row.row(l, t + r, w)].to_vec()).collect()))
     }
@@ -511,6 +527,22 @@ fn the_shop_key_fills_in_and_leaves_the_click() {
     assert_eq!((b.number.as_str(), b.orb, s.sold_at.len()), ("3", CHAOS, 0));
 }
 
+/// A body armour's box is taller (23 Dec: Queen of the Forest, its orb was looked for 114 pixels too high).
+#[test]
+fn the_shop_key_in_a_tall_box() {
+    for (n, cur, orb) in [(5, "exalted", EX), (3, "chaos", CHAOS), (12, "divine", DIV)] {
+        let coat = Thing { w: 2, h: 3, ..thing(1, RING, 0, 0) };
+        let mut w = Pretend::new(vec![coat], vec![], Ways::default());
+        w.price = Some((n, cur));
+        w.at.set(bag_at(SCREEN, 0.5, 0.5));
+        let said = fill_box(&w, "L".into());
+        assert!(said.is_ok(), "{said:?} {:?}", w.s.borrow().log);
+        let s = w.s.borrow();
+        let b = s.win.as_ref().unwrap();
+        assert_eq!((b.number.parse(), b.orb, s.sold_at.len()), (Ok(n), orb, 0));
+    }
+}
+
 /// His way of repricing: everything ends up back in the shop, at its new price.
 #[test]
 fn out_and_back_in() {
@@ -605,7 +637,7 @@ fn saved_pictures() {
         let mut out = serde_json::json!({ "size": [p.w, p.h] });
         let lines = match screen::read_bgra(p.px.clone(), p.w, p.h) { Ok(l) => l, Err(e) => { out["error"] = e.to_string().into(); vec![] } };
         // The shop tools' own pictures are the middle of a 4K screen, full pictures the whole of it.
-        if let Some(b) = find_box(&lines, 1.0) {
+        if let Some(b) = find_box(&lines, 1.0, None) {
             let (x, y, w, h) = number_area(&b, 1.0);
             let n = (x >= 0 && y >= 0 && x + w <= p.w && y + h <= p.h).then(|| read_number(&(y..y + h).flat_map(|r| p.px[p.row(x, r, w)].to_vec()).collect::<Vec<_>>(), w, h)).flatten();
             out["box"] = serde_json::json!({ "name": b.name, "orb": b.orb, "number": n, "list": b.list.iter().map(|o| &o.0).collect::<Vec<_>>() });
@@ -629,11 +661,11 @@ fn saved_pictures() {
 #[ignore]
 fn pretend_pictures() {
     let Ok(dir) = std::env::var("PRETEND_PICS") else { return };
-    let one = |n: &str, o: usize, num: &str, sel, list, light| Scene { shown: Some((n.into(), o, num.into(), sel, true, list)), light };
+    let one = |n: &str, o: usize, num: &str, sel, list, light| Scene { shown: Some((n.into(), o, num.into(), sel, true, list)), light, tall: false };
     for (i, s) in [Scene::default(), one(COIN, CHAOS, "15", true, false, 100), one(RING, DIV, "120", false, true, 100), one(COIN, EX, "7", false, false, 50)].iter().enumerate() {
         let p = paint(s);
         let px: Vec<u8> = p.px.chunks(4).flat_map(|c| [c[2], c[1], c[0], 255]).collect();
         image::RgbaImage::from_raw(p.w as u32, p.h as u32, px).unwrap().save(std::path::Path::new(&dir).join(format!("{i}.png"))).unwrap();
-        println!("{i}: {:?}", find_box(&screen::read_bgra(p.px, p.w, p.h).unwrap(), 1.0));
+        println!("{i}: {:?}", find_box(&screen::read_bgra(p.px, p.w, p.h).unwrap(), 1.0, None));
     }
 }

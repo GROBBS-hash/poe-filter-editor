@@ -1,5 +1,5 @@
 import type { Bought, Paid, Rates } from "./resellStore";
-import { plain, same, wholePrice } from "./shopPrice";
+import { askWhole, plain, same } from "./shopPrice";
 import { PRICE_AGE, type LivePrice } from "./wishPrices";
 
 /** Sell from my bag (23 Dec 2026): which things in the bag are on Resell, and what each is listed for. */
@@ -62,5 +62,5 @@ export function resellPrice(m: Match, prices: Record<string, LivePrice>, league:
 export function askFor(lp: LivePrice | null | undefined): Paid | null {
   if (!lp?.rolls) return null;
   const r: Rates = { divine: lp.divine, exalted: lp.exalted };
-  return wholePrice({ ...lp.rolls.list, chaos: lp.typical ?? null }, r);
+  return askWhole({ ...lp.rolls.list, chaos: lp.typical ?? null }, lp.rolls.ask, r);
 }

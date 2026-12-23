@@ -13,7 +13,9 @@ use serde::Deserialize;
 #[cfg(windows)]
 use crate::jitter;
 
-/// From the middle of the box's title, in pixels at 2160 high.
+/// From the middle of the box's title, in pixels at 2160 high. The row with the number, the orb and List Item is this far
+/// down for a small item only: the box is taller for a tall one (589 for a body armour, his pictures of 23 Dec 18:19), so
+/// the row is found on screen each time (`PriceBox::row`) and these heights count from it.
 const NUMBER: (f32, f32) = (-402.0, 475.0);
 const ORB: (f32, f32) = (-84.0, 475.0);
 const LIST_ITEM: (f32, f32) = (318.0, 475.0);
@@ -38,10 +40,13 @@ pub struct PriceBox {
     orb: String,
     /// The open list's orbs: name and height on screen.
     list: Vec<(String, f32)>,
+    /// How far the number, the orb and List Item are below the title (at 2160 high).
+    row: f32,
 }
 
 /// The price box in these lines (None when it isn't open). `s`: the game's height / 2160.
-fn find_box(lines: &[Line], s: f32) -> Option<PriceBox> {
+/// `known`: that row, from an earlier look at this same box, for when it can't be read now.
+fn find_box(lines: &[Line], s: f32, known: Option<f32>) -> Option<PriceBox> {
     let mid = |b: &[f32; 4]| (b[0] + b[2] / 2.0, b[1] + b[3] / 2.0);
     let word = |t: &str| t.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
     let at = lines.iter().find(|(t, _)| word(t) == "setitemprice").map(|(_, b)| mid(b))?;
@@ -52,9 +57,14 @@ fn find_box(lines: &[Line], s: f32) -> Option<PriceBox> {
     // Orb") never counts as the whole.
     let orbs: Vec<(String, f32)> = lines.iter().filter(|(_, b)| ((b[0] - at.0) / s - ORB_LEFT).abs() < 14.0)
         .map(|(t, b)| (t.trim().to_string(), mid(b).1)).collect();
-    let orb = orbs.iter().find(|(_, y)| ((y - at.1) / s - ORB.1).abs() < 24.0).map(|o| o.0.clone()).unwrap_or_default();
-    let list = orbs.into_iter().filter(|(_, y)| (y - at.1) / s > ORB.1 + 34.0).collect();
-    Some(PriceBox { at, name: names.iter().map(|l| l.0.trim()).collect::<Vec<_>>().join(" "), orb, list })
+    // Down where List Item is; else where the first orb's name is (the closed box is above its list).
+    let deep = |b: &[f32; 4]| Some(below(b)).filter(|d| (400.0..900.0).contains(d));
+    let row = lines.iter().filter(|(t, b)| same_orb(t, "LIST ITEM") && ((mid(b).0 - at.0) / s - LIST_ITEM.0).abs() < 60.0).find_map(|(_, b)| deep(b))
+        .or(known)
+        .or_else(|| orbs.iter().filter(|(t, _)| t.to_lowercase().contains("orb")).map(|(_, y)| (y - at.1) / s).filter(|d| (400.0..900.0).contains(d)).min_by(f32::total_cmp))?;
+    let orb = orbs.iter().find(|(_, y)| ((y - at.1) / s - row).abs() < 24.0).map(|o| o.0.clone()).unwrap_or_default();
+    let list = orbs.into_iter().filter(|(_, y)| (y - at.1) / s > row + 34.0).collect();
+    Some(PriceBox { at, name: names.iter().map(|l| l.0.trim()).collect::<Vec<_>>().join(" "), orb, list, row })
 }
 
 /// "divine" -> the name in the game's list.
@@ -804,7 +814,9 @@ fn sell_one(hand: &mut Hand, j: &Sell, one: bool, again: bool) -> Result<Done, S
 
 /// The mouse and eyes: moves and clicks only while the game is in front and he hasn't taken over.
 #[cfg(windows)]
-struct Hand<'a> { w: &'a dyn World, rect: (i32, i32, i32, i32), s: f32, last: (i32, i32) }
+struct Hand<'a> { w: &'a dyn World, rect: (i32, i32, i32, i32), s: f32, last: (i32, i32),
+    /// The price box seen last: its title's height on screen, and its row.
+    seen: std::cell::Cell<Option<(f32, f32)>> }
 
 /// What the hand sees and touches: the real game (`Game`), or the pretend shop the tests use (shop_pretend.rs).
 #[cfg(windows)]
@@ -926,7 +938,7 @@ impl<'a> Hand<'a> {
     fn new(w: &'a dyn World) -> Result<Self, String> {
         let rect = w.rect().ok_or("Can't find the game window")?;
         w.escape(); // forget an Escape from before
-        Ok(Self { w, rect, s: rect.3 as f32 / 2160.0, last: w.mouse() })
+        Ok(Self { w, rect, s: rect.3 as f32 / 2160.0, last: w.mouse(), seen: Default::default() })
     }
     /// With the game brought to the front and his keys up.
     fn in_game(w: &'a dyn World) -> Result<Self, String> {
@@ -936,7 +948,10 @@ impl<'a> Hand<'a> {
         hand.keys_up()?;
         Ok(hand)
     }
-    fn spot(&self, b: &PriceBox, d: (f32, f32)) -> (i32, i32) { ((b.at.0 + d.0 * self.s).round() as i32, (b.at.1 + d.1 * self.s).round() as i32) }
+    fn spot(&self, b: &PriceBox, d: (f32, f32)) -> (i32, i32) { {
+        let y = if d.1 == ORB.1 { b.row } else { d.1 };
+        ((b.at.0 + d.0 * self.s).round() as i32, (b.at.1 + y * self.s).round() as i32)
+    } }
     /// Err = stop now.
     fn check(&self) -> Result<(), String> {
         if self.w.escape() { return Err("Stopped: you pressed Escape".into()); }
@@ -1095,7 +1110,7 @@ impl<'a> Hand<'a> {
             self.w.log(&format!("orb list, try {go}: {orb} clicked, but the box isn't set to it"));
             self.keep_picture(&format!("Orb list, try {go}: clicked {orb}"));
         }
-        Err(format!("Couldn't switch it to {orb}: pick it yourself, the price is {n}"))
+        Err(format!("The price is {n} {orb}, but it couldn't be filled in: set it yourself"))
     }
     /// Sets the orb, then the number. What the number reads as afterwards (None = couldn't be read).
     fn set_price(&mut self, b: &PriceBox, n: u32, orb: &str) -> Result<Option<u32>, String> {
@@ -1121,7 +1136,17 @@ impl<'a> Hand<'a> {
         let (x, y, w, h) = self.area();
         let g = self.w.read(x, y, w, h)?;
         let lines: Vec<Line> = g.lines.into_iter().map(|(t, b)| (t, [b[0] + g.x as f32, b[1] + g.y as f32, b[2], b[3]])).collect();
-        Ok(find_box(&lines, self.s))
+        // The same box is at the same height; a taller one starts higher.
+        let title = |b: &PriceBox| b.at.1;
+        let first = find_box(&lines, self.s, None);
+        let old = self.seen.get();
+        let b = match (first, old) {
+            (Some(b), _) => Some(b),
+            (None, Some((_, row))) => find_box(&lines, self.s, Some(row)).filter(|b| old.is_some_and(|o| (o.0 - title(b)).abs() < 8.0 * self.s)),
+            (None, None) => None,
+        };
+        if let Some(b) = &b { self.seen.set(Some((title(b), b.row))); }
+        Ok(b)
     }
     /// The number in the box now (None = couldn't be read).
     fn number(&self, b: &PriceBox) -> Option<u32> {
@@ -1139,7 +1164,7 @@ impl<'a> Hand<'a> {
 #[cfg_attr(not(windows), allow(dead_code))]
 fn number_area(b: &PriceBox, s: f32) -> (i32, i32, i32, i32) {
     let (w, h) = (92.0 * s, 52.0 * s);
-    ((b.at.0 + NUMBER.0 * s - w / 2.0).round() as i32, (b.at.1 + NUMBER.1 * s - h / 2.0).round() as i32, w as i32, h as i32)
+    ((b.at.0 + NUMBER.0 * s - w / 2.0).round() as i32, (b.at.1 + b.row * s - h / 2.0).round() as i32, w as i32, h as i32)
 }
 
 /// The number in a small picture of the number box. Windows' reader doesn't see a lone digit, so the number is cut out
@@ -1213,7 +1238,7 @@ mod tests {
     fn shop(file: &str) -> PriceBox {
         let (px, w, h) = png(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/shop").join(file));
         let lines = screen::read_bgra(px, w, h).unwrap();
-        find_box(&lines, 1.0).unwrap_or_else(|| panic!("{lines:?}"))
+        find_box(&lines, 1.0, None).unwrap_or_else(|| panic!("{lines:?}"))
     }
 
     #[test]
@@ -1256,7 +1281,7 @@ mod tests {
                 let (nw, nh) = (w - cut_x * 2, h - cut_y);
                 let v: Vec<u8> = (0..nh).flat_map(|y| { let i = (((y + cut_y) * w + cut_x) * 4) as usize; px[i..i + (nw * 4) as usize].iter().map(|c| (*c as u32 * pct / 100) as u8).collect::<Vec<_>>() }).collect();
                 let lines = screen::read_bgra(v, nw, nh).unwrap();
-                match find_box(&lines, 1.0) {
+                match find_box(&lines, 1.0, None) {
                     None => *seen.entry(format!("no box at {pct}%")).or_default() += 1,
                     Some(b) => { *seen.entry(format!("orb {:?}", b.orb)).or_default() += 1; for o in &b.list { if o.0.to_lowercase().contains("haos") || o.0.contains("Div") { *seen.entry(format!("list {:?}", o.0)).or_default() += 1; } } }
                 }
@@ -1365,7 +1390,7 @@ mod tests {
 
     #[test]
     fn no_box_no_answer() {
-        assert!(find_box(&[("INVENTORY".into(), [0.0, 0.0, 10.0, 10.0]), ("Exalted Orb".into(), [0.0, 50.0, 10.0, 10.0])], 1.0).is_none());
+        assert!(find_box(&[("INVENTORY".into(), [0.0, 0.0, 10.0, 10.0]), ("Exalted Orb".into(), [0.0, 50.0, 10.0, 10.0])], 1.0, None).is_none());
     }
 
     /// Dev check: SHOP_NUMS=<folder of 15.png, 7.png…> cargo test -p poe-filter-editor shop_numbers -- --ignored --nocapture

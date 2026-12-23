@@ -2,13 +2,15 @@ import { invoke } from "@tauri-apps/api/core";
 import { CURS, resellKey, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
 import { PRICE_AGE, pricesKey, rollPrice, type LivePrice, type RollAnswer } from "./wishPrices";
 
-/** What the shop key (Alt+S, PoE 2, 23 Dec 2026) lists something for. In this order: the Sell now price of your last Ctrl+D
+/** What the shop key (Alt+S, PoE 2, 23 Dec 2026) lists something for. A little under typical (`askChaos`). In this order: your last Ctrl+D
  *  on it, its Resell price by your rolls, else the trade site is asked, by its rolls. */
 
 const read = <T,>(key: string, none: T): T => { try { return (JSON.parse(localStorage.getItem(key) || "null") as T) ?? none; } catch { return none; } };
 
 type Asked = { n: number; cur: string; chaos: number | null };
-type Checked = Asked & { text: string; name: string; at: number };
+/** A price check's: `n` and `cur` are Sell now, `ask` (chaos) what to ask. */
+type Kept = Asked & { ask?: number; divine?: number | null; exalted?: number | null };
+type Checked = Kept & { text: string; name: string; at: number };
 const CHECKED = "shop.checked";
 /** A price check counts for this long. */
 const CHECK_AGE = 60 * 60_000;
@@ -18,8 +20,14 @@ export const same = (t: string) => t.split(/\r?\n/).map((l) => l.trim()).filter(
 export const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 const nameOf = (it: { name?: string | null; base_type: string }) => plain(`${it.name ?? ""}${it.base_type}`);
 
-/** Ctrl+D's Sell now price, kept for the shop key. */
-export function keepChecked(raw: string, item: { name?: string | null; base_type: string }, p: Asked) {
+/** What to ask, from Sell now (`p`, the seller's own money) and `ask` in chaos: Sell now as it is when they're the same. */
+export function askWhole(p: Asked, ask: number | null | undefined, r: Rates): Paid | null {
+  const higher = ask != null && p.chaos != null && ask > p.chaos * 1.001;
+  return (higher ? wholePrice({ n: 0, cur: "", chaos: ask }, r) : null) ?? wholePrice(p, r);
+}
+
+/** Ctrl+D's price, kept for the shop key. */
+export function keepChecked(raw: string, item: { name?: string | null; base_type: string }, p: Kept) {
   const text = same(raw);
   const list = read<Checked[]>(CHECKED, []).filter((c) => c.text !== text && Date.now() - c.at < CHECK_AGE);
   try { localStorage.setItem(CHECKED, JSON.stringify([...list, { ...p, text, name: nameOf(item), at: Date.now() }].slice(-30))); } catch { /* not kept */ }
@@ -53,18 +61,18 @@ export async function shopPrice(a: ShopAsk): Promise<ShopAnswer> {
   const prices = read<Record<string, LivePrice>>(pricesKey(a.poe2), {});
   const known = Object.values(prices).filter((p) => p.divine).sort((x, y) => y.at - x.at)[0];
   const rates: Rates = { divine: known?.divine, exalted: known?.exalted };
-  const say = (p: Asked, r: Rates, from: string): ShopAnswer => { const w = wholePrice(p, r); return w ? { ...w, from } : { error: `The price is ${p.n} ${p.cur}: fill it in by hand` }; };
+  const say = (p: Asked, ask: number | undefined, r: Rates, from: string): ShopAnswer => { const w = askWhole(p, ask, r); return w ? { ...w, from } : { error: `The price is ${p.n} ${p.cur}: fill it in by hand` }; };
 
   // By its text when there is one: two of the same unique can be worth very different amounts.
   const checks = read<Checked[]>(CHECKED, []).filter((c) => Date.now() - c.at < CHECK_AGE && (text ? c.text === text : !!name && c.name === name));
   if (!text && new Set(checks.map((c) => c.text)).size > 1) return { error: "You price checked more than one of these, so it's not clear which this is: price it by hand" };
   const c = checks[checks.length - 1];
-  if (c) return say(c, rates, "your price check");
+  if (c) return say(c, c.ask, { divine: c.divine ?? rates.divine, exalted: c.exalted ?? rates.exalted }, c.ask && c.ask > (c.chaos ?? 0) * 1.001 ? "a bit under typical, your price check" : "the cheapest, your price check");
 
   const mine = read<Bought[]>(resellKey(a.poe2), []).filter((b) => !b.sold && b.item && (text ? same(b.item) === text : !!name && (name === plain(b.name) || name.startsWith(plain(b.name)))));
   if (mine.length === 1) {
     const lp = prices[`${a.league}|mine:${mine[0].id}:${mine[0].itemAt}`];
-    if (lp?.rolls && Date.now() - lp.at < PRICE_AGE) return say({ ...lp.rolls.list, chaos: lp.typical ?? null }, lp, "Resell, your rolls");
+    if (lp?.rolls && Date.now() - lp.at < PRICE_AGE) return say({ ...lp.rolls.list, chaos: lp.typical ?? null }, lp.rolls.ask, lp, "Resell, your rolls");
   }
   const item = a.text || (mine.length === 1 ? mine[0].item! : "");
   if (!item) return { error: "The game won't say what's in the box. Close it, hover the item in your bag and press the key there" };
@@ -73,7 +81,7 @@ export async function shopPrice(a: ShopAsk): Promise<ShopAnswer> {
     const p = rollPrice(r);
     if (!p?.rolls) return { error: "Nobody is selling one like it: price it by hand" };
     const n = p.rolls.sellers;
-    return say({ ...p.rolls.list, chaos: p.typical ?? null }, p, `cheapest of ${n} ${n === 1 ? "seller" : "sellers"}${p.rolls.loose ? ", rolls near yours" : ""}`);
+    return say({ ...p.rolls.list, chaos: p.typical ?? null }, p.rolls.ask, p, `${p.rolls.ask! > p.typical! * 1.001 ? "a bit under typical," : "cheapest of"} ${n} ${n === 1 ? "seller" : "sellers"}${p.rolls.loose ? ", rolls near yours" : ""}`);
   } catch (e) {
     return { error: String(e) === "busy" ? "The trade site needs a short rest: try again in half a minute" : String(e) };
   }

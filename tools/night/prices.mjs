@@ -1,4 +1,4 @@
-// Lodestone's prices against the live PoE 2 trade site, for a few uniques a night: his Alt+S and "Sell now" price is the
+// Lodestone's prices against the live PoE 2 trade site, for a few uniques a night: "Sell now" is the
 // cheapest believable seller (src/sellPrice.ts), so that is what is compared with poe.ninja. No login is used. The site
 // counts searches for his whole house: at most 8 a night, well apart, never while the game is open, and none after a
 // "slow down" from the site.

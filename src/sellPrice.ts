@@ -42,3 +42,11 @@ export function sellPrices<L extends Ask>(listings: L[], mine: (l: L) => boolean
   const t = Date.parse(now.indexed);
   return { now, wait: mid.chaos! >= now.chaos! * 1.05 ? mid : null, days: t ? Math.max(0, Math.floor((at - t) / 86_400_000)) : 0, bait, fresh };
 }
+
+/** What the shop tools ask (23 Dec 2026, he asked by voice: "typical price minus a little bit is fine"; what doesn't sell is
+ *  lowered later with Reprice): a tenth under the middle of the sellers, never under Sell now. In chaos.
+ *  `typical`: the Typical the price box shows, when it is lower than that middle. */
+export function askChaos(p: { now: { chaos: number | null }; wait: { chaos: number | null } | null }, typical?: number | null): number {
+  const now = p.now.chaos!, mid = Math.min(p.wait?.chaos ?? now, typical ?? Infinity);
+  return Math.max(now, mid * 0.9);
+}

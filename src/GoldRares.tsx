@@ -270,5 +270,5 @@ export function GameNote() {
     return () => { un.then((f) => f()); };
   }, []);
   if (!text) return null;
-  return <div className="game-note" data-tauri-drag-region>{text}</div>;
+  return <div className="game-note-wrap"><div className="game-note">{text}</div></div>;
 }

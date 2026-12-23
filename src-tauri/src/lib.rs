@@ -5104,14 +5104,16 @@ fn game_note(app: &AppHandle, text: String, secs: u64) {
     let w = match app.get_webview_window("gamenote") {
         Some(w) => w,
         None => match tauri::WebviewWindowBuilder::new(app, "gamenote", tauri::WebviewUrl::App("index.html".into()))
-            .title("Note").inner_size(520.0, 60.0).decorations(false).transparent(true).always_on_top(true)
+            .title("Note").inner_size(1000.0, 130.0).decorations(false).transparent(true).always_on_top(true)
             .skip_taskbar(true).resizable(false).shadow(false).focused(false).visible(false).build() {
             Ok(w) => w,
             Err(_) => return,
         },
     };
+    // Wide enough for a long note, and the clear part round a short one lets clicks through.
+    let _ = w.set_ignore_cursor_events(true);
     if let Some((x, y, gw, _)) = game_client_rect() {
-        let width = w.outer_size().map(|s| s.width as i32).unwrap_or(520);
+        let width = w.outer_size().map(|s| s.width as i32).unwrap_or(1000);
         let _ = w.set_position(tauri::PhysicalPosition::new(x + (gw - width) / 2, y + 60));
     }
     let _ = app.emit_to("gamenote", "game-note", &text);

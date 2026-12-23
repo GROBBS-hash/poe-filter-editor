@@ -3152,7 +3152,8 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .ec-hero .gr-pill .lvl-switch.gr-switch.on, .home .ec-shortcuts .gr-tile .lvl-switch.gr-switch.on { background: var(--gold); }
 /* The note over the game after Alt+G. */
 .game-note { display: inline-flex; align-items: center; gap: 10px; margin: 6px; padding: 9px 18px; border-radius: 6px; border: 1px solid #e8b654;
-  background: #17120bf0; color: #f6dfb0; font: 600 16px/1.2 "Fontin SmallCaps", "Palatino Linotype", serif; letter-spacing: .02em; white-space: nowrap; }
+  background: #17120bf0; color: #f6dfb0; font: 600 16px/1.2 "Fontin SmallCaps", "Palatino Linotype", serif; letter-spacing: .02em; text-align: center; }
+.game-note-wrap { display: flex; justify-content: center; }
 .game-note img { width: 24px; height: 24px; }
 
 /* See-through windows over the game (17 Dec 2026, his F8 screenshot): WinBar's ◐ slider sets --win-a on this window.
