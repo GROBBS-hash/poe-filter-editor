@@ -409,7 +409,7 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
 .ls-b .ls-host>.ls-tier{grid-column:1;grid-row:2;border-radius:4px}
 .ls-b .ls-host>.lc.s{grid-row:2;justify-self:start}
 /* The site's own "P4" and its range sit on the same spot as ours: the T chip, the heading and the roll say it already. */
-.ls-b .ls-host:has(>.ls-tier)>.lc.l,.ls-b .ls-host:has(>.ls-tier)>.lc.r{display:none!important}
+.ls-b .item-mod>.lc.l,.ls-b .item-mod>.lc.r{display:none!important}
 .ls-b .ls-bo,.ls-b .bt-item-links{display:none!important}
 .ls-b .ls-host>.ls-roll{grid-column:3;grid-row:2;color:#9aa7b8}
 .ls-b .ls-tn,.ls-b .ls-t3{background:#262c35;color:#c9d0da}
@@ -421,6 +421,17 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
 .ls-b .ls-gh::before{margin-bottom:3px}
 .ls-b .ls-gh::before{content:attr(data-ls-head);grid-column:1/-1;grid-row:1;font-size:14px}
 .ls-b .ls-gp::before{color:#8fb8e8}.ls-b .ls-gs::before{color:#e0b070}
+.ls-b .ls-gl{margin-top:12px!important}
+.ls-b .ls-gl::before{content:attr(data-ls-head);display:block;grid-column:1/-1;grid-row:1;margin-bottom:3px;font-size:14px;color:#9aa7b8}
+.ls-b .ls-gl.ls-gu::before{color:#e08a4a}
+/* A unique has no prefixes or suffixes: no empty tier column, and its parts are set apart by a line instead. */
+.ls-b.ls-plain .ls-host{grid-template-columns:minmax(0,1fr) auto}
+.ls-b.ls-plain .ls-host>*{grid-column:1}.ls-b.ls-plain .ls-host>.ls-roll{grid-column:2}
+.ls-b .item-mod{font-size:16px}
+.ls-b .item-mod~.item-popup__separator:not(:last-child){display:block!important;height:1px!important;margin:10px 0!important;background:#28313c!important;border:0!important}
+.ls-b .item-popup__flavour-text{margin:0!important;text-align:left!important;font-size:14px;opacity:.75}
+.ls-b .ls-new{margin:0 7px 0 0;font:inherit;font-size:13px;line-height:18px;border-radius:4px}
+.ls-b .ls-tag{font:inherit;font-size:14px;line-height:20px;border-radius:4px}
 .ls-b .ls-hl{background:none!important}
 .ls-b .ls-hl .lc,.ls-b .ls-hl .lc *{color:#ffe9a8!important}
 .ls-b .ls-modbtns{top:auto;bottom:0;right:44px;transform:none;background:#151b23;padding-left:6px}
@@ -601,6 +612,14 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
       line.classList.toggle('ls-gh', first); line.classList.toggle('ls-gp', first && p); line.classList.toggle('ls-gs', first && !p);
       if (line.getAttribute('data-ls-head') !== text) line.setAttribute('data-ls-head', text);
     }
+    // What has no side gets a heading of its own: implicits, and a unique's mods (23 Dec, he saw them as "one blurb").
+    const lines = modLines(row), unique = (r.item || {}).rarity === 'Unique' || !!row.querySelector('.item-popup--unique, .item-popup__header--unique');
+    row.classList.toggle('ls-plain', !all.length);
+    const imp = row.querySelector('.item-mod--implicit'), exp = !all.length && unique && (lines.find((l) => l.kind === 'explicit') || {}).line;
+    for (const [l, words, u] of [[imp, 'Implicit', false], [exp, 'Unique mods', true]]) {
+      if (!l || l.classList.contains('ls-gl')) continue;
+      l.classList.add('ls-gl'); l.classList.toggle('ls-gu', u); l.setAttribute('data-ls-head', words);
+    }
     return seen;
   }
 
@@ -623,6 +642,11 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
   }
 
   function mods(row, r) {
+    // The site shows a mod's range over its words when the mouse is on it: look B hides that, so it's in the tooltip.
+    for (const line of row.querySelectorAll('.item-mod')) {
+      const bits = [...line.querySelectorAll(':scope > .lc.l, :scope > .lc.r')].map((x) => x.textContent.trim()).filter(Boolean);
+      if (bits.length && !line.title) line.title = 'Range and level: ' + bits.join(' ');
+    }
     for (const { kind, line, id, text } of modLines(row)) {
       if (!id) continue;
       if (L.searched.has(id) || L.searched.has(id.replace(/^(fractured|desecrated)\./, 'explicit.'))) line.classList.add('ls-hl');
@@ -1485,8 +1509,19 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
   // Under the price: the least of each you want, before a search too, without opening the site's filters. They go into
   // the site's own search (its Vue store, the way Better PathOfExile Trading and others fill it), so they show in its
   // filters and its Search button carries them. [name, how to read it, where: a property filter or a "total" stat, max?]
+  // "+4 to Level of all Fire Skills" and its kin have a stat each: any one of them will do (a "count" group of the site's).
+  const SKILLS = 'skills', SKILL_IDS = [4283407333, 599749213, 1078455967, 1147690586, 2901213448, 67169579, 124131830, 591105508, 2254480358, 1545858329, 4226189338, 1600707273,
+    2162097452, 9187492, 1202301673, 3035140377, 239953100].map((n) => 'explicit.stat_' + n);
+  const skillGroup = (q) => (q.stats || []).findIndex((g) => g && g.type === 'count' && live(g) && (g.filters || []).some((f) => f && f.id === SKILL_IDS[0]));
+  function putSkills(q, v) {
+    q.stats = q.stats || [];
+    const i = skillGroup(q);
+    if (i >= 0) q.stats.splice(i, 1);
+    if (v != null) q.stats.push({ type: 'count', value: { min: 1 }, disabled: false, filters: SKILL_IDS.map((id) => ({ id, value: { min: v }, disabled: false })) });
+  }
   const COMMON = [
-    ['Level up to', 'Items you can wear at this level', 'req_filters', 'lvl', 'max'],
+    ['Wearable at level', 'Only items your character can wear at this level (not + skill levels)', 'req_filters', 'lvl', 'max'],
+    ...(POE2 ? [['Skill levels', 'At least this many levels to any kind of skill (+4 to Level of all Fire Skills, all Spell Skills…)', SKILLS]] : []),
     ['Life', 'At least this much total life', 'pseudo.pseudo_total_life'],
     ['Elemental res', 'At least this much fire, cold and lightning resistance added up', 'pseudo.pseudo_total_elemental_resistance'],
     ['Chaos res', 'At least this much chaos resistance', 'pseudo.pseudo_total_chaos_resistance'],
@@ -1513,7 +1548,8 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
   function andGroup(q) { return (q.stats || []).findIndex((g) => g && (g.type || 'and') === 'and' && live(g)); }
   function commonNow([, , where, key, end = 'min'], q) {
     let v;
-    if (key) { const g = (q.filters || {})[where]; v = live(g) && (g.filters || {})[key]; }
+    if (where === SKILLS) { const g = (q.stats || [])[skillGroup(q)]; v = g && g.filters[0].value; }
+    else if (key) { const g = (q.filters || {})[where]; v = live(g) && (g.filters || {})[key]; }
     else { const g = (q.stats || [])[andGroup(q)], f = g && (g.filters || []).find((x) => x && x.id === where && live(x)); v = f && f.value; }
     return v && v[end] != null && v[end] !== '' ? Number(v[end]) : null;
   }
@@ -1522,7 +1558,8 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
     const s = site();
     if (!s) return false;
     const put = (k, x) => s.$store.commit(k, x), q = s.$store.state.persistent;
-    if (key) {
+    if (where === SKILLS) putSkills(q, v);
+    else if (key) {
       const was = Object.assign({}, (((q.filters || {})[where] || {}).filters || {})[key]);
       if (v == null) delete was[end]; else was[end] = v;
       put('setPropertyFilter', { group: where, index: key, value: was });
@@ -1538,6 +1575,7 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
   }
   // Without the site's app: the search itself, changed and loaded again.
   function putCommonOn(q, [, , where, key, end = 'min'], v) {
+    if (where === SKILLS) { putSkills(q, v); return; }
     if (key) { setF(q, where, key, v == null ? null : { [end]: v }); return; }
     q.stats = q.stats || [];
     let g = q.stats[andGroup(q)];
