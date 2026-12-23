@@ -1607,6 +1607,80 @@ fn just_listed(l: &filter_core::trade::Listing) -> bool {
     trade_helper::iso_secs(&l.indexed).is_some_and(|t| now - t < 15 * 60)
 }
 
+/// Ten dearer listings, spread out, when half of the cheapest were only just listed (see `search_trade`).
+fn further_up(poe2: bool, ids: &[String], id: &str, listings: &[filter_core::trade::Listing], rates: &std::collections::HashMap<String, f64>) -> Vec<filter_core::trade::Listing> {
+    if ids.len() < 30 || listings.iter().filter(|l| just_listed(l)).count() * 2 < listings.len() { return vec![]; }
+    let pick: Vec<String> = (0..10).map(|i| ids[12 + i * (ids.len() - 13) / 9].clone()).collect();
+    trade_api::fetch(poe2, &pick, id).map(|v| filter_core::trade::listings(&v, rates)).unwrap_or_default()
+}
+
+/// Resell: what your own copy goes for, by its rolls (23 Dec 2026, he asked: "there's roll ranges on every piece of gear I
+/// buy ... give me a better price", to list it for exactly that). The search Ctrl+D makes: the same item with every roll
+/// at least yours. Fewer than four of those: a fifth of each range lower, then two fifths (`loose`). Asks only while the
+/// site's limits have room to spare ("busy" otherwise), like the wishlist's prices.
+#[derive(Serialize)]
+struct RollPrice {
+    listings: Vec<filter_core::trade::Listing>,
+    total: u64,
+    /// 0: as good as yours or better; 1, 2: how far the rolls were loosened.
+    loose: u8,
+    /// The rolls it went by: "34% to all Elemental Resistances".
+    rolls: Vec<String>,
+    divine: Option<f64>,
+    exalted: Option<f64>,
+}
+
+/// The item's rolls let down by `step` fifths of their range. None when it has none to let down.
+fn loosened(s: &filter_core::trade::TradeSetup, step: u8) -> Option<filter_core::trade::TradeSetup> {
+    let mut s = s.clone();
+    let mut any = false;
+    for f in s.filters.iter_mut().filter(|f| f.enabled) {
+        let Some(min) = f.min else { continue };
+        let wide = f.range.as_deref().filter(|r| !r.contains('/')).and_then(|r| { let (a, b) = r.split_once('–')?; Some((b.trim().parse::<f64>().ok()? - a.trim().parse::<f64>().ok()?).abs()) })
+            .unwrap_or(min.abs() * 0.5);
+        let m = min - wide * 0.2 * f64::from(step);
+        f.min = Some(if min.fract() == 0.0 { m.floor() } else { (m * 10.0).floor() / 10.0 });
+        any |= f.min != Some(min);
+    }
+    any.then_some(s)
+}
+
+#[tauri::command(async)]
+fn roll_price(app: AppHandle, text: String, league: String, poe2: bool) -> Result<RollPrice, String> {
+    let room = || trade_api::has_half("search") && trade_api::has_half("fetch");
+    if !room() { return Err("busy".into()); }
+    let index = trade_api::stats(&app.state::<AppState>().data_dir, poe2)?;
+    let mine = filter_core::trade::setup(&text, &index).ok_or("That doesn't look like an item")?;
+    let rolls = mine.filters.iter().filter(|f| f.enabled).map(|f| f.label.clone()).collect();
+    let (mut best, mut loose) = (trade_api::search(poe2, &league, &trade_query(&app, poe2, &mine))?, 0);
+    for step in [1, 2] {
+        if best.2 >= 4 { break; }
+        let Some(s) = loosened(&mine, step) else { break };
+        if !room() { return Err("busy".into()); }
+        let r = trade_api::search(poe2, &league, &trade_query(&app, poe2, &s))?;
+        if r.2 > best.2 { (best, loose) = (r, step); }
+    }
+    let (id, ids, total) = best;
+    let (rates, me) = { let st = app.state::<AppState>(); let me = st.store.lock().unwrap().settings.poe_account.trim().to_lowercase(); (gains_app::rates_for(&app, poe2), me) };
+    let mut listings = if ids.is_empty() { vec![] } else { filter_core::trade::listings(&trade_api::fetch(poe2, &ids, &id)?, &rates) };
+    let more = further_up(poe2, &ids, &id, &listings, &rates);
+    listings.extend(more);
+    // Yours, already listed, isn't competition.
+    listings.retain(|l| me.is_empty() || l.seller.to_lowercase() != me);
+    Ok(RollPrice { listings, total, loose, rolls, divine: rates.get("divine").copied(), exalted: rates.get("exalted").copied() })
+}
+#[test]
+fn rolls_are_let_down_by_a_fifth_of_their_range() {
+    let f = |min: f64, range: Option<&str>, enabled| filter_core::trade::StatFilter { min: Some(min), enabled, range: range.map(String::from), ..Default::default() };
+    let mut s = filter_core::trade::setup("Item Class: Helmets\nRarity: Unique\nGoldrim\nFelt Cap\n--------\nItem Level: 20", &Default::default()).unwrap();
+    s.filters = vec![f(34.0, Some("25–40"), true), f(5.0, Some("1–6"), false), f(20.0, None, true)];
+    let mins = |s: &filter_core::trade::TradeSetup| s.filters.iter().map(|f| f.min.unwrap()).collect::<Vec<_>>();
+    assert_eq!(mins(&loosened(&s, 1).unwrap()), [31.0, 5.0, 18.0]);
+    assert_eq!(mins(&loosened(&s, 2).unwrap()), [28.0, 5.0, 16.0]);
+    s.filters.clear();
+    assert!(loosened(&s, 1).is_none());
+}
+
 /// `uniques`: a Blood-filled Vessel's unique monsters (empty for anything else).
 fn search_trade(app: &AppHandle, poe2: bool, league: &str, setup: &filter_core::trade::TradeSetup, uniques: &[String]) -> Result<TradeResult, String> {
     *LAST_MANUAL.lock().unwrap() = Some(std::time::Instant::now());
@@ -1634,11 +1708,7 @@ fn search_trade(app: &AppHandle, poe2: bool, league: &str, setup: &filter_core::
     // 23 Dec, his Greentusk: seven of the ten cheapest asked 1 chaos (11 ex) and all were minutes old, while hundreds had
     // stood at 20 ex for hours. He listed at 1 chaos and it went at once. Cheap ones that new are mostly sellers who
     // asked too little and will be gone in a minute, so look further up too (one more fetch, no search).
-    let mut further = vec![];
-    if same.is_none() && ids.len() >= 30 && listings.iter().filter(|l| just_listed(l)).count() * 2 >= listings.len() {
-        let pick: Vec<String> = (0..10).map(|i| ids[12 + i * (ids.len() - 13) / 9].clone()).collect();
-        if let Ok(v) = trade_api::fetch(poe2, &pick, &id) { further = filter_core::trade::listings(&v, &rates); }
-    }
+    let further = if same.is_none() { further_up(poe2, &ids, &id, &listings, &rates) } else { vec![] };
     // Three or more like yours decide the price; fewer and it's every one found.
     let like: Vec<_> = if same.is_some_and(|s| s.0 >= 3) { listings.iter().filter(|l| l.same).cloned().collect() } else { listings.clone() };
     // The ones that have stood a while, when three sellers have.
@@ -5212,7 +5282,7 @@ pub fn run() {
             list_farm_presets,
             apply_farm_preset,
             list_level_presets,
-            own_key_hide, get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, trade_sales, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, wealth_app::price_kinds, price_movers, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, clicker_status, clicker_start, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
+            own_key_hide, get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, trade_sales, roll_price, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, wealth_app::price_kinds, price_movers, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, clicker_status, clicker_start, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
             move_tier_item,
             stack_choices,
             gear_setup,

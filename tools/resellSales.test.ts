@@ -1,7 +1,7 @@
 // node --test tools/resellSales.test.ts (Resell marks what sold, src/resellStore.ts matchSales)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { matchSales, putBack, type Bought, type Sale } from "../src/resellStore.ts";
+import { keepCopy, matchSales, putBack, type Bought, type Sale } from "../src/resellStore.ts";
 
 const T = (h: number) => Date.parse("2026-12-23T00:00:00Z") + h * 3_600_000;
 const b = (id: string, name: string, h: number, more: Partial<Bought> = {}): Bought => ({ id, name, kind: "unique", paid: { n: 5, cur: "exalted" }, at: T(h), ...more });
@@ -41,4 +41,16 @@ test("put back one you typed in: the sale is found again; put back a found one: 
 test("rares by name, or name and base", () => {
   assert.ok(matchSales([b("r", "Agony Quill Toxic Quiver", -9)], [s("x", "Agony Quill", "Toxic Quiver", 1, 3, "chaos")]));
   assert.ok(matchSales([b("r", "Agony Quill", -9)], [s("x", "Agony Quill", "Toxic Quiver", 1, 3, "chaos")]));
+});
+
+test("Ctrl+D keeps your copy on the right item", () => {
+  const g = { name: "Goldrim", base_type: "Felt Cap" };
+  const list = [b("a", "Goldrim", -9), b("k", "Greymake", -9)];
+  const one = keepCopy(list, g, "first")!;
+  assert.deepEqual([one[0].item, one[1].item], ["first", undefined]);
+  assert.equal(keepCopy(one, g, "first"), null);
+  assert.equal(keepCopy(one, g, "corrupted")![0].item, "corrupted", "checked again: the newest copy");
+  assert.equal(keepCopy([{ ...list[0], item: "bought", itemBy: "trade" }], g, "someone else's"), null);
+  assert.equal(keepCopy([b("a", "Goldrim", -9, { sold: { n: 1, cur: "chaos", at: T(0) } })], g, "x"), null);
+  assert.equal(keepCopy([b("h", "Heavy Belt", -9)], { name: "Doom Lash", base_type: "Heavy Belt" }, "x"), null, "a named rare isn't any Heavy Belt");
 });

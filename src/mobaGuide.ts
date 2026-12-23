@@ -48,8 +48,9 @@ export type Guide = {
   /** Own builds: the last Best gains first list (BestGains.tsx GainResult). */
   gains?: unknown;
 };
-/** 2: trees (0.2.180); 3: weapons, which sit per weapon set (11 Dec 2026); 4: act numbers and {n} marks are not levels (17 Dec). */
-export const GUIDE_READ = 4;
+/** 2: trees (0.2.180); 3: weapons, which sit per weapon set (11 Dec 2026); 4: act numbers and {n} marks are not levels (17 Dec);
+ *  5: "unleash-2" is Unleash (23 Dec). */
+export const GUIDE_READ = 5;
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -71,8 +72,9 @@ export function findDocument(state: Any): Any | null {
   return null;
 }
 
-/** "elemental-armament-i" → "Elemental Armament I". */
-const fromSlug = (s: string) => s.split("-").map((w) => (/^(i|ii|iii|iv|v)$/.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
+/** "elemental-armament-i" → "Elemental Armament I". A number at the end only tells two pages of one name apart
+ *  ("unleash-2" is the support, "unleash" the skill): dropped (23 Dec 2026, he looked for an "Unleash 2" in game). */
+export const fromSlug = (s: string) => s.replace(/-\d+$/, "").split("-").map((w) => (/^(i|ii|iii|iv|v)$/.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
 
 /** A rich-text value (Lexical editor JSON) → lines of parts. */
 export function richLines(v: Any): Line[] {

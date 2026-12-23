@@ -4,7 +4,7 @@ import { usePersist } from "./usePersist";
 import { CurrencyIcon, ItemIcon } from "./icons";
 import { tradeUrl, type Buy, type Kind } from "./wishlistGuides";
 import { PRICE_AGE, fmt, money, priceKeyOf, pricesKey, runPriceQueue, type LivePrice } from "./wishPrices";
-import { bestCur, chaosOf, priceNote, ratesOf, resellKey, tidy, putBack, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
+import { CURS, bestCur, chaosOf, priceNote, ratesOf, resellKey, tidy, putBack, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
 import { ItemFind, type FoundItem } from "./ItemFind";
 import { recordBought } from "./tradeBought";
 import { checkSales, salesChecked } from "./sales";
@@ -81,7 +81,7 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
   const [checking, setChecking] = useState<{ done: number; all: number } | null>(null);
   const [recheck, setRecheck] = useState(0);
 
-  const keyOf = (b: Bought) => priceKeyOf(b.buy, league, p2);
+  const keyOf = (b: Bought) => (b.item ? `${league}|mine:${b.id}:${b.itemAt}` : priceKeyOf(b.buy, league, p2));
   const liveOf = (b: Bought): LivePrice | undefined => { const k = keyOf(b); return k ? prices[k] : undefined; };
   const rates = ratesOf(prices);
 
@@ -93,13 +93,13 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
     if (wl === null) return;
     let live = true;
     const seen = new Set<string>();
-    const jobs: { key: string; b: Buy }[] = [];
+    const jobs: { key: string; b?: Buy; item?: string }[] = [];
     for (const b of toSell) {
       const k = keyOf(b);
-      if (!k || !b.buy || seen.has(k)) continue;
+      if (!k || !(b.buy || b.item) || seen.has(k)) continue;
       seen.add(k);
       const have = prices[k];
-      if (!have || Date.now() - have.at > PRICE_AGE) jobs.push({ key: k, b: b.buy });
+      if (!have || Date.now() - have.at > PRICE_AGE) jobs.push({ key: k, b: b.buy, item: b.item });
     }
     if (!jobs.length) { setChecking(null); return; }
     (async () => {
@@ -161,7 +161,8 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
   const undo = () => { if (removed) setBought((bs) => [...bs.slice(0, removed.at), removed.b, ...bs.slice(removed.at)]); setRemoved(null); };
   const copy = async (b: Bought) => {
     const lp = liveOf(b);
-    const note = priceNote(lp?.typical != null ? bestCur(lp.typical, lp, p2) : b.paid);
+    const l = lp?.rolls?.list;
+    const note = l && CURS.includes(l.cur as Cur) ? `~price ${l.n} ${l.cur}` : priceNote(lp?.typical != null ? bestCur(lp.typical, lp, p2) : b.paid);
     let ok = true;
     try { await navigator.clipboard.writeText(note); } catch { ok = false; }
     setCopied({ id: b.id, ok });
@@ -176,15 +177,23 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
   const from = (b: Bought) => (lists.length > 1 && b.listName ? ` · ${b.listName}` : "");
   const nowCell = (b: Bought) => {
     const lp = liveOf(b);
-    if (!b.buy && !lp) return <span className="muted small" title="Added by hand: no search to price it with. Trade ↗ searches its name.">-</span>;
+    if (!b.buy && !b.item) return <span className="muted small" title="Added by hand: no search to price it with. Press Ctrl+D on it in game and it's priced by its rolls.">-</span>;
     if (!lp) return <span className="muted small" title="Asking the trade site…">…</span>;
     if (lp.err) return <span className="muted small" title={`Couldn't check the trade site: ${lp.err}`}>?</span>;
     if (!lp.total || lp.typical == null) return <span className="muted small rs-none" title="Nobody is selling it right now">none listed</span>;
+    if (lp.rolls) {
+      const { list, wait, loose, sellers, by } = lp.rolls;
+      const own = CURS.includes(list.cur as Cur);
+      return <span title={[`List it for this to sell it now: the cheapest of ${sellers} ${sellers === 1 ? "seller" : "sellers"} with ${loose ? "rolls near yours (almost nobody has one as good)" : "rolls as good as yours or better"}.`,
+        by.length ? `Your rolls: ${by.join(", ")}.` : "", wait ? `If you can wait: about ${money(wait, lp, p2).main}.` : ""].filter(Boolean).join("\n")}>
+        {own ? <PaidText p={{ n: list.n, cur: list.cur as Cur }} /> : <Amount c={lp.typical} r={lp} poe2={p2} />}
+        <span className="rs-by mine">{!by.length ? "any rolls" : loose ? "near your rolls" : "your rolls"}</span></span>;
+    }
     const m = money(lp.typical, lp, p2);
     const low = lp.low != null && lp.low < lp.typical * 0.9 ? ` The cheapest asks ${money(lp.low, lp, p2).main}.` : "";
     const at = new Date(lp.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    return <span title={`Trade site, instant buyout, ${at}: most sellers ask about ${m.main}${m.sub ? ` (${m.sub})` : ""}. ${lp.total} listed.${low}`}>
-      <Amount c={lp.typical} r={lp} poe2={p2} /></span>;
+    return <span title={`Trade site, instant buyout, ${at}: most sellers ask about ${m.main}${m.sub ? ` (${m.sub})` : ""}. ${lp.total} listed.${low}${b.kind === "currency" || b.kind === "gem" ? "" : b.item ? " Nobody sells one with rolls like yours." : " Press Ctrl+D on yours in game and this goes by its rolls."}`}>
+      <Amount c={lp.typical} r={lp} poe2={p2} />{b.kind !== "currency" && b.kind !== "gem" && <span className="rs-by">any rolls</span>}</span>;
   };
   const diffCell = (b: Bought) => {
     const paid = chaosOf(b.paid, rates);
@@ -287,7 +296,7 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
       {adding ? <AddBought poe2={p2} onDone={() => setAdding(false)} />
         : bought.length > 0 && <button className="rs-add-btn" onClick={() => setAdding(true)}>+ Add something you bought</button>}
       {bought.length > 0 && <p className="muted small rs-foot">"Copy price note" copies a note like <b>~price 30 chaos</b> (what most sellers ask now) to paste on the item in your shop tab.
-        "Trade ↗" opens the same search the wishlist used, cheapest first.</p>}
+        "Trade ↗" opens the same search the wishlist used, cheapest first. <b>Any rolls</b>: press Ctrl+D on yours in game and it's priced by its own rolls.</p>}
     </div>
   );
 }

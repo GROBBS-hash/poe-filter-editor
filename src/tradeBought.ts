@@ -10,6 +10,8 @@ import type { Buy, Kind } from "./wishlistGuides";
 
 export type BoughtEvent = {
   poe2: boolean; name: string; base: string; art: string; paid: Paid; price: string; kind?: Kind; buy?: Buy | null;
+  /** The copy you bought, as the game writes it (from the trade page's listing). */
+  item?: string;
   /** The wishlist item it met: {name, id, list}. */
   wish: { name: string; id?: string; list?: string } | null;
 };
@@ -28,6 +30,7 @@ export function recordBought(d: BoughtEvent): { ticked: string | null } {
   let lists = read<SavedList[]>(`wishlists${sfx}`) ?? (d.poe2 ? START_POE2 : START_POE1);
   const resell = read<Bought[]>(resellKey(d.poe2)) ?? [];
   let entry: Bought | null = null;
+  const copy: Partial<Bought> = d.item ? { item: d.item, itemAt: now, itemBy: "trade" } : {};
   let ticked: string | null = null;
   // The Trades box looks at the wishlist when you contact the seller. A list added or switched to since then (22 Dec
   // 2026: his Surefooted Sigil) is looked at here: a unique still to get, by name, the list showing first, then others of its league.
@@ -41,7 +44,7 @@ export function recordBought(d: BoughtEvent): { ticked: string | null } {
   // Already ticked and priced by you a moment ago: that purchase, with what you say here.
   const same = samePurchase(resell, d.name, now);
   if (same) {
-    try { localStorage.setItem(resellKey(d.poe2), JSON.stringify(resell.map((b) => (b === same ? { ...b, paid: d.paid, via: "trade" } : b)))); } catch { /* not kept */ }
+    try { localStorage.setItem(resellKey(d.poe2), JSON.stringify(resell.map((b) => (b === same ? { ...b, paid: d.paid, via: "trade", ...copy } : b)))); } catch { /* not kept */ }
     reloadPersisted(resellKey(d.poe2));
     return { ticked: same.listName ?? null };
   }
@@ -58,7 +61,7 @@ export function recordBought(d: BoughtEvent): { ticked: string | null } {
   }
   entry ??= { id: `trade-${now.toString(36)}`, name: d.name, art: d.art || undefined, icon: d.base || undefined, kind: d.kind ?? "rare",
     paid: d.paid, at: now, buy: d.buy ?? undefined };
-  entry.via = "trade";
+  entry = { ...entry, ...copy, via: "trade" };
   try {
     localStorage.setItem(`wishlists${sfx}`, JSON.stringify(lists));
     localStorage.setItem(resellKey(d.poe2), JSON.stringify([...resell, entry]));

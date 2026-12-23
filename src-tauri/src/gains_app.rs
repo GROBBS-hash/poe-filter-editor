@@ -79,7 +79,7 @@ pub struct WishPrice {
 }
 
 /// Currency values in chaos for one game.
-fn rates_for(app: &AppHandle, poe2: bool) -> std::collections::HashMap<String, f64> {
+pub(crate) fn rates_for(app: &AppHandle, poe2: bool) -> std::collections::HashMap<String, f64> {
     let state = app.state::<AppState>();
     let prices = state.prices.lock().unwrap();
     let f = prices.get(if poe2 { &Game::Poe2 } else { &Game::Poe1 });

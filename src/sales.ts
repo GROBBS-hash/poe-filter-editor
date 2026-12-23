@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { matchSales, resellKey, type Bought, type Sale } from "./resellStore";
+import { emit } from "@tauri-apps/api/event";
+import { keepCopy, matchSales, resellKey, type Bought, type Sale } from "./resellStore";
 import { reloadPersisted } from "./usePersist";
 
 /** Asks the trade site what you sold and marks it on Resell (23 Dec 2026). Run by the main window every 25 minutes while
@@ -23,4 +24,12 @@ export async function checkSales(poe2: boolean, quiet: boolean): Promise<Bought[
   localStorage.setItem(resellKey(poe2), JSON.stringify(m.list));
   reloadPersisted(resellKey(poe2));
   return m.found;
+}
+
+/** Ctrl+D on something you still have to sell: Resell keeps that copy and prices it by its rolls (23 Dec 2026). */
+export function keepForResell(poe2: boolean, item: { name?: string | null; base_type: string; rarity?: string }, text: string) {
+  const l = keepCopy(read(poe2), item, text);
+  if (!l) return;
+  try { localStorage.setItem(resellKey(poe2), JSON.stringify(l)); } catch { return; }
+  emit("persist-changed", resellKey(poe2)).catch(() => {});
 }

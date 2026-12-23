@@ -28,6 +28,11 @@ export type Bought = {
   /** The wishlist's trade search: to price it now and open the trade site when you sell. */
   buy?: Buy;
   league?: string;
+  /** Your copy as the game writes it, to price it by its rolls (23 Dec 2026): from Lodestone's trade page when you bought it
+   *  there, or from Ctrl+D on it in game. `itemAt`: when it was kept. */
+  item?: string;
+  itemAt?: number;
+  itemBy?: "trade" | "ctrl";
   /** `sale`: the trade site's id for it, when Lodestone found the sale itself (23 Dec 2026). */
   sold?: Paid & { at: number; sale?: string };
   /** Sales you said weren't this one ("Put back"). */
@@ -82,6 +87,17 @@ export const untickBought = (bs: Bought[], list: string, tick: string): Bought[]
   if (b.list !== list || b.tick !== tick || b.sold) return [b];
   return b.via === "trade" || b.id.startsWith("trade-") ? [{ ...b, list: undefined, listName: undefined, tick: undefined }] : [];
 });
+
+/** Ctrl+D on something still to sell (23 Dec 2026): that copy is kept, so Resell prices it by its rolls. One bought on
+ *  Lodestone's trade page keeps the copy it came with (a rare's name is its own, so there Ctrl+D's fuller copy wins). Null when it's nothing on the list. */
+export function keepCopy(bs: Bought[], it: { name?: string | null; base_type: string; rarity?: string }, text: string, now = Date.now()): Bought[] | null {
+  const names = [it.name ?? "", it.base_type, `${it.name ?? ""} ${it.base_type}`].map((x) => x.toLowerCase().trim()).filter(Boolean);
+  // A unique or rare goes by its own name; only something without one by its base.
+  const fits = bs.filter((b) => !b.sold && names.includes(b.name.toLowerCase().trim()) && (!it.name || b.name.toLowerCase().trim() !== it.base_type.toLowerCase()));
+  const b = fits.find((x) => !x.item) ?? (fits.length === 1 && (fits[0].itemBy === "ctrl" || it.rarity === "Rare") ? fits[0] : undefined);
+  if (!b || b.item === text || fits.some((x) => x.item === text)) return null;
+  return bs.map((x) => (x === b ? { ...x, item: text, itemAt: now, itemBy: "ctrl" } : x));
+}
 
 /** Something you sold, from the trade site's own history. */
 export type Sale = { id: string; name: string; base: string; type: string; n: number; cur: string; at: string };

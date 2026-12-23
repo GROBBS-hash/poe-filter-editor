@@ -57,6 +57,8 @@ pub struct Contact {
     kind: String,
     /// What "Bought it?" fills in: {n, cur} in chaos, exalted or divine (Resell's money), from the asking price.
     paid: Value,
+    /// The item as the game would copy it, with each roll's range: Resell prices yours by its rolls (23 Dec 2026).
+    item: String,
     /// Already shown over the game once (the box comes up by itself only once per contact).
     #[serde(skip)]
     shown: bool,
@@ -113,6 +115,41 @@ fn price_words(amount: f64, currency: &str) -> String {
     format!("{n} {currency}")
 }
 
+/// A listing as the game copies an item, its rolls with their ranges ("+35(25-40)% to Fire Resistance"): PoE 2's site
+/// sends each line's lowest and highest roll along. Lines made of several mods stay plain.
+pub(crate) fn ranged_text(it: &Value) -> String {
+    let mut it = it.clone();
+    for key in ["implicitMods", "explicitMods", "fracturedMods", "desecratedMods"] {
+        for m in it[key].as_array_mut().into_iter().flatten() {
+            let (Some(d), Some([one])) = (m["description"].as_str().map(plain), m["mods"].as_array().map(|a| a.as_slice())) else { continue };
+            let num = |v: &Value| v.as_f64().or_else(|| v.as_str().and_then(|s| s.parse::<f64>().ok()));
+            let sizes: Vec<(f64, f64)> = one["magnitudes"].as_array().into_iter().flatten().filter_map(|x| Some((num(&x["min"])?, num(&x["max"])?))).collect();
+            if let Some(t) = with_ranges(&d, &sizes) { m["description"] = json!(t); }
+        }
+    }
+    filter_core::wealth::item_text(&it)
+}
+
+fn with_ranges(line: &str, sizes: &[(f64, f64)]) -> Option<String> {
+    let mut out = String::new();
+    let (mut n, mut rest) = (0, line);
+    while let Some(at) = rest.find(|c: char| c.is_ascii_digit()) {
+        let len = rest[at..].find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(rest.len() - at);
+        let len = rest[at..at + len].trim_end_matches('.').len();
+        let v: f64 = rest[at..at + len].parse().ok()?;
+        let (a, b) = *sizes.get(n)?;
+        let (lo, hi) = (a.abs().min(b.abs()), a.abs().max(b.abs()));
+        // Far outside: not this number's range after all (a unit the line shows another way), leave the line as it is. A bit
+        // outside is a Vaal Orb's doing, and worth the most (Goldrim's resistances roll 25-35; at 38 they ask 8 divine, not 14 ex).
+        if v < lo * 0.5 - 0.01 || v > hi * 2.0 + 0.01 { return None; }
+        out.push_str(&rest[..at + len]);
+        if lo != hi { out.push_str(&format!("({lo}-{hi})")); }
+        rest = &rest[at + len..];
+        n += 1;
+    }
+    (n > 0 && n == sizes.len()).then(|| out + rest)
+}
+
 /// A whisper or Travel to Hideout from Lodestone's trade page went through: `raw` is the site's listing.
 pub fn from_page(app: &AppHandle, poe2: bool, how: &str, raw: &Value, url: &str, tab: Option<u32>) {
     let (ls, it) = (&raw["listing"], &raw["item"]);
@@ -132,6 +169,11 @@ pub fn from_page(app: &AppHandle, poe2: bool, how: &str, raw: &Value, url: &str,
         price: price_words(amount, &currency), amount, currency,
         account: text(&ls["account"]["name"], 80), char_name: text(&ls["account"]["lastCharacterName"], 60),
         how: how.into(), at: now(), state: if how == "travel" { "going" } else { "waiting" }.into(),
+        // A unique without ranges (PoE 1's listings don't send them this way) says nothing about its rolls: Ctrl+D does.
+        item: match kind {
+            "unique" => Some(ranged_text(it)).filter(|t| t.contains(|c: char| c == '(') && t.contains("-")).unwrap_or_default(),
+            "rare" | "magic" => ranged_text(it), _ => String::new(),
+        }.chars().take(6000).collect(),
         tab, url: url.into(), wish, ..Default::default()
     });
 }
@@ -504,6 +546,7 @@ pub fn trade_buy_answer(app: AppHandle, key: u64, paid: Option<Value>, item: Opt
             Some(p) => {
                 if let Some((name, base, kind)) = named {
                     c.wish = crate::trade_helper::wish_named(c.poe2, &name);
+                    if name != c.name { c.item.clear(); }
                     (c.name, c.base, c.kind) = (name, base, kind);
                 }
                 if c.name.is_empty() { return; }
@@ -528,7 +571,7 @@ pub fn trade_buy_answer(app: AppHandle, key: u64, paid: Option<Value>, item: Opt
         let buy = (c.kind == "unique" && !c.base.is_empty()).then(|| json!({ "label": "Buy", "q": { "name": c.name, "type": c.base } }));
         let kind = if c.kind.is_empty() { "rare" } else { c.kind.as_str() };
         let _ = app.emit("trade-bought", json!({ "poe2": c.poe2, "name": c.name, "base": c.base, "art": c.art, "paid": paid, "wish": c.wish,
-            "price": c.price, "kind": kind, "buy": buy }));
+            "price": c.price, "kind": kind, "buy": buy, "item": c.item }));
     }
     changed(&app, false);
 }
@@ -745,6 +788,21 @@ mod tests {
                 b.ask = None;
             }
         }
+    }
+
+    #[test]
+    fn a_purchase_keeps_its_rolls_and_ranges() {
+        let it = json!({ "name": "Goldrim", "typeLine": "Felt Cap", "baseType": "Felt Cap", "rarity": "Unique", "frameType": 3, "ilvl": 20, "explicitMods": [
+            { "description": "+34% to all [ElementalResistances|Elemental Resistances]", "mods": [{ "magnitudes": [{ "min": "25", "max": "40" }] }] },
+            { "description": "Adds 3 to 6 Fire Damage", "mods": [{ "magnitudes": [{ "min": 2, "max": 4 }, { "min": 6, "max": 6 }] }] },
+            { "description": "12% increased Rarity of Items found", "mods": [{ "magnitudes": [{ "min": "30", "max": "50" }] }] } ] });
+        let t = ranged_text(&it);
+        assert!(t.contains("+34(25-40)% to all Elemental Resistances"), "{t}");
+        assert!(t.contains("Adds 3(2-4) to 6 Fire Damage"), "{t}");
+        assert!(t.contains("12% increased Rarity"), "a range that doesn't hold it is left out: {t}");
+        assert_eq!(with_ranges("+38% to all Elemental Resistances", &[(25.0, 35.0)]).as_deref(), Some("+38(25-35)% to all Elemental Resistances"));
+        let s = filter_core::trade::setup(&t, &Default::default()).unwrap();
+        assert_eq!((s.item.name.as_deref(), s.item.rarity.as_str()), (Some("Goldrim"), "Unique"));
     }
 
     #[test]

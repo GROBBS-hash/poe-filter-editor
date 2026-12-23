@@ -19,6 +19,7 @@ import { Item, RARITY_COLOUR, itemTitle } from "./types";
 import { CRAFT_ITEM_KEY } from "./Craft";
 import { MapChallenges, type Hit } from "./Challenges";
 import { sellPrices } from "./sellPrice";
+import { keepForResell } from "./sales";
 import { canShow, columnIndex, columnName, mustWait, rollText, RoomBar, Seller, statKey, tagOf, useColumn, useKnown, useRoom, type Known } from "./TradeExtras";
 import type { Pinned } from "./TradePin";
 
@@ -724,6 +725,8 @@ function MarketStats({ res, divine }: { res: Result; divine: number | null }) {
 /** The Ctrl+D price window. */
 export default function TradeWindow() {
   const poe2 = useIsPoe2(); // crafting and dust are PoE 1's (7 Dec)
+  const poe2Now = useRef(poe2);
+  poe2Now.current = poe2;
   useSmall(); // prices shown in exalted in PoE 2: re-shown when the game or prices change
   const [check, setCheck] = useState<Check | null>(null);
   const [setup, setSetup] = useState<Setup | null>(null);
@@ -834,6 +837,7 @@ export default function TradeWindow() {
       setCheck(c); setSetup(c.setup); setRes(null); setSearched(null); setBulk(null); setErr(c.error ? friendly(c.error) : ""); setCopied(null); setPay(smallUnit().id); setMinStock(false); setShowFixers(false);
       setSaving(null); setShowSaved(!c.setup); setPreset(null); setMapMods(false); setReporting(null); setReported(""); setAsBase(false); setOwnSetup(null); setUntick(null); setNear(null); setShowFixed(false); window.scrollTo(0, 0);
       invoke<Saved[]>("saved_list").then(setSaved).catch(() => {});
+      if (c.setup?.raw && !c.from_ground && ["Unique", "Rare", "Magic"].includes(c.setup.item.rarity)) keepForResell(poe2Now.current, c.setup.item, c.setup.raw);
       if (c.bulk) {
         // Worth half a divine or more: sellers mostly take divines, so ask for those first.
         const nin = c.ninja ? (c.ninja[1] === "divine" && c.divine ? c.ninja[0] * c.divine : c.ninja[1] === "chaos" ? c.ninja[0] : 0) : 0;

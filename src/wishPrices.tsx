@@ -2,12 +2,16 @@ import type { ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { CurrencyIcon } from "./icons";
 import { tradeQuery, type Buy } from "./wishlistGuides";
+import { sellPrices } from "./sellPrice";
 
 /** Live trade prices for wishlist searches, shared by the Wishlist and the Resell page (17 Dec 2026). */
 
 /** What an item costs on the trade site now (17 Dec 2026: the guide prices, from poe.ninja, were half the real ones).
  *  Money in chaos of that game; divine / exalted: chaos per one, to show it in the trade site's money. */
-export type LivePrice = { at: number; total?: number; low?: number; typical?: number; divine?: number; exalted?: number; err?: string };
+export type LivePrice = { at: number; total?: number; low?: number; typical?: number; divine?: number; exalted?: number; err?: string;
+  /** Resell, priced by your copy's own rolls (23 Dec 2026): what to list it for in the seller's own money, what waiting
+   *  could bring (chaos), how far the rolls were let down (0: as good as yours), which rolls. `typical` is `list` in chaos. */
+  rolls?: { list: { n: number; cur: string }; wait?: number; loose: number; sellers: number; by: string[] } };
 /** Asked again after this long. */
 export const PRICE_AGE = 6 * 3600_000;
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -44,15 +48,34 @@ export function WithOrbs({ text }: { text: string }) {
   return <>{out}</>;
 }
 
+type RollAnswer = { listings: { amount: number; currency: string; chaos: number | null; account: string; seller?: string; indexed: string }[];
+  total: number; loose: number; rolls: string[]; divine?: number; exalted?: number };
+/** What your own copy goes for: the cheapest believable seller of one as good (the Ctrl+D window's Sell now), with fewer
+ *  than three sellers the cheapest of them. Null when nobody sells one like it. */
+export function rollPrice(r: RollAnswer): Omit<LivePrice, "at"> | null {
+  const p = sellPrices(r.listings);
+  const now = p?.now ?? r.listings.filter((l) => (l.chaos ?? 0) > 0).sort((a, b) => a.chaos! - b.chaos!)[0];
+  if (!now) return null;
+  return { total: r.total, low: now.chaos!, typical: now.chaos!, divine: r.divine, exalted: r.exalted,
+    rolls: { list: { n: now.amount, cur: now.currency }, wait: p?.wait?.chaos ?? undefined, loose: r.loose, by: r.rolls,
+      sellers: new Set(r.listings.map((l) => l.seller || l.account)).size } };
+}
+
 /** Asks the trade site for each search in turn, one every ~3.5 s, only while `live()` says the page is still open, and
  *  waiting while its limits are busy (your own Ctrl+D price checks come first). */
-export async function runPriceQueue(jobs: { key: string; b: Buy }[], league: string, poe2: boolean, live: () => boolean,
+export async function runPriceQueue(jobs: { key: string; b?: Buy; item?: string }[], league: string, poe2: boolean, live: () => boolean,
   got: (key: string, lp: LivePrice) => void, step: (done: number, all: number) => void) {
   for (let i = 0; i < jobs.length && live(); i++) {
     step(i, jobs.length);
-    const { key, b } = jobs[i];
+    const { key, b, item } = jobs[i];
     for (let tries = 0; live(); tries++) {
       try {
+        if (item) {
+          const mine = rollPrice(await invoke<RollAnswer>("roll_price", { text: item, league, poe2 }));
+          if (mine || !b) { got(key, { ...(mine ?? { total: 0 }), at: Date.now() }); break; }
+          await sleep(3500);
+        }
+        if (!b) break;
         const r = await invoke<Omit<LivePrice, "at">>("wish_price", b.ex ? { ex: b.ex, league, poe2 } : { query: tradeQuery(b, poe2), league, poe2 });
         got(key, { ...r, at: Date.now() });
         break;
