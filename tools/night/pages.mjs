@@ -86,7 +86,7 @@ export async function pages(only) {
     const first = await Tab.open();
     await first.check(all[0], shots);
     await Promise.all([first, ...await Promise.all([1, 2, 3, 4, 5].map(() => Tab.open()))].map(async (tab) => {
-      while (next < all.length) { const p = all[next++]; const bad = await tab.check(p, shots).catch((e) => [`couldn't be checked: ${e.message}`]); if (bad.length) found[p.id] = bad; }
+      while (next < all.length) { const p = all[next++]; const bad = await tab.check(p, shots).catch(() => tab.check(p, shots)).catch((e) => [`couldn't be checked: ${e.message}`]); if (bad.length) found[p.id] = bad; }
     }));
     // The same trouble on many pages is one trouble.
     const by = new Map();

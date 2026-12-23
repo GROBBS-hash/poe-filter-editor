@@ -112,6 +112,18 @@ fn save_use() {
     let _ = std::fs::write(path, v.to_string());
 }
 
+/// Every search the trade page's tabs send, in trade_asked.log (the last 200): to see which one asks twice (23 Dec).
+pub fn log_asked(at: u64, what: &str) {
+    let Some(path) = KEPT.get().map(|p| p.with_file_name("trade_asked.log")) else { return };
+    let t = at as i64 + crate::play_app::utc_offset();
+    let old = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut lines: Vec<&str> = old.lines().collect();
+    if lines.len() > 199 { lines.drain(..lines.len() - 199); }
+    let new = format!("{:02}:{:02}:{:02} tab {what}", t / 3600 % 24, t / 60 % 60, t % 60);
+    lines.push(&new);
+    let _ = std::fs::write(&path, lines.join("\n") + "\n");
+}
+
 /// The site said "slow down": what was used then, by whom, in trade_limits.log (the last 200 lines). `who`: "app" (our
 /// own requests) or "page" (the trade page in Lodestone).
 fn log_limit(l: &mut Limiter, who: &str, kind: &'static str, secs: u64, said: &str) {

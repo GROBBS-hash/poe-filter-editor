@@ -1500,6 +1500,11 @@ Ctrl+click takes a listed item out, and whether a locked one comes out, are gues
 a made-up bag, shop, mouse and clock whose pictures are put together from his own. Tests: prices, slow or deaf game, he takes over at any moment, sold,
 locked, full tab, wrong tab, lost digit. It found two real faults: a half-faded box read wrong (`settled`), and a late box that would have met the next item.
 Any change to `shop_app.rs` has to pass it; what it guesses about the game is marked GUESS.
+**Limited after opening two buy links (23 Dec 15:45, he asked; it happens whenever he opens a few):** `trade_limits.log`: the account limit, 3 searches in 5 seconds,
+counted 4 and gave a 60 s block; Lodestone's own requests: none. So the tabs sent 4 for his two clicks: each seems to search twice. WHY isn't known (a guess: pathofexile2.com
+signs a new tab in by going away and coming back). It can't be watched from outside (Cloudflare asks if you're human). Fixed whatever the cause:
+in `trade_helper.js` a request that would go over a short limit waits its turn, shared by all tabs (`takeTurn`, `turnAt`; `node --test tools/night/turns.test.mjs`).
+Every search a tab sends goes to `trade_asked.log`: read that next, and if one click does ask twice, stop the second.
 **Nightly checks (he asked 23 Dec: "build them all", and remind him now and then in case he wants them paused):** `node tools/night/run.mjs` (a minute;
 `--force` while the game is open). App and filter tests, every saved picture read again (`pictures.mjs`: copies are kept in `../lodestone-night`, 150 of
 them), every page and window in a hidden browser (`pages.mjs`), poe.ninja against live trade for 8 uniques (`prices.mjs`: never while the game is open,
@@ -1508,6 +1513,7 @@ stops at the first 429), and Lodestone's logs (`logs.mjs`). Its own tests: `node
 He asked whether repricing looks like a bot: it isn't disguised as a person, on purpose, and nothing here should claim it is.
 
 ## Still to check in game (keep this list current)
+- [ ] (23 Dec) **Trade tabs take turns:** open three or four buy links quickly. No "slow down" from the site; the last may say it waits a few seconds. Then read trade_asked.log in the data folder: does one click ask twice?
 - [ ] (23 Dec) **Take out, put back in (Alt+P, Lower prices):** open a shop tab AND your inventory, with room in the bag. Choose Take out, put back in, tick one or two cheap things, Lower. They come out, the first gets its price, the rest go back in. If it stops, the rest are in your bag.
 - [x] (23 Dec, listed 10 at 1 chaos) **Sell from my bag (Alt+P, second half):** open a shop tab with room and your inventory, press Look in my bag, check the prices, Try the first one. Then List items.
 - [x] (23 Dec, worked for selling) **One price for all (Alt+P):** Sell from my bag, pick All at, type 1 and click the chaos orb, Look in my bag, untick what stays, Try the first one.

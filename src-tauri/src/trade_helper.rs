@@ -1014,6 +1014,10 @@ fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
                 if let (Some(k), Some(r), Some(s)) = (e["kind"].as_str(), e["rules"].as_str(), e["state"].as_str()) { crate::trade_api::note_page(k, r, s); }
                 if let (Some(k), Some(r), Some(s)) = (e["kind"].as_str(), e["arules"].as_str(), e["astate"].as_str()) { crate::trade_api::note_page(k, r, s); }
             }
+            "asked" => crate::trade_api::log_asked(e["at"].as_u64().unwrap_or(0) / 1000, &format!("{} \"{}\"{} ({} {} ms after its page opened, {})", tab_key(label).unwrap_or(0),
+                e["what"].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(80).collect::<String>(),
+                e["held"].as_u64().filter(|h| *h > 0).map(|h| format!(", held back {h} ms")).unwrap_or_default(),
+                if e["how"] == "new" { "new search" } else { "by its id" }, e["since"].as_u64().unwrap_or(0), e["page"].as_str().unwrap_or("").chars().take(20).collect::<String>())),
             "clear_live" => { LIVE.lock().unwrap().retain(|(p, _)| *p != poe2); lists = true; }
             // Step 6: the page's own Whisper or Travel to Hideout went through (after the lock, like alerts).
             "contact" => if e["raw"].is_object() {
@@ -1027,7 +1031,7 @@ fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
         }
     }
     if changed || lists {
-        if !(lists && !changed && events.iter().all(|e| ["live", "clear_live", "live_on", "live_off", "limits", "contact"].contains(&e["t"].as_str().unwrap_or("")))) {
+        if !(lists && !changed && events.iter().all(|e| ["live", "clear_live", "live_on", "live_off", "limits", "asked", "contact"].contains(&e["t"].as_str().unwrap_or("")))) {
             if let Ok(t) = serde_json::to_string(&all) { let _ = std::fs::write(marks_path(&st), t); }
         }
     }

@@ -69,6 +69,7 @@
       this.events = [];
       for (const k of Object.keys(this.limits)) e.push(Object.assign({ t: 'limits', kind: k }, this.limits[k]));
       this.limits = {};
+      try { const a = JSON.parse(localStorage.getItem('ls-asked')) || []; if (a.length) { localStorage.removeItem('ls-asked'); for (const x of a) e.push(Object.assign({ t: 'asked' }, x)); } } catch (x) { /* none */ }
       return e;
     },
     // "Open in Lodestone" on a live hit: scroll to its listing and light it up. False while it isn't on the page yet.
@@ -188,14 +189,57 @@
     if (!m) return;
     const rules = get('x-rate-limit-ip'), state = get('x-rate-limit-ip-state');
     const arules = get('x-rate-limit-account'), astate = get('x-rate-limit-account-state');
+    const said = parseRules(rules, arules);
+    if (said.length) keep('ls-rules', Object.assign(kept('ls-rules', {}), { [m[1]]: said }));
     if ((rules && state) || (arules && astate)) L.limits[m[1]] = { rules: rules || '', state: state || '', arules: arules || '', astate: astate || '' };
   }
+  // ---- taking turns ---- (23 Dec 2026: two buy links opened together got him limited for a minute. The site takes 3
+  // searches in 5 seconds per account and counted 4, all from these tabs.) A request that would go over waits its turn
+  // instead of being sent; every trade tab shares the list, in the browser's own storage. Each search is also written
+  // down (`asked`, for trade_asked.log), kept over a page change, to see which page asks twice.
+  // turns:start (tools/night/turns.test.mjs runs this part)
+  const TURNS = { search: [[3, 5]], fetch: [] }; // until the site's own answer says what its limits are
+  /** When a request may go: `sent` are the times (ms) of those before it, `rules` [[how many, in seconds]...]. */
+  function turnAt(sent, rules, now) {
+    let at = now;
+    for (const [max, secs] of rules) {
+      // The short limits only: a full 5 minutes isn't waited for, the site says so itself.
+      if (secs > 15 || max < 1) continue;
+      const s = sent.filter((t) => t > now - secs * 1000 - 400).sort((a, b) => a - b);
+      if (s.length >= max) at = Math.max(at, s[s.length - max] + secs * 1000 + 400);
+    }
+    return at;
+  }
+  // turns:end
+  const kept = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) || or; } catch (e) { return or; } };
+  const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* full, or private mode */ } };
+  function parseRules(...all) { return all.filter(Boolean).flatMap((r) => r.split(',').map((x) => x.split(':').map(Number))).filter((x) => x[0] > 0 && x[1] > 0).map((x) => [x[0], x[1]]); }
+  /** How long this request has to wait (ms), its place kept. */
+  function takeTurn(url, body) {
+    const m = API.exec(url), kind = m && m[1];
+    if (!kind) return 0;
+    const now = Date.now(), all = kept('ls-turns', {}), rules = kept('ls-rules', {})[kind] || TURNS[kind] || [];
+    const sent = (all[kind] || []).filter((t) => t > now - 60000 && t < now + 60000);
+    const at = Math.min(turnAt(sent, rules, now), now + 12000);
+    all[kind] = [...sent, at].slice(-60);
+    keep('ls-turns', all);
+    if (kind === 'search') {
+      let what = '';
+      try { const q = JSON.parse(body).query || {}; what = [q.name, q.type, q.term].map((x) => (x && x.option) || x).filter((x) => typeof x === 'string').join(' '); } catch (e) { /* looked up by its id */ }
+      const nav = performance.getEntriesByType('navigation')[0];
+      keep('ls-asked', [...kept('ls-asked', []), { at: now, what: what.slice(0, 80), held: at - now, how: body ? 'new' : 'by id', page: (nav && nav.type) || '', since: Math.round(performance.now()) }].slice(-40));
+    }
+    if (at - now > 1500) { try { flash('Waiting ' + Math.ceil((at - now) / 1000) + ' seconds: the trade site only takes a few searches at once'); } catch (e) { /* the page isn't up yet */ } }
+    return at - now;
+  }
+  const hold = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const ofetch = window.fetch;
   window.fetch = function (input, init) {
     const url = String((input && input.url) || input || '');
     const hit = API.test(url);
     if (hit && init && init.body) noteQuery(init.body);
-    const p = ofetch.apply(this, arguments);
+    const wait = hit ? takeTurn(url, init && init.body) : 0;
+    const p = wait > 0 ? hold(wait).then(() => ofetch.apply(window, arguments)) : ofetch.apply(this, arguments);
     if (WHISPER.test(url)) { const body = init && init.body; p.then((res) => res.clone().json().then((j) => noteWhisper(body, j)).catch(() => {})).catch(() => {}); }
     if (hit) p.then((res) => {
       try { noteLimits(url, (h) => res.headers.get(h)); } catch (e) { /* no headers */ }
@@ -236,6 +280,8 @@
         try { noteLimits(this.__lsUrl, (h) => this.getResponseHeader(h)); } catch (e) { /* no headers */ }
         try { noteAnswer(this.__lsUrl, typeof this.response === 'object' && this.response ? this.response : JSON.parse(this.responseText)); } catch (e) { /* not JSON */ }
       });
+      const wait = takeTurn(this.__lsUrl, body);
+      if (wait > 0) { hold(wait).then(() => { try { XS.call(this, body); } catch (e) { /* given up meanwhile */ } }); return undefined; }
     }
     return XS.apply(this, arguments);
   };
