@@ -34,6 +34,9 @@ mod gains_app;
 mod tests_app;
 mod runeshape_app;
 mod shop_app;
+// Click randomness for grid tiles (inventory / shop squares); one place to adjust it.
+#[cfg(windows)]
+mod jitter;
 mod agents_app;
 mod voice_app;
 mod flip_app;

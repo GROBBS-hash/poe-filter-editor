@@ -9,6 +9,9 @@
 
 use super::*;
 use serde::Deserialize;
+// Click randomness for grid tiles; see jitter.rs to tune it.
+#[cfg(windows)]
+use crate::jitter;
 
 /// From the middle of the box's title, in pixels at 2160 high.
 const NUMBER: (f32, f32) = (-402.0, 475.0);
@@ -484,7 +487,8 @@ fn take_out(hand: &mut Hand, jobs: &[&Job], side: u32, before: &[bool]) -> Resul
     let mut seen = (vec![], vec![]);
     let mut stuck = 0;
     while stuck < 2 {
-        let spots = left.iter().map(|j| middle(hand.rect, side, j.x, j.y, j.w, j.h)).collect();
+        let cell = TAB.2 / side as f32 * hand.s;
+        let spots = left.iter().map(|j| jitter::nudge(middle(hand.rect, side, j.x, j.y, j.w, j.h), cell)).collect();
         hand.sweep(spots, enigo::Button::Left)?;
         hand.park()?;
         let (mut same, mut adds_up) = (0, false);
@@ -514,7 +518,7 @@ fn take_out(hand: &mut Hand, jobs: &[&Job], side: u32, before: &[bool]) -> Resul
 /// already), and the rest with Ctrl held and right clicks. Some(what to say) = he clicks List Item himself.
 #[cfg(windows)]
 fn put_back(hand: &mut Hand, out: &[&Job], mut cells: Vec<u32>, one: bool, again: bool) -> Result<Option<String>, String> {
-    let at = |rect, c: u32| bag_at(rect, (c % 12) as f32 + 0.5, (c / 12) as f32 + 0.5);
+    let at = |rect: (i32, i32, i32, i32), c: u32| jitter::nudge(bag_at(rect, (c % 12) as f32 + 0.5, (c / 12) as f32 + 0.5), BAG.2 * rect.3 as f32 / 2160.0);
     let big = out.iter().any(|j| j.w * j.h > 1);
     if !again {
         let c = cells[0];
@@ -559,7 +563,7 @@ enum Done { Changed, Waiting(String), Skipped(String) }
 fn one_item(hand: &mut Hand, j: &Job, side: u32, there: bool, one: bool) -> Result<Done, String> {
     if !there { return Ok(Done::Skipped("it isn't there any more (sold?)".into())); }
     let (orb, old) = (orb_name(&j.cur).ok_or("That orb isn't known")?, orb_name(&j.old_cur));
-    hand.click_with(middle(hand.rect, side, j.x, j.y, j.w, j.h), enigo::Button::Right)?;
+    hand.click_with(jitter::nudge(middle(hand.rect, side, j.x, j.y, j.w, j.h), TAB.2 / side as f32 * hand.s), enigo::Button::Right)?;
     let Some(mut b) = hand.wait_box(900)? else {
         // Open, with the item's tooltip over its title?
         hand.go((hand.rect.0 + hand.rect.2 / 2, hand.rect.1 + (905.0 * hand.s) as i32))?;
@@ -765,7 +769,7 @@ fn sell(w: &dyn World, jobs: &[Sell], one: bool, quick: bool) -> Result<String, 
 fn sell_one(hand: &mut Hand, j: &Sell, one: bool, again: bool) -> Result<Done, String> {
     let orb = orb_name(&j.cur).ok_or("That orb isn't known")?;
     if j.n == 0 || j.x > 11 || j.y > 4 { return Err("That price or place can't be right".into()); }
-    hand.go(bag_at(hand.rect, j.x as f32 + 0.5, j.y as f32 + 0.5))?;
+    hand.go(jitter::nudge(bag_at(hand.rect, j.x as f32 + 0.5, j.y as f32 + 0.5), BAG.2 * hand.s))?;
     hand.wait(80)?;
     let now = hand.w.copy();
     hand.check()?;
