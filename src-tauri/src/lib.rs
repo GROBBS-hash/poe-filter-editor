@@ -2465,6 +2465,9 @@ fn type_in_chat(line: &str, wait_for_focus_ms: u64) -> Result<(), String> {
         waited += 50;
     }
     let mut e = Enigo::new(&Settings::default()).map_err(err)?;
+    // A key he's walking with (WASD) would land in the line.
+    #[cfg(windows)]
+    let _hold = key_hook::HoldKeys::start();
     let mut step = || -> enigo::InputResult<()> {
         e.key(Key::Return, Direction::Click)?;            // open chat
         thread::sleep(Duration::from_millis(40));

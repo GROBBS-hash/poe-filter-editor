@@ -23,10 +23,10 @@ export function useLooks(): [SavedLook[], () => void] {
   return [list, load];
 }
 
-/** A short line on what a look has besides its colours: "red beam · map icon · silent". */
+/** A short line on what a look has besides its colours: "red beam · map icon · no sound". */
 export function lookWords(s: CustomStyle) {
   return [s.label_hidden && "icon only", s.beam && `${s.beam.colour.toLowerCase()} beam`, s.minimap && "map icon",
-    s.sound.kind === "Off" ? "silent" : s.sound.kind !== "Default" ? "sound" : ""].filter(Boolean).join(" · ");
+    s.sound.kind === "Off" ? "no sound" : s.sound.kind !== "Default" ? "sound" : ""].filter(Boolean).join(" · ");
 }
 
 /** F2 and batch mode: each saved look as a small label button; one click gives the item that look. */

@@ -36,6 +36,24 @@ static HELD_AT: AtomicU32 = AtomicU32::new(0);
 const REPEAT_GAP: u32 = 1100;
 /// Ask the hook thread to put the hook back (it may have been dropped by Windows).
 static REHOOK: AtomicBool = AtomicBool::new(false);
+/// Until when (the hook's clock, ms; 0 = no) his own key presses are held back while a chat command is typed. 23 Dec:
+/// the S he walked with landed in "/itemfilter Poe 2 - League Start" and the game said "Failed to load Item Filter".
+static HOLD_UNTIL: AtomicU32 = AtomicU32::new(0);
+/// A command takes about 0.1 s; after this his keys work again whatever happened.
+const HOLD_MOST: u32 = 600;
+fn held_back(until: u32, now: u32) -> bool { until != 0 && (until.wrapping_sub(now) as i32) > 0 }
+
+/// Holds back his key presses (never releases, or the game would think a key is still down) until it's dropped.
+pub struct HoldKeys;
+impl HoldKeys {
+    pub fn start() -> Self {
+        let now = unsafe { windows::Win32::System::SystemInformation::GetTickCount() };
+        HOLD_UNTIL.store(now.wrapping_add(HOLD_MOST).max(1), Ordering::Relaxed);
+        HoldKeys
+    }
+}
+impl Drop for HoldKeys { fn drop(&mut self) { HOLD_UNTIL.store(0, Ordering::Relaxed); } }
+
 /// How often the hook is put back anyway, in timer ticks of 1 s.
 const REHOOK_EVERY: u32 = 30;
 
@@ -66,6 +84,7 @@ unsafe extern "system" fn proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             if msg == WM_KEYUP || msg == WM_SYSKEYUP {
                 if HELD.load(Ordering::Relaxed) == k.vkCode { HELD.store(0, Ordering::Relaxed); return LRESULT(1); }
             } else if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
+                if held_back(HOLD_UNTIL.load(Ordering::Relaxed), k.time) { return LRESULT(1); }
                 if HELD.load(Ordering::Relaxed) == k.vkCode {
                     let gap = k.time.wrapping_sub(HELD_AT.swap(k.time, Ordering::Relaxed));
                     if gap < REPEAT_GAP { return LRESULT(1); } // held down: repeats
@@ -118,6 +137,18 @@ pub fn start(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn keys_are_held_back_only_while_typing() {
+        assert!(!held_back(0, 5));
+        assert!(held_back(1600, 1000));
+        assert!(!held_back(1600, 1600));
+        assert!(!held_back(1600, 9000));
+        assert!(held_back(100, u32::MAX - 100)); // the clock goes round
+        let h = HoldKeys::start();
+        assert_ne!(HOLD_UNTIL.load(Ordering::Relaxed), 0);
+        drop(h);
+        assert_eq!(HOLD_UNTIL.load(Ordering::Relaxed), 0);
+    }
     #[test]
     fn key_codes() {
         let vk = |s: &str| vk_of(&s.parse::<Shortcut>().unwrap());

@@ -39,7 +39,7 @@ function scope(r: RuleInfo) {
   const st = d.style;
   if (d.show && !st.label_hidden) {
     if (st.beam) parts.push(`${st.beam} beam`);
-    if (st.muted) parts.push("silent"); else if (st.sound) parts.push(st.sound);
+    if (st.muted) parts.push("no sound"); else if (st.sound) parts.push(st.sound);
   }
   return parts.join(" · ");
 }
