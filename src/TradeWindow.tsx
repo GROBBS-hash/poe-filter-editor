@@ -18,7 +18,8 @@ import WornCompare, { Resists, type Comparison } from "./WornCompare";
 import { Item, RARITY_COLOUR, itemTitle } from "./types";
 import { CRAFT_ITEM_KEY } from "./Craft";
 import { MapChallenges, type Hit } from "./Challenges";
-import { askChaos, sellPrices } from "./sellPrice";
+import { askChaos, sellPrices, setsOf } from "./sellPrice";
+import type { RollAnswer } from "./wishPrices";
 import { keepForResell } from "./sales";
 import { keepChecked } from "./shopPrice";
 import { canShow, columnIndex, columnName, mustWait, rollText, RoomBar, Seller, statKey, tagOf, useColumn, useKnown, useRoom, type Known } from "./TradeExtras";
@@ -437,6 +438,36 @@ function SellRow({ res, known, divine }: { res: Result; known: Known | null; div
   );
 }
 
+/** Which ticked mods carry a rare jewel's price (PoE 2, 23 Dec, he asked: "searching combinations of mods to see if it's
+ *  actually worth something in certain combinations"). One more search, so on a click. A row ticks its mods and searches them. */
+const isMix = (s: Setup | null, poe2: boolean) => !!s?.raw && poe2 && s.item.item_class === "Jewels" && s.item.rarity === "Rare" && s.filters.filter((f) => f.enabled).length >= 3
+  && s.filters.every((f) => !f.enabled || (f.id.startsWith("explicit.stat_") && f.min != null));
+function ModSets({ setup, league, divine, onPick }: { setup: Setup; league: string; divine: number | null; onPick: (s: Setup) => void }) {
+  const [got, setGot] = useState<RollAnswer | null>(null);
+  const [say, setSay] = useState("");
+  const look = () => {
+    setSay("Looking…");
+    invoke<RollAnswer>("roll_price", { text: setup.raw, league, poe2: true }).then((r) => { setGot(r); setSay(r.has?.length ? "" : "Nobody sells one with most of these mods."); })
+      .catch((e) => setSay(String(e) === "busy" ? "The trade site needs a short rest. Try again in half a minute." : friendly(e)));
+  };
+  const on = setup.filters.map((f, i) => (f.enabled ? i : -1)).filter((i) => i >= 0);
+  const sets = got?.has?.length ? setsOf(got.listings, got.has).sort((a, b) => (b.ask ?? -1) - (a.ask ?? -1)) : [];
+  if (!sets.length) return <div className="tw-mix"><button onClick={look} disabled={say === "Looking…"} title="Prices it without each mod in turn, so one dead mod can't make it look rare. Uses one search">{say === "Looking…" ? <><Spinner /> Looking…</> : "Try mod combinations"}</button>{say && say !== "Looking…" && <span className="muted small">{say}</span>}</div>;
+  return (
+    <div className="tw-mix-list">
+      <div className="tw-tile3-lab">Worth by its mods</div>
+      {sets.map((s) => (
+        <button key={String(s.without)} className={s.best ? "best" : ""} title="Tick these mods and see their sellers"
+          onClick={() => onPick({ ...setup, filters: setup.filters.map((f, i) => ({ ...f, enabled: on.includes(i) && on.indexOf(i) !== s.without })) })}>
+          <span className="tw-mix-what">{s.without == null ? `All ${on.length} mods` : <><span className="muted">Without</span> {setup.filters[on[s.without]].label}</>}{s.best && <b>Best guess</b>}</span>
+          <span className="muted small">{s.many} {s.many === 1 ? "seller" : "sellers"}</span>
+          <span className="tw-mix-price">{s.ask == null ? <span className="muted small">too few</span> : divine && s.ask >= divine ? <Price n={s.ask / divine} cur="divine" /> : s.ask < 1 && got?.exalted ? <Price n={s.ask / got.exalted} cur="exalted" /> : <Price n={s.ask} cur="chaos" />}</span>
+        </button>))}
+      {got!.loose > 0 && <div className="muted small">Few sell rolls like yours, so these are a little lower.</div>}
+    </div>
+  );
+}
+
 function PriceHero({ known, res, bulk, busy, err, divine, ninja, ninjaNote, waiting, stack, name, sold, card, high }: { known: Known | null; sold?: number | null; card: boolean; high: number | null; res: Result | null; bulk: Bulk | null; busy: boolean; err: string; waiting?: string | null; stack?: number; name?: string;
   divine: number | null; ninja: [number, string] | null; ninjaNote: string }) {
   const ninjaChaos = ninja ? (ninja[1] === "divine" && divine ? ninja[0] * divine : ninja[1] === "chaos" ? ninja[0] : null) : null;
@@ -793,7 +824,8 @@ export default function TradeWindow() {
   useEffect(() => {
     const p = res && setup?.raw && !check?.from_ground ? sellOf(res, known) : null, now = p?.now;
     const ex = [...(res?.listings ?? []), ...(res?.further ?? [])].find((l) => l.currency === "exalted" && l.chaos && l.amount);
-    if (now) keepChecked(setup!.raw!, setup!.item, { n: now.amount, cur: now.currency, chaos: now.chaos, ask: askChaos(p!, res!.summary?.[1]), divine: res!.divine, exalted: ex ? ex.chaos! / ex.amount : null });
+    // A rare jewel searched by all its mods: the shop key looks at the sets of mods itself.
+    if (now && !(isMix(check?.setup ?? null, poe2) && searchKey(check!.setup!) === searchKey(setup!))) keepChecked(setup!.raw!, setup!.item, { n: now.amount, cur: now.currency, chaos: now.chaos, ask: askChaos(p!, res!.summary?.[1]), divine: res!.divine, exalted: ex ? ex.chaos! / ex.amount : null });
   }, [res]); // eslint-disable-line react-hooks/exhaustive-deps
   const [pinned, setPinned] = useState<Pinned | null>(null);
   useEffect(() => {
@@ -970,13 +1002,15 @@ export default function TradeWindow() {
     invoke("trade_pin", { data }).catch((e) => setErr(friendly(e)));
   };
   const selectedStats = setup.filters.filter(f => f.enabled).length;
-  const hero = (
+  const mixes = check.setup && isMix(check.setup, poe2) && !check.from_ground ? <ModSets key={check.setup.raw} setup={check.setup} league={check.league} divine={divine} onPick={(s) => { setPreset(null); setSetup(s); run(s); }} /> : null;
+  const hero = (<>
     <PriceHero known={known} res={res} bulk={check.bulk ? bulk : null} busy={busy} err={err} divine={divine}
       waiting={!res && !busy && !check.bulk ? style === "eclipse"
         ? (searched ? "Stats changed. Search again to refresh prices." : "Choose the stats you want to price.")
         : (searched ? "Filters changed: move onto Search again" : "Pick the stats, then move your mouse onto Search") : null}
       ninja={check.ninja} ninjaNote={it.rarity === "Unique" && !it.name ? " (best ground unique on this base)" : ""} stack={it.stack_size ?? undefined} name={it.base_type} sold={check.sold} high={check.ninja_high ?? null} card={it.item_class === "Divination Cards"} />
-  );
+    {mixes}
+  </>);
   const trend = check.trend ? <TrendLine t={check.trend} few={check.sold != null && check.sold < 50} /> : null;
   // Which look: where the price sits, and the extras each look adds.
   const heroTop = style === "eclipse" || style === "classic" || style === "compare" || style === "awakened-price";

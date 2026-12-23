@@ -89,6 +89,7 @@ mockIPC(async (cmd, args) => {
   // Uniques on a base, priced from the price file (core/src/related.rs does it for real).
   if (cmd === "base_uniques") return (prices as unknown as { name: string; base?: string; value: number }[]).filter((i) => i.base === (args as Json).base)
     .map((i) => [i.name, i.value]).sort((a, b) => (b[1] as number) - (a[1] as number));
+  if (cmd === "game_mode" && POE2) return { game: "Poe2" };
   if (cmd === "money_unit") return POE2 ? { small: "exalted", per_chaos: 4.3 } : null;
   if (cmd === "trade_search") {
     if (mode === "error") throw "Waiting on the trade site's limit: try again in 12s";
@@ -147,6 +148,14 @@ mockIPC(async (cmd, args) => {
     const offers = [o(1, 7, "Simi"), o(1, 3, "Klei"), o(2, 1, "Plasi"), o(3, 12, "Life"), o(3, 20, "Tat"), o(3, 41, "Nox"), o(3, 42, "Wu"), o(3, 3, "Necro")]
       .filter((x) => x.stock >= min);
     return { offers, url: "https://www.pathofexile.com/trade/exchange", divine: 217 };
+  }
+  // A rare jewel's mod combinations: the first mod does nothing, all together only a few hopeful sellers.
+  if (cmd === "roll_price") {
+    await new Promise((r) => setTimeout(r, 300));
+    const on = (current.check.setup.filters as Json[]).filter((f) => f.enabled), n = on.length;
+    const rows: [number, number | null][] = [...Array(8).fill([1, n - 1]), ...[30, 31, 32, 33, 34, 35].map((c) => [c, 0]), [200, null], [250, null], [260, null]] as [number, number | null][];
+    return { total: 60, loose: 0, rolls: on.map((f) => f.label), divine: 26.2, exalted: 0.087, has: rows.map(([, w]) => on.map((_, k) => k !== w)),
+      listings: rows.map(([c], i) => ({ amount: c, currency: "chaos", chaos: c, account: `s${i}`, indexed: "2026-12-20T00:00:00Z" })) };
   }
   if (cmd === "saved_list") return [];
   if (cmd === "base_worth") return { worth: { influence: "", ilvl: 70, value: 42, listings: 86, if_level: false }, divine: 179, loud: null };

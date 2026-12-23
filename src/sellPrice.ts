@@ -62,14 +62,20 @@ export function askChaos(p: { now: { chaos: number | null }; wait: { chaos: numb
  *  that enough people sell is what it's worth. All the mods together count only when plenty sell that too.
  *  `without`: the mod left out, null when all count. Null: too few to tell. */
 export function bestSet<L extends Ask>(listings: L[], has: boolean[][], at = Date.now()): { list: L[]; without: number | null } | null {
+  return setsOf(listings, has, at).find((s) => s.best) ?? null;
+}
+/** Every set with its price in chaos and how many sell it, all the mods together first. Sets nobody (or only one or two) sells
+ *  have no price. */
+export function setsOf<L extends Ask>(listings: L[], has: boolean[][], at = Date.now()): { list: L[]; without: number | null; many: number; ask: number | null; best: boolean }[] {
   const n = has[0]?.length ?? 0;
   const sellers = (l: L[]) => new Set(l.map((x) => x.seller || x.account)).size;
-  const sets = [null, ...Array.from({ length: n }, (_, k) => k)].map((without) => {
+  const all = [null, ...Array.from({ length: n }, (_, k) => k)].map((without) => {
     const list = listings.filter((_, i) => has[i].every((h, k) => h || k === without)), p = sellPrices(list, undefined, at);
-    return { without, list, many: sellers(list), ask: p ? askChaos(p) : 0 };
-  }).filter((s) => s.ask > 0);
-  const sure = sets.filter((s) => s.many >= (s.without === null ? 10 : 5)).sort((a, b) => b.ask - a.ask)[0];
+    return { without, list, many: sellers(list), ask: p ? askChaos(p) : null };
+  });
+  const sets = all.filter((s) => s.ask != null);
+  const sure = sets.filter((s) => s.many >= (s.without === null ? 10 : 5)).sort((a, b) => b.ask! - a.ask!)[0];
   // Few of any: the cheapest set, so a handful of hopeful sellers don't set the price.
-  const pick = sure ?? sets.filter((s) => s.without !== null).sort((a, b) => a.ask - b.ask)[0];
-  return pick ? { list: pick.list, without: pick.without } : null;
+  const pick = sure ?? sets.filter((s) => s.without !== null).sort((a, b) => a.ask! - b.ask!)[0];
+  return all.map((s) => ({ ...s, best: s === pick }));
 }
