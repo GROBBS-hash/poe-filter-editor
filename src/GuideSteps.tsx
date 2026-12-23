@@ -1,6 +1,8 @@
 /** My build's guide, step by step (17 Dec 2026). He found the panel page cluttered ("everything's all cluttered") and
  *  picked mock-up A: the stages as a line of numbered steps, what to do as a list to tick, gems and gear as pictures,
  *  the rest one click away, and Back / Next at the bottom. These are its pieces; GuideView lays them out. */
+import { LevelTag } from "./LevelTag";
+import { gearLevel } from "./useLevels";
 import { slotName } from "./guideBest";
 import { invoke } from "@tauri-apps/api/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -77,14 +79,14 @@ export function Stepper({ g, si, here, upTo, changed, onPick }: {
 }
 
 /** A stage's gear as pictures: the slot and the item; hovering shows what the guide says about it. */
-export function GearGrid({ gear, game }: { gear: GuideGear[]; game: "Poe1" | "Poe2" }) {
+export function GearGrid({ gear, game, now }: { gear: GuideGear[]; game: "Poe1" | "Poe2"; now?: number | null }) {
   return (
     <div className="gw-gear">
       {gear.map((x, i) => (
         <div key={i} className="gw-item buyable" role="button" tabIndex={0} title={buyTip(x)} aria-label={`Buy ${x.name} on the trade site`}
           onClick={() => buyGear(x, game)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); buyGear(x, game); } }}>
           <GearPic g={x} />
-          <span className="gw-item-slot">{slotName(x.slot)}</span>
+          <span className="gw-item-slot">{slotName(x.slot)}{game === "Poe2" && gearLevel(x.name) != null && <> · <LevelTag n={gearLevel(x.name)} now={now} /></>}</span>
           <span className={`gw-item-name ${rarityClass(x)}`}>{x.name}</span>
         </div>
       ))}

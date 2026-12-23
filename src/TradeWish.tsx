@@ -1,3 +1,4 @@
+import { LevelTag, wishLevel } from "./LevelTag";
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -243,7 +244,7 @@ export default function TradeWish({ game, tabs, hidden }: { game: "Poe1" | "Poe2
                             {it.art ? <img className="item-icon" src={it.art} alt="" width={32} height={32} loading="lazy" /> : <ItemIcon name={it.icon} base={it.icon} size={32} />}
                             <span className="twish-text">
                               <span className={`twish-nm ${KIND_CLASS[it.kind]}`}>{nm}</span>
-                              {(rest || it.what) && <span className="twish-what">{rest || it.what}</span>}
+                              {(rest || it.what) && <span className="twish-what"><LevelTag {...wishLevel(it, p2)} dot />{rest || it.what}</span>}
                               {buys.length > 1 && <span className="twish-buys">{buys.map((b, i) => (
                                 <button key={i} className="link small" title={`A new tab: ${b.label}`} onClick={() => go(it, b)}>{b.label}</button>))}</span>}
                             </span>

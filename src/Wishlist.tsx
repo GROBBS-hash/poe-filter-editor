@@ -1,3 +1,4 @@
+import { LevelTag, wishLevel } from "./LevelTag";
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -482,6 +483,7 @@ function Row({ it, on, stash, toggle, found, league, poe2, live, canPrice, remov
           {(it.gems || it.gemList) && <WishGems gems={it.gems} list={it.gemList} ordered={it.gemsInOrder} poe2={poe2} />}
           {it.rolls && <ul className="wish-rolls">{it.rolls.map((r, i) => <li key={i}>{r}</li>)}</ul>}
         </div>
+        {poe2 && !it.md && <span className="wish-lv"><LevelTag {...wishLevel(it, true)} /></span>}
         {found > 0 ? <span className="wish-tag green" title="The last stash scan found this many">In your stash{found > 1 ? ` ×${found}` : ""}</span>
           : paidTag && (all || !buys.length) ? paidTag
           : buys.length ? <span className="wish-buys">{paidTag}{buys.map((b, i) => (

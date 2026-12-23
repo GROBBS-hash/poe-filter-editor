@@ -1,3 +1,4 @@
+import { LevelTag } from "./LevelTag";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import React, { useEffect, useRef, useState } from "react";
@@ -22,7 +23,7 @@ import "./guide.css";
 /** Why an item is there when the guide left its slot empty at this stage. */
 const fillNote = (f: Fill) => {
   const next = f.next ? `. Next: ${f.next.name}${f.next.level ? ` at level ${f.next.level}` : ""}` : "";
-  if (!f.ready) return `from level ${f.level}: keep what you have until then`;
+  if (!f.ready) return "keep what you have until then";
   return f.later ? `not in this stage: ${stageName(f.from)} has it, and you can wear it now` : `still on from ${stageName(f.from)}${next}`;
 };
 
@@ -184,8 +185,9 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
           onClick={() => buyGear(x, g.game)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); buyGear(x, g.game); } }}>
           <span className="gp-pic">{x.icon ? <img src={x.icon} alt="" /> : <span>{x.slot.slice(0, 1)}</span>}</span>
           <span className="gp-slot-name">{slotName(x.slot)}</span>
-          <span className="gp-gear"><span className={rarityClass(x)}>{x.name}{now != null && (gearLevel(x.name) ?? 0) > now && <span className="gp-lv">from level {gearLevel(x.name)}</span>}</span>
+          <span className="gp-gear"><span className={rarityClass(x)}>{x.name}</span>
             {x.mods.length > 0 && <span className="muted small">{x.mods.join(" · ")}</span>}</span>
+          {g.game === "Poe2" && <LevelTag n={gearLevel(x.name)} now={now} />}
         </div>
       ))}
       {fills.map((f, i) => (
@@ -195,6 +197,7 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
           <span className="gp-slot-name">{slotName(f.item.slot)}</span>
           <span className="gp-gear"><span className={rarityClass(f.item)}>{f.item.name}</span>
             <span className="muted small">{fillNote(f)}</span></span>
+          {g.game === "Poe2" && <LevelTag n={f.level} now={now} />}
         </div>
       ))}
     </div>
@@ -322,8 +325,8 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
             </div>
             <div className="gw-col">
               {body("gems") && <section className="gw-card"><h3>Gems</h3>{body("gems")}</section>}
-              {s.gear.length > 0 && <section className="gw-card"><h3>Gear<span className="gw-h-note">hover for what to look for · click to buy</span></h3><GearGrid gear={s.gear} game={g.game} />
-                {fills.length > 0 && <><div className="gw-sub">Not in the guide at this stage: what comes next, or stays on</div><GearGrid gear={fills.map((f) => ({ ...f.item, mods: [fillNote(f), ...f.item.mods] }))} game={g.game} /></>}</section>}
+              {s.gear.length > 0 && <section className="gw-card"><h3>Gear<span className="gw-h-note">hover for what to look for · click to buy</span></h3><GearGrid gear={s.gear} game={g.game} now={now} />
+                {fills.length > 0 && <><div className="gw-sub">Not in the guide at this stage: what comes next, or stays on</div><GearGrid gear={fills.map((f) => ({ ...f.item, mods: [fillNote(f), ...f.item.mods] }))} game={g.game} now={now} /></>}</section>}
             </div>
           </div>
           {extras.length > 0 && (
