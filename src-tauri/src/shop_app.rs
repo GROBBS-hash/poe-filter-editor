@@ -176,7 +176,7 @@ fn fill_box(w: &dyn World, league: String) -> Result<String, String> {
         if text.is_empty() {
             // The box may be open under the item's own tooltip (his picture of 12:17): look again from beside it.
             hand.go((hand.rect.0 + hand.rect.2 / 2, hand.rect.1 + (905.0 * hand.s) as i32))?;
-            hand.wait(150)?;
+            hand.wait_game(150)?;
             open = hand.look()?;
             if open.is_none() { return Err("Open your shop tab, hover an item in your bag and press the key".into()); }
         }
@@ -388,7 +388,7 @@ fn reprice(w: &dyn World, jobs: &[Job], big: bool, one: bool) -> Result<String, 
 fn tab_squares(hand: &mut Hand, jobs: &[Job], side: u32) -> Result<Vec<bool>, String> {
     // Off the shop first, so no tooltip hides a square.
     hand.go((hand.rect.0 + hand.rect.2 / 2, hand.rect.1 + (560.0 * hand.s) as i32))?;
-    hand.wait(200)?;
+    hand.wait_game(200)?;
     if hand.look()?.is_some() { return Err("Close the price box first".into()); }
     let full = full_squares(&hand.w.colours(&corners(hand.rect, side))?);
     let found = jobs.iter().filter(|j| full.get((j.y * side + j.x) as usize) == Some(&true)).count();
@@ -503,7 +503,7 @@ fn take_out(hand: &mut Hand, jobs: &[&Job], side: u32, before: &[bool]) -> Resul
         hand.park()?;
         let (mut same, mut adds_up) = (0, false);
         for _ in 0..25 {
-            hand.wait(80)?;
+            hand.wait_game(80)?;
             let tab = full_squares(&hand.w.colours(&corners(hand.rect, side))?);
             let bag = full_squares(&hand.w.colours(&bag_corners(hand.rect))?);
             let cells: Vec<u32> = (0..60u32).filter(|i| bag[*i as usize] && !before[*i as usize]).collect();
@@ -585,7 +585,7 @@ fn one_item(hand: &mut Hand, j: &Job, side: u32, there: bool, one: bool) -> Resu
     };
     if b.name.is_empty() {
         hand.go((hand.rect.0 + hand.rect.2 / 2, hand.rect.1 + (905.0 * hand.s) as i32))?;
-        hand.wait(150)?;
+        hand.wait_game(150)?;
         b = hand.look()?.ok_or("The price box closed")?;
     }
     finish(hand, j, b, orb, old, one)
@@ -617,7 +617,7 @@ fn finish(hand: &mut Hand, j: &Job, b: PriceBox, orb: &str, old: Option<&str>, o
     }
     hand.click(hand.spot(&b, LIST_ITEM))?;
     for _ in 0..12 {
-        hand.wait(100)?;
+        hand.wait_game(100)?;
         if hand.look()?.is_none() { return Ok(Done::Changed); }
     }
     Err("The price box stayed open after confirming".into())
@@ -704,7 +704,7 @@ fn read_bag(w: &dyn World) -> Result<Vec<BagItem>, String> {
     let mut hand = Hand::in_game(w)?;
     // Off the bag first, so no tooltip hides a square.
     hand.go((hand.rect.0 + hand.rect.2 / 2, hand.rect.1 + (560.0 * hand.s) as i32))?;
-    hand.wait(200)?;
+    hand.wait_game(200)?;
     let full = full_squares(&w.colours(&bag_corners(hand.rect))?);
     w.note("Looking in your bag. Escape or the mouse stops it.".into(), 30);
     let mut squares = vec![String::new(); 60];
@@ -788,7 +788,7 @@ fn sell_one(hand: &mut Hand, j: &Sell, one: bool, again: bool) -> Result<Done, S
         // His own way (23 Dec): the game lists it at the last price, without asking.
         hand.press_with_ctrl(enigo::Button::Right)?;
         for _ in 0..15 {
-            hand.wait(80)?;
+            hand.wait_game(80)?;
             if hand.w.copy().is_empty() { return Ok(Done::Changed); }
         }
         return Err("It didn't go into the shop (is the tab full?)".into());
@@ -806,7 +806,7 @@ fn sell_one(hand: &mut Hand, j: &Sell, one: bool, again: bool) -> Result<Done, S
     }
     hand.click(hand.spot(&b, LIST_ITEM))?;
     for _ in 0..12 {
-        hand.wait(100)?;
+        hand.wait_game(100)?;
         if hand.look()?.is_none() { return Ok(Done::Changed); }
     }
     Err("The price box stayed open after List Item".into())
@@ -969,8 +969,12 @@ impl<'a> Hand<'a> {
         if !self.w.in_front() { return Err("Stopped: the game isn't in front".into()); }
         Ok(())
     }
-    fn wait(&self, ms: u64) -> Result<(), String> {
-        let end = self.w.now() + Duration::from_millis(((ms as f32 * SPEED) as u64).max(1));
+    /// A pause of our own between moves and clicks: shorter with SPEED.
+    fn wait(&self, ms: u64) -> Result<(), String> { self.wait_game(((ms as f32 * SPEED) as u64).max(1)) }
+    /// Time the game needs (a box fading in, the orb list opening, items landing): never shortened. Halving these too
+    /// made the pretend shop give up on slow boxes (23 Dec).
+    fn wait_game(&self, ms: u64) -> Result<(), String> {
+        let end = self.w.now() + Duration::from_millis(ms);
         loop {
             self.check()?;
             let left = end.saturating_sub(self.w.now());
@@ -1035,12 +1039,13 @@ impl<'a> Hand<'a> {
     fn still_full(&self, cells: &[u32]) -> Result<Vec<u32>, String> {
         let (mut seen, mut same) = (cells.to_vec(), 0);
         for _ in 0..25 {
-            self.wait(80)?;
+            self.wait_game(80)?;
             let full = full_squares(&self.w.colours(&bag_corners(self.rect))?);
             let now: Vec<u32> = cells.iter().copied().filter(|c| full[*c as usize]).collect();
             same = if now == seen { same + 1 } else { 0 };
             seen = now;
-            if same >= if seen.is_empty() { 3 } else { 6 } { break; }
+            // 8 looks: past a server that takes 600 ms, now that the mouse gets here sooner.
+            if same >= if seen.is_empty() { 3 } else { 8 } { break; }
         }
         Ok(seen)
     }
@@ -1079,7 +1084,7 @@ impl<'a> Hand<'a> {
         Ok(b)
     }
     /// Its red X.
-    fn close(&mut self, b: &PriceBox) -> Result<(), String> { self.click(self.spot(b, CLOSE))?; self.wait(150) }
+    fn close(&mut self, b: &PriceBox) -> Result<(), String> { self.click(self.spot(b, CLOSE))?; self.wait_game(150) }
     /// The closed box is set to this orb. Waits while it shows none yet (it fades in: a dark one reads as nothing).
     fn orb_is(&self, orb: &str, looks: u32) -> Result<bool, String> {
         for _ in 0..looks {
@@ -1087,7 +1092,7 @@ impl<'a> Hand<'a> {
                 if x.list.len() < 3 && same_orb(&x.orb, orb) { return Ok(true); }
                 if !x.orb.is_empty() { return Ok(false); }
             }
-            self.wait(60)?;
+            self.wait_game(60)?;
         }
         Ok(false)
     }
@@ -1097,11 +1102,11 @@ impl<'a> Hand<'a> {
     fn pick_orb(&mut self, b: &PriceBox, n: u32, orb: &str) -> Result<(), String> {
         let mut saw = String::new();
         for go in 1..=3 {
-            self.wait(120 * go)?;
+            self.wait_game(120 * go)?;
             self.click(self.spot(b, ORB))?;
             let mut row = None;
             for k in 0..7 {
-                self.wait(90)?;
+                self.wait_game(90)?;
                 let Some(x) = self.look()? else { saw = "no box".into(); continue };
                 saw = format!("orb {:?}, list {:?}", x.orb, x.list.iter().map(|o| o.0.as_str()).collect::<Vec<_>>());
                 row = row_of(&x, orb, self.s, k >= 3);
@@ -1116,7 +1121,7 @@ impl<'a> Hand<'a> {
             };
             self.click((self.spot(b, ORB).0, y.round() as i32))?;
             for _ in 0..8 {
-                self.wait(90)?;
+                self.wait_game(90)?;
                 if self.orb_is(orb, 1)? { self.w.log(&format!("orb list, try {go}: {orb} picked")); return Ok(()); }
             }
             self.w.log(&format!("orb list, try {go}: {orb} clicked, but the box isn't set to it"));
@@ -1132,7 +1137,7 @@ impl<'a> Hand<'a> {
         self.w.clear()?;
         self.wait(40)?;
         self.w.type_in(&n.to_string())?;
-        self.wait(160)?;
+        self.wait_game(160)?;
         let seen = self.number(b);
         let end = self.look()?.ok_or("The price box closed before it was finished")?;
         if !same_orb(&end.orb, orb) { return Err(format!("Check the orb: it should be {n} {orb}")); }
