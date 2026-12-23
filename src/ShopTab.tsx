@@ -7,24 +7,25 @@ import { usePersist } from "./usePersist";
 import { useFitHeight, WinBar } from "./WinFrame";
 import { CURS, chaosOf, type Cur, type Paid, type Rates } from "./resellStore";
 import { dropPrice } from "./dropPrice";
+import { SellBag } from "./SellBag";
 import "./shop-tab.css";
 
-/** Reprice my shop (Alt+P, PoE 2, 23 Dec 2026): drops every price in the open shop tab by a percentage. Shows each new price
+/** My shop (Alt+P, PoE 2, 23 Dec 2026). Sell from my bag is SellBag.tsx; Lower prices drops every price in the open shop tab by a percentage. Shows each new price
  *  first; `shop_app.rs` then changes them one by one in the game, checking each. */
 
 type Item = { id: string; name: string; tab: string; icon: string; amount: number; currency: string; x: number; y: number; w: number; h: number; indexed: string };
 type View = { listed: { time: number; total: number; items: Item[] } | null; divine: number | null; exalted: number | null; open: string | null; poe2: boolean };
-type Opt = { pct: number; low: Paid | null; dear: Paid | null; dearOk: boolean; hours: number };
+export type Opt = { pct: number; low: Paid | null; dear: Paid | null; dearOk: boolean; hours: number; quick?: boolean };
 type Row = { it: Item; to: Paid | null; why: string; dear: boolean };
-type State = { state: "done" | "skip" | "stop" | "wait"; why: string };
+export type State = { state: "done" | "skip" | "stop" | "wait"; why: string };
 
 /** The game locks a price for about this long after listing or changing it. */
 const LOCK = 10 * 60_000;
 const START: Opt = { pct: 10, low: null, dear: { n: 1, cur: "divine" }, dearOk: false, hours: 0 };
 
-const Orb = ({ p }: { p: { n: number; cur: string } }) => <span className="st-p">{p.n.toLocaleString()}<CurrencyIcon id={p.cur} size={18} /></span>;
+export const Orb = ({ p }: { p: { n: number; cur: string } }) => <span className="st-p">{p.n.toLocaleString()}<CurrencyIcon id={p.cur} size={18} /></span>;
 
-function Amount({ label, tip, v, set }: { label: string; tip: string; v: Paid | null; set: (p: Paid | null) => void }) {
+export function Amount({ label, tip, v, set }: { label: string; tip: string; v: Paid | null; set: (p: Paid | null) => void }) {
   return (
     <label className="st-opt" title={tip}><span>{label}</span>
       <input className="text" inputMode="numeric" placeholder="off" value={v?.n ?? ""} aria-label={label}
@@ -55,6 +56,7 @@ export function rowsOf(items: Item[], o: Opt, r: Rates, now = Date.now()): Row[]
 export function ShopTabWindow() {
   const [v, setV] = useState<View | null>(null);
   const [o, setO] = usePersist<Opt>("shop.reprice", START);
+  const [mode, setMode] = usePersist<"lower" | "sell">("shop.mode", "lower");
   const [more, setMore] = usePersist("shop.reprice.more", false);
   const [pick, setPick] = useState<string | null>(null);
   const [flip, setFlip] = useState<Record<string, boolean>>({});
@@ -99,11 +101,16 @@ export function ShopTabWindow() {
   const set = (p: Partial<Opt>) => setO({ ...o, ...p });
   const pct = (n: number) => set({ pct: Math.max(1, Math.min(90, Math.round(n) || 1)) });
 
-  if (v && !v.poe2) return <div className="bo pw st"><WinBar title="Reprice my shop" onClose={hide} compact /><div className="bo-body"><p className="st-note">This is for Path of Exile 2.</p></div></div>;
+  if (v && !v.poe2) return <div className="bo pw st"><WinBar title="My shop" onClose={hide} compact /><div className="bo-body"><p className="st-note">This is for Path of Exile 2.</p></div></div>;
   return (
     <div className="bo pw st">
-      <WinBar title="Reprice my shop" onClose={hide} compact>{key && <kbd className="st-key" title="Shows and hides this window">{key}</kbd>}</WinBar>
+      <WinBar title="My shop" onClose={hide} compact>{key && <kbd className="st-key" title="Shows and hides this window">{key}</kbd>}</WinBar>
       <div className="bo-body">
+        <div className="st-tabs" role="tablist">
+          <button role="tab" aria-selected={mode === "lower"} onClick={() => { setMode("lower"); setSaid(""); }}>Lower prices</button>
+          <button role="tab" aria-selected={mode === "sell"} onClick={() => { setMode("sell"); setSaid(""); }}>Sell from my bag</button>
+        </div>
+        {mode === "sell" ? <SellBag o={o} set={set} did={did} setDid={setDid} said={said} setSaid={setSaid} /> : <>
         <div className="st-pct">
           <span className="st-lab">Drop prices by</span>
           <button aria-label="Less" onClick={() => pct(o.pct - 5)}>−</button>
@@ -147,6 +154,7 @@ export function ShopTabWindow() {
           <button className="primary" disabled={!on.length || !!busy} onClick={() => go(false)}>Lower {on.length} {on.length === 1 ? "price" : "prices"}</button>
         </div>}
         <p className="st-note">Keep that shop tab open in the game. Escape or moving the mouse stops it.</p>
+        </>}
       </div>
     </div>
   );

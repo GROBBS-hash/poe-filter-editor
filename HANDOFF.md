@@ -1447,7 +1447,7 @@ Everything from the cloud chat is on main. Next job: the shop tools below; his A
 - Rust changes restart his editor, and he may be mid-purchase: put them in one go and tell him first.
 - He plays while he talks: short answers, no gem lists read out, UI "clear and not cluttered".
 
-## Shop tools: 1 fixed and 3 built 23 Dec (3 not tried in game yet), 2 to do
+## Shop tools: all three built 23 Dec (none has listed or repriced anything in game yet)
 To build on: `shop_app.rs` (`Hand`: moves, clicks, stops on Escape / mouse move / game not in front; `find_box` reads the price box;
 `read_number` reads the number back), `src/shopPrice.ts` (which price; `wholePrice` steps down to a smaller orb), `roll_price` + `rollPrice`,
 `Bought.item` (his copy), `poe2_listed.rs` (everything he has for sale, from the trade site: tab name,
@@ -1462,16 +1462,23 @@ He asked (23 Dec) for a limit in 2 and 3: anything dearer than an amount he sets
    leaves the mouse on List Item; he clicks. Price: his Ctrl+D Sell now (last hour), else Resell's your rolls, else a trade search by its
    rolls. Stacks are refused for now. Every fill is kept as a picture in `shop-pictures` in the data folder: check `read_number` on
    those (so far only proven on numbers drawn in Fontin). Not known: whether Ctrl+click puts it in and opens the box.
-2. **List from Resell:** goes through the inventory, only items on Resell with a "your rolls" price; shows the list first; reads each
-   price back off the screen before confirming; Escape or a mouse move stops it.
+2. **Sell from my bag (the other half of Alt+P), built, not tried in game:** `SellBag.tsx`, `bagMatch.ts` (which bag items are on Resell:
+   same copy first, then by name), `shop_bag` (hovers every full square and copies it), `shop_sell`. Each is priced by its rolls and shown
+   first, with what he paid; under that, or over his limit, starts unticked; the price can be typed over. Then: copy it again to be sure, Ctrl+click
+   it in, set, read back, List Item. Stops at the first thing that isn't as expected. "Same price: quick add" (off): his own trick, Ctrl+right-click
+   lists at the last price without asking, so there's nothing to read back.
 3. **Reprice my shop (Alt+P), built, not tried in game:** `ShopTab.tsx` (window "shoptab"), `dropPrice.ts` (the rule), `shop_reprice`.
    The list comes from the trade site; the open tab is told by which squares are full (`best_tab`). Same orb rounded down (5 chaos less
    10% = 4); when that takes off far more than asked, the next smaller orb at today's rate. Limits: never under, ask over (starts
    unticked, can be switched off), listed lately. In the game: right-click, name and old price must match, set, read back, confirm; stops
    on Escape, a mouse move, a number that doesn't read back, or three failures in a row. "Try the first one" leaves the last click to him.
-   Guesses to check: right-click opens the price box on a listed item; the price stays locked about 10 minutes (one wiki says so).
+   First try (13:17): right-click opens the box, right tab and items; nothing was changed because the number is SELECTED when it opens (white
+   on orange, with the text cursor beside it), which `read_number` couldn't read. Fixed on his picture (`price-box-4.png`). He used to take
+   everything out, list one, and Ctrl+right-click the rest back in; changing in place needs no bag room and checks every price.
+   A guess to check: the price stays locked about 10 minutes (one wiki says so).
 
 ## Still to check in game (keep this list current)
+- [ ] (23 Dec) **Sell from my bag (Alt+P, second half):** open a shop tab with room and your inventory, press Look in my bag, check the prices, Try the first one. Then List items.
 - [ ] (23 Dec) **Reprice my shop (Alt+P):** open a shop tab, press Alt+P, Read my shop, then Try the first one. The price box opens on that item with the new price filled in; click to confirm. If that works, Lower prices does the rest.
 - [ ] (23 Dec) **Price it in my shop (Alt+S):** with a shop tab open, hover an item in your bag and press Alt+S. It goes into the shop, the number and orb fill in, a note says where the price came from, and the mouse waits on List Item. Try one priced in chaos and one in exalted. Escape or moving the mouse stops it.
 - [ ] (on main 23 Dec) **Resell by your rolls (23 Dec):** Ctrl+D something that's on Resell, open Resell: under its price it says "your rolls" and the price matches the price window's Sell now. Buy something on the trade page: it says "your rolls" without Ctrl+D.

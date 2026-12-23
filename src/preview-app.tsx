@@ -284,6 +284,11 @@ mockIPC((cmd, args) => {
   // Resell priced by its rolls (23 Dec).
   if (cmd === "roll_price") return { total: 40, loose: 0, rolls: ["38% to all Elemental Resistances", "46% increased Rarity of Items found"], divine: 27.8, exalted: 0.09,
     listings: [20, 20, 25, 30, 40].map((n, i) => ({ amount: n, currency: "exalted", chaos: n * 0.09, account: `s${i}`, indexed: "2026-12-22T00:00:00Z" })) };
+  // Sell from my bag (23 Dec): two on Resell (put there below), one that isn't.
+  if (cmd === "shop_league") return "L";
+  if (cmd === "shop_bag") { localStorage.setItem("resell.poe2", JSON.stringify([{ id: "r1", name: "Goldrim", kind: "unique", paid: { n: 5, cur: "exalted" }, at: 1 }, { id: "r2", name: "Greymake", kind: "unique", paid: { n: 9, cur: "chaos" }, at: 1 }]));
+    const t = (r: string, n: string, b: string) => `Item Class: X\nRarity: ${r}\n${n}\n${b}\n--------\nx`;
+    setTimeout(() => emit("shop-bag", [{ id: "bag0", x: 0, y: 0, text: t("Unique", "Goldrim", "Felt Cap") }, { id: "bag2", x: 2, y: 0, text: t("Unique", "Greymake", "Steel Plate") }, { id: "bag4", x: 4, y: 0, text: t("Rare", "Storm Whorl", "Ruby Ring") }]), 100); return null; }
   // Reprice my shop (23 Dec): his COINS tab.
   if (cmd === "shop_view") return { poe2: true, divine: 28, exalted: 0.07, open: "COINS", listed: { time: Date.now() / 1000 - 300, total: 6, items: ([["Prospero's Coin - Strike Twice", 4, "chaos", 0, 6], ["Prospero's Coin - Force of Will", 5, "chaos", 1, 10], ["Prospero's Coin - Dreamer's Path", 1, "chaos", 0, 5], ["Storm Whorl Ruby Ring", 25, "exalted", 11, 11], ["Prospero's Coin - Storm's Recollection", 2, "divine", 1, 6], ["Prospero's Coin - Sunder the Flesh", 4, "chaos", 2, 0]] as [string, number, string, number, number][]).map(([name, amount, currency, x, y], i) => ({ id: `i${i}`, name, amount, currency, x, y, w: 1, h: 1, tab: "COINS", icon: "", indexed: i === 5 ? new Date().toISOString() : "2026-12-15T07:22:08Z" })) } };
   if (cmd === "trade_sales") return location.search.includes("nosale") ? [] : [{ id: "s1", name: "Goldrim", base: "Felt Cap", type: "Felt Cap", n: 15, cur: "exalted", at: new Date().toISOString() }];

@@ -1,6 +1,7 @@
 //! PoE 2 shop tools (23 Dec 2026, he asked, for his hands and wrists). 1: one key (Alt+S). He hovers an item in his bag with
 //! a shop tab open; the key puts it in and fills in the number and the orb. It never presses List Item: he does.
 //! 2: a small window (Alt+P) that drops every price in the open shop tab by a percentage, after showing him the list.
+//! 3: the same window puts what's on Resell from his bag into the open shop tab, at the prices he saw.
 //!
 //! Everything goes by what is on screen: the "Set Item Price" box is found by its words, the orb is picked by reading
 //! the open list, and what ended up in the box is read back. It stops at once when he presses Escape, moves the mouse or
@@ -164,7 +165,7 @@ fn fill(app: &AppHandle) -> Result<String, String> {
         b
     } else {
         // Into the open shop tab, which asks for the price.
-        hand.press_with_ctrl()?;
+        hand.press_with_ctrl(enigo::Button::Left)?;
         hand.wait_box(1600)?.ok_or_else(|| format!("No price box opened. Is a shop tab open, with room in it? The price is {n} {orb}{from}"))?
     };
     let seen = hand.set_price(&b, n, orb)?;
@@ -287,18 +288,23 @@ fn same_name(listed: &str, shown: &str) -> bool {
 #[tauri::command]
 pub fn shop_reprice(app: AppHandle, jobs: Vec<Job>, big: bool, one: bool) -> Result<(), String> {
     if jobs.is_empty() { return Err("Nothing is ticked".into()); }
+    away(app, "reprice", one, move |app| reprice(app, &jobs, big, one))
+}
+
+/// Does `f` with the window out of the way (it would cover the shop and what is read off the screen), then says how it
+/// went. `stay`: the window stays away, for him to click in the game.
+fn away(app: AppHandle, what: &'static str, stay: bool, f: impl FnOnce(&AppHandle) -> Result<String, String> + Send + 'static) -> Result<(), String> {
     if BUSY.swap(true, Ordering::Relaxed) { return Err("It's already busy".into()); }
     thread::spawn(move || {
         let w = app.get_webview_window("shoptab");
-        // Out of the way: it would cover the shop, and what is read off the screen.
         if let Some(w) = &w { let _ = w.hide(); }
-        let said = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| reprice(&app, &jobs, big, one))).unwrap_or_else(|_| Err("Something went wrong, so it stopped".into()));
+        let said = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&app))).unwrap_or_else(|_| Err("Something went wrong, so it stopped".into()));
         BUSY.store(false, Ordering::Relaxed);
-        key_log(&app, &format!("reprice: {said:?}"));
+        key_log(&app, &format!("{what}: {said:?}"));
         let text = match said { Ok(m) | Err(m) => m };
         game_note(&app, text.clone(), 6);
         let _ = app.emit_to("shoptab", "shop-done", text);
-        if !one { if let Some(w) = &w { win_place::show_over_game(&app, w); } }
+        if !stay { if let Some(w) = &w { win_place::show_over_game(&app, w); } }
     });
     Ok(())
 }
@@ -308,10 +314,7 @@ fn reprice(_app: &AppHandle, _jobs: &[Job], _big: bool, _one: bool) -> Result<St
 
 #[cfg(windows)]
 fn reprice(app: &AppHandle, jobs: &[Job], big: bool, one: bool) -> Result<String, String> {
-    if !game_in_front() { focus_game(); }
-    for _ in 0..40 { if game_in_front() { break; } thread::sleep(Duration::from_millis(25)); }
-    let mut hand = Hand::new()?;
-    hand.keys_up()?;
+    let mut hand = Hand::in_game()?;
     let side = if big { 24 } else { 12 };
     // Off the shop first, so no tooltip hides a square.
     hand.go((hand.rect.0 + hand.rect.2 / 2, hand.rect.1 + (560.0 * hand.s) as i32))?;
@@ -401,6 +404,159 @@ fn finish(app: &AppHandle, hand: &mut Hand, j: &Job, b: PriceBox, orb: &str, old
     Err("The price box stayed open after confirming".into())
 }
 
+// ---------- Sell from my bag ----------
+
+/// The bag's 12 by 5 squares at 2160 high: how far its right edge is from the game's, its top edge, one square.
+const BAG: (f32, f32, f32) = (35.0, 1182.0, 105.0);
+
+/// A place in the bag on screen, in squares from its top left.
+fn bag_at(rect: (i32, i32, i32, i32), x: f32, y: f32) -> (i32, i32) {
+    let s = rect.3 as f32 / 2160.0;
+    (rect.0 + rect.2 - ((BAG.0 + (12.0 - x) * BAG.2) * s).round() as i32, rect.1 + ((BAG.1 + y * BAG.2) * s).round() as i32)
+}
+
+/// Two spots in each of the bag's squares, as `corners`.
+fn bag_corners(rect: (i32, i32, i32, i32)) -> Vec<(i32, i32)> {
+    (0..60).flat_map(|i| { let (x, y) = ((i % 12) as f32, (i / 12) as f32); [bag_at(rect, x + 0.9, y + 0.1), bag_at(rect, x + 0.1, y + 0.9)] }).collect()
+}
+
+/// Something in the bag: its first square and what the game says it is.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct BagItem { id: String, x: u32, y: u32, text: String }
+
+/// Squares next to each other with the same words are one item.
+fn bag_items(squares: &[String]) -> Vec<BagItem> {
+    let mut seen = vec![false; squares.len()];
+    let mut out = vec![];
+    for i in 0..squares.len() {
+        if seen[i] || squares[i].is_empty() { continue; }
+        let mut todo = vec![i];
+        seen[i] = true;
+        while let Some(j) = todo.pop() {
+            let (x, y) = (j % 12, j / 12);
+            for n in [(x > 0).then(|| j - 1), (x < 11).then_some(j + 1), (y > 0).then(|| j - 12), (j + 12 < squares.len()).then_some(j + 12)].into_iter().flatten() {
+                if !seen[n] && squares[n] == squares[i] { seen[n] = true; todo.push(n); }
+            }
+        }
+        out.push(BagItem { id: format!("bag{i}"), x: (i % 12) as u32, y: (i / 12) as u32, text: squares[i].clone() });
+    }
+    out
+}
+
+/// The PoE 2 trade league, to price the bag's items in.
+#[tauri::command]
+pub fn shop_league(app: AppHandle) -> String { trade_league(&app).1 }
+
+/// Hovers everything in the bag and sends what it is to the window ("shop-bag").
+#[tauri::command]
+pub fn shop_bag(app: AppHandle) -> Result<(), String> {
+    away(app, "bag", false, |app| {
+        let items = read_bag(app)?;
+        let n = items.len();
+        app.emit_to("shoptab", "shop-bag", items).map_err(err)?;
+        Ok(format!("Read your bag: {n} {}.", if n == 1 { "item" } else { "items" }))
+    })
+}
+
+#[cfg(not(windows))]
+fn read_bag(_app: &AppHandle) -> Result<Vec<BagItem>, String> { Err("Only on Windows".into()) }
+
+#[cfg(windows)]
+fn read_bag(app: &AppHandle) -> Result<Vec<BagItem>, String> {
+    let mut hand = Hand::in_game()?;
+    // Off the bag first, so no tooltip hides a square.
+    hand.go((hand.rect.0 + hand.rect.2 / 2, hand.rect.1 + (560.0 * hand.s) as i32))?;
+    hand.wait(200)?;
+    let full = full_squares(&screen::sample_points(&bag_corners(hand.rect))?);
+    game_note(app, "Looking in your bag. Escape or the mouse stops it.".into(), 30);
+    let mut squares = vec![String::new(); 60];
+    let mut nothing = 0;
+    // Down and up the columns: the shortest way round.
+    for c in 0..12usize { for r in 0..5usize {
+        let i = (if c % 2 == 0 { r } else { 4 - r }) * 12 + c;
+        if !full[i] { continue; }
+        hand.go(bag_at(hand.rect, c as f32 + 0.5, (i / 12) as f32 + 0.5))?;
+        hand.wait(60)?;
+        squares[i] = copy_hovered(app);
+        hand.check()?;
+        nothing = if squares[i].is_empty() { nothing + 1 } else { 0 };
+        if nothing >= 4 && squares.iter().all(|t| t.is_empty()) { return Err("Couldn't see your bag: open your inventory and try again".into()); }
+    } }
+    Ok(bag_items(&squares))
+}
+
+/// One item to put in the shop: where it is, what it has to say it is, and what to ask.
+#[derive(Deserialize, Clone, Debug)]
+pub struct Sell { id: String, name: String, x: u32, y: u32, text: String, n: u32, cur: String }
+
+/// Puts these in the open shop tab, one after another. `one`: only the first, and he clicks List Item himself.
+#[tauri::command]
+pub fn shop_sell(app: AppHandle, jobs: Vec<Sell>, one: bool, quick: bool) -> Result<(), String> {
+    if jobs.is_empty() { return Err("Nothing is ticked".into()); }
+    away(app, "sell", one, move |app| sell(app, &jobs, one, quick))
+}
+
+#[cfg(not(windows))]
+fn sell(_app: &AppHandle, _jobs: &[Sell], _one: bool, _quick: bool) -> Result<String, String> { Err("Only on Windows".into()) }
+
+#[cfg(windows)]
+fn sell(app: &AppHandle, jobs: &[Sell], one: bool, quick: bool) -> Result<String, String> {
+    let mut hand = Hand::in_game()?;
+    if hand.look()?.is_some() { return Err("Close the price box first".into()); }
+    let (mut done, mut skipped) = (0, 0);
+    // The price the game used last, once it was read back and listed: Ctrl+right-click asks that again.
+    let mut last: Option<(u32, String)> = None;
+    let step = |j: &Sell, state, why: &str| { let _ = app.emit_to("shoptab", "shop-step", Step { id: j.id.clone(), state, why: why.into() }); key_log(app, &format!("sell {},{} {state} {why}", j.x, j.y)); };
+    for (i, j) in jobs.iter().enumerate() {
+        if i % 3 == 0 { game_note(app, format!("Selling: {} of {}. Escape or the mouse stops it.", i + 1, jobs.len()), 30); }
+        let again = quick && last.as_ref().is_some_and(|l| l.0 == j.n && l.1 == j.cur);
+        match sell_one(app, &mut hand, j, one, again) {
+            Ok(Done::Changed) => { done += 1; last = Some((j.n, j.cur.clone())); step(j, "done", ""); }
+            Ok(Done::Waiting(m)) => { step(j, "wait", ""); return Ok(m); }
+            Ok(Done::Skipped(why)) => { skipped += 1; step(j, "skip", &why); if one { return Err(why); } }
+            // Anything else stops it all: the next item could go somewhere it shouldn't.
+            Err(why) => { step(j, "stop", &why); return Err(format!("{why}. {done} listed.")); }
+        }
+    }
+    Ok(format!("Finished: {done} listed{}.", if skipped > 0 { format!(", {skipped} skipped") } else { String::new() }))
+}
+
+#[cfg(windows)]
+fn sell_one(app: &AppHandle, hand: &mut Hand, j: &Sell, one: bool, again: bool) -> Result<Done, String> {
+    let orb = orb_name(&j.cur).ok_or("That orb isn't known")?;
+    if j.n == 0 || j.x > 11 || j.y > 4 { return Err("That price or place can't be right".into()); }
+    hand.go(bag_at(hand.rect, j.x as f32 + 0.5, j.y as f32 + 0.5))?;
+    hand.wait(80)?;
+    let now = copy_hovered(app);
+    hand.check()?;
+    if now != j.text { return Ok(Done::Skipped("it isn't in that square any more".into())); }
+    if again {
+        // His own way (23 Dec): the game lists it at the last price, without asking.
+        hand.press_with_ctrl(enigo::Button::Right)?;
+        for _ in 0..15 {
+            hand.wait(80)?;
+            if copy_hovered(app).is_empty() { return Ok(Done::Changed); }
+        }
+        return Err("It didn't go into the shop (is the tab full?)".into());
+    }
+    hand.press_with_ctrl(enigo::Button::Left)?;
+    let b = hand.wait_box(1600)?.ok_or("No price box opened, so it stopped. Open a shop tab with room in it (it may have gone into an ordinary tab)")?;
+    if !same_name(&j.name, &b.name) { return Err(format!("The price box shows \"{}\", not {}: check it yourself", b.name, j.name)); }
+    let seen = hand.set_price(&b, j.n, orb)?;
+    hand.keep_picture(app, &format!("Sell: {} {orb}, read back {seen:?}", j.n));
+    if seen != Some(j.n) { return Err(format!("The price didn't read back right, so it wasn't listed: it should be {} {orb}", j.n)); }
+    if one {
+        hand.go(hand.spot(&b, LIST_ITEM))?;
+        return Ok(Done::Waiting(format!("{} is set to {} {orb}. Check it, then click to list it.", b.name, j.n)));
+    }
+    hand.click(hand.spot(&b, LIST_ITEM))?;
+    for _ in 0..12 {
+        hand.wait(100)?;
+        if hand.look()?.is_none() { return Ok(Done::Changed); }
+    }
+    Err("The price box stayed open after List Item".into())
+}
+
 /// The mouse and eyes: moves and clicks only while the game is in front and he hasn't taken over.
 #[cfg(windows)]
 struct Hand { rect: (i32, i32, i32, i32), s: f32, last: (i32, i32) }
@@ -422,6 +578,14 @@ impl Hand {
         let rect = game_client_rect().ok_or("Can't find the game window")?;
         escape(); // forget an Escape from before
         Ok(Self { rect, s: rect.3 as f32 / 2160.0, last: mouse_at() })
+    }
+    /// With the game brought to the front and his keys up.
+    fn in_game() -> Result<Self, String> {
+        if !game_in_front() { focus_game(); }
+        for _ in 0..40 { if game_in_front() { break; } thread::sleep(Duration::from_millis(25)); }
+        let mut hand = Self::new()?;
+        hand.keys_up()?;
+        Ok(hand)
     }
     fn spot(&self, b: &PriceBox, d: (f32, f32)) -> (i32, i32) { ((b.at.0 + d.0 * self.s).round() as i32, (b.at.1 + d.1 * self.s).round() as i32) }
     /// Err = stop now.
@@ -474,13 +638,13 @@ impl Hand {
         e.button(b, Direction::Release).map_err(err)
     }
     /// Ctrl+click where the mouse is. Ctrl always comes up again.
-    fn press_with_ctrl(&mut self) -> Result<(), String> {
+    fn press_with_ctrl(&mut self, b: enigo::Button) -> Result<(), String> {
         use enigo::{Direction, Enigo, Key, Keyboard, Settings};
         self.check()?;
         let mut e = Enigo::new(&Settings::default()).map_err(err)?;
         e.key(Key::Control, Direction::Press).map_err(err)?;
         thread::sleep(Duration::from_millis(30));
-        let r = self.click(self.last);
+        let r = self.click_with(self.last, b);
         thread::sleep(Duration::from_millis(20));
         e.key(Key::Control, Direction::Release).map_err(err)?;
         r
@@ -572,12 +736,29 @@ fn number_area(b: &PriceBox, s: f32) -> (i32, i32, i32, i32) {
 /// and put next to itself ("7" as "777", "15" as "151515"). Two readings have to agree.
 #[cfg(windows)]
 fn read_number(px: &[u8], w: i32, h: i32) -> Option<u32> {
-    let lit = |x: i32, y: i32| { let i = ((y * w + x) * 4) as usize; px[i..i + 3].iter().all(|c| *c > 120) };
+    let at = |x: i32, y: i32| ((y * w + x) * 4) as usize;
+    // Only the white is kept: the number can be selected, white on orange (his picture of 13:17, a 4 that wasn't read).
+    let mut white: Vec<u8> = px.chunks(4).flat_map(|c| { let v = (c[0].min(c[1]).min(c[2]).saturating_sub(120) as u32 * 255 / 135) as u8; [v, v, v, 255] }).collect();
+    let mut plain = px.to_vec();
+    // The text cursor blinks beside the number and reads as a 1: it's taller than any digit (43 of 52 against 27).
+    for x in 0..w {
+        if (0..h).filter(|y| white[at(x, *y)] > 60).count() as f32 > h as f32 * 0.68 {
+            for y in 0..h { white[at(x, y)..at(x, y) + 3].fill(0); plain[at(x, y)..at(x, y) + 3].copy_from_slice(&px[..3]); }
+        }
+    }
+    // As it was, when nothing is selected: an 11 only reads that way.
+    let orange = px.chunks(4).filter(|c| c[2] > 180 && c[0] < 140).count() > 20;
+    read_copies(&white, w, h).or_else(|| if orange { None } else { read_copies(&plain, w, h) })
+}
+
+#[cfg(windows)]
+fn read_copies(px: &[u8], w: i32, h: i32) -> Option<u32> {
+    let lit = |x: i32, y: i32| { let i = ((y * w + x) * 4) as usize; px[i..i + 3].iter().all(|c| *c > 90) };
     let cols: Vec<i32> = (0..w).filter(|x| (0..h).filter(|y| lit(*x, *y)).count() >= 2).collect();
     let (l, r) = ((cols.first()? - 2).max(0), (cols.last()? + 3).min(w));
     let cw = r - l;
     let mut seen: Vec<u32> = vec![];
-    for (k, times) in [(2, 1), (2, 3), (3, 3), (2, 4), (3, 1), (3, 4), (4, 3)] {
+    for (k, times) in [(2, 1), (2, 3), (3, 3), (2, 4), (3, 1), (3, 4), (4, 3), (3, 2), (4, 2), (2, 2), (4, 1)] {
         // Room either side in the box's own dark colour (its top left corner).
         let pad = 40;
         let ww = cw * times + pad * 2;
@@ -667,12 +848,47 @@ mod tests {
         assert_eq!(middle((100, 0, 2560, 1440), 12, 0, 0, 2, 3), (194, 322));
     }
 
+    /// His bag (Alt+R, 23 Dec): which squares are full, and where they are on other screens.
+    #[test]
+    fn sees_what_is_in_his_bag() {
+        let (px, w, _) = png(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/shop/bag.png"));
+        let c: Vec<[u8; 3]> = bag_corners((0, 0, 3840, 2160)).iter().map(|(x, y)| { let i = (((y - 1150) * w + x - 2540) * 4) as usize; [px[i + 2], px[i + 1], px[i]] }).collect();
+        let rows: Vec<String> = full_squares(&c).chunks(12).map(|r| r.iter().map(|f| if *f { '#' } else { '.' }).collect()).collect();
+        assert_eq!(rows, ["########....", "##..####....", "##..#.......", "##..#.......", "##..#......."]);
+        assert_eq!((bag_at((0, 0, 3840, 2160), 0.5, 0.5), bag_at((100, 50, 2560, 1440), 12.0, 0.0)), ((2597, 1235), (2637, 838)));
+    }
+
+    #[test]
+    fn one_item_over_more_squares() {
+        let mut sq = vec![String::new(); 60];
+        for i in [4, 5, 16, 17] { sq[i] = "horn".into(); }
+        sq[11] = "ring".into(); sq[12] = "ring".into(); // the end of one row and the start of the next aren't neighbours
+        sq[0] = "coin".into(); sq[1] = "gem".into();
+        let got: Vec<(String, u32, u32)> = bag_items(&sq).into_iter().map(|b| (b.text, b.x, b.y)).collect();
+        assert_eq!(got, [("coin".into(), 0, 0), ("gem".into(), 1, 0), ("horn".into(), 4, 0), ("ring".into(), 11, 0), ("ring".into(), 0, 1)]);
+    }
+
     #[test]
     fn the_same_item() {
         assert!(same_name(" Prospero's Coin - Strike Twice", "Prospero's Coin"));
         assert!(same_name("Storm Whorl Ruby Ring", "Storm Whorl Rubv Ring"));
         assert!(!same_name("Storm Whorl Ruby Ring", "Prospero's Coin"));
         assert!(!same_name("Goldrim Felt Cap", ""));
+    }
+
+    /// The first real one (23 Dec, 13:17): 4 chaos, the number selected.
+    #[test]
+    fn reads_a_selected_number() {
+        let b = shop("price-box-4.png");
+        assert_eq!((b.name.as_str(), b.orb.as_str()), ("Prospero's Coin", "Chaos Orb"), "{b:?}");
+        let (px, w, _) = png(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/shop/price-box-4.png"));
+        let (x, y, nw, nh) = number_area(&b, 1.0);
+        let cut: Vec<u8> = (y..y + nh).flat_map(|r| px[((r * w + x) * 4) as usize..((r * w + x + nw) * 4) as usize].to_vec()).collect();
+        assert_eq!(read_number(&cut, nw, nh), Some(4));
+        // The same with the cursor blinked away.
+        let mut off = cut.clone();
+        for r in 0..nh { for c in 0..nw { if (y + r) >= 0 && c + x == 56 { let i = ((r * nw + c) * 4) as usize; let j = ((r * nw + c + 2) * 4) as usize; let v = cut[j..j + 4].to_vec(); off[i..i + 4].copy_from_slice(&v); } } }
+        assert_eq!(read_number(&off, nw, nh), Some(4));
     }
 
     #[test]

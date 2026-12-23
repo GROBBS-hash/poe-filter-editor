@@ -14,8 +14,8 @@ const CHECKED = "shop.checked";
 const CHECK_AGE = 60 * 60_000;
 
 /** The same item, whether or not it has a price note on it, however its lines end. */
-const same = (t: string) => t.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^-+$/.test(l) && !/^Note:/i.test(l)).join("\n");
-const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+export const same = (t: string) => t.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^-+$/.test(l) && !/^Note:/i.test(l)).join("\n");
+export const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 const nameOf = (it: { name?: string | null; base_type: string }) => plain(`${it.name ?? ""}${it.base_type}`);
 
 /** Ctrl+D's Sell now price, kept for the shop key. */
