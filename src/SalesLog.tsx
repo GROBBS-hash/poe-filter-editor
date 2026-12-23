@@ -17,6 +17,7 @@ export default function SalesLog({ poe2, rates, when }: { poe2: boolean; rates: 
   const [by, setBy] = usePersist<"item" | "time">("sales.by", "item");
   const [days, setDays] = usePersist<number>("sales.days", 0);
   const [find, setFind] = useState("");
+  const [sort, setSort] = usePersist<"last" | "n" | "usual">("sales.sort", "last");
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [card, setCard] = useState<{ s: Sold; at: DOMRect; of: number } | null>(null);
@@ -38,6 +39,9 @@ export default function SalesLog({ poe2, rates, when }: { poe2: boolean; rates: 
   const hours = (played ?? []).filter(([h]) => (h + 3600) * 1000 > from).reduce((a, [, s]) => a + s, 0) / 3600;
   const clock = useMemo(() => { const c = Array(24).fill(0) as number[]; for (const s of view) c[new Date(s.at).getHours()]++; return c; }, [view]);
   const best = [...groups].sort((a, b) => b.chaos - a.chaos)[0];
+  const worth = (g: (typeof groups)[number]) => (g.usual && chaosOf(g.usual, rates)) ?? 0;
+  const sorted = [...groups].sort((a, b) => (sort === "last" ? 0 : sort === "n" ? b.n - a.n : worth(b) - worth(a)) || b.last - a.last);
+  const head = (k: typeof sort, t: string) => <button className={`sl-sort ${sort === k ? "on" : ""}`} aria-pressed={sort === k} onClick={() => setSort(k)}>{t}{sort === k && " ▾"}</button>;
   const unit: Cur = rates.divine && Math.max(...bars.map((b) => b.chaos), 0) >= rates.divine * 2 ? "divine" : "chaos", per = unit === "divine" ? rates.divine! : 1;
   const orb = { divine: "divine", chaos: "chaos", exalted: "exalted" }[unit];
   const day = (t: number) => new Date(t).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
@@ -70,14 +74,14 @@ export default function SalesLog({ poe2, rates, when }: { poe2: boolean; rates: 
       </div>}
       <div className="card rs-list">
         {by === "item" ? <>
-          <div className="rs-row sl-row rs-head"><span /><span>Item</span><span className="r">Sold</span><span className="r">Usually for</span><span className="r">Lowest to highest</span><span className="r">Last one</span></div>
-          {groups.slice(0, show).map((g) => (
+          <div className="rs-row sl-row rs-head"><span /><span>Item</span><span className="r">{head("n", "Sold")}</span><span className="r">{head("usual", "Usually for")}</span><span className="r">Lowest to highest</span><span className="r">{head("last", "Last sold")}</span></div>
+          {sorted.slice(0, show).map((g) => (
             <div key={g.key}>
               <div className={`rs-row sl-row ${g.n > 1 ? "more" : ""}`} tabIndex={0} role={g.n > 1 ? "button" : undefined} aria-expanded={g.n > 1 ? open === g.key : undefined} {...over(g.s, g.n)}
                 onClick={() => g.n > 1 && setOpen(open === g.key ? null : g.key)} onKeyDown={(e) => { if (e.key === "Enter" && g.n > 1) setOpen(open === g.key ? null : g.key); }}>
                 {pic(g.s)}<span className="wish-nm">{g.name}</span><span className="r">{g.n}×{g.n > 1 && <i className="sl-open">{open === g.key ? "▾" : "▸"}</i>}</span>
                 <b className="r sl-usual">{g.usual ? <Money p={g.usual} /> : "-"}</b>
-                <span className="r">{g.low && g.high ? (chaosOf(g.low, rates) === chaosOf(g.high, rates) ? <span className="muted">always that</span> : <><Money p={g.low} /> to <Money p={g.high} /></>) : "-"}</span>
+                <span className="r">{g.n < 2 ? null : g.low && g.high ? (chaosOf(g.low, rates) === chaosOf(g.high, rates) ? <span className="muted">always that</span> : <><Money p={g.low} /> to <Money p={g.high} /></>) : "-"}</span>
                 <span className="r muted small">{when(g.last)}</span></div>
               {open === g.key && <div className="sl-each">{g.all.map(single)}</div>}
             </div>))}

@@ -117,9 +117,9 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
   const lookSold = async (quiet: boolean) => {
     if (!quiet) { setAsking(true); setSelling(null); }
     try {
-      const f = await checkSales(p2, quiet);
+      const got = await checkSales(p2, quiet), f = got?.found;
       if (f?.length) setSelling(`Sold: ${f.map((b) => `${b.name} for ${tidy(b.sold!.n)} ${NAME[b.sold!.cur]}`).join(", ")}`);
-      else if (!quiet) setSelling("Nothing new sold");
+      else if (!quiet) setSelling(got?.fresh ? `${got.fresh} new ${got.fresh === 1 ? "sale" : "sales"} added to the sales log` : "Checked: nothing has sold since the last look");
     } catch (e) { if (!quiet) setSelling(String(e)); }
     if (!quiet) setAsking(false);
   };

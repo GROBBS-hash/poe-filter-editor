@@ -87,3 +87,4 @@ button.rs-paid:hover:not(:disabled) { border-color: var(--line-2); background: n
 .sc p { margin: 0; padding: 7px 18px; display: grid; gap: 2px; border-top: 1px solid var(--line); } .sc-about { color: var(--muted); font-size: 12.5px; }
 .sc-mods { color: #a9b4ff; } .sc-mods i { font-style: normal; font-size: 12px; color: var(--muted); margin: 0 1px; }
 .sc footer { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 18px; border-top: 1px solid var(--line); color: var(--text-2); } .sc footer b { color: var(--gold); } .sc footer span { margin-left: 8px; color: var(--muted); font-size: 12.5px; }
+.sl-sort { background: none; border: 0; padding: 2px 0; min-height: 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; } .sl-sort:hover { color: var(--text); background: none; } .sl-sort.on { color: var(--gold); }

@@ -1485,8 +1485,8 @@ storage, from `checkSales`, every 25 minutes); by item: how often, usual price, 
 hour or day (`Columns.tsx`, `buckets`) and by time of day. Hours played come from the game's log (`filter_core::played`, `play_hours`; breaks over
 10 minutes left out), counted from the first sale kept. What he paid for things isn't taken off.
 **What it was (he asked 23 Dec):** hover a sold item for its modifiers, each roll with its range (`SoldCard.tsx`, `Sold.text` from `ranged_text`); a row
-that sold more than once opens into its sales. Not seen live yet whether the site's history sends modifiers: hotkeys.log says
-"sales: N from the site, M with their modifiers" at each check. If M is 0, keep the text when it's listed or read (`poe2_listed`) instead.
+that sold more than once opens into its sales. Seen live 23 Dec: 28 sales, 27 with modifiers, and the first dozen match the game's own
+Sales History in his pictures (names, prices, order). The list is newest first; click a heading to sort by it.
 He asked whether repricing looks like a bot: it isn't disguised as a person, on purpose, and nothing here should claim it is.
 
 ## Still to check in game (keep this list current)

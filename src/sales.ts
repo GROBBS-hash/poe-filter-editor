@@ -13,25 +13,25 @@ export const salesChecked = (poe2: boolean): number => { try { return Number(loc
 
 const read = (poe2: boolean): Bought[] => { try { return JSON.parse(localStorage.getItem(resellKey(poe2)) || "[]") as Bought[]; } catch { return []; } };
 
-/** What it marked as sold; null when it didn't ask. */
-export async function checkSales(poe2: boolean, quiet: boolean): Promise<Bought[] | null> {
+/** What it marked as sold on Resell, and how many sales were new to the log; null when it didn't ask. */
+export async function checkSales(poe2: boolean, quiet: boolean): Promise<{ found: Bought[]; fresh: number } | null> {
   // Asked even with nothing left to sell on Resell: every sale goes in the sales log (23 Dec).
   const sales = await invoke<Sale[] | null>("trade_sales", { quiet });
   if (!sales) return null;
   try { localStorage.setItem(lastKey(poe2), String(Date.now())); } catch { /* not kept */ }
   let log: Sold[] = [];
   try { log = JSON.parse(localStorage.getItem(salesKey(poe2)) || "[]") as Sold[]; } catch { /* starts again */ }
-  const more = addSales(log, sales);
+  const more = addSales(log, sales), had = new Set(log.map((s) => `${s.id} ${s.at}`)), fresh = more.filter((s) => !had.has(`${s.id} ${s.at}`)).length;
   if (more !== log) {
     try { localStorage.setItem(salesKey(poe2), JSON.stringify(more)); } catch { /* not kept */ }
     reloadPersisted(salesKey(poe2));
   }
   // Read again: something may have been added while the site answered.
   const m = matchSales(read(poe2), sales);
-  if (!m) return [];
+  if (!m) return { found: [], fresh };
   localStorage.setItem(resellKey(poe2), JSON.stringify(m.list));
   reloadPersisted(resellKey(poe2));
-  return m.found;
+  return { found: m.found, fresh };
 }
 
 /** Ctrl+D on something you still have to sell: Resell keeps that copy and prices it by its rolls (23 Dec 2026). */
