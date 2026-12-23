@@ -385,9 +385,9 @@ fn tab_squares(hand: &mut Hand, jobs: &[Job], side: u32) -> Result<Vec<bool>, St
 
 // ---------- His way: out, and back in ----------
 
-/// His own way of repricing (23 Dec, he asked for it): Ctrl+click them out into the bag, set the price on the first and
-/// Ctrl+right-click the rest back in at that price. Same prices go together; what doesn't fit in the bag waits for the
-/// next round. `one`: only the first, and he clicks List Item himself.
+/// His own way of repricing, as in his video (23 Dec): Ctrl held down once while the mouse goes over them all, out into
+/// the bag; the price set on the first; Ctrl held down once more while the rest are right-clicked back in at that price.
+/// One price at a time, so it never matters which of them is which. `one`: only the first, and he clicks List Item.
 #[tauri::command]
 pub fn shop_relist(app: AppHandle, mut jobs: Vec<Job>, big: bool, one: bool) -> Result<(), String> {
     if jobs.is_empty() { return Err("Nothing is ticked".into()); }
@@ -402,75 +402,147 @@ fn relist(_w: &Game, _jobs: &[Job], _big: bool, _one: bool) -> Result<String, St
 fn relist(w: &dyn World, jobs: &[Job], big: bool, one: bool) -> Result<String, String> {
     let mut hand = Hand::in_game(w)?;
     let side = if big { 24 } else { 12 };
-    let full = tab_squares(&mut hand, jobs, side)?;
+    let mut full = tab_squares(&mut hand, jobs, side)?;
+    let sq = |j: &Job| (j.y * side + j.x) as usize;
     let step = |j: &Job, state, why: &str| { w.step(Step { id: j.id.clone(), state, why: why.into() }); w.log(&format!("relist {},{} {state} {why}", j.x, j.y)); };
     let (mut done, mut skipped) = (0, 0);
     let mut last: Option<(u32, String)> = None;
-    let mut todo: std::collections::VecDeque<&Job> = jobs.iter().take(if one { 1 } else { jobs.len() }).collect();
-    // Out of the shop, not back in it yet.
-    let mut out: Vec<(&Job, Sell)> = vec![];
+    // Each with how often it wouldn't come out.
+    let mut todo: std::collections::VecDeque<(&Job, u32)> = jobs.iter().take(if one { 1 } else { jobs.len() }).map(|j| (j, 0)).collect();
+    // This round: the bag before it, and what was clicked out (all of it once `sure`).
+    let (mut before, mut out, mut sure): (Vec<bool>, Vec<&Job>, bool) = (vec![], vec![], false);
     let r = (|| -> Result<Option<String>, String> {
-        while !todo.is_empty() {
-            let before = full_squares(&w.colours(&bag_corners(hand.rect))?);
+        while let Some(&(first, _)) = todo.front() {
+            hand.park()?;
+            before = full_squares(&w.colours(&bag_corners(hand.rect))?);
             let mut free = before.iter().filter(|f| !**f).count();
             if free == 0 { return Err("No room in your bag, or it isn't open. Open your inventory and make some room".into()); }
-            w.note(format!("Taking them out: {} to go. Escape or the mouse stops it.", todo.len()), 30);
-            let mut bag = before;
-            while let Some(j) = todo.pop_front() {
-                if full.get((j.y * side + j.x) as usize) != Some(&true) { skipped += 1; step(j, "skip", "it isn't there any more (sold?)"); continue; }
-                if ((j.w * j.h) as usize) > free { if out.is_empty() { return Err(format!("No room in your bag for {}", j.name)); } todo.push_front(j); break; }
-                match take_out(&mut hand, j, side, &bag)? {
-                    Some(cells) => {
-                        for c in &cells { bag[*c as usize] = true; }
-                        free -= cells.len();
-                        out.push((j, Sell { id: j.id.clone(), name: j.name.clone(), x: cells[0] % 12, y: cells[0] / 12, text: String::new(), n: j.n, cur: j.cur.clone(), also: vec![] }));
-                    }
-                    // Room enough, but not in the right shape: these go back in first.
-                    None if !out.is_empty() && j.w * j.h > 1 => { todo.push_front(j); break; }
-                    None => { skipped += 1; step(j, "skip", "it didn't come out (still locked?)"); }
-                }
+            // The same price, as many as there is room for.
+            let mut round: Vec<(&Job, u32)> = vec![];
+            while let Some(&(j, tries)) = todo.front() {
+                if (j.n, &j.cur) != (first.n, &first.cur) { break; }
+                if full.get(sq(j)) != Some(&true) { todo.pop_front(); skipped += 1; step(j, "skip", "it isn't there any more (sold?)"); continue; }
+                let size = (j.w * j.h) as usize;
+                if size > free { break; }
+                free -= size;
+                round.push((j, tries));
+                todo.pop_front();
             }
-            while let Some((j, mut s)) = out.first().cloned() {
-                if done % 3 == 0 { w.note(format!("Putting them back: {} of {}. Escape or the mouse stops it.", done + 1, jobs.len()), 30); }
-                hand.go(bag_at(hand.rect, s.x as f32 + 0.5, s.y as f32 + 0.5))?;
-                hand.wait(80)?;
-                s.text = w.copy();
-                hand.check()?;
-                if !same_name(&j.name, &called(&s.text)) { return Err(format!("\"{}\" came out where {} should be, so it stopped", called(&s.text), j.name)); }
-                let again = last.as_ref().is_some_and(|l| l.0 == s.n && l.1 == s.cur);
-                match sell_one(&mut hand, &s, one, again)? {
-                    Done::Changed => { out.remove(0); done += 1; last = Some((s.n, s.cur.clone())); step(j, "done", ""); }
-                    Done::Waiting(m) => { step(j, "wait", ""); return Ok(Some(m)); }
-                    Done::Skipped(why) => { step(j, "stop", &why); return Err(format!("{}: {why}", j.name)); }
-                }
+            if round.is_empty() {
+                match todo.front() { Some(&(j, _)) if (j.n, &j.cur) == (first.n, &first.cur) => return Err(format!("No room in your bag for {}", j.name)), _ => continue }
             }
+            w.note(format!("Taking out {}: {} to go. Escape or the mouse stops it.", round.len(), todo.len()), 30);
+            (out, sure) = (round.iter().map(|r| r.0).collect(), false);
+            let (now, cells) = take_out(&mut hand, &out, side, &before)?;
+            full = now;
+            // Stayed in the shop: once more in the next round (a big one may not have fitted), else left alone.
+            for (j, tries) in round.iter().rev().filter(|r| full[sq(r.0)]) {
+                if *tries == 0 && j.w * j.h > 1 && !cells.is_empty() { todo.push_front((j, 1)); }
+                else { skipped += 1; step(j, "skip", "it didn't come out (still locked?)"); }
+            }
+            out.retain(|j| !full[sq(j)]);
+            sure = true;
+            if out.is_empty() { continue; }
+            w.note(format!("Putting back {} at {} {}. Escape or the mouse stops it.", out.len(), first.n, first.cur), 30);
+            if let Some(m) = put_back(&mut hand, &out, cells, one, last.as_ref() == Some(&(first.n, first.cur.clone())))? { step(first, "wait", ""); return Ok(Some(m)); }
+            last = Some((first.n, first.cur.clone()));
+            done += out.len();
+            for j in out.drain(..) { step(j, "done", ""); }
         }
         Ok(None)
     })();
-    let bag = match out.len() { 0 => String::new(), 1 => " One is in your bag, not for sale.".into(), n => format!(" {n} are in your bag, not for sale.") };
-    let skips = if skipped > 0 { format!(", {skipped} skipped") } else { String::new() };
+    let skips = |n: u32| if n > 0 { format!(", {n} skipped") } else { String::new() };
     match r {
         Ok(Some(m)) => Ok(m),
-        Ok(None) => Ok(format!("Finished: {done} changed{skips}.")),
-        Err(why) => { if let Some((j, _)) = out.first() { step(j, "stop", "in your bag, not for sale"); } Err(format!("{why}. {done} changed{skips}.{bag}")) }
+        Ok(None) => Ok(format!("Finished: {done} changed{}.", skips(skipped))),
+        Err(why) => {
+            // What's left in the bag, where it can be seen: only squares that were empty before this round.
+            let mut bag = String::new();
+            if !out.is_empty() {
+                w.sleep(250);
+                let seen = if w.in_front() { w.colours(&bag_corners(hand.rect)).ok().map(|c| full_squares(&c)) } else { None };
+                let left = seen.map(|s| s.iter().zip(&before).filter(|(now, was)| **now && !**was).count());
+                bag = match left {
+                    Some(n) if n <= out.len() && out.iter().all(|j| j.w * j.h == 1) => {
+                        if sure { done += out.len() - n; }
+                        match n { 0 => String::new(), 1 => " One is in your bag, not for sale.".into(), n => format!(" {n} are in your bag, not for sale.") }
+                    }
+                    _ => " Look in your bag: some may be there, not for sale.".into(),
+                };
+                for j in &out { if bag.is_empty() && sure { step(j, "done", ""); } else { step(j, "stop", "stopped here: look in your bag"); } }
+            }
+            Err(format!("{why}. {done} changed{}.{bag}", skips(skipped)))
+        }
     }
 }
 
-/// Ctrl+clicks this out of the shop: the bag's squares it landed in (None = it didn't come).
+/// Ctrl+clicks these out of the shop, Ctrl held all the way (those that stayed are tried again, until two goes in a row move nothing). The tab's squares
+/// afterwards, and the bag's squares they landed in. Err when the two don't add up: then nothing in the bag is touched.
 #[cfg(windows)]
-fn take_out(hand: &mut Hand, j: &Job, side: u32, bag: &[bool]) -> Result<Option<Vec<u32>>, String> {
-    hand.go(middle(hand.rect, side, j.x, j.y, j.w, j.h))?;
-    hand.press_with_ctrl(enigo::Button::Left)?;
-    let mut new: Vec<u32> = vec![];
-    for _ in 0..16 {
-        hand.wait(80)?;
-        let now = full_squares(&hand.w.colours(&bag_corners(hand.rect))?);
-        let seen: Vec<u32> = (0..60u32).filter(|i| now[*i as usize] && !bag[*i as usize]).collect();
-        // The same twice, and as many as it is big.
-        if seen.len() == (j.w * j.h) as usize && seen == new { return Ok(Some(seen)); }
-        new = seen;
+fn take_out(hand: &mut Hand, jobs: &[&Job], side: u32, before: &[bool]) -> Result<(Vec<bool>, Vec<u32>), String> {
+    let mut left: Vec<&Job> = jobs.to_vec();
+    let mut seen = (vec![], vec![]);
+    let mut stuck = 0;
+    while stuck < 2 {
+        let spots = left.iter().map(|j| middle(hand.rect, side, j.x, j.y, j.w, j.h)).collect();
+        hand.sweep(spots, enigo::Button::Left)?;
+        hand.park()?;
+        let (mut same, mut adds_up) = (0, false);
+        for _ in 0..25 {
+            hand.wait(80)?;
+            let tab = full_squares(&hand.w.colours(&corners(hand.rect, side))?);
+            let bag = full_squares(&hand.w.colours(&bag_corners(hand.rect))?);
+            let cells: Vec<u32> = (0..60u32).filter(|i| bag[*i as usize] && !before[*i as usize]).collect();
+            let gone: u32 = jobs.iter().filter(|j| !tab[(j.y * side + j.x) as usize]).map(|j| j.w * j.h).sum();
+            adds_up = gone as usize == cells.len();
+            let now = (tab, cells);
+            same = if now == seen { same + 1 } else { 0 };
+            seen = now;
+            // All of them out, or nothing has moved for a good while (a slow server: one that lands later would be left in the bag).
+            if adds_up && same >= if gone == jobs.iter().map(|j| j.w * j.h).sum::<u32>() { 1 } else { 10 } { break; }
+        }
+        if !adds_up { return Err("What left the shop isn't what's new in your bag (did one just sell?)".into()); }
+        let had = left.len();
+        left.retain(|j| seen.0[(j.y * side + j.x) as usize]);
+        stuck = if left.len() < had { 0 } else { stuck + 1 };
+        if left.is_empty() { break; }
     }
-    if new.is_empty() { Ok(None) } else { Err(format!("Couldn't tell where {} went in your bag", j.name)) }
+    Ok(seen)
+}
+
+/// Puts what is in these squares of the bag in the shop: the price on the first (unless the game's last price is this one
+/// already), and the rest with Ctrl held and right clicks. Some(what to say) = he clicks List Item himself.
+#[cfg(windows)]
+fn put_back(hand: &mut Hand, out: &[&Job], mut cells: Vec<u32>, one: bool, again: bool) -> Result<Option<String>, String> {
+    let at = |rect, c: u32| bag_at(rect, (c % 12) as f32 + 0.5, (c / 12) as f32 + 0.5);
+    let big = out.iter().any(|j| j.w * j.h > 1);
+    if !again {
+        let c = cells[0];
+        hand.go(at(hand.rect, c))?;
+        hand.wait(80)?;
+        let text = hand.w.copy();
+        hand.check()?;
+        let name = called(&text);
+        let Some(j) = out.iter().find(|j| same_name(&j.name, &name)) else { return Err(format!("\"{name}\" came out where {} should be, so it stopped", out[0].name)); };
+        let s = Sell { id: j.id.clone(), name: j.name.clone(), x: c % 12, y: c / 12, text, n: j.n, cur: j.cur.clone(), also: vec![] };
+        match sell_one(hand, &s, one, false)? {
+            Done::Changed => { cells.remove(0); }
+            Done::Waiting(m) => return Ok(Some(m)),
+            Done::Skipped(why) => return Err(format!("{}: {why}", j.name)),
+        }
+        // A big one was in more squares than that (the screen is dark for a moment after the price box).
+        if big { cells = hand.still_full(&cells)?; }
+    }
+    let mut stuck = 0;
+    while !cells.is_empty() {
+        hand.sweep(cells.iter().map(|c| at(hand.rect, *c)).collect(), enigo::Button::Right)?;
+        hand.park()?;
+        let left = hand.still_full(&cells)?;
+        stuck = if left.len() < cells.len() { 0 } else { stuck + 1 };
+        if stuck > 1 { return Err("They didn't go into the shop (is the tab full?)".into()); }
+        cells = left;
+    }
+    Ok(None)
 }
 
 /// The name in what the game copied, over one or two lines.
@@ -899,6 +971,47 @@ impl<'a> Hand<'a> {
             self.wait(10)?;
         }
         Ok(())
+    }
+    /// Off the shop and the bag, so no item's box hides a square.
+    fn park(&mut self) -> Result<(), String> { self.go((self.rect.0 + self.rect.2 / 2, self.rect.1 + (560.0 * self.s) as i32)) }
+    /// Clicks each of these with Ctrl held from the first to the last, as his F1 and F12 keys do, always on to the
+    /// nearest one left, without stopping in between. Ctrl always comes up again.
+    fn sweep(&mut self, mut spots: Vec<(i32, i32)>, b: enigo::Button) -> Result<(), String> {
+        self.check()?;
+        let far = |a: (i32, i32), b: (i32, i32)| (((a.0 - b.0).pow(2) + (a.1 - b.1).pow(2)) as f32).sqrt();
+        self.w.ctrl(true)?;
+        let r = (|| {
+            self.wait(30)?;
+            while let Some(i) = (0..spots.len()).min_by(|a, b| far(spots[*a], self.last).total_cmp(&far(spots[*b], self.last))) {
+                let to = spots.swap_remove(i);
+                let from = self.last;
+                let n = ((far(from, to) / (26.0 * self.s)) as i32).clamp(2, 14);
+                for k in 1..=n {
+                    let p = (from.0 + (to.0 - from.0) * k / n, from.1 + (to.1 - from.1) * k / n);
+                    self.w.put_mouse(p)?;
+                    self.last = p;
+                    self.wait(10)?;
+                }
+                self.wait(30)?;
+                self.w.tap(b)?;
+            }
+            self.wait(20)
+        })();
+        self.w.ctrl(false)?;
+        r
+    }
+    /// Which of these bag squares are still full, once that has stopped changing (at most 2 seconds). Nothing may be over the bag.
+    fn still_full(&self, cells: &[u32]) -> Result<Vec<u32>, String> {
+        let (mut seen, mut same) = (cells.to_vec(), 0);
+        for _ in 0..25 {
+            self.wait(80)?;
+            let full = full_squares(&self.w.colours(&bag_corners(self.rect))?);
+            let now: Vec<u32> = cells.iter().copied().filter(|c| full[*c as usize]).collect();
+            same = if now == seen { same + 1 } else { 0 };
+            seen = now;
+            if same >= if seen.is_empty() { 3 } else { 6 } { break; }
+        }
+        Ok(seen)
     }
     fn click(&mut self, to: (i32, i32)) -> Result<(), String> { self.click_with(to, enigo::Button::Left) }
     fn click_with(&mut self, to: (i32, i32), b: enigo::Button) -> Result<(), String> {

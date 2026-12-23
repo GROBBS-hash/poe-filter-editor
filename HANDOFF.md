@@ -1500,6 +1500,10 @@ Ctrl+click takes a listed item out, and whether a locked one comes out, are gues
 a made-up bag, shop, mouse and clock whose pictures are put together from his own. Tests: prices, slow or deaf game, he takes over at any moment, sold,
 locked, full tab, wrong tab, lost digit. It found two real faults: a half-faded box read wrong (`settled`), and a late box that would have met the next item.
 Any change to `shop_app.rs` has to pass it; what it guesses about the game is marked GUESS.
+**Take out, put back in, second version (23 Dec, from his OBS video; the first one repriced 26 for him at 15:55 but pressed Ctrl twice per item and "looks giga jank"):**
+one price at a time (`relist` in shop_app.rs): Ctrl held once while the mouse glides over them all, always to the nearest left (`sweep`); the price set on the first; Ctrl held once
+more for the rest, right-clicked. No Ctrl+Alt+C per item: only squares of the bag that were empty before are touched, and they must add up to what left the shop, else it stops.
+He'd also like the mouse to move "more human-like": it glides and goes nearest-first because that's smooth and quick; no made-up wobble or random pauses to look like a person (told him).
 **Limited after opening two buy links (23 Dec 15:45, he asked; it happens whenever he opens a few):** `trade_limits.log`: the account limit, 3 searches in 5 seconds,
 counted 4 and gave a 60 s block; Lodestone's own requests: none. So the tabs sent 4 for his two clicks: each asks twice. Seen at 15:53 in `trade_asked.log`:
 ~0.4 s after opening, the page looks a search up "by its id", then ~0.3 s later sends the real one. What that id is isn't known yet. It can't be watched from outside (Cloudflare asks if you're human). Fixed whatever the cause:
@@ -1515,6 +1519,7 @@ He asked whether repricing looks like a bot: it isn't disguised as a person, on 
 
 ## Still to check in game (keep this list current)
 - [ ] (23 Dec) **Trade tabs take turns:** open three or four buy links quickly. No "slow down" from the site; the last may say it waits a few seconds. (15:53: he opened several, no block, "seems like it's working"; he's still trying it. After the next restart read trade_asked.log for what the lookup is.)
+- [ ] (23 Dec) **Repricing like his video:** Alt+P > Lower prices > Take out, put back in, a few items at one price. Ctrl should stay down while the mouse goes over them all, out and then in again.
 - [ ] (23 Dec) **Take out, put back in (Alt+P, Lower prices):** open a shop tab AND your inventory, with room in the bag. Choose Take out, put back in, tick one or two cheap things, Lower. They come out, the first gets its price, the rest go back in. If it stops, the rest are in your bag.
 - [x] (23 Dec, listed 10 at 1 chaos) **Sell from my bag (Alt+P, second half):** open a shop tab with room and your inventory, press Look in my bag, check the prices, Try the first one. Then List items.
 - [x] (23 Dec, worked for selling) **One price for all (Alt+P):** Sell from my bag, pick All at, type 1 and click the chaos orb, Look in my bag, untick what stays, Try the first one.

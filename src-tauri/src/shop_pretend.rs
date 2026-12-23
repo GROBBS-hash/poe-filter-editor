@@ -143,10 +143,12 @@ enum Hey { Mouse, Escape, OtherWindow }
 
 /// How the game behaves this time (milliseconds).
 #[derive(Clone, Debug)]
-struct Ways { box_after: u64, fade: u64, list_after: u64, close_after: u64, deaf_orb_clicks: u32, lose_digit: bool, full: bool, locked_stay: bool, ordinary_tab: bool, list_stuck: bool, stop: Option<(u64, Hey)> }
-impl Default for Ways { fn default() -> Self { Self { box_after: 120, fade: 150, list_after: 80, close_after: 120, deaf_orb_clicks: 0, lose_digit: false, full: false, locked_stay: true, ordinary_tab: false, list_stuck: false, stop: None } } }
+struct Ways { box_after: u64, fade: u64, list_after: u64, close_after: u64, deaf_orb_clicks: u32, lose_digit: bool, full: bool, locked_stay: bool, ordinary_tab: bool, list_stuck: bool, lag: u64, miss: usize, stop: Option<(u64, Hey)> }
+impl Default for Ways { fn default() -> Self { Self { box_after: 120, fade: 150, list_after: 80, close_after: 120, deaf_orb_clicks: 0, lose_digit: false, full: false, locked_stay: true, ordinary_tab: false, list_stuck: false, lag: 0, miss: 0, stop: None } } }
 
-struct State { bag: Vec<Thing>, shop: Vec<Thing>, win: Option<PriceWin>, last: Option<(u32, usize)>, sold_at: Vec<(usize, u32, usize)>, acts: Vec<(u64, String)>, log: Vec<String>, steps: Vec<(String, &'static str, String)>, ctrl: bool }
+struct State { bag: Vec<Thing>, shop: Vec<Thing>, win: Option<PriceWin>, last: Option<(u32, usize)>, sold_at: Vec<(usize, u32, usize)>, acts: Vec<(u64, String)>, log: Vec<String>, steps: Vec<(String, &'static str, String)>, ctrl: bool, ctrl_downs: u32,
+    /// Ctrl+clicks the server still has to answer (`lag`): when, which, out of the shop or into it.
+    moving: Vec<(u64, usize, bool)>, ctrl_clicks: usize }
 
 struct Pretend { ways: Ways, t: Cell<u64>, at: Cell<(i32, i32)>, hit: Cell<bool>, esc: Cell<bool>, away: Cell<bool>, s: RefCell<State>, price: Option<(u32, &'static str)> }
 
@@ -155,7 +157,7 @@ const SCREEN: (i32, i32, i32, i32) = (0, 0, 3840, 2160);
 impl Pretend {
     fn new(bag: Vec<Thing>, shop: Vec<Thing>, ways: Ways) -> Self {
         Self { ways, t: Cell::new(0), at: Cell::new((1900, 500)), hit: Cell::new(false), esc: Cell::new(false), away: Cell::new(false), price: None,
-            s: RefCell::new(State { bag, shop, win: None, last: None, sold_at: vec![], acts: vec![], log: vec![], steps: vec![], ctrl: false }) }
+            s: RefCell::new(State { bag, shop, win: None, last: None, sold_at: vec![], acts: vec![], log: vec![], steps: vec![], ctrl: false, ctrl_downs: 0, moving: vec![], ctrl_clicks: 0 }) }
     }
     fn pass(&self, ms: u64) {
         self.t.set(self.t.get() + ms);
@@ -166,6 +168,32 @@ impl Pretend {
         }
         let mut s = self.s.borrow_mut();
         if s.win.as_ref().is_some_and(|w| w.gone.is_some_and(|g| self.t.get() >= g)) { s.win = None; }
+        let now = self.t.get();
+        let due: Vec<_> = s.moving.iter().filter(|m| m.0 <= now).copied().collect();
+        s.moving.retain(|m| m.0 > now);
+        drop(s);
+        for (_, id, out) in due { self.moved(id, out); }
+    }
+    /// The server's answer to a Ctrl+click.
+    fn moved(&self, id: usize, out: bool) {
+        if !out {
+            let last = self.s.borrow().last;
+            let there = self.s.borrow().bag.iter().any(|i| i.id == id);
+            if let (Some((n, orb)), true) = (last, there) { self.list(id, n, orb); }
+            return;
+        }
+        let mut s = self.s.borrow_mut();
+        let Some(it) = s.shop.iter().find(|i| i.id == id).cloned() else { return };
+        if let Some((x, y)) = Self::room(&s.bag, it.w, it.h, (12, 5), true) {
+            s.shop.retain(|i| i.id != id);
+            s.bag.push(Thing { x, y, ..it });
+        }
+    }
+    fn send(&self, id: usize, out: bool) {
+        let n = { let mut s = self.s.borrow_mut(); s.ctrl_clicks += 1; s.ctrl_clicks };
+        if self.ways.miss > 0 && n % self.ways.miss == 0 { return; }
+        if self.ways.lag == 0 { return self.moved(id, out); }
+        self.s.borrow_mut().moving.push((self.t.get() + self.ways.lag, id, out));
     }
     fn act(&self, what: String) { self.s.borrow_mut().acts.push((self.t.get(), what)); }
     fn square(origin: (f32, f32), n: (u32, u32), p: (i32, i32)) -> Option<(u32, u32)> {
@@ -238,18 +266,12 @@ impl Pretend {
             if self.ways.ordinary_tab { self.s.borrow_mut().bag.retain(|i| i.id != it.id); return; }
             if self.ways.full { return; }
             let last = self.s.borrow().last;
-            match (right, last) { (true, Some((n, orb))) => { self.list(it.id, n, orb); } _ => self.open(it.id, true, None, last.map_or(EX, |l| l.1)) }
+            match (right, last) { (true, Some(_)) => self.send(it.id, false), _ => self.open(it.id, true, None, last.map_or(EX, |l| l.1)) }
         } else if let Some((x, y)) = Self::shop_square(p) {
             let Some(it) = self.s.borrow().shop.iter().find(|i| i.on(x, y)).cloned() else { return };
             if right && !ctrl && !it.locked { self.open(it.id, false, Some(it.n), it.orb); }
             // GUESS: a locked price keeps the item in the shop too.
-            if ctrl && !right && !(it.locked && self.ways.locked_stay) {
-                let mut s = self.s.borrow_mut();
-                if let Some((x, y)) = Self::room(&s.bag, it.w, it.h, (12, 5), true) {
-                    s.shop.retain(|i| i.id != it.id);
-                    s.bag.push(Thing { x, y, ..it });
-                }
-            }
+            if ctrl && !right && !(it.locked && self.ways.locked_stay) { self.send(it.id, true); }
         }
     }
 }
@@ -271,7 +293,7 @@ impl World for Pretend {
         self.pass(35);
         Ok(())
     }
-    fn ctrl(&self, down: bool) -> Result<(), String> { self.s.borrow_mut().ctrl = down; Ok(()) }
+    fn ctrl(&self, down: bool) -> Result<(), String> { let mut s = self.s.borrow_mut(); s.ctrl = down; s.ctrl_downs += down as u32; Ok(()) }
     fn clear(&self) -> Result<(), String> {
         self.act("clear".into());
         if let Some(w) = self.s.borrow_mut().win.as_mut().filter(|w| w.focus) { w.number.clear(); w.selected = false; }
@@ -507,7 +529,18 @@ fn out_and_back_in() {
     assert_eq!((s.sold_at.len(), s.bag.len(), s.shop.len()), (5, 4, 5));
     assert!(s.sold_at.iter().all(|l| (l.1, l.2) == (2, CHAOS)));
     assert_eq!(s.acts.iter().filter(|a| a.1.starts_with("ctrl+right")).count(), 4);
+    // Ctrl held once for all of them out, once for the first one's price box, once for the rest.
+    assert_eq!(s.ctrl_downs, 3);
     drop(s);
+    // A server that takes its time, and clicks that don't land.
+    for lag in [0, 60, 250, 600] { for miss in [0, 2, 3] {
+        let (r, w) = run(four().into_iter().map(|t| Thing { id: t.id + 50, ..t }).collect(), shop_of(), &one, Ways { lag, miss, ..Default::default() });
+        assert_eq!(r, Ok("Finished: 5 changed.".into()), "lag {lag} miss {miss} {:#?}", w.s.borrow().log);
+        let s = w.s.borrow();
+        assert_eq!((s.bag.len(), s.shop.len()), (4, 5));
+        assert!(s.bag.iter().all(|t| t.id > 50), "his own things stay in the bag");
+        assert!(s.sold_at.iter().all(|l| (l.1, l.2) == (2, CHAOS)));
+    } }
     // Different prices.
     let (r, w) = run(vec![], shop_of(), &LOWER, Ways::default());
     assert_eq!(r, Ok("Finished: 5 changed.".into()));
@@ -531,7 +564,7 @@ fn out_and_back_in() {
     only_right_prices(&w, &wanted(&six), "locked and big");
     // A lost digit: it stops, says what's in the bag, and nothing is for sale at a wrong price.
     let (r, w) = run(vec![], shop_of(), &LOWER, Ways { lose_digit: true, ..Default::default() });
-    assert!(r.clone().unwrap_err().ends_with("5 are in your bag, not for sale."), "{r:?}");
+    assert!(r.clone().unwrap_err().ends_with("One is in your bag, not for sale."), "{r:?}");
     assert!(w.s.borrow().sold_at.is_empty());
 }
 
@@ -539,13 +572,15 @@ fn out_and_back_in() {
 fn out_and_back_in_stops_when_he_takes_over() {
     for hey in [Hey::Mouse, Hey::Escape, Hey::OtherWindow] { for at in (40..11000).step_by(127) {
         let what = format!("{hey:?} at {at}");
+        // Every price its own, and all the same.
+        let want = if at % 2 == 0 { LOWER } else { [(2, CHAOS); 5] };
         let w = Pretend::new(vec![], shop_of(), Ways { stop: Some((at, hey)), ..Default::default() });
-        let mut j = jobs(&w, &LOWER);
+        let mut j = jobs(&w, &want);
         j.sort_by(|a, b| (&a.cur, a.n).cmp(&(&b.cur, b.n)));
         let said = relist(&w, &j, false, false);
         assert!(said.is_err() || !w.hit.get() || w.s.borrow().sold_at.len() == 5, "{what}: {said:?}");
         hands_off(&w, &what);
-        only_right_prices(&w, &wanted(&LOWER), &what);
+        only_right_prices(&w, &wanted(&want), &what);
         let s = w.s.borrow();
         assert_eq!(s.bag.len() + s.shop.len(), 5, "{what}: nothing goes missing");
         assert!(!s.ctrl, "{what}: Ctrl left down");
