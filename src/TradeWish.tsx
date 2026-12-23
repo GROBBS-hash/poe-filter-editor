@@ -528,7 +528,8 @@ function AddItem({ poe2, rates, onAdd, onCancel }: { poe2: boolean; rates: Rates
   };
   return (
     <div className="twish-add">
-      <ItemFind small onPick={setItem} />
+      {/* The price box follows what the item sells in, until you've typed a price ("5" on a 3 exalted ring isn't 5 divines). */}
+      <ItemFind small onPick={(i) => { setItem(i); if (i?.cur && !n) setCur(i.cur); }} />
       <span className="muted small">The most you'd pay</span>
       <div className="twish-live-row">
         <input className="text" inputMode="decimal" value={n} aria-label="The most you'd pay" placeholder="Any" onChange={(e) => setN(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />

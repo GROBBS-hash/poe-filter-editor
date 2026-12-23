@@ -124,8 +124,13 @@ export default function PriceSearch() {
                 </div>
                 <div className="ps-vol">{m.sold != null ? `${m.sold.toLocaleString("en-US")} sold` : m.listings != null ? `${m.listings.toLocaleString("en-US")} listed` : ""}<br /><Change v={m.change} /></div>
                 <div className="ps-pr">
-                  <div className="ps-a">{one ? `${num(m.value)}${unit}` : `${short(lo)} – ${short(hi)} ${unit}`}</div>
-                  {div(m.value) != null && <div className="ps-b">{one ? `${num(div(m.value)!)} div` : `${num(div(lo)!)} – ${num(div(hi)!)} div`}</div>}
+                  {/* Worth a divine or more: divines first, as people ask it (23 Dec). */}
+                  {(() => {
+                    const a = one ? `${num(m.value)}${unit}` : `${short(lo)} – ${short(hi)} ${unit}`;
+                    const b = div(m.value) == null ? null : one ? `${num(div(m.value)!)} div` : `${num(div(lo)!)} – ${num(div(hi)!)} div`;
+                    const big = b != null && div(m.value)! >= 1;
+                    return <><div className="ps-a">{big ? b : a}</div>{b != null && <div className="ps-b">{big ? a : b}</div>}</>;
+                  })()}
                 </div>
               </div>
             );
@@ -135,7 +140,7 @@ export default function PriceSearch() {
           {cur && v ? <>
             <div className="ps-big"><ItemIcon name={cur.name} base={cur.base} size={64} />
               <div><h3 className={tone(cur.cat)}>{cur.name}</h3><div className="ps-k">{cur.base !== cur.name ? `${cur.base} · ` : ""}{cur.kind}</div></div></div>
-            <div className="ps-price">{num(v.value)}{unit}{div(v.value) != null && <small> = {num(div(v.value)!)} div</small>}</div>
+            <div className="ps-price">{(div(v.value) ?? 0) >= 1 ? <>{num(div(v.value)!)} div<small> = {num(v.value)}{unit}</small></> : <>{num(v.value)}{unit}{div(v.value) != null && <small> = {num(div(v.value)!)} div</small>}</>}</div>
             <div className="ps-k">{[v.label, v.sold != null ? `${v.sold.toLocaleString("en-US")} sold lately` : v.listings != null ? `${v.listings.toLocaleString("en-US")} listed` : ""].filter(Boolean).join(" · ")}
               {v.change != null && Math.abs(v.change) >= 0.5 && <> · <Change v={v.change} /> this week</>}</div>
             {v.trend && <Spark points={v.trend} change={v.change} />}
