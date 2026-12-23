@@ -20,7 +20,8 @@ const WAIT: i64 = 120;
 /// A contact is forgotten after this long (seconds), unless "Bought it?" is asking about it.
 const KEEP: i64 = 40 * 60;
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Contact {
     key: u64,
     poe2: bool,
@@ -37,7 +38,8 @@ pub struct Contact {
     account: String,
     #[serde(rename = "char")]
     char_name: String,
-    /// "whisper" or "travel".
+    /// "whisper", "travel", or "visit": a shop you went to from the game's own trade browser (23 Dec 2026), so what you
+    /// bought isn't known: "Bought it?" asks.
     how: String,
     /// When (unix seconds); a second whisper to the same seller starts the timer again.
     at: i64,
@@ -60,12 +62,12 @@ pub struct Contact {
     shown: bool,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
 struct Ask {
     /// The contacts it could be, likeliest first.
     keys: Vec<u64>,
     /// "trade" (Trade accepted), "back" (came back from a shop), "late" (a travel without a hideout seen).
-    why: &'static str,
+    why: String,
     at: i64,
 }
 
@@ -190,12 +192,51 @@ fn home(b: &Buying) -> Option<String> {
     (*n >= 3 && b.places.values().filter(|x| *x == n).count() == 1).then(|| p.clone())
 }
 
+// Kept over a restart (23 Dec 2026: an update closed the editor while he was in a shop, and "Bought it?" never came).
+static KEPT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// At the start, before the log is read: what you were buying.
+pub fn keep_in(data_dir: &std::path::Path) {
+    let path = data_dir.join("trade_buying.json");
+    if let Some(v) = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
+        let mut b = BUY.lock().unwrap();
+        b.contacts = serde_json::from_value::<Vec<Contact>>(v["contacts"].clone()).unwrap_or_default().into_iter().filter(|c| now() - c.at < KEEP).collect();
+        b.ask = serde_json::from_value::<Ask>(v["ask"].clone()).ok().filter(|a| a.keys.iter().any(|k| b.contacts.iter().any(|c| c.key == *k)));
+        b.next = b.contacts.iter().map(|c| c.key).max().unwrap_or(0) + 1;
+    }
+    let _ = KEPT.set(path);
+}
+
+fn save() {
+    let Some(path) = KEPT.get() else { return };
+    let v = { let b = BUY.lock().unwrap(); json!({ "contacts": b.contacts, "ask": b.ask }) };
+    let _ = std::fs::write(path, v.to_string());
+}
+
+/// After a restart: carry on with what you were buying. If you came home from the shop meanwhile, ask now.
+pub fn carry_on(app: &AppHandle) {
+    let (any, asks) = { let mut b = BUY.lock().unwrap(); let a = home_since(&mut b, now()); (!b.contacts.is_empty(), a || b.ask.is_some()) };
+    if !any { return; }
+    start_sweeping(app);
+    changed(app, asks);
+}
+
+/// The log's end says you're in your own hideout, and a shop trip was still open: it's over.
+fn home_since(b: &mut Buying, t: i64) -> bool {
+    if home(b).is_none_or(|h| h != b.here) { return false; }
+    let mut back = Vec::new();
+    for c in b.contacts.iter_mut().filter(|c| c.how != "whisper" && c.state == "there") { c.state = "back".into(); back.push(c.key); }
+    if back.is_empty() { return false; }
+    ask(b, back, "back", t);
+    true
+}
+
 /// The end of the game's log when the watcher starts: which hideout is yours, before you go anywhere.
 pub fn prime(text: &str) {
     let mut b = BUY.lock().unwrap();
     b.places.clear();
     for line in text.lines().filter(|l| l.contains("[SCENE]")) {
-        if let Some(BuySignal::Scene(p)) = buy_signal(line) { if p.contains("Hideout") { *b.places.entry(p).or_insert(0) += 1; } }
+        if let Some(BuySignal::Scene(p)) = buy_signal(line) { if p.contains("Hideout") { *b.places.entry(p.clone()).or_insert(0) += 1; } b.here = p; }
     }
 }
 
@@ -213,6 +254,8 @@ fn add(app: &AppHandle, mut c: Contact) {
         let mut b = BUY.lock().unwrap();
         let t = now();
         let there = c.how == "travel" && already_there(&b, t);
+        // The page told us after all: not a shop we know nothing about.
+        if c.how == "travel" { b.contacts.retain(|x| x.how != "visit" || x.state != "there"); }
         let here = b.here.clone();
         if there { c.state = "there".into(); c.reply = here.clone(); }
         // One whisper seen twice (the page's button, then the game's log), or the same seller whispered again: one
@@ -318,6 +361,8 @@ fn apply(b: &mut Buying, poe2: bool, sig: &BuySignal, t: i64) -> Step {
                     ("travel", "going") if hideout && home.as_deref() == Some(place.as_str()) => { c.state = "back".into(); back.push(c.key); st.any = true; }
                     ("travel", "going") if hideout && t - c.at < 300 => { c.state = "there".into(); c.reply = place.clone(); st.any = true; }
                     ("travel", "there") => { c.state = "back".into(); back.push(c.key); st.any = true; }
+                    // In and out in a few seconds: nothing bought.
+                    ("visit", "there") => { c.state = if t - c.at >= 6 { back.push(c.key); "back" } else { "not" }.into(); st.any = true; }
                     _ => {}
                 }
             }
@@ -328,6 +373,15 @@ fn apply(b: &mut Buying, poe2: bool, sig: &BuySignal, t: i64) -> Step {
                 let k = b.contacts.iter().filter(|c| open(c) && c.how == "whisper" && t - c.at < 900 && pick(&c.state))
                     .min_by_key(|c| (c.state != "answered", -c.at)).map(|c| c.key);
                 if let Some(c) = b.contacts.iter_mut().find(|c| Some(c.key) == k) { c.state = "visiting".into(); st.any = true; }
+                // Someone else's hideout, and nothing here says why: a shop from the game's own trade browser (23 Dec: he
+                // bought The Searing Touch that way and nothing asked). The log doesn't say what you buy there.
+                if home.is_some() && k.is_none() && !b.contacts.iter().any(|c| open(c) && c.how == "travel" && c.state == "there") {
+                    let key = b.next;
+                    b.next += 1;
+                    b.contacts.insert(0, Contact { key, poe2, how: "visit".into(), state: "there".into(), reply: place.clone(), at: t, ..Default::default() });
+                    b.contacts.truncate(20);
+                    st.any = true;
+                }
             }
             b.here = place.clone();
             b.came = t;
@@ -356,7 +410,7 @@ fn ask(b: &mut Buying, keys: Vec<u64>, why: &'static str, t: i64) {
     // A question already open: the new candidates join it.
     let mut all = keys;
     if let Some(a) = &b.ask { for k in &a.keys { if !all.contains(k) { all.push(*k); } } }
-    b.ask = Some(Ask { keys: all, why, at: t });
+    b.ask = Some(Ask { keys: all, why: why.into(), at: t });
 }
 
 /// The timers: after two minutes a whisper with no answer is "silent" (noted against the seller), a travel with no
@@ -390,7 +444,7 @@ fn timers(b: &mut Buying, t: i64, front: bool) -> Step {
     st.any |= n != b.contacts.len();
     // Something going on and you're in the game: the box comes up once for it.
     if front {
-        for c in b.contacts.iter_mut().filter(|c| !c.shown && matches!(c.state.as_str(), "waiting" | "going" | "there" | "answered" | "afk" | "offline")) {
+        for c in b.contacts.iter_mut().filter(|c| !c.shown && c.how != "visit" && matches!(c.state.as_str(), "waiting" | "going" | "there" | "answered" | "afk" | "offline")) {
             c.shown = true;
             st.show = true;
         }
@@ -423,6 +477,7 @@ pub fn page_contacts(poe2: bool) -> Value {
 
 /// Tells the Trades box (and shows it over the game when `show`) and the trade pages.
 fn changed(app: &AppHandle, show: bool) {
+    save();
     let v = view();
     if let Some(w) = app.get_webview_window("trades") {
         let _ = w.emit("trade-buys", &v);
@@ -434,16 +489,24 @@ fn changed(app: &AppHandle, show: bool) {
 #[tauri::command(async)]
 pub fn trade_buys() -> Value { view() }
 
+/// `item`: what you say you bought ({name, base, kind}), for a shop the app knew nothing about.
 /// "Bought it?": `paid` {n, cur} means yes (the wishlist item is ticked and the price goes on Resell), none means no.
 #[tauri::command(async)]
-pub fn trade_buy_answer(app: AppHandle, key: u64, paid: Option<Value>) {
+pub fn trade_buy_answer(app: AppHandle, key: u64, paid: Option<Value>, item: Option<Value>) {
     let mut bought = None;
+    let named = item.map(|i| (text(&i["name"], 160), text(&i["base"], 120), text(&i["kind"], 20))).filter(|n| !n.0.is_empty());
+    let more = named.is_some();
     {
         let mut b = BUY.lock().unwrap();
         let b = &mut *b;
         let Some(c) = b.contacts.iter_mut().find(|c| c.key == key) else { return };
         match paid.filter(|p| p["n"].as_f64().is_some_and(|n| n >= 0.0 && n < 1e7) && p["cur"].is_string()) {
             Some(p) => {
+                if let Some((name, base, kind)) = named {
+                    c.wish = crate::trade_helper::wish_named(c.poe2, &name);
+                    (c.name, c.base, c.kind) = (name, base, kind);
+                }
+                if c.name.is_empty() { return; }
                 c.state = "bought".into();
                 bought = Some((c.clone(), p));
             }
@@ -453,7 +516,7 @@ pub fn trade_buy_answer(app: AppHandle, key: u64, paid: Option<Value>) {
             // The other sellers of the same thing you whispered aren't needed any more.
             let (name, poe2) = (c.name.clone(), c.poe2);
             b.contacts.retain(|x| x.key == key || !(x.poe2 == poe2 && x.name == name && !matches!(x.state.as_str(), "bought")));
-            b.ask = None;
+            if !more { b.ask = None; } else if let Some(a) = b.ask.as_mut() { a.keys.retain(|k| *k != key); if a.keys.is_empty() { b.ask = None; } }
         } else if let Some(a) = b.ask.as_mut() {
             a.keys.retain(|k| *k != key);
             if a.keys.is_empty() { b.ask = None; }
@@ -536,7 +599,7 @@ mod tests {
         assert_eq!(b.contacts[0].state, "met");
         apply(&mut b, true, &BuySignal::TradeAccepted, 1310);
         let ask = b.ask.clone().expect("asks");
-        assert_eq!((ask.why, ask.keys[0]), ("trade", 1));
+        assert_eq!((ask.why.as_str(), ask.keys[0]), ("trade", 1));
         assert!(!ask.keys.contains(&4), "not the seller who isn't online");
     }
 
@@ -578,6 +641,34 @@ mod tests {
         assert_eq!(home(&b), None);
     }
 
+    /// 23 Dec: bought from the game's own trade browser. The log only shows someone else's hideout.
+    #[test]
+    fn a_shop_from_the_games_own_browser_asks_too() {
+        let mut b = fresh();
+        let go = |b: &mut Buying, p: &str, t: i64| apply(b, true, &BuySignal::Scene(p.into()), t);
+        for i in 0..4 { go(&mut b, "The Sovereign Hideout", 900 + i); }
+        assert!(b.contacts.is_empty());
+        let s = go(&mut b, "Canal Hideout", 1000);
+        assert_eq!((b.contacts[0].how.as_str(), b.contacts[0].state.as_str(), s.show), ("visit", "there", false));
+        assert!(!timers(&mut b, 1001, true).show, "nothing pops up while you shop");
+        let s = go(&mut b, "The Sovereign Hideout", 1030);
+        assert!(s.show && b.ask.is_some());
+        // Straight out again: no question.
+        let mut b2 = fresh();
+        for i in 0..4 { go(&mut b2, "The Sovereign Hideout", 900 + i); }
+        go(&mut b2, "Canal Hideout", 1000);
+        assert!(!go(&mut b2, "The Sovereign Hideout", 1003).show);
+        // The editor restarted while you were in the shop, and you're home by the time it's back.
+        let mut b3 = fresh();
+        for i in 0..4 { go(&mut b3, "The Sovereign Hideout", 900 + i); }
+        let mut t = whisper(7, "Shop", 1000);
+        t.how = "travel".into();
+        t.state = "there".into();
+        b3.contacts = serde_json::from_value(serde_json::to_value(vec![t]).unwrap()).unwrap();
+        assert!(home_since(&mut b3, 1100));
+        assert_eq!(b3.ask.unwrap().keys, vec![7]);
+    }
+
     #[test]
     fn travel_asks_when_you_come_back() {
         let mut b = fresh();
@@ -594,7 +685,7 @@ mod tests {
         let s = apply(&mut b, true, &BuySignal::Scene("The Sovereign Hideout".into()), 1010);
         assert_eq!(b.contacts[0].state, "back");
         assert!(s.show);
-        assert_eq!(b.ask.as_ref().map(|a| (a.why, a.keys.clone())), Some(("back", vec![7])));
+        assert_eq!(b.ask.as_ref().map(|a| (a.why.as_str(), a.keys.clone())), Some(("back", vec![7])));
         // Going home doesn't make a whisper "visiting".
         let mut b = fresh();
         for i in 0..4 { apply(&mut b, true, &BuySignal::Scene("The Sovereign Hideout".into()), 900 + i); }
@@ -607,7 +698,7 @@ mod tests {
     fn old_contacts_go_but_not_while_asked_about() {
         let mut b = fresh();
         b.contacts = vec![whisper(1, "A", 0), whisper(2, "B", 0)];
-        b.ask = Some(Ask { keys: vec![2], why: "trade", at: KEEP });
+        b.ask = Some(Ask { keys: vec![2], why: "trade".into(), at: KEEP });
         timers(&mut b, KEEP + 1, false);
         assert_eq!(b.contacts.iter().map(|c| c.key).collect::<Vec<_>>(), vec![2]);
     }

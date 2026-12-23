@@ -3278,3 +3278,11 @@ button.tw-seller-name:hover { background: none; text-decoration: underline; }
 .twp-who > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .twp-none { padding: 8px 0; }
 .twp-foot { padding: 7px 12px 9px; font-size: 12.5px; color: #a9b4c3; }
+/* Naming an item, with suggestions (ItemFind.tsx). In the page, not floating: the Trades box grows with it. */
+.ifind { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.ifind-top { display: flex; align-items: center; gap: 8px; }
+.ifind-top input { flex: 1; min-width: 0; }
+.ifind-list { display: grid; border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; overflow: hidden; }
+.ifind-list button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 4px 8px; }
+.ifind-list button.on { background: rgba(220,178,90,0.14); }
+.ifind-list small { margin-left: auto; white-space: nowrap; }

@@ -5,6 +5,8 @@ import { CurrencyIcon, ItemIcon } from "./icons";
 import { tradeUrl, type Buy, type Kind } from "./wishlistGuides";
 import { PRICE_AGE, fmt, money, priceKeyOf, pricesKey, runPriceQueue, type LivePrice } from "./wishPrices";
 import { bestCur, chaosOf, priceNote, ratesOf, resellKey, tidy, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
+import { ItemFind, type FoundItem } from "./ItemFind";
+import { recordBought } from "./tradeBought";
 import "./resell.css";
 
 /** Resell (17 Dec 2026, he picked mock-up A, `mockups/resell-a.png`): gear you bought to use for a while (twink levelling
@@ -36,7 +38,7 @@ function Amount({ c, r, poe2, signed }: { c: number; r: Rates; poe2: boolean; si
 }
 
 /** A number box with the orb buttons and a Save button: what you paid, or what you sold it for. */
-function MoneyBox({ label, start, poe2, save, saveText, children }: { label: string; start: Paid | null; poe2: boolean; save: (p: Paid) => void;
+function MoneyBox({ label, start, poe2, save, saveText, children, auto = true }: { auto?: boolean; label: string; start: Paid | null; poe2: boolean; save: (p: Paid) => void;
   saveText: string; children?: ReactNode }) {
   const [n, setN] = useState(start ? String(tidy(start.n)) : "");
   const [cur, setCur] = useState<Cur>(start?.cur ?? (poe2 ? "exalted" : "chaos"));
@@ -45,7 +47,7 @@ function MoneyBox({ label, start, poe2, save, saveText, children }: { label: str
   return (
     <div className="rs-box">
       <b>{label}</b>
-      <input className="text rs-n" inputMode="decimal" value={n} autoFocus aria-label={label} onChange={(e) => setN(e.target.value)}
+      <input className="text rs-n" inputMode="decimal" value={n} autoFocus={auto} aria-label={label} onChange={(e) => setN(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && ok) save({ n: v, cur }); }} />
       <OrbPick cur={cur} onPick={setCur} poe2={poe2} />
       <button className="primary" disabled={!ok} onClick={() => save({ n: v, cur })}>{saveText}</button>
@@ -265,7 +267,7 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
         </div>
       )}
 
-      {adding ? <AddBought poe2={p2} league={league} onAdd={(b) => { setBought((bs) => [...bs, b]); setAdding(false); }} onCancel={() => setAdding(false)} />
+      {adding ? <AddBought poe2={p2} onDone={() => setAdding(false)} />
         : bought.length > 0 && <button className="rs-add-btn" onClick={() => setAdding(true)}>+ Add something you bought</button>}
       {bought.length > 0 && <p className="muted small rs-foot">"Copy price note" copies a note like <b>~price 30 chaos</b> (what most sellers ask now) to paste on the item in your shop tab.
         "Trade ↗" opens the same search the wishlist used, cheapest first.</p>}
@@ -273,21 +275,17 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
   );
 }
 
-/** Something bought outside the wishlist: its name (for the picture and the trade search) and what you paid. */
-function AddBought({ poe2, league, onAdd, onCancel }: { poe2: boolean; league: string; onAdd: (b: Bought) => void; onCancel: () => void }) {
-  const [name, setName] = useState("");
-  const nm = name.trim();
+/** Something bought outside the wishlist (or that Lodestone didn't ask about): pick it as you type and say what you paid.
+ *  If it's on your wishlist it's ticked there too, like "Bought it?" does. */
+function AddBought({ poe2, onDone }: { poe2: boolean; onDone: () => void }) {
+  const [item, setItem] = useState<FoundItem | null>(null);
   return (
     <div className="card rs-addcard">
       <h3>Add something you bought</h3>
-      <div className="row">
-        <ItemIcon name={nm} base={nm} size={34} />
-        <input className="text" style={{ flex: 1 }} placeholder="Item name, e.g. Seven-League Step" value={name} autoFocus onChange={(e) => setName(e.target.value)} />
-      </div>
-      <MoneyBox label="You paid" start={null} poe2={poe2} saveText="Add"
-        save={(p) => nm && onAdd({ id: `mine-${Date.now().toString(36)}`, name: nm, icon: nm, kind: "normal", paid: p, at: Date.now(),
-          buy: { label: nm, q: { term: nm } }, league })}>
-        <button onClick={onCancel}>Cancel</button>
+      <ItemFind onPick={setItem} />
+      <MoneyBox label="You paid" start={null} poe2={poe2} saveText="Add" auto={false}
+        save={(p) => { if (!item) return; recordBought({ poe2, name: item.name, base: item.base, art: "", paid: p, price: "", kind: item.kind, buy: item.buy, wish: null }); onDone(); }}>
+        <button onClick={onDone}>Cancel</button>
       </MoneyBox>
     </div>
   );

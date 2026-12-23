@@ -5025,6 +5025,7 @@ pub fn run() {
             price_tick::start(app.handle().clone());
             freeze_watch::start(app.handle().clone());
             trade_api::keep_in(&app.state::<AppState>().data_dir); // before anything asks the trade site
+            trade_buy::keep_in(&app.state::<AppState>().data_dir); // before the log watcher starts
             start_rebuild_old(app.handle().clone());
             start_clicker(app.handle().clone());
             start_poe2_launch_rebuild(app.handle().clone());

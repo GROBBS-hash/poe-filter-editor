@@ -127,6 +127,7 @@ export const GEM_INFO: Record<string, GemInfo> = {
   "Searing Flame I": { art: G + "New/NewSupport/SearingFlameSupportGem" + W, support: true, does: "Stronger burns, weaker hits.", lines: ["50% more Magnitude of Ignite","10% less Damage with Hits"] },
   "Searing Flame III": { art: G + "New/NewSupport/SearingFlameSupportGem" + W, support: true, does: "Much stronger burns, weaker hits.", lines: ["150% more Magnitude of Ignite","40% less Damage with Hits"] },
   "Scouring Flame": { art: G + "New/NewSupport/ExpeditionScouringFlameGem" + W, support: true, does: "Stronger burns, but the skill gains a Runic Ward cost.", lines: ["50% more Magnitude of Ignite"] },
+  "Fire Attunement": { art: G + "New/NewSupport/AddedFireDamageSupportGem" + W, support: true, does: "Extra fire damage on a skill that hits, which makes the burn bigger.", lines: ["Gain 25% of Damage as Extra Fire Damage", "50% less Cold and Lightning Damage"] },
   "Fire Mastery": { art: G + "New/NewSupport/FireMasterySupportGem" + W, support: true, does: "One more level for a fire skill.", lines: ["+1 to Level of Supported Fire Skills"] },
   "Eternal Flame II": { art: G + "New/NewSupport/EternalFlameSupportGem" + W, support: true, does: "Burns last longer.", lines: ["100% increased Ignite Duration on Enemies"] },
   "Burgeon II": { art: G + "New/NewSupport/ChannellingDamageSupportGem" + W, support: true, does: "More damage the longer you channel.", lines: ["20% more Damage per second spent Channelling, up to 40%"] },

@@ -1,6 +1,7 @@
 /** My build's guide, step by step (17 Dec 2026). He found the panel page cluttered ("everything's all cluttered") and
  *  picked mock-up A: the stages as a line of numbered steps, what to do as a list to tick, gems and gear as pictures,
  *  the rest one click away, and Back / Next at the bottom. These are its pieces; GuideView lays them out. */
+import { slotName } from "./guideBest";
 import { invoke } from "@tauri-apps/api/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ItemIcon } from "./icons";
@@ -83,7 +84,7 @@ export function GearGrid({ gear, game }: { gear: GuideGear[]; game: "Poe1" | "Po
         <div key={i} className="gw-item buyable" role="button" tabIndex={0} title={buyTip(x)} aria-label={`Buy ${x.name} on the trade site`}
           onClick={() => buyGear(x, game)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); buyGear(x, game); } }}>
           <GearPic g={x} />
-          <span className="gw-item-slot">{x.slot}</span>
+          <span className="gw-item-slot">{slotName(x.slot)}</span>
           <span className={`gw-item-name ${rarityClass(x)}`}>{x.name}</span>
         </div>
       ))}

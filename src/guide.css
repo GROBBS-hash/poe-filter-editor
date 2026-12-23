@@ -364,3 +364,7 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 /* The same pills in the F6 window: smaller, and at most two rows before they scroll. */
 .bo-builds { flex: none; margin: 0 0 8px; max-height: 70px; overflow-y: auto; scrollbar-width: thin; }
 .bo-builds .gw-guide { padding: 4px 11px; font-size: 13px; max-width: 280px; }
+/* Best links / as the guide has it; slots the writer left out (23 Dec). */
+.gd-best { display: flex; gap: 6px; margin-bottom: 8px; }
+.gd-fill { opacity: 0.8; }
+.gd-fill:hover, .gd-fill:focus-visible { opacity: 1; }
