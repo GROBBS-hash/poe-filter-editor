@@ -324,6 +324,8 @@
 .ls-vs-note{font-size:13px;color:#c9a882}
 .ls-sum{margin:8px auto 2px;max-width:820px;border-top:1px solid #3a3326;padding:7px 4px 0;font-family:Verdana,sans-serif;font-size:13px;line-height:1.65;text-align:center;color:#b8a27f}
 .ls-sum span{display:inline-block;margin:0 8px}
+.ls-twice{display:none!important}
+.ls-sum .ls-asked,.ls-sum .ls-asked b{color:#ffd77a}
 .ls-sum b{font-weight:400;font-size:14px;color:#fff8e1}
 .ls-wish{box-shadow:inset 3px 0 0 #c8a24a;outline:1px solid #8a6a2a;outline-offset:-1px}
 .ls-wishtag{display:flex;align-items:center;gap:5px;margin-top:6px;color:#e2c27a;font:13px/18px Verdana,sans-serif}
@@ -545,10 +547,29 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
   }
 
   // The totals, last on the listing: "+72 life  +75% elemental resistance" (hover one for what it's made of).
+  // same:start. A total the site shows because you searched for it ("+127 total maximum Life"), when the line at the bottom says
+  // the same (23 Dec, his screenshot: it was there twice). A different number (the site can count more) stays.
+  const SAME = [[/total maximum life/i, 'total life'], [/total maximum mana/i, 'total mana'], [/total maximum energy shield/i, 'total energy shield'], [/total elemental resistance$/i, 'total elemental resistance'],
+    [/total to chaos resistance/i, 'total chaos resistance'], [/total to attributes/i, 'total attributes'], [/increased movement speed/i, 'movement speed']];
+  function sameTotal(text, sums) {
+    const t = String(text).trim(), m = SAME.find((x) => x[0].test(t)), s = m && sums.find((x) => x[0] === m[1]);
+    const num = (x) => parseFloat((/-?\d+(\.\d+)?/.exec(x) || [])[0]);
+    return s && num(t) === num(s[1]) ? s[0] : null;
+  }
+  // same:end
+
   function totals(row, a, r) {
     const mid = row.querySelector('.middle') || row;
     let box = mid.querySelector(':scope > .ls-sum');
-    const v = (a && a.sum) || [], n = r && affixes(r.item), sig = JSON.stringify([n, v]);
+    const v = (a && a.sum) || [], n = r && affixes(r.item), asked = [];
+    const pseudo = [...mid.querySelectorAll('.item-mod--pseudo, .pseudoMod, [data-field^="stat.pseudo."]')].map((x) => x.closest('.item-mod, .pseudoMod') || x);
+    for (const l of new Set(pseudo)) {
+      const own = l.cloneNode(true); own.querySelectorAll('[class^="ls-"]').forEach((x) => x.remove());
+      const s = sameTotal(own.textContent, v);
+      l.classList.toggle('ls-twice', !!s);
+      if (s) asked.push(s);
+    }
+    const sig = JSON.stringify([n, v, asked]);
     if (box && box.dataset.sig === sig) return;
     if (box) box.remove();
     if (!v.length && !n) return;
@@ -565,7 +586,7 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
       if (n.other) { const s = el('span'); s.append(el('b', null, n.other), ' crafted'); s.title = 'The site doesn\'t say whether a crafted mod is a prefix or a suffix'; c.append(s); }
       box.append(c);
     }
-    for (const [name, n, tip] of v) { const s = el('span'); s.append(el('b', null, n), ' ' + name); s.title = tip || 'Added up by Lodestone'; box.append(s); }
+    for (const [name, n, tip] of v) { const s = el('span', asked.includes(name) ? 'ls-asked' : null); s.append(el('b', null, n), ' ' + name); s.title = tip || 'Added up by Lodestone'; box.append(s); }
     mid.appendChild(box);
   }
 

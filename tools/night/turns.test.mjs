@@ -88,3 +88,14 @@ test("how many prefixes and suffixes a listing has", () => {
   assert.equal(of({ rarity: "Unique", explicitMods: [line(["a", "P1"])] }), null);
   assert.equal(of({ ...rare }), null);
 });
+
+test("a searched total isn't shown twice", () => {
+  const part = /\/\/ same:start[^\n]*\n([\s\S]*?)\/\/ same:end/.exec(code)[1], { sameTotal } = vm.runInNewContext(`${part}; ({ sameTotal })`);
+  const sums = [["total life", "+127", ""], ["total elemental resistance", "+16%", ""], ["movement speed", "+30%", ""]];
+  assert.equal(sameTotal("+127 total maximum Life", sums), "total life");
+  assert.equal(sameTotal("+16% total Elemental Resistance", sums), "total elemental resistance");
+  assert.equal(sameTotal("30% increased Movement Speed", sums), "movement speed");
+  assert.equal(sameTotal("+147 total maximum Life", sums), null, "the site counted more: its line stays");
+  assert.equal(sameTotal("+16% total to all Elemental Resistances", sums), null);
+  assert.equal(sameTotal("+40 total maximum Mana", sums), null);
+});

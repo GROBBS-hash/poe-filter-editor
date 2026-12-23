@@ -472,19 +472,19 @@ fn sums(text: &str, lines: &[String]) -> Vec<Value> {
         if *v > 0.0 { out.push(json!([name, whole(*v), ""])); }
     }
     let mut add = |name: &str, v: f64, unit: &str, tip: String| if v.abs() >= 0.05 { out.push(json!([name, format!("{}{}{unit}", if v > 0.0 { "+" } else { "" }, whole(v)), tip])) };
-    add("life", of(&["+# to maximum life"]), "", String::new());
+    add("total life", of(&["+# to maximum life"]), "", String::new());
     // Rings, belts, amulets; an item's own defences already have the mods on them.
-    for (own, name, words) in [("Energy Shield", "energy shield", "+# to maximum energy shield"), ("Armour", "armour", "+# to armour"), ("Evasion", "evasion", "+# to evasion rating")] {
+    for (own, name, words) in [("Energy Shield", "total energy shield", "+# to maximum energy shield"), ("Armour", "total armour", "+# to armour"), ("Evasion", "total evasion", "+# to evasion rating")] {
         if !props.iter().any(|p| p.0 == own) { add(name, of(&[words]), "", String::new()); }
     }
-    add("mana", of(&["+# to maximum mana"]), "", String::new());
+    add("total mana", of(&["+# to maximum mana"]), "", String::new());
     let r = compare::resists(lines);
     let made = |parts: &[(&str, f64)], unit: &str| parts.iter().filter(|p| p.1.abs() >= 0.05).map(|p| format!("{} {}{unit}", p.0, whole(p.1))).collect::<Vec<_>>().join(", ");
-    add("elemental resistance", r[0] + r[1] + r[2], "%", made(&[("fire", r[0]), ("cold", r[1]), ("lightning", r[2])], "%"));
-    add("chaos resistance", r[3], "%", String::new());
+    add("total elemental resistance", r[0] + r[1] + r[2], "%", made(&[("fire", r[0]), ("cold", r[1]), ("lightning", r[2])], "%"));
+    add("total chaos resistance", r[3], "%", String::new());
     let t = compare::totals(lines);
     let a = ["Strength", "Dexterity", "Intelligence"].map(|n| t.get(n).copied().unwrap_or(0.0));
-    add("attributes", a.iter().sum(), "", made(&[("Strength", a[0]), ("Dexterity", a[1]), ("Intelligence", a[2])], ""));
+    add("total attributes", a.iter().sum(), "", made(&[("Strength", a[0]), ("Dexterity", a[1]), ("Intelligence", a[2])], ""));
     add("spirit", of(&["+# to spirit"]), "", String::new());
     add("movement speed", of(&["#% increased movement speed"]), "%", String::new());
     // A weapon's own attack speed is in its DPS.
@@ -1263,12 +1263,12 @@ mod tests {
     fn what_a_listing_adds_up_to() {
         let of = |text: &str, l: &[&str]| sums(text, &l.iter().map(|s| s.to_string()).collect::<Vec<_>>()).iter().map(|v| format!("{} {}", v[1].as_str().unwrap(), v[0].as_str().unwrap())).collect::<Vec<_>>();
         let ring = ["+12% to Fire and Cold Resistances", "+30% to Lightning Resistance", "+7% to all Elemental Resistances", "+13% to Chaos Resistance", "+50 to maximum Life", "+22 to maximum Life", "+10 to all Attributes", "+15 to Strength", "14% increased Rarity of Items found"];
-        assert_eq!(of("Rarity: Rare\nLoop\nRuby Ring", &ring), ["+72 life", "+75% elemental resistance", "+13% chaos resistance", "+45 attributes", "+14% item rarity"]);
+        assert_eq!(of("Rarity: Rare\nLoop\nRuby Ring", &ring), ["+72 total life", "+75% total elemental resistance", "+13% total chaos resistance", "+45 total attributes", "+14% item rarity"]);
         let s = sums("", &ring.map(String::from));
         assert_eq!((s[1][2].as_str().unwrap(), s[3][2].as_str().unwrap()), ("fire 19%, cold 19%, lightning 37%", "Strength 25, Dexterity 10, Intelligence 10"));
         assert_eq!(of("Rarity: Rare\nBoots\nX\n--------\nArmour: 120\nEnergy Shield: 40 (augmented)", &["+20 to maximum Energy Shield", "30% increased Movement Speed"]), ["120 Armour", "40 Energy Shield", "+30% movement speed"]);
         assert_eq!(of("Rarity: Rare\nMind Bane\nParrying Dagger\n--------\nPhysical Damage: 20-80\nElemental Damage: 5-15\nAttacks per Second: 2.00", &["21% increased Attack Speed"]), ["120 DPS", "100 physical DPS"]);
-        assert_eq!(of("Rarity: Rare\nHonour Coil\nTopaz Ring", &["+162 to Evasion Rating"]), ["+162 evasion"]);
+        assert_eq!(of("Rarity: Rare\nHonour Coil\nTopaz Ring", &["+162 to Evasion Rating"]), ["+162 total evasion"]);
         assert!(of("Rarity: Unique\nX", &["Historic"]).is_empty());
     }
 
