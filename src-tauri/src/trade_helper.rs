@@ -302,7 +302,7 @@ fn modified(p: &std::path::Path) -> u128 {
 fn unix_now() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) }
 
 /// "2026-12-15T10:20:30.000Z" -> unix seconds.
-fn iso_secs(s: &str) -> Option<i64> {
+pub(crate) fn iso_secs(s: &str) -> Option<i64> {
     let n = |a: usize, b: usize| s.get(a..b)?.parse::<i64>().ok();
     let (y, m, d) = (n(0, 4)?, n(5, 7)?, n(8, 10)?);
     let (hh, mm, ss) = (n(11, 13).unwrap_or(0), n(14, 16).unwrap_or(0), n(17, 19).unwrap_or(0));

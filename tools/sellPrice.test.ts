@@ -22,6 +22,15 @@ test("one seller with many counts once; too few sellers gives nothing", () => {
   assert.deepEqual(got(sellPrices([...fixer, ...ls(3, 3, 4, 5)])), [3, 4, 1]);
   assert.equal(sellPrices([...fixer, ...ls(3)]), null);
 });
+test("cheap ones only just listed don't set the price (his Greentusk, 23 Dec)", () => {
+  const l = (chaos: number, hours: number, i: number) => ({ chaos, account: `g${i}`, indexed: new Date(AT - hours * 3_600_000).toISOString() });
+  const found = [[1, 0], [11, 0], [11, 0], [11, 0], [11, 0], [11, 0], [11, 0], [14, 3.5], [15, 0], [15, 0]];
+  const further = [[20, 24], [20, 0.6], [20, 27], [20, 1.5], [20, 22], [20, 60], [20, 3.4]];
+  const p = sellPrices([...found, ...further].map(([c, h], i) => l(c, h, i)), undefined, AT)!;
+  assert.deepEqual([p.now.chaos, p.wait!.chaos, p.fresh], [14, 20, 7]);
+  // Everything new (a league's first hour): as before.
+  assert.equal(sellPrices(found.slice(1, 7).map(([c, h], i) => l(c, h, i)), undefined, AT)!.now.chaos, 11);
+});
 test("your own listing isn't competition", () => {
   assert.deepEqual(got(sellPrices(ls(5, 8, 9, 10), (l) => l.account === "s0")), [8, 9, 0]);
 });

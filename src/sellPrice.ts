@@ -11,7 +11,13 @@ export type SellPrices<L extends Ask> = {
   days: number;
   /** Very cheap listings left out as likely bait. */
   bait: number;
+  /** Cheaper ones left out because they were only just listed. */
+  fresh: number;
 };
+
+/** Listed this recently, no one has had time to buy it: its price isn't proven (23 Dec, his Greentusk: seven at 1 chaos,
+ *  all minutes old, hundreds standing at 20 ex; he matched the 1 chaos and was mobbed). */
+const FRESH = 15 * 60_000;
 
 /** `mine`: your own listings, which aren't competition. Null with fewer than three sellers. */
 export function sellPrices<L extends Ask>(listings: L[], mine: (l: L) => boolean = () => false, at = Date.now()): SellPrices<L> | null {
@@ -24,11 +30,15 @@ export function sellPrices<L extends Ask>(listings: L[], mine: (l: L) => boolean
   }
   let s = [...best.values()].sort((a, b) => a.chaos! - b.chaos!);
   if (s.length < 3) return null;
+  // Just listed and cheap: left out when three other sellers have stood a while.
+  const stood = s.filter((l) => { const t = Date.parse(l.indexed); return !t || at - t >= FRESH; });
+  let fresh = 0;
+  if (stood.length >= 3) { fresh = s.filter((l) => l.chaos! < stood[0].chaos!).length; s = stood; }
   // Bait: one or two sellers at half the next price or less, with enough real sellers above them to tell.
   let bait = 0;
   if (s.length >= 5) for (const i of [0, 1]) if (s[i + 1].chaos! >= s[i].chaos! * 2) bait = i + 1;
   s = s.slice(bait);
   const now = s[0], mid = s[Math.floor(s.length / 2)];
   const t = Date.parse(now.indexed);
-  return { now, wait: mid.chaos! >= now.chaos! * 1.05 ? mid : null, days: t ? Math.max(0, Math.floor((at - t) / 86_400_000)) : 0, bait };
+  return { now, wait: mid.chaos! >= now.chaos! * 1.05 ? mid : null, days: t ? Math.max(0, Math.floor((at - t) / 86_400_000)) : 0, bait, fresh };
 }

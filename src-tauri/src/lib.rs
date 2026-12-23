@@ -1456,6 +1456,8 @@ fn start_trade_closer(_app: AppHandle) {}
 #[derive(Serialize, Clone)]
 struct TradeResult {
     listings: Vec<filter_core::trade::Listing>,
+    /// Ten more, spread over the dearer ones, when most of the cheapest were listed minutes ago (`just_listed`).
+    further: Vec<filter_core::trade::Listing>,
     /// Vessels: (how many of the listings have all of yours' unique monsters, how many were looked at).
     same: Option<(usize, usize)>,
     /// (lowest, typical) in chaos.
@@ -1561,6 +1563,12 @@ fn trade_search(app: AppHandle, setup: filter_core::trade::TradeSetup, fresh: Op
     Ok(r)
 }
 
+/// Listed in the last quarter of an hour: no one has had time to buy it, so its price isn't proven yet.
+fn just_listed(l: &filter_core::trade::Listing) -> bool {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    trade_helper::iso_secs(&l.indexed).is_some_and(|t| now - t < 15 * 60)
+}
+
 /// `uniques`: a Blood-filled Vessel's unique monsters (empty for anything else).
 fn search_trade(app: &AppHandle, poe2: bool, league: &str, setup: &filter_core::trade::TradeSetup, uniques: &[String]) -> Result<TradeResult, String> {
     *LAST_MANUAL.lock().unwrap() = Some(std::time::Instant::now());
@@ -1585,9 +1593,21 @@ fn search_trade(app: &AppHandle, poe2: bool, league: &str, setup: &filter_core::
         }
         same = Some((filter_core::trade::same_monsters(&mut listings, uniques), listings.len()));
     }
+    // 23 Dec, his Greentusk: seven of the ten cheapest asked 1 chaos (11 ex) and all were minutes old, while hundreds had
+    // stood at 20 ex for hours. He listed at 1 chaos and it went at once. Cheap ones that new are mostly sellers who
+    // asked too little and will be gone in a minute, so look further up too (one more fetch, no search).
+    let mut further = vec![];
+    if same.is_none() && ids.len() >= 30 && listings.iter().filter(|l| just_listed(l)).count() * 2 >= listings.len() {
+        let pick: Vec<String> = (0..10).map(|i| ids[12 + i * (ids.len() - 13) / 9].clone()).collect();
+        if let Ok(v) = trade_api::fetch(poe2, &pick, &id) { further = filter_core::trade::listings(&v, &rates); }
+    }
     // Three or more like yours decide the price; fewer and it's every one found.
     let like: Vec<_> = if same.is_some_and(|s| s.0 >= 3) { listings.iter().filter(|l| l.same).cloned().collect() } else { listings.clone() };
-    Ok(TradeResult { same, summary: filter_core::trade::summary(&like), total, url: trade_api::site_url(poe2, league, &id),
+    // The ones that have stood a while, when three sellers have.
+    let stood: Vec<_> = listings.iter().chain(&further).filter(|l| !just_listed(l)).cloned().collect();
+    let sellers: std::collections::HashSet<&str> = stood.iter().filter(|l| l.chaos.is_some()).map(|l| l.account.as_str()).collect();
+    let summary = filter_core::trade::summary(if same.is_none() && sellers.len() >= 3 { &stood } else { &like });
+    Ok(TradeResult { same, further, summary, total, url: trade_api::site_url(poe2, league, &id),
         divine: rates.get("divine").copied(), listings, widened, cached: None })
 }
 
@@ -1922,7 +1942,7 @@ async fn map_tool_trade(app: AppHandle, bad: Vec<i64>, wants: filter_core::mapre
         let fetched = trade_api::fetch(poe2, &ids, &id)?;
         let rates = currency_rates(&app);
         let listings = filter_core::trade::listings(&fetched, &rates);
-        Ok(TradeResult { same: None, widened: false, cached: None, summary: filter_core::trade::summary(&listings), total, url: trade_api::site_url(poe2, &league, &id),
+        Ok(TradeResult { same: None, further: vec![], widened: false, cached: None, summary: filter_core::trade::summary(&listings), total, url: trade_api::site_url(poe2, &league, &id),
             divine: rates.get("divine").copied(), listings })
     }).await.map_err(err)?
 }

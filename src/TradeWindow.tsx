@@ -72,7 +72,9 @@ export type Listing = { amount: number; currency: string; chaos: number | null; 
   monsters?: string[]; others?: number | null; same?: boolean;
   /** The seller's account ("Name#1234"; `account` is their character), and what it has for each of the search's stats. */
   seller?: string; rolls?: (number | null)[] };
-export type Result = { same?: [number, number] | null; listings: Listing[]; summary: [number, number] | null; total: number; url: string; divine: number | null; widened?: boolean;
+export type Result = { same?: [number, number] | null; listings: Listing[];
+  /** Ten more, spread over the dearer ones, when most of the cheapest were only just listed. */
+  further?: Listing[]; summary: [number, number] | null; total: number; url: string; divine: number | null; widened?: boolean;
   /** The same search ran this many seconds ago: its prices, no search used. */
   cached?: number | null };
 
@@ -410,7 +412,7 @@ function TrendLine({ t, few }: { t: { points: number[]; change: number }; few?: 
 /** What to list yours for: to sell it now, or for more if you can wait (23 Dec, his ask: "sell now, to know what we
  *  could list it for and probably sell it pretty instantly"). From the listings already found, no extra search. */
 function SellRow({ res, known, divine }: { res: Result; known: Known | null; divine: number | null }) {
-  const like = res.same && res.same[0] >= 3 ? res.listings.filter((l) => l.same) : res.listings;
+  const like = res.same && res.same[0] >= 3 ? res.listings.filter((l) => l.same) : [...res.listings, ...(res.further ?? [])];
   const p = sellPrices(like, (l) => tagOf(l.seller, known) === "you");
   if (!p) return null;
   // Both in the sellers' own currency when they ask in the same one, so you can list at exactly that; else converted.
@@ -420,11 +422,11 @@ function SellRow({ res, known, divine }: { res: Result; known: Known | null; div
   return (
     <div className="tw-sell">
       <div className="tw-tiles3" style={{ gridTemplateColumns: p.wait ? "repeat(2, minmax(0, 1fr))" : "1fr" }}>
-        <div className="tw-tile3 now" title="The cheapest real seller right now. Match it, or go just under, and yours is the first one buyers see"><div className="tw-tile3-lab">Sell now</div><div className="tw-tile3-val">{show(p.now)}</div></div>
+        <div className="tw-tile3 now" title="The cheapest seller that has stood a while. Match it, or go just under, and yours is the first one buyers see"><div className="tw-tile3-lab">Sell now</div><div className="tw-tile3-val">{show(p.now)}</div></div>
         {p.wait && <div className="tw-tile3" title="The middle of the cheapest sellers: it can take a while, and it's what people ask, not what it sold for"><div className="tw-tile3-lab">Can wait</div><div className="tw-tile3-val">{show(p.wait)}</div></div>}
       </div>
-      {(p.days >= 3 || p.bait > 0 || !p.wait) && <div className="tw-sell-note muted small">
-        {[p.days >= 3 ? `The cheapest has sat for ${p.days} days: go a bit lower to sell now` : "", !p.wait ? "Everyone asks about the same: no gain in waiting" : "",
+      {(p.days >= 3 || p.bait > 0 || p.fresh > 0 || !p.wait) && <div className="tw-sell-note muted small">
+        {[p.fresh ? `${p.fresh} cheaper, but only just listed: they usually go fast, so don't match them` : "", p.days >= 3 ? `The cheapest has sat for ${p.days} days: go a bit lower to sell now` : "", !p.wait ? "Everyone asks about the same: no gain in waiting" : "",
           p.bait ? `${p.bait} very cheap one${p.bait > 1 ? "s" : ""} left out: likely bait` : ""].filter(Boolean).join(" · ")}</div>}
     </div>
   );
