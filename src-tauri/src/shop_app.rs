@@ -713,7 +713,7 @@ fn read_bag(w: &dyn World) -> Result<Vec<BagItem>, String> {
     for c in 0..12usize { for r in 0..5usize {
         let i = (if c % 2 == 0 { r } else { 4 - r }) * 12 + c;
         if !full[i] { continue; }
-        hand.go(bag_at(hand.rect, c as f32 + 0.5, (i / 12) as f32 + 0.5))?;
+        hand.go(jitter::nudge(bag_at(hand.rect, c as f32 + 0.5, (i / 12) as f32 + 0.5), BAG.2 * hand.s))?;
         hand.wait(60)?;
         squares[i] = w.copy();
         hand.check()?;
