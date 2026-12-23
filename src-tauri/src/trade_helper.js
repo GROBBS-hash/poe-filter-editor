@@ -408,13 +408,17 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
 .ls-b .ls-host>.ls-tier,.ls-b .ls-host>.ls-roll{position:static;transform:none;font-family:inherit;font-size:13px;line-height:19px}
 .ls-b .ls-host>.ls-tier{grid-column:1;grid-row:2;border-radius:4px}
 .ls-b .ls-host>.lc.s{grid-row:2;justify-self:start}
+/* The site's own "P4" and its range sit on the same spot as ours: the T chip, the heading and the roll say it already. */
+.ls-b .ls-host:has(>.ls-tier)>.lc.l,.ls-b .ls-host:has(>.ls-tier)>.lc.r{display:none!important}
+.ls-b .ls-bo,.ls-b .bt-item-links{display:none!important}
 .ls-b .ls-host>.ls-roll{grid-column:3;grid-row:2;color:#9aa7b8}
 .ls-b .ls-tn,.ls-b .ls-t3{background:#262c35;color:#c9d0da}
 .ls-b .ls-side{display:none}
 .ls-b.ls-mixed .ls-host{grid-template-columns:30px 44px minmax(0,1fr) auto}
 .ls-b.ls-mixed .ls-host>*{grid-column:3}.ls-b.ls-mixed .ls-host>.ls-tier{grid-column:1}.ls-b.ls-mixed .ls-host>.ls-roll{grid-column:4}
 .ls-b.ls-mixed .ls-host>.ls-side{display:block;position:static;transform:none;grid-column:2;grid-row:2;font:inherit;font-size:13px}
-.ls-b .ls-gh{margin-top:10px}
+.ls-b .ls-gh{margin-top:12px}
+.ls-b .ls-gh::before{margin-bottom:3px}
 .ls-b .ls-gh::before{content:attr(data-ls-head);grid-column:1/-1;grid-row:1;font-size:14px}
 .ls-b .ls-gp::before{color:#8fb8e8}.ls-b .ls-gs::before{color:#e0b070}
 .ls-b .ls-hl{background:none!important}
@@ -442,15 +446,19 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
 .ls-b .details>*{order:2}
 .ls-b .details .price{order:0;background:none!important;padding:0!important;font-size:18px!important;text-align:left!important}
 .ls-b .details .price>span{padding:0!important}
-.ls-b .details .price>.price-label,.ls-b .details .price>br{display:none!important}
+.ls-b .details .price .price-label,.ls-b .details .price br{display:none!important}
+.ls-b .details .price .s.sorted{background:none!important}.ls-b .details .price .s.sorted::after{display:none!important}
+.ls-b .details .price .currency-text{display:inline-flex!important;align-items:center;gap:7px;margin-left:5px;vertical-align:middle}
+.ls-b .details .price .currency-text img{position:static!important;margin:0!important;height:26px!important;width:auto!important;flex:none}
 .ls-b .details .price>span:not(.ls-eq):not(.s){display:inline-block}
 .ls-b .details .info{background:none!important;padding:4px 0!important;margin:0!important;text-align:left!important;font-size:14px;color:#9aa7b8}
-.ls-b .details .btns{order:1;margin:8px 0 2px!important;padding:0!important}
+.ls-b .details .btns{order:1;margin:10px 0 6px!important;padding:0!important;justify-content:flex-start!important;gap:4px 14px!important}
+.ls-b .details .btns>:has(.direct-btn){flex:1 0 100%;display:flex;margin:0!important}
 .ls-b .details .direct-btn{flex:1 0 100%;padding:7px 12px!important;font:inherit;font-size:15px!important;color:#14181e!important;background:#ebbf79!important;border:1px solid #ebbf79!important;border-radius:7px!important;text-align:center}
 .ls-b .details .direct-btn:hover{background:#f6d394!important}
-.ls-b .details .btns .btn:not(.direct-btn){font:inherit;font-size:13px;color:#9aa7b8!important;background:none!important;border-color:transparent!important;padding:2px 0!important;margin-right:12px}
+.ls-b .details .btns .btn:not(.direct-btn){font:inherit;font-size:13px;color:#9aa7b8!important;background:none!important;border-color:transparent!important;padding:2px 0!important;margin:0}
 .ls-b .details .btns .btn:not(.direct-btn):hover{color:#f1f1ef;text-decoration:underline}
-.ls-b .ls-wishtag{order:2;font:inherit;font-size:14px;margin-top:4px}
+.ls-b .ls-wishtag{order:2;font:inherit;font-size:14px;margin:4px 0}
 .ls-b .ls-eq{color:#9aa7b8;font-size:14px}
 .ls-b .ls-fold{font:inherit;font-size:14px;color:#9aa7b8}
 .ls-b .ls-acts{gap:2px;margin:6px 0 0 -7px}
@@ -462,7 +470,7 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
 .ls-b .ls-btn.ls-ic.on{color:#ebbf79}
 /* The bars above the results, in the same look: a filter in use is a gold box, the rest are small buttons. */
 .ls-money,.ls-top{border:0;background:#151b23;color:#c9d0da;font-family:FontinSmallCaps,"Fontin SmallCaps",Verdana,sans-serif;font-variant-ligatures:none;font-size:15px;padding:10px 14px}
-.ls-money{margin:8px 0 0;border-radius:9px 9px 0 0;gap:8px}.ls-money.ls-common{margin:0 0 8px;border-radius:0 0 9px 9px;padding-top:0;gap:7px 8px}
+.ls-money{margin:8px 0 0;border-radius:9px 9px 0 0;gap:8px}.ls-money.ls-common{margin:0;border-radius:0 0 9px 9px;padding-top:0;gap:7px 8px}
 .ls-top{border-radius:9px;margin:0 0 10px;gap:8px 12px}
 .ls-money b{color:#c9d0da}
 .ls-money input,.ls-quick{background:#0d1219;border-color:#394655;border-radius:6px;font-family:inherit}
@@ -609,6 +617,9 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
     const parts = ['.left', '.middle', '.right'].every((c) => row.querySelector(':scope > ' + c));
     const on = parts && row.clientWidth >= 900 && !row.closest('.compact') && !!row.querySelector('.item-popup:not(.divination-card)');
     row.classList.toggle('ls-b', on);
+    // The seller's "~b/o 1 exalted" note only repeats the price beside it. Any other note stays.
+    if (on && !row.querySelector('.ls-bo')) for (const x of row.querySelectorAll('.item-popup__content *'))
+      if (!x.firstElementChild && /^~(b\/o|price)\s+[\d./]+\s+[a-z-]+$/i.test(x.textContent.trim())) x.classList.add('ls-bo');
   }
 
   function mods(row, r) {
