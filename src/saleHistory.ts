@@ -35,3 +35,26 @@ export function groupSales(log: Sold[], r: Rates): Group[] {
 
 /** What this item sold for before. A rare is one of a kind, so its base alone says nothing. */
 export const soldBefore = (groups: Group[], name: string): Group | undefined => { const k = plain(name); return k ? groups.find((g) => g.key === k) : undefined; };
+
+export type Bucket = { at: number; end: number; chaos: number; n: number; played: number };
+
+/** What was made in each hour (`hourly`) or day from `from` to `now`, with the seconds played in it. */
+export function buckets(log: Sold[], from: number, now: number, hourly: boolean, r: Rates, played: [number, number][]): Bucket[] {
+  const start = (t: number) => { const d = new Date(t); d.setMinutes(0, 0, 0); if (!hourly) d.setHours(0); return d.getTime(); };
+  const next = (t: number) => { if (hourly) return t + 3600_000; const d = new Date(t); d.setDate(d.getDate() + 1); return d.getTime(); };
+  const out: Bucket[] = [];
+  for (let t = start(from); t <= now && out.length < 400; t = next(t)) out.push({ at: t, end: next(t), chaos: 0, n: 0, played: 0 });
+  const of = (t: number) => out.find((b) => t >= b.at && t < b.end);
+  for (const s of log) { const p = paid(s), b = of(Date.parse(s.at)); if (b) { b.n++; b.chaos += (p && chaosOf(p, r)) ?? 0; } }
+  for (const [h, sec] of played) { const b = of(h * 1000); if (b) b.played += sec; }
+  return out;
+}
+
+/** Round axis marks from 0 to just over `max`: 0, 5, 10, 15. */
+export function ticks(max: number): number[] {
+  if (!(max > 0)) return [0, 1];
+  const raw = max / 3, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * p).find((x) => x >= raw - 1e-9)!;
+  const out = [0];
+  while (out[out.length - 1] < max - 1e-9) out.push(+(out.length * step).toPrecision(6));
+  return out;
+}

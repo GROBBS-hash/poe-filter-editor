@@ -183,6 +183,21 @@ pub struct View {
     pub past: Vec<Past>,
 }
 
+/// Seconds played in each hour since `since` (unix), for the sales log: [(start of the hour, seconds)].
+#[tauri::command(async)]
+pub fn play_hours(poe2: bool, since: i64) -> Result<Vec<(i64, i64)>, String> {
+    let p = filter_core::area::find_log(poe2, &[]).ok_or("The game's log wasn't found")?;
+    let all = p.with_file_name("Client.txt");
+    let mut f = std::fs::File::open(if all.is_file() { all } else { p }).map_err(|e| e.to_string())?;
+    // Its last 100 MB: months of play.
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    f.seek(SeekFrom::Start(len.saturating_sub(100 * 1024 * 1024))).map_err(|e| e.to_string())?;
+    let mut buf = Vec::new();
+    f.read_to_end(&mut buf).map_err(|e| e.to_string())?;
+    let off = play_app::utc_offset();
+    Ok(filter_core::played::hours(String::from_utf8_lossy(&buf).lines(), since + off).into_iter().map(|(h, s)| (h - off, s)).collect())
+}
+
 #[tauri::command]
 pub fn splits_view(app: AppHandle) -> Option<View> {
     with(&app, |s| {
