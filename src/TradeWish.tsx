@@ -2,6 +2,7 @@ import { LevelTag, wishLevel } from "./LevelTag";
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { foldKey, useFolds } from "./wishFold";
 import { usePersist } from "./usePersist";
 import { ItemIcon } from "./icons";
 import { tradeUrl, type Buy, type WishItem } from "./wishlistGuides";
@@ -147,7 +148,7 @@ export default function TradeWish({ game, tabs, hidden }: { game: "Poe1" | "Poe2
   const liveOf = (it: WishItem) => { const k = priceKeyOf(it.md ? undefined : buysOf(it)[0], league, p2); return k ? prices[k] : undefined; };
   const [bought, setBought] = usePersist<Bought[]>(resellKey(p2), []);
   const [asking, setAsking] = useState<string | null>(null);
-  const [open, setOpen] = usePersist<Record<string, boolean>>("tradewish.open", {});
+  const folds = useFolds();
 
   if (!list) return null;
   const update = (f: (l: SavedList) => SavedList) => setLists((ls) => ls.map((l) => (l.id === list.id ? f(l) : l)));
@@ -206,11 +207,13 @@ export default function TradeWish({ game, tabs, hidden }: { game: "Poe1" | "Poe2
           const its = p.groups.flatMap((g) => g.items).filter((it) => !it.md);
           if (!its.length) return null;
           const pDone = its.every((it) => keys(it).every((_, i) => isOn(it, i)));
-          const k = `${list.id}:${p.id}`;
-          const isOpen = open[k] ?? !pDone;
+          const k = foldKey(list.id, p.id);
+          // "What did you pay?" under the last item you ticked: not folded away before you answer.
+          const askIn = (l: WishItem[]) => !!asking && l.some((it) => keys(it).includes(asking));
+          const isOpen = folds.isOpen(k, pDone) || askIn(its);
           return (
             <section key={p.id} className="twish-phase">
-              <button className="twish-ph" aria-expanded={isOpen} onClick={() => setOpen({ ...open, [k]: !isOpen })}>
+              <button className="twish-ph" aria-expanded={isOpen} onClick={() => folds.toggle(k, pDone)}>
                 <span className="twish-caret">{isOpen ? "▾" : "▸"}</span>
                 <span className="twish-ph-name">{p.title}</span>
                 <span className="muted small">{its.reduce((n, it) => n + keys(it).filter((_, i) => isOn(it, i)).length, 0)}/{its.reduce((n, it) => n + keys(it).length, 0)}</span>
@@ -218,10 +221,13 @@ export default function TradeWish({ game, tabs, hidden }: { game: "Poe1" | "Poe2
               {isOpen && p.groups.map((g, gi) => {
                 const gi_ = g.items.filter((it) => !it.md);
                 if (!gi_.length) return null;
+                const gAll = gi_.reduce((n, it) => n + keys(it).length, 0), gGot = gi_.reduce((n, it) => n + keys(it).filter((_, i) => isOn(it, i)).length, 0);
+                const gk = foldKey(list.id, p.id, g.name), gOpen = !g.name || folds.isOpen(gk, gGot === gAll) || askIn(gi_);
                 return (
                   <div key={gi}>
-                    {g.name && <div className="twish-group">{plain(g.name)}</div>}
-                    {gi_.map((it) => {
+                    {g.name && <button className="twish-group" aria-expanded={gOpen} onClick={() => folds.toggle(gk, gGot === gAll)}>
+                      <span className="fold-caret">{gOpen ? "▾" : "▸"}</span><span className="fold-name">{plain(g.name)}</span><span className="fold-n">{gGot}/{gAll}</span></button>}
+                    {gOpen && gi_.map((it) => {
                       const n = keys(it).length;
                       const got = keys(it).filter((_, i) => isOn(it, i)).length;
                       const buys = buysOf(it);

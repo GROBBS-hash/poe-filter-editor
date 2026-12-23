@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { usePersist } from "./usePersist";
+import { foldKey, useFolds } from "./wishFold";
 import { CurrencyIcon, ItemIcon, useIcons } from "./icons";
 import { GUIDES, tradeUrl, type Buy, type Guide, type Kind, type WishItem, type WishPhase } from "./wishlistGuides";
 import { PRICE_AGE, WithOrbs, fmt, money, priceKeyOf, pricesKey, runPriceQueue, type LivePrice } from "./wishPrices";
@@ -239,6 +240,7 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
   if (!list) return null;
   const update = (f: (l: SavedList) => SavedList) => setLists((ls) => ls.map((l) => (l.id === list.id ? f(l) : l)));
   /** A box is on if you ticked it, or the stash has that many. */
+  const folds = useFolds();
   const isOn = (it: WishItem, i: number) => !!list.ticks[keys(it)[i]] || (found[it.id] ?? 0) > i;
   const fromStash = (it: WishItem, i: number) => !list.ticks[keys(it)[i]] && (found[it.id] ?? 0) > i;
   const toggle = (k: string) => update((l) => ({ ...l, ticks: tickLevelRow(l.ticks, k) }));
@@ -399,19 +401,27 @@ export default function Wishlist({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) 
             </p>}
             {p.note && <p className="muted small">{p.note}</p>}
             {p.notes && <div className="wish-notes">{p.notes.map((l, i) => <Line key={i} text={l} />)}</div>}
-            {p.groups.map((g, gi) => (
+            {p.groups.map((g, gi) => {
+              const buy = g.items.filter((it) => !it.md), all = buy.reduce((n, it) => n + keys(it).length, 0), got = buy.reduce((n, it) => n + keys(it).filter((_, i) => isOn(it, i)).length, 0);
+              // Only a part with things to get folds by itself, and not while it asks what you paid.
+              const fk = foldKey(list.id, p.id, g.name), done = all > 0 && got === all;
+              const open = !g.name || folds.isOpen(fk, done) || (!!asking && buy.some((it) => keys(it).includes(asking)));
+              return (
               <div key={gi}>
-                {g.name && <div className="wish-group"><Md text={g.name} /></div>}
-                {g.notes && <div className="wish-notes">{g.notes.map((l, i) => <Line key={i} text={l} />)}</div>}
+                {g.name && <div className="wish-group fold" onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) folds.toggle(fk, done); }}>
+                  <button className="fold-caret" aria-expanded={open} aria-label={open ? "Hide this part" : "Show this part"} title={open ? "Hide this part" : "Show this part"} onClick={() => folds.toggle(fk, done)}>{open ? "▾" : "▸"}</button>
+                  <span className="fold-name"><Md text={g.name} /></span>{all > 0 && <span className="fold-n">{got}/{all}</span>}</div>}
+                {open && <>{g.notes && <div className="wish-notes">{g.notes.map((l, i) => <Line key={i} text={l} />)}</div>}
                 {g.items.map((it) => (
                   <Row key={it.id} it={it} on={(i) => isOn(it, i)} stash={(i) => fromStash(it, i)} toggle={(i) => tick(it, i)}
                     found={found[it.id] ?? 0} league={league} poe2={p2} live={liveOf(it)} canPrice={!!priceKey(it)}
                     asking={keys(it).indexOf(asking ?? "")} paid={keys(it).map(boughtFor).filter((b): b is Bought => !!b)} rates={rates}
                     onPaid={(i, p) => record(it, keys(it)[i], p)} onSkip={() => setAsking(null)}
                     remove={p.id === OWN_PHASE ? () => update((l) => ({ ...l, extra: l.extra.filter((x) => x.id !== it.id) })) : undefined} />
-                ))}
+                ))}</>}
               </div>
-            ))}
+              );
+            })}
             {p.id === OWN_PHASE && g_empty(p) && <p className="muted small">Nothing yet: add the first thing below.</p>}
             {p.after && <div className="wish-after">{p.after}</div>}
           </section>
