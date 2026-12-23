@@ -291,6 +291,18 @@ fn wait_for(l: &mut Limiter, kind: &'static str, now: Instant) -> Duration {
 }
 
 /// Waits (briefly) until a request of this kind is safe, or says how long to wait.
+/// Pages of listings go at least this far apart. 23 Dec 2026: reading his shop took five in a second, inside every limit the
+/// site states, and it still shut him out of trade for ten minutes.
+const APART: Duration = Duration::from_millis(1500);
+fn breather(since: Duration) -> Duration { APART.saturating_sub(since) }
+
+#[test]
+fn pages_of_listings_are_spaced_out() {
+    assert_eq!(breather(Duration::ZERO), APART);
+    assert_eq!(breather(Duration::from_millis(1000)), Duration::from_millis(500));
+    assert_eq!(breather(Duration::from_secs(60)), Duration::ZERO);
+}
+
 fn wait_turn(kind: &'static str) -> Result<(), String> {
     let wait = {
         let mut l = limiter().lock().unwrap();
@@ -298,7 +310,8 @@ fn wait_turn(kind: &'static str) -> Result<(), String> {
         if let Some(until) = l.blocked_until.get(kind) {
             if *until > now { return Err(format!("The trade site asked us to slow down: try again in {}s", (*until - now).as_secs() + 1)); }
         }
-        wait_for(&mut l, kind, now)
+        let gap = if kind == "fetch" { l.sent.get(kind).and_then(|s| s.last()).map_or(Duration::ZERO, |t| breather(now.saturating_duration_since(*t))) } else { Duration::ZERO };
+        wait_for(&mut l, kind, now).max(gap)
     };
     if wait > Duration::from_secs(6) {
         return Err(format!("Waiting on the trade site's limit: try again in {}s", wait.as_secs() + 1));

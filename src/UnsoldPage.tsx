@@ -19,8 +19,8 @@ export default function Unsold({ game }: { game: string }) {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState("");
   const load = () => invoke<Shop>("shop_view").then((s) => { setV(s); return s; }).catch((e) => { setSaid(friendly(e)); return null; });
-  // Opening the page reads the shop again when that's ten minutes old (23 Dec: he had repriced them all and they still showed).
-  useEffect(() => { load().then((s) => { if (s?.poe2 && Date.now() - (s.listed?.time ?? 0) * 1000 > 10 * 60_000) read(); }); const un = listen("agents-changed", load); return () => { un.then((f) => f()).catch(() => {}); }; }, []);
+  // Opening the page reads the shop again when that's half an hour old (23 Dec: he had repriced them all and they still showed).
+  useEffect(() => { load().then((s) => { if (s?.poe2 && Date.now() - (s.listed?.time ?? 0) * 1000 > 30 * 60_000) read(); }); const un = listen("agents-changed", load); return () => { un.then((f) => f()).catch(() => {}); }; }, []);
   if (game !== "Poe2") return <div className="card no-game-filter"><h3>PoE 2 only</h3><p className="muted">This page reads your Path of Exile 2 shop. Switch to PoE 2 at the top to see it.</p></div>;
   const rates = { divine: v?.divine ?? undefined, exalted: v?.exalted ?? undefined };
   // By shop tab, the one with the most first: a whole tab is lowered in one go with Reprice.
