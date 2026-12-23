@@ -8,6 +8,7 @@ import { logs } from "./logs.mjs";
 import { pages } from "./pages.mjs";
 import { pictures } from "./pictures.mjs";
 import { prices } from "./prices.mjs";
+import { sold } from "./sold.mjs";
 
 // Everything started from here gives way to whatever he is doing.
 try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* as it is */ }
@@ -29,14 +30,16 @@ const tests = (exe, args, dir, passed, broke) => new Promise((done) => {
 const skip = async () => ({ ok: true, skipped: "the game was open", bad: [] });
 
 const app = safe(() => (playing ? skip() : cargo(["test", "-p", "poe-filter-editor", "--no-default-features", "--lib"], "claude")));
-const [pretend, core, turns, pics, page, price, log] = await Promise.all([app,
+// One after the other: they share the trade site's limit. What he sold first, at most 8 searches in all.
+const cheap = safe(() => sold());
+const [pretend, core, turns, pics, page, price, soldCheap, log] = await Promise.all([app,
   safe(() => (playing ? skip() : cargo(["test", "-p", "filter-core"], "claude-core"))),
   safe(() => tests(process.execPath, ["--test", "tools/night/turns.test.mjs", "tools/night/night.test.mjs"], "claude", /^ℹ pass (\d+)/gm, /^✖ (.+?) \([\d.]+ms\)/gm)),
   // After the app's tests: they share a build.
   app.then(() => safe(() => (playing ? skip() : pictures()))),
-  safe(() => (playing ? skip() : pages())), safe(() => prices()), safe(() => logs(last?.at ?? 0))]);
+  safe(() => (playing ? skip() : pages())), cheap.then(async (c) => { if (c.stopped) return { ok: true, skipped: "the trade site said slow down", bad: [] }; if (c.asked) await new Promise((r) => setTimeout(r, 12_000)); return safe(() => prices(8 - (c.asked ?? 0))); }), cheap, safe(() => logs(last?.at ?? 0))]);
 const report = { at: Math.floor(start / 1000), day: new Date(start).toLocaleDateString("en-CA"), since: last?.day ?? null, runs: (last?.runs ?? 0) + 1, minutes: Math.round((Date.now() - start) / 6000) / 10,
-  checks: { "App tests and the pretend shop": pretend, "Filter tests": core, "Trade tabs taking turns": turns, "Saved pictures": pics, "Pages": page, "Prices": price, "Lodestone's logs": log } };
+  checks: { "App tests and the pretend shop": pretend, "Filter tests": core, "Trade tabs taking turns": turns, "Saved pictures": pics, "Pages": page, "Prices": price, "Sold too cheap": soldCheap, "Lodestone's logs": log } };
 writeJson(path.join(OUT, "report.json"), report);
 writeJson(path.join(OUT, `report-${report.day}.json`), report);
 console.log(JSON.stringify(report, null, 1));

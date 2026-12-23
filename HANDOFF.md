@@ -1514,6 +1514,8 @@ after each (and the right time; it said 10:00:00). If the lookup always fails or
 `--force` while the game is open). App and filter tests, every saved picture read again (`pictures.mjs`: copies are kept in `../lodestone-night`, 150 of
 them), every page and window in a hidden browser (`pages.mjs`), poe.ninja against live trade for 8 uniques (`prices.mjs`: never while the game is open,
 stops at the first 429), and Lodestone's logs (`logs.mjs`). Its own tests: `node --test tools/night/night.test.mjs`. The scheduled task
+**Sold too cheap (he agreed 23 Dec):** `sold.mjs`, first in the run: sales of the last 3 days for under half of poe.ninja, checked on the live site (at most 4 of the 8 searches);
+coins and magic items only against what he usually gets (3 or more sales), rares not at all. Reads `sales_poe2.json`, written by `trade_sales` (the log itself is in the page's storage).
 `lodestone-nightly-checks` runs it at 5:30 and writes `lodestone-night/report.md`; it only reports, it never changes the app.
 He asked whether repricing looks like a bot: it isn't disguised as a person, on purpose, and nothing here should claim it is.
 

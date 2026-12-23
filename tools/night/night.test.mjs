@@ -13,6 +13,7 @@ fs.mkdirSync(data);
 const { compare, filledIn, bmpToPng } = await import("./pictures.mjs");
 const { troubles } = await import("./logs.mjs");
 const { prices } = await import("./prices.mjs");
+const { sold } = await import("./sold.mjs");
 const { pageList } = await import("./pages.mjs");
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -57,4 +58,25 @@ test("prices", async (t) => {
   assert.deepEqual([r.rows[0].name, r.bad, r2.rows[0].name, r2.bad.length], ["Fair", [], "Off", 1]);
   asked = 0; assert.ok((await prices(8, { playing: true })).skipped); assert.equal(asked, 0);
   answer = 429; await prices(8, { playing: false, gap: 0 }); assert.equal(asked, 1, "one slow down and it stops");
+});
+
+test("sold too cheap", async () => {
+  const now = Date.parse("2026-12-23T12:00:00Z"), ago = (h) => new Date(now - h * 3600_000).toISOString();
+  const items = [{ name: "Chaos Orb", value: 10 }, { name: "Divine Orb", value: 300 }, { name: "Goldrim", base: "Felt Cap", value: 60, listings: 300 }, { name: "Goldrim", base: "Runemastered Felt Cap", value: 900, listings: 20 }, { name: "Bait", base: "Ring", value: 500, listings: 40 }];
+  const sale = (id, name, base, type, n, cur, h, text = "") => ({ id, name, base, type, n, cur, at: ago(h), text, league: "L" });
+  const coin = (id, n, h) => sale(id, " Prospero's Coin - No Mercy", "Prospero's Coin", " Prospero's Coin - No Mercy", n, "chaos", h);
+  const sales = [sale("a", "Goldrim", "Felt Cap", "Felt Cap", 1, "chaos", 2), sale("b", "Goldrim", "Felt Cap", "Felt Cap", 5, "chaos", 2), sale("c", "Bait", "Ring", "Ring", 2, "chaos", 3), sale("old", "Goldrim", "Felt Cap", "Felt Cap", 1, "exalted", 24 * 5),
+    coin("1", 5, 60), coin("2", 6, 50), coin("3", 5, 40), coin("4", 1, 5), sale("r", "Doom Loop", "Ring", "Ring", 1, "exalted", 1, "Rarity: Rare")];
+  fs.writeFileSync(path.join(data, "prices_poe2.json"), JSON.stringify({ league: "L", items }));
+  assert.ok((await sold({ now })).skipped, "nothing written down yet");
+  fs.writeFileSync(path.join(data, "sales_poe2.json"), JSON.stringify(sales));
+  // While he plays the site isn't asked: only what his own sales show.
+  const off = await sold({ playing: true, now });
+  assert.deepEqual([off.bad.length, off.waiting, off.cantTell], [1, 2, 1]);
+  assert.match(off.bad[0], /No Mercy sold for 1 chaos .* you usually get about 50 exalted/);
+  // Goldrim really goes for 60; the other's poe.ninja price was wrong. Nothing is told twice.
+  const asked = [], ask = async (q) => { asked.push(q); return { sell: { now: { chaos: q.name === "Goldrim" ? 58 : 25 } } }; };
+  const on = await sold({ playing: false, gap: 0, now, ask });
+  assert.deepEqual([on.bad, asked.length], [["Goldrim Felt Cap sold for 1 chaos (10 exalted), the cheapest real seller now asks 58 exalted"], 2]);
+  assert.deepEqual((await sold({ playing: false, gap: 0, now, ask })).bad, []);
 });

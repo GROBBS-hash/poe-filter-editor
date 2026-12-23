@@ -1069,8 +1069,21 @@ async fn trade_sales(app: AppHandle, quiet: bool) -> Result<Option<Vec<serde_jso
         let (poe2, league) = trade_league(&app);
         let s = sales_of(&trade_api::sales(poe2, &league, &sess)?);
         key_log(&app, &format!("sales: {} from the site, {} with their modifiers", s.len(), s.iter().filter(|x| x["text"] != "").count()));
+        // For the nightly check of what sold too cheap (tools/night/sold.mjs): the page keeps its log where a script can't read it.
+        let file = app.state::<AppState>().data_dir.join(if poe2 { "sales_poe2.json" } else { "sales_poe1.json" });
+        let _ = filter_core::keep::save(&file, &more_sales(filter_core::keep::load(&file).unwrap_or_default(), &s, &league), false);
         Ok(Some(s))
     }).await.map_err(|e| e.to_string())?
+}
+
+/// These sales with the new ones in front, each once, the newest 1,000.
+fn more_sales(had: Vec<serde_json::Value>, got: &[serde_json::Value], league: &str) -> Vec<serde_json::Value> {
+    let key = |s: &serde_json::Value| (s["id"].to_string(), s["at"].to_string());
+    let known: std::collections::HashSet<_> = had.iter().map(key).collect();
+    let mut all: Vec<_> = got.iter().filter(|s| !known.contains(&key(s))).cloned().map(|mut s| { s["league"] = league.into(); s }).collect();
+    all.extend(had);
+    all.truncate(1000);
+    all
 }
 
 fn sales_of(v: &serde_json::Value) -> Vec<serde_json::Value> {
@@ -1100,6 +1113,8 @@ fn sales_as_the_site_sends_them() {
     assert_eq!((s[0]["name"].as_str(), s[0]["n"].as_f64(), s[0]["cur"].as_str()), (Some("Goldrim"), Some(15.0), Some("exalted")));
     assert_eq!((s[1]["name"].as_str(), s[1]["text"].as_str()), (Some("Heavy Belt"), Some("")));
     assert!(s[0]["text"].as_str().unwrap().contains("+34(25-40)% to all Elemental Resistances"), "{}", s[0]["text"]);
+    let kept = more_sales(more_sales(vec![], &s[1..], "L"), &s, "L");
+    assert_eq!(kept.iter().map(|x| (x["id"].as_str().unwrap(), x["league"].as_str().unwrap())).collect::<Vec<_>>(), [("a1", "L"), ("a2", "L")]);
 }
 
 fn ninja_price(app: &AppHandle, item: &Item) -> Option<(f64, String)> {
