@@ -20,6 +20,7 @@ import { CRAFT_ITEM_KEY } from "./Craft";
 import { MapChallenges, type Hit } from "./Challenges";
 import { sellPrices } from "./sellPrice";
 import { keepForResell } from "./sales";
+import { keepChecked } from "./shopPrice";
 import { canShow, columnIndex, columnName, mustWait, rollText, RoomBar, Seller, statKey, tagOf, useColumn, useKnown, useRoom, type Known } from "./TradeExtras";
 import type { Pinned } from "./TradePin";
 
@@ -410,11 +411,14 @@ function TrendLine({ t, few }: { t: { points: number[]; change: number }; few?: 
   );
 }
 
+/** The sellers yours is up against. */
+const sellOf = (res: Result, known: Known | null) =>
+  sellPrices(res.same && res.same[0] >= 3 ? res.listings.filter((l) => l.same) : [...res.listings, ...(res.further ?? [])], (l) => tagOf(l.seller, known) === "you");
+
 /** What to list yours for: to sell it now, or for more if you can wait (23 Dec, his ask: "sell now, to know what we
  *  could list it for and probably sell it pretty instantly"). From the listings already found, no extra search. */
 function SellRow({ res, known, divine }: { res: Result; known: Known | null; divine: number | null }) {
-  const like = res.same && res.same[0] >= 3 ? res.listings.filter((l) => l.same) : [...res.listings, ...(res.further ?? [])];
-  const p = sellPrices(like, (l) => tagOf(l.seller, known) === "you");
+  const p = sellOf(res, known);
   if (!p) return null;
   // Both in the sellers' own currency when they ask in the same one, so you can list at exactly that; else converted.
   const real = !p.wait || p.wait.currency === p.now.currency;
@@ -785,6 +789,11 @@ export default function TradeWindow() {
   const room = useRoom(!!check && !check.bulk, busy);
   const [column, setColumn] = useColumn();
   const [known, setKnown] = useKnown();
+  // The shop key (Alt+S) lists it for this Sell now price.
+  useEffect(() => {
+    const now = res && setup?.raw && !check?.from_ground ? sellOf(res, known)?.now : null;
+    if (now) keepChecked(setup!.raw!, setup!.item, { n: now.amount, cur: now.currency, chaos: now.chaos });
+  }, [res]); // eslint-disable-line react-hooks/exhaustive-deps
   const [pinned, setPinned] = useState<Pinned | null>(null);
   useEffect(() => {
     invoke<Pinned | null>("trade_pinned").then((p) => setPinned(p ?? null)).catch(() => {});

@@ -48,7 +48,7 @@ export function WithOrbs({ text }: { text: string }) {
   return <>{out}</>;
 }
 
-type RollAnswer = { listings: { amount: number; currency: string; chaos: number | null; account: string; seller?: string; indexed: string }[];
+export type RollAnswer = { listings: { amount: number; currency: string; chaos: number | null; account: string; seller?: string; indexed: string }[];
   total: number; loose: number; rolls: string[]; divine?: number; exalted?: number };
 /** What your own copy goes for: the cheapest believable seller of one as good (the Ctrl+D window's Sell now), with fewer
  *  than three sellers the cheapest of them. Null when nobody sells one like it. */

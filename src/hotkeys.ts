@@ -36,6 +36,8 @@ export const HOTKEYS: Hotkey[] = [
     how: "When the game makes you choose (an Eldritch altar, an Expedition remnant, a reward screen), hover it and press: it tells you the best pick for your build and what's dangerous." },
   { setting: "key_live_hit", def: "Alt+L", group: "lookup", name: "Open the newest live hit", short: "Live hit", extra: true,
     how: "When a live search on Lodestone's trade page finds something, a box pops up over the game. Press this to jump to that listing on the trade page." },
+  { setting: "key_shop", def: "Alt+S", group: "lookup", name: "Price it in my shop (PoE 2)", short: "Price in shop", extra: true,
+    how: "Put an item in your merchant tab. When the game asks for a price, press it: the number and the orb are filled in and the mouse waits on List Item for you to click. Escape or moving the mouse stops it." },
   { setting: "key_editor", def: "`", group: "windows", name: "Open the editor", short: "Editor",
     how: "Brings this editor to the front over the game, so you can change things without alt-tabbing. Press it again (or alt-tab) to go back to the game." },
   { setting: "key_build", def: "F6", group: "windows", name: "Your build", short: "Build",

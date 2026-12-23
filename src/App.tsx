@@ -46,6 +46,7 @@ import { startGuideWatch } from "./guideWatch";
 import { WEB_TOOLS, type WebToolId } from "./webTools";
 import { HOTKEYS, keyOf, pressed } from "./hotkeys";
 import { recordBought, type BoughtEvent } from "./tradeBought";
+import { answerShop, type ShopAsk } from "./shopPrice";
 import { checkSales, salesChecked, SALES_EVERY } from "./sales";
 
 /** Where the main window's look is kept (Settings writes it too). */
@@ -474,7 +475,9 @@ export default function App() {
     const un = listen<BoughtEvent>("trade-bought", (e) => { recordBought(e.payload); });
     // The next-steps window over the game ticked something on a wishlist (22 Dec).
     const pc = listen<string>("persist-changed", (e) => reloadPersisted(e.payload));
-    return () => { for (const u of [un, pc]) u.then((f) => f()).catch(() => {}); };
+    // The shop key (Alt+S, PoE 2) asks what to list something for.
+    const sh = listen<ShopAsk>("shop-ask", (e) => { answerShop(e.payload); });
+    return () => { for (const u of [un, pc, sh]) u.then((f) => f()).catch(() => {}); };
   }, []);
 
   // Resell marks what sold by itself (23 Dec): the trade site's sales history, now and then.

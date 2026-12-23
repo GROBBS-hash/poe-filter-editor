@@ -1447,15 +1447,20 @@ Everything from the cloud chat is on main. Next job: the shop tools below; his A
 - Rust changes restart his editor, and he may be mid-purchase: put them in one go and tell him first.
 - He plays while he talks: short answers, no gem lists read out, UI "clear and not cluttered".
 
-## Shop tools: agreed 23 Dec, not started (waiting for pictures of his shop)
-Already there to build on: `enigo` (keys, mouse; see `type_in_chat`), `game_client_rect`, `screen::grab_and_read` (picture + words with
-their places), `snap_game` (Alt+R), `key_hook.rs`, `roll_price` + `wishPrices.tsx rollPrice` (what to list it for), `Bought.item` (his copy),
-`poe2_listed.rs` (everything he has for sale, from the trade site: tab name, x, y, price, when listed; check that merchant tabs send x and y).
-His auto-clicker's timed "press 1" was taken out today because it flipped the game to keyboard mode: keep it from running during these.
+## Shop tools: 1 built 23 Dec (not tried in game yet), 2 and 3 to do
+To build on: `shop_app.rs` (`Hand`: moves, clicks, stops on Escape / mouse move / game not in front; `find_box` reads the price box;
+`read_number` reads the number back), `src/shopPrice.ts` (which price; `wholePrice` steps down to a smaller orb), `roll_price` + `rollPrice`,
+`Bought.item` (his copy), `poe2_listed.rs` (everything he has for sale, from the trade site: tab name, x, y, price, when listed; check that
+merchant tabs send x and y).
+His auto-clicker's timed "press 1" was taken out on 23 Dec because it flipped the game to keyboard mode: keep it from running during these.
 He asked by voice, for his hands and wrists; he knows it's against GGG's rules (one game action per key press) and takes the risk.
-Needs his Alt+R pictures (ReaderSnapshots): merchant tab beside the inventory, the price box, the price box with its currency list open.
-His `autoclick-all.ahk` on the Desktop may already have the inventory grid ("the same grid as for our inventory"): read it first.
-1. **One key:** he puts the item in, the key fills in price and currency, he confirms. Build and prove this first.
+Measured at 3840x2160 (his Alt+R pictures, 23 Dec): squares are 105 px in both grids. Inventory 12x5: 35 px from the right edge, top 1182
+(from `autoclick-all.ahk`, `GridIn` / `Sweep`: also how to tell a full square from an empty one). Merchant tab 12x12: left 35, top about 324.
+He asked (23 Dec) for a limit in 2 and 3: anything dearer than an amount he sets needs its own yes, with a setting to switch that off.
+1. **One key (Alt+S), built:** he puts an item in his merchant tab, the key fills in the number and orb and leaves the mouse on List Item;
+   he clicks. Price: his Ctrl+D Sell now (last hour), else Resell's your rolls, else a trade search by its rolls. Stacks are refused for now.
+   Every fill is kept as a picture in `shop-pictures` in the data folder: check `read_number` on those before building 2 (so far only
+   proven on numbers drawn in Fontin). Not known: whether the game copies an item from the price box (hotkeys.log says "copied N letters").
 2. **List from Resell:** goes through the inventory, only items on Resell with a "your rolls" price; shows the list first; reads each
    price back off the screen before confirming; Escape or a mouse move stops it.
 3. **Reprice a shop tab (his idea):** every item in the open tab goes down by a percentage he sets (10%, 20%...). Prices are whole
@@ -1464,6 +1469,7 @@ His `autoclick-all.ahk` on the Desktop may already have the inventory grid ("the
    items out and putting them back (fewer clicks). Changing a price starts a cooldown in game: how long isn't known, look.
 
 ## Still to check in game (keep this list current)
+- [ ] (23 Dec) **Price it in my shop (Alt+S):** put an item in a merchant tab; when Set Item Price opens press Alt+S. The number and orb fill in, a note says where the price came from, and the mouse waits on List Item. Try one priced in chaos and one in exalted. Escape or moving the mouse stops it.
 - [ ] (on main 23 Dec) **Resell by your rolls (23 Dec):** Ctrl+D something that's on Resell, open Resell: under its price it says "your rolls" and the price matches the price window's Sell now. Buy something on the trade page: it says "your rolls" without Ctrl+D.
 - [ ] (on main 23 Dec) **Unleash (23 Dec):** My build: Elemental Weakness says Unleash, not Unleash 2.
 - [ ] (on main 23 Dec) **Price box on the trade page (23 Dec):** under the search box type 8 in max, click Chaos, search: nothing dearer than about 8 chaos, and things listed in exalted show too. Clear takes it off.

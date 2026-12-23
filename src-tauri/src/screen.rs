@@ -120,6 +120,10 @@ pub fn read_lines_in(x: i32, y: i32, w: i32, h: i32) -> Result<Vec<String>, Stri
 #[cfg(not(windows))]
 pub fn read_lines_in(_x: i32, _y: i32, _w: i32, _h: i32) -> Result<Vec<String>, String> { Err("Reading the screen only works on Windows".into()) }
 
+/// The text in a BGRA picture already in hand, with where it is in it.
+#[cfg(windows)]
+pub fn read_bgra(px: Vec<u8>, w: i32, h: i32) -> Result<Vec<(String, [f32; 4])>, String> { imp::read_bgra(px, w, h).map_err(|e| e.to_string()) }
+
 #[cfg_attr(not(windows), allow(dead_code))]
 /// (text colour, background colour): background is the most common colour,
 /// text the most common one that clearly stands out from it.
@@ -591,8 +595,7 @@ pub(crate) mod imp {
         Ok(super::Grab { w: pic.w, h: pic.h, x: ox, y: oy, mouse: (p.x - ox, p.y - oy), px: pic.px, lines })
     }
 
-    /// The text in a BGRA picture (a test reads a saved screenshot with it).
-    #[cfg(test)]
+    /// The text in a BGRA picture.
     pub fn read_bgra(px: Vec<u8>, w: i32, h: i32) -> windows::core::Result<Vec<(String, [f32; 4])>> {
         let max = OcrEngine::MaxImageDimension().unwrap_or(2600) as i32;
         read_pic(&OcrEngine::TryCreateFromUserProfileLanguages()?, &Pic { px, w, h }, max)
