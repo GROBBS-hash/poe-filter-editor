@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { friendly } from "./errors";
@@ -22,7 +22,10 @@ export default function Unsold({ game }: { game: string }) {
   useEffect(() => { load(); const un = listen("agents-changed", load); return () => { un.then((f) => f()).catch(() => {}); }; }, []);
   if (game !== "Poe2") return <div className="card no-game-filter"><h3>PoE 2 only</h3><p className="muted">This page reads your Path of Exile 2 shop. Switch to PoE 2 at the top to see it.</p></div>;
   const rates = { divine: v?.divine ?? undefined, exalted: v?.exalted ?? undefined };
+  // By shop tab, the one with the most first: a whole tab is lowered in one go with Reprice.
   const rows = sitting(v?.listed?.items ?? []);
+  const tabs = [...rows.reduce((m, i) => m.set(i.tab, [...(m.get(i.tab) ?? []), i]), new Map<string, typeof rows>())].sort((a, b) => b[1].length - a[1].length);
+  const [folds, setFolds] = usePersist<string[]>("unsold.folded", []);
   const read = () => { setBusy(true); setSaid(""); invoke("poe2_listed_read").then(load).catch((e) => setSaid(friendly(e))).finally(() => setBusy(false)); };
   const copy = (id: string, p: Paid) => { navigator.clipboard.writeText(priceNote(p)).then(() => setCopied(id)).catch(() => setSaid("That didn't copy. Try again.")); };
   return (
@@ -33,13 +36,16 @@ export default function Unsold({ game }: { game: string }) {
       </div>
       {said && <p className="ag-said">{said}</p>}
       {v?.listed && !rows.length && <div className="card"><h3>Nothing is stuck</h3><p className="muted">Nothing in your shop has been there for two days without a new price.</p></div>}
-      {rows.length > 0 && <div className="card ag-list">
-        {rows.map((i) => {
+      {rows.length > 0 && <p className="muted ag-tip">To drop a whole tab: open it in your shop in game and press Alt+P.</p>}
+      {tabs.map(([tab, list]) => { const shut = folds.includes(tab); return <Fragment key={tab}>
+      <button className="ag-tabhead" aria-expanded={!shut} onClick={() => setFolds(shut ? folds.filter((f) => f !== tab) : [...folds, tab])}><span aria-hidden="true">{shut ? "▸" : "▾"}</span><b>{tab}</b><span className="muted">{list.length} not selling</span></button>
+      {!shut && <div className="card ag-list">
+        {list.map((i) => {
           const a = advise(i, worth[i.id], rates);
           return (
             <div className="ag-row un" key={i.id}>
               <span className="ag-ic">{i.icon ? <img src={i.icon} alt="" /> : <ItemIcon name={i.name} size={38} />}</span>
-              <div className="ag-n"><b>{i.name}{i.stack > 1 ? ` ×${i.stack}` : ""}</b><span>{i.tab} · {long(ageOf(i))}</span></div>
+              <div className="ag-n"><b>{i.name}{i.stack > 1 ? ` ×${i.stack}` : ""}</b><span>{long(ageOf(i))}</span></div>
               <div className="ag-n"><b>{i.amount.toLocaleString()}<CurrencyIcon id={i.currency} size={18} /></b><span>you ask</span></div>
               <div className="ag-n">{a.others != null ? <><b><MoneyShort c={a.others} divine={v?.divine ?? null} /></b><span>{a.by}</span></> : <span>no price to compare</span>}</div>
               <div className="ag-n">{a.to ? <b className="ag-gold">Try {a.to.n.toLocaleString()}<CurrencyIcon id={a.to.cur} size={18} /></b> : null}<span>{a.why}</span></div>
@@ -48,6 +54,7 @@ export default function Unsold({ game }: { game: string }) {
           );
         })}
       </div>}
+      </Fragment>; })}
     </div>
   );
 }

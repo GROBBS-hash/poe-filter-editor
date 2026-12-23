@@ -52,6 +52,7 @@ import { runHelpers } from "./agents";
 import Agents from "./AgentsPage";
 import Flip from "./Flip";
 import Unsold from "./UnsoldPage";
+import { sitting, type Shop } from "./unsold";
 
 /** Where the main window's look is kept (Settings writes it too). */
 export const APP_LOOK_KEY = "app.look";
@@ -491,6 +492,15 @@ export default function App() {
   }, []);
 
   // Resell marks what sold by itself (23 Dec): the trade site's sales history, now and then.
+  // How many listings have sat for two days, beside Not selling in the menu (23 Dec, he asked for a reminder to drop them).
+  const [stuck, setStuck] = useState(0);
+  useEffect(() => {
+    if (game !== "Poe2") { setStuck(0); return; }
+    const look = () => { invoke<Shop>("shop_view").then((v) => setStuck(sitting(v?.listed?.items ?? []).length)).catch(() => {}); };
+    look();
+    const un = listen("agents-changed", look), every = window.setInterval(look, SALES_EVERY);
+    return () => { un.then((f) => f()).catch(() => {}); window.clearInterval(every); };
+  }, [game]);
   useEffect(() => {
     if (!game) return;
     const p2 = game === "Poe2";
@@ -610,6 +620,7 @@ export default function App() {
       <button key={i.id} aria-label={i.name} aria-current={tab === i.id ? "page" : undefined} className={`menu-item ${tab === i.id ? "on" : ""}`} title={`${i.name} · ${i.hint}${here ? " (" + here + ")" : ""}`} onClick={() => setTab(i.id)}>
         <span className="menu-ico" style={{ "--c": tabColour(i.id) } as CSSProperties}><Icon d={ICONS[i.id]} /></span><span>{i.name}</span>
         {i.id === "batch" && ov.batch_on && <span className="menu-dot" title="Batch mode is on" />}
+        {i.id === "unsold" && stuck > 0 && <span className="menu-count" title={`${stuck} listed for two days or more: time to drop the price`}>{stuck}</span>}
         {g && <span className="menu-keys"><span className="menu-key game" title={g[1]}>{g[0]}</span></span>}
       </button>
     );

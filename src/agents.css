@@ -37,3 +37,6 @@
 .ag-dot.off { background: var(--muted); } .ag-dot.wait { background: var(--gold); }
 .ag-bad { margin: 0; padding: 0 16px 12px 34px; color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
 @media (max-width: 1350px) { .ag-row.fl { grid-template-columns: 46px minmax(110px, 1fr) 70px minmax(130px, 1.3fr) 80px 84px; } .ag-row.fl > :nth-child(4) { display: none; } .ag-acts { flex-direction: column; } }
+/* Not selling: one part per shop tab. */
+.ag-tip { margin: 0; }
+.ag-tabhead { display: flex; align-items: baseline; gap: 9px; align-self: flex-start; padding: 4px 2px; border: 0; background: none; color: var(--gold); text-align: left; }
