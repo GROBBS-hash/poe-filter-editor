@@ -1487,6 +1487,10 @@ hour or day (`Columns.tsx`, `buckets`) and by time of day. Hours played come fro
 **What it was (he asked 23 Dec):** hover a sold item for its modifiers, each roll with its range (`SoldCard.tsx`, `Sold.text` from `ranged_text`); a row
 that sold more than once opens into its sales. Seen live 23 Dec: 28 sales, 27 with modifiers, and the first dozen match the game's own
 Sales History in his pictures (names, prices, order). The list is newest first; click a heading to sort by it.
+**Orb never switched (his first tries of 23 Dec, "Couldn't find Chaos Orb", both Sell and Alt+S):** the cause isn't proven; the pictures read fine, so
+timing is suspected. `pick_orb` now waits for the box, reopens the list up to 3 times and falls back on the rows' positions. hotkeys.log ("orb list, try N")
+and `shop-pictures` keep what it saw. **Quest items** stay off the bag list (`sellable`: not a name on the trade site); the log keeps their first lines.
+Alt+S gave him 1 Exalted ("cheapest of 10 sellers") for something he thought was worth more: ask which item.
 He asked whether repricing looks like a bot: it isn't disguised as a person, on purpose, and nothing here should claim it is.
 
 ## Still to check in game (keep this list current)

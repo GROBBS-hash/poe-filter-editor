@@ -59,6 +59,30 @@ fn orb_name(cur: &str) -> Option<&'static str> {
     match cur { "exalted" => Some("Exalted Orb"), "chaos" => Some("Chaos Orb"), "divine" => Some("Divine Orb"), _ => None }
 }
 
+/// The same orb, give or take how the reader writes it ("chaos 0rb"). Never "Greater Chaos Orb" for "Chaos Orb".
+fn same_orb(read: &str, orb: &str) -> bool {
+    let p = |t: &str| t.to_lowercase().replace('0', "o").chars().filter(|c| c.is_alphanumeric()).collect::<Vec<_>>();
+    let (a, b) = (p(read), p(orb));
+    a.len() == b.len() && a.iter().zip(&b).filter(|(x, y)| x != y).count() <= 1
+}
+
+/// The orbs at the top of the list, in its order; a row is 52.6 high.
+#[cfg_attr(not(windows), allow(dead_code))]
+const ROWS: [&str; 7] = ["Exalted Orb", "Greater Exalted Orb", "Perfect Exalted Orb", "Divine Orb", "Chaos Orb", "Greater Chaos Orb", "Perfect Chaos Orb"];
+
+/// The height of this orb's row in the open list. `guess`: when its name isn't read, from the rows that are.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn row_of(b: &PriceBox, orb: &str, s: f32, guess: bool) -> Option<f32> {
+    if let Some(o) = b.list.iter().find(|o| same_orb(&o.0, orb)) { return Some(o.1); }
+    let nth = |t: &str| ROWS.iter().position(|r| same_orb(t, r));
+    if !guess || b.list.len() < 3 { return None; }
+    let want = nth(orb)? as f32;
+    let at: Vec<f32> = b.list.iter().filter_map(|o| Some(o.1 + (want - nth(&o.0)? as f32) * 52.6 * s)).collect();
+    // Two rows have to agree.
+    let y = *at.first()?;
+    (at.len() >= 2 && at.iter().all(|a| (a - y).abs() < 16.0 * s)).then_some(y)
+}
+
 /// The number at the start of a read line. The reader takes a lone 0 or 1 for a letter.
 fn number_in(t: &str) -> Option<u32> {
     let first = t.split_whitespace().next()?;
@@ -168,7 +192,7 @@ fn fill(app: &AppHandle) -> Result<String, String> {
         hand.press_with_ctrl(enigo::Button::Left)?;
         hand.wait_box(1600)?.ok_or_else(|| format!("No price box opened. Is a shop tab open, with room in it? The price is {n} {orb}{from}"))?
     };
-    let seen = hand.set_price(&b, n, orb)?;
+    let seen = hand.set_price(app, &b, n, orb)?;
     hand.keep_picture(app, &format!("Shop key: filled in {n} {orb}, read back {seen:?}"));
     if let Some(x) = seen.filter(|x| *x != n) { return Err(format!("Check the number: it should be {n} {orb}{from}, the box looks like {x}")); }
     hand.go(hand.spot(&b, LIST_ITEM))?;
@@ -386,7 +410,7 @@ fn finish(app: &AppHandle, hand: &mut Hand, j: &Job, b: PriceBox, orb: &str, old
         hand.close(&b)?;
         return Ok(Done::Skipped(format!("its price in the game reads {} {}, not {} {}", was.map_or("?".into(), |n| n.to_string()), b.orb, j.old_n, old.unwrap_or(&j.old_cur))));
     }
-    let seen = hand.set_price(&b, j.n, orb)?;
+    let seen = hand.set_price(app, &b, j.n, orb)?;
     hand.keep_picture(app, &format!("Reprice: {} {orb}, read back {seen:?}", j.n));
     if seen != Some(j.n) {
         hand.close(&b)?;
@@ -418,6 +442,23 @@ fn bag_at(rect: (i32, i32, i32, i32), x: f32, y: f32) -> (i32, i32) {
 /// Two spots in each of the bag's squares, as `corners`.
 fn bag_corners(rect: (i32, i32, i32, i32)) -> Vec<(i32, i32)> {
     (0..60).flat_map(|i| { let (x, y) = ((i % 12) as f32, (i / 12) as f32); [bag_at(rect, x + 0.9, y + 0.1), bag_at(rect, x + 0.1, y + 0.9)] }).collect()
+}
+
+/// Every name on PoE 2's trade site (league_app keeps it). Empty when it was never fetched.
+fn trade_names(app: &AppHandle) -> Vec<String> {
+    std::fs::read_to_string(app.state::<AppState>().data_dir.join("poe2_trade_items.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+/// What can be sold, and what can't: quest items (his Temple Door Idol and the quest's own Barya, 23 Dec), which the
+/// trade site has no name for.
+fn sellable(items: Vec<BagItem>, names: &[String]) -> (Vec<BagItem>, Vec<BagItem>) {
+    let names: Vec<String> = names.iter().filter(|n| n.len() > 3).map(|n| n.to_lowercase()).collect();
+    items.into_iter().partition(|i| {
+        let head: Vec<String> = i.text.lines().take_while(|l| !l.starts_with("---")).map(|l| l.trim().to_lowercase()).collect();
+        if head.iter().any(|l| l.starts_with("item class: quest") || l.starts_with("rarity: quest")) { return false; }
+        let called: Vec<&String> = head.iter().filter(|l| !l.starts_with("item class:") && !l.starts_with("rarity:")).collect();
+        names.is_empty() || called.is_empty() || called.iter().any(|l| names.iter().any(|n| l.contains(n.as_str())))
+    })
 }
 
 /// Something in the bag: its first square and what the game says it is.
@@ -452,10 +493,11 @@ pub fn shop_league(app: AppHandle) -> String { trade_league(&app).1 }
 #[tauri::command]
 pub fn shop_bag(app: AppHandle) -> Result<(), String> {
     away(app, "bag", false, |app| {
-        let items = read_bag(app)?;
+        let (items, out) = sellable(read_bag(app)?, &trade_names(app));
+        for i in &out { key_log(app, &format!("bag: can't be sold: {}", i.text.lines().take(4).collect::<Vec<_>>().join(" | "))); }
         let n = items.len();
         app.emit_to("shoptab", "shop-bag", items).map_err(err)?;
-        Ok(format!("Read your bag: {n} {}.", if n == 1 { "item" } else { "items" }))
+        Ok(format!("Read your bag: {n} {}{}.", if n == 1 { "item" } else { "items" }, if out.is_empty() { String::new() } else { format!(", and {} that can't be sold", out.len()) }))
     })
 }
 
@@ -559,7 +601,7 @@ fn sell_one(app: &AppHandle, hand: &mut Hand, j: &Sell, one: bool, again: bool) 
     hand.press_with_ctrl(enigo::Button::Left)?;
     let b = hand.wait_box(1600)?.ok_or("No price box opened, so it stopped. Open a shop tab with room in it (it may have gone into an ordinary tab)")?;
     if !same_name(&j.name, &b.name) { return Err(format!("The price box shows \"{}\", not {}: check it yourself", b.name, j.name)); }
-    let seen = hand.set_price(&b, j.n, orb)?;
+    let seen = hand.set_price(app, &b, j.n, orb)?;
     hand.keep_picture(app, &format!("Sell: {} {orb}, read back {seen:?}", j.n));
     if seen != Some(j.n) { return Err(format!("The price didn't read back right, so it wasn't listed: it should be {} {orb}", j.n)); }
     if one {
@@ -676,27 +718,54 @@ impl Hand {
     }
     /// Its red X.
     fn close(&mut self, b: &PriceBox) -> Result<(), String> { self.click(self.spot(b, CLOSE))?; self.wait(150) }
-    /// Sets the orb, then the number. What the number reads as afterwards (None = couldn't be read).
-    fn set_price(&mut self, b: &PriceBox, n: u32, orb: &str) -> Result<Option<u32>, String> {
-        use enigo::{Direction, Enigo, Key, Keyboard, Settings};
-        if b.orb != orb {
+    /// The closed box is set to this orb. Waits while it shows none yet (it fades in: a dark one reads as nothing).
+    fn orb_is(&self, orb: &str, looks: u32) -> Result<bool, String> {
+        for _ in 0..looks {
+            if let Some(x) = self.look()? {
+                if x.list.len() < 3 && same_orb(&x.orb, orb) { return Ok(true); }
+                if !x.orb.is_empty() { return Ok(false); }
+            }
+            self.wait(60)?;
+        }
+        Ok(false)
+    }
+    /// Opens the orb list and picks one. 23 Dec, his first tries: "Couldn't find Chaos Orb in the list" each time the orb
+    /// had to change. One click just as the box opened, and nothing kept to show why; so it opens the list again when it
+    /// stays shut, and what it saw is logged and kept.
+    fn pick_orb(&mut self, app: &AppHandle, b: &PriceBox, n: u32, orb: &str) -> Result<(), String> {
+        let mut saw = String::new();
+        for go in 1..=3 {
+            self.wait(120 * go)?;
             self.click(self.spot(b, ORB))?;
             let mut row = None;
-            for _ in 0..8 {
+            for k in 0..7 {
                 self.wait(90)?;
-                row = self.look()?.and_then(|x| x.list.iter().find(|o| o.0 == orb).map(|o| o.1));
+                let Some(x) = self.look()? else { saw = "no box".into(); continue };
+                saw = format!("orb {:?}, list {:?}", x.orb, x.list.iter().map(|o| o.0.as_str()).collect::<Vec<_>>());
+                row = row_of(&x, orb, self.s, k >= 3);
                 if row.is_some() { break; }
             }
-            let y = row.ok_or_else(|| format!("Couldn't find {orb} in the list: pick it yourself, the price is {n}"))?;
+            let Some(y) = row else {
+                key_log(app, &format!("orb list, try {go}: no {orb}. {saw}"));
+                self.keep_picture(app, &format!("Orb list, try {go}: looking for {orb}. {saw}"));
+                // It may have been the right one all along.
+                if self.orb_is(orb, 1)? { return Ok(()); }
+                continue;
+            };
             self.click((self.spot(b, ORB).0, y.round() as i32))?;
-            let mut set = false;
             for _ in 0..8 {
                 self.wait(90)?;
-                set = self.look()?.is_some_and(|x| x.orb == orb && x.list.is_empty());
-                if set { break; }
+                if self.orb_is(orb, 1)? { key_log(app, &format!("orb list, try {go}: {orb} picked")); return Ok(()); }
             }
-            if !set { return Err(format!("Couldn't switch it to {orb}: pick it yourself, the price is {n}")); }
+            key_log(app, &format!("orb list, try {go}: {orb} clicked, but the box isn't set to it"));
+            self.keep_picture(app, &format!("Orb list, try {go}: clicked {orb}"));
         }
+        Err(format!("Couldn't switch it to {orb}: pick it yourself, the price is {n}"))
+    }
+    /// Sets the orb, then the number. What the number reads as afterwards (None = couldn't be read).
+    fn set_price(&mut self, app: &AppHandle, b: &PriceBox, n: u32, orb: &str) -> Result<Option<u32>, String> {
+        use enigo::{Direction, Enigo, Key, Keyboard, Settings};
+        if !self.orb_is(orb, 10)? { self.pick_orb(app, b, n, orb)?; }
         self.click(self.spot(b, NUMBER))?;
         self.wait(80)?;
         let mut e = Enigo::new(&Settings::default()).map_err(err)?;
@@ -713,7 +782,7 @@ impl Hand {
         self.wait(160)?;
         let seen = self.number(b);
         let end = self.look()?.ok_or("The price box closed before it was finished")?;
-        if end.orb != orb { return Err(format!("Check the orb: it should be {n} {orb}")); }
+        if !same_orb(&end.orb, orb) { return Err(format!("Check the orb: it should be {n} {orb}")); }
         Ok(seen)
     }
     /// The part of the screen the box and its list are in.
@@ -817,6 +886,55 @@ mod tests {
         let (px, w, h) = png(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/shop").join(file));
         let lines = screen::read_bgra(px, w, h).unwrap();
         find_box(&lines, 1.0).unwrap_or_else(|| panic!("{lines:?}"))
+    }
+
+    #[test]
+    fn finds_the_orbs_row() {
+        let o = shop("price-box-list.png");
+        for (orb, y) in [("Exalted Orb", 710.0), ("Divine Orb", 868.0), ("Chaos Orb", 920.0)] {
+            assert!((row_of(&o, orb, 1.0, false).unwrap() - y).abs() < 14.0);
+            // Its name not read: from the others.
+            let mut x = o.clone();
+            x.list.retain(|r| r.0 != orb);
+            assert_eq!(row_of(&x, orb, 1.0, false), None);
+            assert!((row_of(&x, orb, 1.0, true).unwrap() - y).abs() < 14.0, "{orb}");
+        }
+        assert_eq!(row_of(&shop("price-box.png"), "Chaos Orb", 1.0, true), None);
+        assert!(same_orb("chaos 0rb", "Chaos Orb") && same_orb("Chaos Orb", "Chaos Orb"));
+        assert!(!same_orb("Greater Chaos Orb", "Chaos Orb") && !same_orb("", "Chaos Orb") && !same_orb("Divine Orb", "Chaos Orb"));
+    }
+
+    #[test]
+    fn quest_items_arent_for_sale() {
+        let item = |t: &str| BagItem { id: t.into(), x: 0, y: 0, text: t.into(), cells: vec![] };
+        let names: Vec<String> = ["Djinn Barya", "Bear Idol", "Heavy Belt", "Prospero's Coin", "Felt Cap", "Map"].iter().map(|s| s.to_string()).collect();
+        let bag = || vec![item("Item Class: Belts\nRarity: Magic\nStout Heavy Belt of the Fox\n--------\nx"), item("Item Class: Helmets\nRarity: Unique\nGoldrim\nFelt Cap\n--------\nx"),
+            item("Item Class: X\nRarity: Normal\nTemple Door Idol\n--------\nBear Idol"), item("Item Class: X\nRarity: Currency\nBalbala's Barya\n--------\nx"),
+            item("Item Class: X\nRarity: Currency\nDjinn Barya\n--------\nx"), item("Item Class: Quest Items\nRarity: Normal\nHeavy Belt\n--------\nx")];
+        let (yes, no) = sellable(bag(), &names);
+        assert_eq!((yes.len(), no.len()), (3, 3), "{no:?}");
+        // The site's names not here yet: only what says it's a quest item.
+        assert_eq!(sellable(bag(), &[]).1.len(), 1);
+    }
+
+    /// Dev check: how the orbs read when the picture is a little different (fading in, moved, darker).
+    #[test]
+    #[ignore]
+    fn orbs_read_many_ways() {
+        for file in ["price-box-list.png", "price-box-4.png", "price-box.png"] {
+            let (px, w, h) = png(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/shop").join(file));
+            let mut seen: std::collections::BTreeMap<String, u32> = Default::default();
+            for (cut_x, cut_y) in [(0, 0), (1, 0), (0, 1), (3, 2), (7, 5), (12, 9)] { for pct in [100u32, 85, 70, 55, 40, 25] {
+                let (nw, nh) = (w - cut_x * 2, h - cut_y);
+                let v: Vec<u8> = (0..nh).flat_map(|y| { let i = (((y + cut_y) * w + cut_x) * 4) as usize; px[i..i + (nw * 4) as usize].iter().map(|c| (*c as u32 * pct / 100) as u8).collect::<Vec<_>>() }).collect();
+                let lines = screen::read_bgra(v, nw, nh).unwrap();
+                match find_box(&lines, 1.0) {
+                    None => *seen.entry(format!("no box at {pct}%")).or_default() += 1,
+                    Some(b) => { *seen.entry(format!("orb {:?}", b.orb)).or_default() += 1; for o in &b.list { if o.0.to_lowercase().contains("haos") || o.0.contains("Div") { *seen.entry(format!("list {:?}", o.0)).or_default() += 1; } } }
+                }
+            } }
+            println!("{file}: {seen:#?}");
+        }
     }
 
     /// His Alt+R pictures of 23 Dec: the price box, and the box with its orbs open.
