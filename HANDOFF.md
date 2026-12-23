@@ -1437,6 +1437,18 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
   both with orb icons; bulk items get "N <item> = 1 [divine]" under them (replaces the old "1 div ≈ …" line lower down).
 
 
+## Shop tools: agreed 23 Dec, not started (waiting for pictures of his shop)
+He asked by voice, for his hands and wrists; he knows it's against GGG's rules (one game action per key press) and takes the risk.
+Needs his Alt+R pictures (ReaderSnapshots): merchant tab beside the inventory, the price box, the price box with its currency list open.
+His `autoclick-all.ahk` on the Desktop may already have the inventory grid ("the same grid as for our inventory"): read it first.
+1. **One key:** he puts the item in, the key fills in price and currency, he confirms. Build and prove this first.
+2. **List from Resell:** goes through the inventory, only items on Resell with a "your rolls" price; shows the list first; reads each
+   price back off the screen before confirming; Escape or a mouse move stops it.
+3. **Reprice a shop tab (his idea):** every item in the open tab goes down by a percentage he sets (10%, 20%...). Prices are whole
+   orbs, so step down a currency when needed (1 divine less 10% = chaos at today's rate). Settings to offer: how much, a lowest
+   price, leave alone what was listed lately. Same preview, read-back and stop as 2. Try changing the price in place before taking
+   items out and putting them back (fewer clicks). Changing a price starts a cooldown in game: how long isn't known, look.
+
 ## Still to check in game (keep this list current)
 - [ ] (on main 23 Dec) **Resell by your rolls (23 Dec):** Ctrl+D something that's on Resell, open Resell: under its price it says "your rolls" and the price matches the price window's Sell now. Buy something on the trade page: it says "your rolls" without Ctrl+D.
 - [ ] (on main 23 Dec) **Unleash (23 Dec):** My build: Elemental Weakness says Unleash, not Unleash 2.
