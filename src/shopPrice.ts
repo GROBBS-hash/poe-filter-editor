@@ -26,6 +26,12 @@ export function askWhole(p: Asked, ask: number | null | undefined, r: Rates): Pa
   return (higher ? wholePrice({ n: 0, cur: "", chaos: ask }, r) : null) ?? wholePrice(p, r);
 }
 
+/** Your Ctrl+D price for exactly this item, from the last hour: Sell from my bag uses it before asking the trade site. */
+export function checkedPrice(raw: string): LivePrice | null {
+  const text = same(raw), c = read<Checked[]>(CHECKED, []).filter((x) => x.text === text && Date.now() - x.at < CHECK_AGE).pop();
+  return c ? { at: c.at, total: 1, typical: c.chaos ?? undefined, divine: c.divine ?? undefined, exalted: c.exalted ?? undefined, rolls: { list: { n: c.n, cur: c.cur }, ask: c.ask, loose: 0, sellers: 0, by: [] } } : null;
+}
+
 /** Ctrl+D's price, kept for the shop key. */
 export function keepChecked(raw: string, item: { name?: string | null; base_type: string }, p: Kept) {
   const text = same(raw);

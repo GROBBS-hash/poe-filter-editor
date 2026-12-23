@@ -20,6 +20,8 @@ type View = { listed: { time: number; total: number; items: Item[] } | null; div
 export type Opt = { pct: number; low: Paid | null; dear: Paid | null; dearOk: boolean; hours: number; quick?: boolean;
   /** One price for everything, and where it's on: lowering, selling. */
   fix?: Paid; lowerFix?: boolean; sellFix?: boolean;
+  /** Selling: everything in the bag, each priced like Alt+S. */
+  sellAll?: boolean;
   /** His way of lowering: out into the bag, then back in with Ctrl+right-click. */
   putBack?: boolean };
 type Row = { it: Item; to: Paid | null; why: string; dear: boolean; up?: boolean };
@@ -51,11 +53,12 @@ export function Amount({ label, tip, v, set }: { label: string; tip: string; v: 
 }
 
 /** By percent / by rolls, or one price for everything. */
-export function OnePrice({ o, set, on, pick, other }: { o: Opt; set: (p: Partial<Opt>) => void; on: boolean; pick: (on: boolean) => void; other: string }) {
+export function OnePrice({ o, set, on, pick, other, all }: { all?: { on: boolean; pick: () => void }; o: Opt; set: (p: Partial<Opt>) => void; on: boolean; pick: (on: boolean) => void; other: string }) {
   const p = o.fix ?? { n: 1, cur: "chaos" as Cur };
   return (
     <div className="st-how">
-      <label><input type="radio" name="st-how" checked={!on} onChange={() => pick(false)} /> {other}</label>
+      <label><input type="radio" name="st-how" checked={!on && !all?.on} onChange={() => pick(false)} /> {other}</label>
+      {all && <label title="Everything in your bag, each priced the way Alt+S does it"><input type="radio" name="st-how" checked={!on && all.on} onChange={all.pick} /> Price everything</label>}
       <label><input type="radio" name="st-how" checked={on} onChange={() => pick(true)} /> All at</label>
       <input className="text" inputMode="numeric" aria-label="One price for everything" value={p.n || ""} onFocus={() => pick(true)}
         onChange={(e) => set({ fix: { ...p, n: Math.max(0, parseInt(e.target.value, 10) || 0) } })} />

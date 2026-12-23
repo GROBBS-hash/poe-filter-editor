@@ -6,6 +6,7 @@ import { friendly } from "./errors";
 import { chaosOf, ratesOf, resellKey, type Bought, type Paid, type Rates } from "./resellStore";
 import { askFor, itemName, matchBag, resellPrice, wholeBag, type BagItem, type Match } from "./bagMatch";
 import { pricesKey, runPriceQueue, type LivePrice } from "./wishPrices";
+import { checkedPrice, same } from "./shopPrice";
 import { soldBefore } from "./saleHistory";
 import { Amount, Before, OnePrice, Orb, readSales, type Opt, type State } from "./ShopTab";
 
@@ -13,6 +14,11 @@ import { Amount, Before, OnePrice, Orb, readSales, type Opt, type State } from "
  *  `shop_app.rs` then puts the ticked ones in the open shop tab at exactly these prices. */
 
 const read = <T,>(key: string, none: T): T => { try { return (JSON.parse(localStorage.getItem(key) || "null") as T) ?? none; } catch { return none; } };
+
+/** Prices already found, by the item's own text: Look again doesn't search for the same things twice. */
+const found20 = new Map<string, LivePrice>();
+const FOUND_FOR = 20 * 60_000;
+const had = (text: string) => { const p = found20.get(same(text)); return p && Date.now() - p.at < FOUND_FOR ? p : null; };
 
 export function SellBag({ o, set, did, setDid, said, setSaid }: { o: Opt; set: (p: Partial<Opt>) => void; did: Record<string, State>;
   setDid: (d: Record<string, State>) => void; said: string; setSaid: (s: string) => void }) {
@@ -28,12 +34,16 @@ export function SellBag({ o, set, did, setDid, said, setSaid }: { o: Opt; set: (
     return () => { run.current++; un.then((f) => f()).catch(() => {}); };
   }, []);
 
-  const one = !!o.sellFix, fix: Paid = o.fix ?? { n: 1, cur: "chaos" };
+  const one = !!o.sellFix, all = !one && !!o.sellAll, fix: Paid = o.fix ?? { n: 1, cur: "chaos" };
   const m = useMemo((): { found: (Match & { money?: boolean })[]; unclear: string[]; other: number } | null => {
     if (!bag) return null;
     const bought = read<Bought[]>(resellKey(true), []);
+    if (all) { // Currency has its own exchange: never priced by a search.
+      const w = wholeBag(bag, bought), found = w.found.filter((x) => !x.money);
+      return { found, unclear: [], other: w.other + w.found.length - found.length };
+    }
     return one ? { ...wholeBag(bag, bought), unclear: [] } : matchBag(bag, bought);
-  }, [bag, one]);
+  }, [bag, one, all]);
   const known = useMemo(() => ratesOf(read<Record<string, LivePrice>>(pricesKey(true), {})), [bag]);
 
   const before = useMemo(() => readSales(known), [known]);
@@ -49,13 +59,14 @@ export function SellBag({ o, set, did, setDid, said, setSaid }: { o: Opt; set: (
       if (me !== run.current) return;
       const prices = read<Record<string, LivePrice>>(pricesKey(true), {});
       const ready: Record<string, LivePrice> = {};
-      for (const x of found.found) { const p = resellPrice(x, prices, league); if (p) ready[x.bag.id] = p; }
+      for (const x of found.found) { const p = (all ? checkedPrice(x.bag.text) : null) ?? resellPrice(x, prices, league) ?? had(x.bag.text); if (p) ready[x.bag.id] = p; }
       setLps((p) => ({ ...ready, ...p }));
       const ask = found.found.filter((x) => !ready[x.bag.id] && !lps[x.bag.id]).map((x) => ({ key: x.bag.id, item: x.bag.text }));
       if (!ask.length) return;
+      const texts = new Map(found.found.map((x) => [x.bag.id, same(x.bag.text)]));
       setBusy("Looking up prices…");
-      await runPriceQueue(ask, league, true, () => me === run.current, (k, lp) => { if (me === run.current) setLps((p) => ({ ...p, [k]: lp })); },
-        (done, all) => { if (me === run.current) setBusy(`Looking up prices: ${done + 1} of ${all}…`); }).catch((x) => { if (me === run.current) setSaid(friendly(x)); });
+      await runPriceQueue(ask, league, true, () => me === run.current, (k, lp) => { if (!lp.err) found20.set(texts.get(k)!, lp); if (me === run.current) setLps((p) => ({ ...p, [k]: lp })); },
+        (done, n) => { if (me === run.current) setBusy(`Looking up prices: ${done + 1} of ${n}…${n - done > 5 ? ` About ${Math.ceil(((n - done) * 10) / 60)} min, so the trade site isn't rushed.` : ""}`); }).catch((x) => { if (me === run.current) setSaid(friendly(x)); });
       if (me === run.current) setBusy("");
     })();
   }, [m]);
@@ -80,9 +91,10 @@ export function SellBag({ o, set, did, setDid, said, setSaid }: { o: Opt; set: (
 
   return (
     <>
-      <OnePrice o={o} set={set} on={one} pick={(sellFix) => { set({ sellFix }); setOwn({}); setFlip({}); }} other="Resell prices" />
+      <OnePrice o={o} set={set} on={one} pick={(sellFix) => { set({ sellFix, sellAll: false }); setOwn({}); setFlip({}); }} other="Resell prices"
+        all={{ on: all, pick: () => { set({ sellFix: false, sellAll: true }); setOwn({}); setFlip({}); } }} />
       <div className="st-look">
-        <span>{one ? "Lists everything you leave ticked at one price." : "Lists what's on your Resell page, priced by its rolls."}</span>
+        <span>{one ? "Lists everything you leave ticked at one price." : all ? "Lists everything in your bag, each at its own price." : "Lists what's on your Resell page, priced by its rolls."}</span>
         <button disabled={!!busy} onClick={() => { setSaid(""); invoke("shop_bag").catch((e) => setSaid(friendly(e))); }}
           title="Hovers everything in your bag to see what it is. Have your inventory open.">{bag ? "Look again" : "Look in my bag"}</button>
       </div>
@@ -92,8 +104,8 @@ export function SellBag({ o, set, did, setDid, said, setSaid }: { o: Opt; set: (
         <label className="st-opt" title="After the first one at a price is checked and listed, the others at that price go in with Ctrl+right-click: faster, but the game shows no price box to check"><span>Same price: quick add (Ctrl+right-click)</span><input type="checkbox" checked={!!o.quick} onChange={(e) => set({ quick: e.target.checked })} /></label>
       </div>
       {busy && <p className="st-note" role="status">{busy}</p>}
-      {m && !rows.length && <p className="st-note">{one ? "Nothing in your bag can be listed." : "Nothing in your bag is on your Resell page."}</p>}
-      {one && rows.length > 1 && <div className="st-all"><button className="link small" onClick={() => setFlip(Object.fromEntries(rows.map((r) => [r.bag.id, true])))}>Tick all</button>
+      {m && !rows.length && <p className="st-note">{one || all ? "Nothing in your bag can be listed." : "Nothing in your bag is on your Resell page."}</p>}
+      {(one || all) && rows.length > 1 && <div className="st-all"><button className="link small" onClick={() => setFlip(Object.fromEntries(rows.map((r) => [r.bag.id, true])))}>Tick all</button>
         <button className="link small" onClick={() => setFlip(Object.fromEntries(rows.map((r) => [r.bag.id, false])))}>Untick all</button></div>}
       {rows.length > 0 && <div className="st-list">
         {rows.map((r) => {
@@ -112,7 +124,7 @@ export function SellBag({ o, set, did, setDid, said, setSaid }: { o: Opt; set: (
         })}
       </div>}
       {m && m.unclear.length > 0 && <p className="st-note">You have more of these than Resell knows about, so they're left alone: {m.unclear.join(", ")}. Press Ctrl+D on the one you're selling, then look again.</p>}
-      {m && m.other > 0 && <p className="st-note">{one ? `${m.other} ${m.other === 1 ? "stack" : "stacks"} left out: price stacks by hand.` : `${m.other} other ${m.other === 1 ? "thing" : "things"} in your bag ${m.other === 1 ? "isn't" : "aren't"} on Resell and won't be touched.`}</p>}
+      {m && m.other > 0 && <p className="st-note">{one ? `${m.other} ${m.other === 1 ? "stack" : "stacks"} left out: price stacks by hand.` : all ? `${m.other} left out: currency and stacks aren't priced here.` : `${m.other} other ${m.other === 1 ? "thing" : "things"} in your bag ${m.other === 1 ? "isn't" : "aren't"} on Resell and won't be touched.`}</p>}
       {said && <p className="st-said" role="status">{said}</p>}
       {rows.length > 0 && <div className="st-go">
         <button disabled={!on.length} onClick={() => go(true)} title="Puts the first ticked item in the shop with its price, and leaves the last click to you">Try the first one</button>
