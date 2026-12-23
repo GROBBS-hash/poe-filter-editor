@@ -71,7 +71,13 @@ test("a jewel is worth its best set of mods, not its rarest", () => {
   ];
   const got = bestSet(rows.map(([c], i) => mk(c, i)), rows.map(([, h]) => [...h].map((x) => x === "1")), at)!;
   assert.equal(got.without, 3);
-  assert.equal(Math.round(askChaos(sellPrices(got.list, undefined, at)!)), 31);
+  assert.equal(got.now.chaos, 30);
+  // His ruby, live: ten sellers of the same three mods. The cheapest is what a buyer pays.
+  const ruby = [26.2, 52.5, 52.5, 52.5, 78.7, 131.1, 209.8, 288.5, 655.6, 786.8];
+  assert.equal(bestSet(ruby.map(mk), ruby.map(() => [true, true, false, true]), at)!.now.chaos, 26.2);
+  // A lone one at a fraction, just listed, is bait.
+  const bait = [1, 40, 42, 45, 50].map(mk).map((l, i) => (i ? l : { ...l, indexed: "2026-12-23T11:00:00Z" }));
+  assert.equal(bestSet(bait, bait.map(() => [true, true, false]), at)!.now.chaos, 40);
   // Plenty sell all four, for more: then all four count.
   const all = [...rows, ...Array.from({ length: 9 }, (): [number, string] => [220, "1111"])];
   assert.equal(bestSet(all.map(([c], i) => mk(c, i)), all.map(([, h]) => [...h].map((x) => x === "1")), at)!.without, null);

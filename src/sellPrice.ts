@@ -57,21 +57,35 @@ export function askChaos(p: { now: { chaos: number | null }; wait: { chaos: numb
   return Math.max(now, Math.min(mid * 0.9, now * 2));
 }
 
+/** What a set of mods goes for: its cheapest seller, who a buyer finds first. The middle is no use here: on his ruby (23 Dec,
+ *  live) ten sellers asked 1 to 30 divine for the same three mods. Skipped: one only just listed when others have stood, and a
+ *  lone one at a quarter of the next. Null with fewer than three sellers. */
+function cheapestOf<L extends Ask>(list: L[], at: number): L | null {
+  const best = new Map<string, L>();
+  for (const l of list) { const who = l.seller || l.account, had = best.get(who); if (l.chaos && l.chaos > 0 && (!had || l.chaos < had.chaos!)) best.set(who, l); }
+  let s = [...best.values()].sort((a, b) => a.chaos! - b.chaos!);
+  if (s.length < 3) return null;
+  const stood = s.filter((l) => !(at - Date.parse(l.indexed) < FRESH));
+  if (stood.length >= 3) s = stood;
+  return s[1].chaos! >= s[0].chaos! * 4 && !(s[0].instant && at - Date.parse(s[0].indexed) >= PASSED_BY) ? s[1] : s[0];
+}
+
 /** A rare jewel's price by its sets of mods (23 Dec 2026, he asked): `has[i][k]`, listing i has your mod k. Buyers want a set
  *  of mods, and a dead one beside it only makes it look rare. So each "all but one" is priced on its own, and the dearest set
  *  that enough people sell is what it's worth. All the mods together count only when plenty sell that too.
  *  `without`: the mod left out, null when all count. Null: too few to tell. */
-export function bestSet<L extends Ask>(listings: L[], has: boolean[][], at = Date.now()): { list: L[]; without: number | null } | null {
-  return setsOf(listings, has, at).find((s) => s.best) ?? null;
+export function bestSet<L extends Ask>(listings: L[], has: boolean[][], at = Date.now()): { list: L[]; without: number | null; now: L } | null {
+  const s = setsOf(listings, has, at).find((x) => x.best);
+  return s?.now ? { ...s, now: s.now } : null;
 }
 /** Every set with its price in chaos and how many sell it, all the mods together first. Sets nobody (or only one or two) sells
  *  have no price. */
-export function setsOf<L extends Ask>(listings: L[], has: boolean[][], at = Date.now()): { list: L[]; without: number | null; many: number; ask: number | null; best: boolean }[] {
+export function setsOf<L extends Ask>(listings: L[], has: boolean[][], at = Date.now()): { list: L[]; without: number | null; many: number; now: L | null; ask: number | null; best: boolean }[] {
   const n = has[0]?.length ?? 0;
   const sellers = (l: L[]) => new Set(l.map((x) => x.seller || x.account)).size;
   const all = [null, ...Array.from({ length: n }, (_, k) => k)].map((without) => {
-    const list = listings.filter((_, i) => has[i].every((h, k) => h || k === without)), p = sellPrices(list, undefined, at);
-    return { without, list, many: sellers(list), ask: p ? askChaos(p) : null };
+    const list = listings.filter((_, i) => has[i].every((h, k) => h || k === without)), now = cheapestOf(list, at);
+    return { without, list, many: sellers(list), now, ask: now?.chaos ?? null };
   });
   const sets = all.filter((s) => s.ask != null);
   const sure = sets.filter((s) => s.many >= (s.without === null ? 10 : 5)).sort((a, b) => b.ask! - a.ask!)[0];

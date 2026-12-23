@@ -55,8 +55,8 @@ export type RollAnswer = { listings: { amount: number; currency: string; chaos: 
 export function rollPrice(r: RollAnswer): Omit<LivePrice, "at"> | null {
   const set = r.has?.length ? bestSet(r.listings, r.has) : null;
   if (set) r = { ...r, listings: set.list, rolls: r.rolls.filter((_, k) => k !== set.without), has: undefined };
-  const p = sellPrices(r.listings);
-  const now = p?.now ?? r.listings.filter((l) => (l.chaos ?? 0) > 0).sort((a, b) => a.chaos! - b.chaos!)[0];
+  const p = set ? null : sellPrices(r.listings);
+  const now = set?.now ?? p?.now ?? r.listings.filter((l) => (l.chaos ?? 0) > 0).sort((a, b) => a.chaos! - b.chaos!)[0];
   if (!now) return null;
   return { total: r.total, low: now.chaos!, typical: now.chaos!, divine: r.divine, exalted: r.exalted,
     rolls: { list: { n: now.amount, cur: now.currency }, wait: p?.wait?.chaos ?? undefined, ask: p ? askChaos(p) : now.chaos!, loose: r.loose, by: r.rolls,
