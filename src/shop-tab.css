@@ -7,6 +7,9 @@
 .st-pct button { height: 34px; padding: 0; font-size: 18px; }
 .st-pct input { grid-column: 1 / -1; width: 100%; accent-color: var(--gold); }
 .st-lab { font-size: 15px; font-weight: 600; }
+.st-speed { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; }
+.st-speed input { width: 100%; accent-color: var(--gold); }
+.st-speed b { color: var(--gold); font-variant-numeric: tabular-nums; min-width: 58px; text-align: right; }
 .st-bar { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .st-bar select { min-width: 0; }
 .st-note { margin-bottom: 0; color: var(--muted); font-size: 12.5px; }

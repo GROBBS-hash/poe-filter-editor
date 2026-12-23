@@ -815,6 +815,8 @@ fn sell_one(hand: &mut Hand, j: &Sell, one: bool, again: bool) -> Result<Done, S
 /// The mouse and eyes: moves and clicks only while the game is in front and he hasn't taken over.
 #[cfg(windows)]
 struct Hand<'a> { w: &'a dyn World, rect: (i32, i32, i32, i32), s: f32, last: (i32, i32),
+    /// How far our own settle/move pauses are scaled, from his Shop speed slider (lower = faster).
+    pace: f32,
     /// The price box seen last: its title's height on screen, and its row.
     seen: std::cell::Cell<Option<(f32, f32)>> }
 
@@ -827,6 +829,8 @@ trait World {
     fn to_front(&self);
     fn now(&self) -> Duration;
     fn sleep(&self, ms: u64);
+    /// His "Shop speed" setting (1.0 = normal; higher = faster). Sets how far our own pauses shrink.
+    fn shop_speed(&self) -> f32;
     fn mouse(&self) -> (i32, i32);
     fn put_mouse(&self, to: (i32, i32)) -> Result<(), String>;
     /// Escape is down, or was tapped since this was last asked (reading the screen takes a moment).
@@ -879,6 +883,7 @@ impl World for Game<'_> {
     fn to_front(&self) { focus_game(); }
     fn now(&self) -> Duration { self.start.elapsed() }
     fn sleep(&self, ms: u64) { thread::sleep(Duration::from_millis(ms)); }
+    fn shop_speed(&self) -> f32 { self.app.state::<AppState>().store.lock().unwrap().settings.shop_speed }
     fn mouse(&self) -> (i32, i32) {
         let mut p = windows::Win32::Foundation::POINT::default();
         unsafe { let _ = windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p); }
@@ -933,20 +938,23 @@ impl World for Game<'_> {
     }
 }
 
-/// Our own settle and move pauses are scaled by this (23 Dec 2026: "it's pretty slow, speed it up quite a
-/// bit"). Lower = faster; 0.5 is about twice as quick. It only shrinks the little pauses between our own
-/// moves and clicks. The timeouts that wait for the game to react (the price box opening, the box settling,
-/// the orb list) keep their full budget, so going faster doesn't make it miss things. One dial so it's easy
-/// to nudge later if any step turns out to need a touch more time.
+/// Our own settle and move pauses (`fn wait`) are scaled per run from his "Shop speed" slider (23 Dec 2026:
+/// "it's pretty slow, speed it up quite a bit", then a slider so he can tune it himself). At the slider's
+/// middle (speed 1.0) the scale is this, about twice as quick as the first go; `Hand::pace` is `BASE_PACE /
+/// speed`, so turning the slider up shrinks the pauses further and turning it down lengthens them. Only
+/// these little pauses change: `wait_game` (the price box opening, the box settling, the orb list) keeps its
+/// full budget, so going faster doesn't make it miss things.
 #[cfg(windows)]
-const SPEED: f32 = 0.5;
+const BASE_PACE: f32 = 0.5;
 
 #[cfg(windows)]
 impl<'a> Hand<'a> {
     fn new(w: &'a dyn World) -> Result<Self, String> {
         let rect = w.rect().ok_or("Can't find the game window")?;
         w.escape(); // forget an Escape from before
-        Ok(Self { w, rect, s: rect.3 as f32 / 2160.0, last: w.mouse(), seen: Default::default() })
+        // Faster slider = smaller pace = shorter pauses. Clamped so a stray setting can't make it reckless or glacial.
+        let pace = (BASE_PACE / w.shop_speed().clamp(0.5, 2.0)).clamp(0.1, 1.2);
+        Ok(Self { w, rect, s: rect.3 as f32 / 2160.0, last: w.mouse(), pace, seen: Default::default() })
     }
     /// With the game brought to the front and his keys up.
     fn in_game(w: &'a dyn World) -> Result<Self, String> {
@@ -969,8 +977,8 @@ impl<'a> Hand<'a> {
         if !self.w.in_front() { return Err("Stopped: the game isn't in front".into()); }
         Ok(())
     }
-    /// A pause of our own between moves and clicks: shorter with SPEED.
-    fn wait(&self, ms: u64) -> Result<(), String> { self.wait_game(((ms as f32 * SPEED) as u64).max(1)) }
+    /// A pause of our own between moves and clicks: shorter the faster his Shop speed is (see `Hand::pace`).
+    fn wait(&self, ms: u64) -> Result<(), String> { self.wait_game(((ms as f32 * self.pace) as u64).max(1)) }
     /// Time the game needs (a box fading in, the orb list opening, items landing): never shortened. Halving these too
     /// made the pretend shop give up on slow boxes (23 Dec).
     fn wait_game(&self, ms: u64) -> Result<(), String> {
