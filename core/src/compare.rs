@@ -75,7 +75,7 @@ pub fn resists(lines: &[String]) -> [f64; 4] {
 
 /// What the item's own numbers (not its mods) come to: weapon damage a second, armour, evasion, energy shield, block.
 /// As written on it, so quality counts.
-fn properties(text: &str) -> Vec<(&'static str, f64)> {
+pub fn properties(text: &str) -> Vec<(&'static str, f64)> {
     let field = |name: &str| text.lines().find_map(|l| l.trim().strip_prefix(name)?.strip_prefix(':').map(|v| v.replace("(augmented)", "").trim().to_string()));
     let num = |s: &str| s.trim().trim_start_matches('+').trim_end_matches('%').split_whitespace().next().unwrap_or("").replace(',', "").parse::<f64>().ok();
     // "50-150, 10-20" (several elements) adds up to its average hit.

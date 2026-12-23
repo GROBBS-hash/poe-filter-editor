@@ -320,6 +320,9 @@
 .ls-vs-c span{display:inline-block;margin-right:12px}
 .ls-vs-c .ls-more{color:#8a8a8a;cursor:help}
 .ls-vs-note{font-size:12px;color:#c9a882}
+.ls-sum{margin:8px auto 2px;max-width:560px;border-top:1px solid #3a3326;padding:6px 4px 0;font-family:FontinSmallCaps,serif;font-size:14px;line-height:1.5;text-align:center;color:#a38d6d}
+.ls-sum span{display:inline-block;margin:0 8px}
+.ls-sum b{font-weight:400;color:#fff8e1}
 .ls-wish{box-shadow:inset 3px 0 0 #c8a24a;outline:1px solid #8a6a2a;outline-offset:-1px}
 .ls-wishtag{display:flex;align-items:center;gap:5px;margin-top:5px;color:#e2c27a;font-size:13px}
 .ls-wishtag img{width:22px;height:auto}
@@ -509,6 +512,19 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
     more(v.lose, 'down', (n) => 'you\'d lose ' + n + ' mod' + (n > 1 ? 's' : ''));
     if (c.childNodes.length) box.append(c);
     if (v.note) box.append(el('div', 'ls-vs-note', v.note));
+    mid.insertBefore(box, mid.querySelector(':scope > .ls-sum'));
+  }
+
+  // The totals, last on the listing: "+72 life  +75% elemental resistance" (hover one for what it's made of).
+  function totals(row, a) {
+    const mid = row.querySelector('.middle') || row;
+    let box = mid.querySelector(':scope > .ls-sum');
+    const v = (a && a.sum) || [], sig = JSON.stringify(v);
+    if (box && box.dataset.sig === sig) return;
+    if (box) box.remove();
+    if (!v.length) return;
+    box = el('div', 'ls-sum'); box.dataset.sig = sig;
+    for (const [name, n, tip] of v) { const s = el('span'); s.append(el('b', null, n), ' ' + name); s.title = tip || 'Added up by Lodestone'; box.append(s); }
     mid.appendChild(box);
   }
 
@@ -1246,9 +1262,9 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
         if (!off) shown.push({ row, r });
         priceLine(row, r); mods(row, r); modButtons(row); actions(row, r); newBadge(row, r);
         const id = row.getAttribute('data-id'), a = L.answers.get(id);
-        if (a) { versus(row, a); wish(row, a); }
+        if (a) { versus(row, a); totals(row, a); wish(row, a); }
         else {
-          versus(row, null); wish(row, null);
+          versus(row, null); totals(row, null); wish(row, null);
           const at = L.asked.get(id);
           if (!at || Date.now() - at > 15000) { L.asked.delete(id); L.queue.add(id); }
         }

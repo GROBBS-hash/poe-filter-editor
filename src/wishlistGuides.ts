@@ -477,6 +477,9 @@ const TUNA: Guide = {
 const st = (id: string, value?: Record<string, number>) => ({ id, ...(value ? { value } : {}) });
 const uq = (name: string, type: string, ...filters: ReturnType<typeof st>[]) =>
   ({ name, type, ...(filters.length ? { stats: [{ type: "and", filters }] } : {}) });
+/** Heart of the Well's random mods: the site keeps them under Desecrated or Explicit, so either one counts (23 Dec 2026). */
+const heartQ = (stat: string, min: number) => ({ name: "Heart of the Well", type: "Diamond",
+  stats: [{ type: "count", value: { min: 1 }, filters: [st(`desecrated.${stat}`, { min }), st(`explicit.${stat}`, { min })] }] });
 const rareQ = (category: string, ...filters: ReturnType<typeof st>[]) =>
   ({ filters: { type_filters: { filters: { category: { option: category } } } }, stats: [{ type: "and", filters }] });
 const hubris = (seed: number) => uq("Elegant Hubris", "Timeless Jewel", st("explicit.pseudo_timeless_jewel_caspiro", { min: seed, max: seed }));
@@ -2339,7 +2342,8 @@ const KY_PF: Guide = {
           buy: [{"label":"Bloodvial of Komaki","ex":"bloodvial-of-komaki"}] },
         { id: "heart", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL1VuaXF1ZXMvQXBvc3RhdGVzSGVhcnQiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/cc73484d32/ApostatesHeart.png", name: "Heart of the Well (jewel): pick the right random mods", kind: "unique", cost: "~2 div", div: 2.08,
           what: "Each one rolls different mods. Ky's order: % of damage as extra Chaos > skill effect duration > ailment or poison duration > ailment or poison magnitude > life per poisoned enemy killed.",
-          buy: [{ label: "Heart of the Well", q: { name: "Heart of the Well", type: "Diamond" } }] },
+          buy: [{ label: "extra chaos 7%+", q: heartQ("stat_3398787959", 7) }, { label: "skill effect duration", q: heartQ("stat_3377888098", 3) }, { label: "poison duration", q: heartQ("stat_2011656677", 1) },
+            { label: "ailment magnitude", q: heartQ("stat_1303248024", 1) }, { label: "life per poisoned kill", q: heartQ("stat_1781372024", 1) }] },
       ] }] },
   ],
 };
@@ -2573,7 +2577,7 @@ const CHAYULA_DECAY: Guide = {
           buy: [{ label: "Widowhail 250%+", q: { name: "Widowhail", type: "Crude Bow", stats: [{ type: "and", filters: [st("explicit.stat_1200678966", { min: 250 })] }] } }] },
         { id: "ch-a-blackflame", icon: "", art: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvVW5pcXVlcy9CbGFja2ZsYW1lIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/8d695fb7b5/Blackflame.png", name: "Blackflame (ring): ignites deal chaos damage, 80-100% stronger", kind: "unique", cost: "~32 ex", div: 0.13,
           what: "Needed once Benevolence is gone (his guide). Cheap, so it's the one piece here anyone can buy.",
-          buy: [{ label: "Blackflame", q: uq("Blackflame", "Amethyst Ring") }] },
+          buy: [{ label: "ignite magnitude 90%+", q: uq("Blackflame", "Amethyst Ring", st("explicit.stat_3791899485", { min: 90 })) }, { label: "any Blackflame", q: uq("Blackflame", "Amethyst Ring") }] },
         { id: "ch-a-amulet", icon: "Solar Amulet", name: "Solar Amulet: Spirit, energy shield, allocates Apocalypse", kind: "rare", cost: "~78 div (conquestcapped)", div: 78,
           what: "His has +12 Spirit, big energy shield, +21 all attributes, 'Gain 1 Darkness on Hit with Chaos Skills' and the Apocalypse notable. conquestcapped's price, not checked live.",
           buy: [{ label: "Solar Amulet", q: { type: "Solar Amulet" } }] },
@@ -2759,7 +2763,7 @@ const RADIANT_GRIEF: Guide = {
         { id: "rg-rings", icon: "", art: RG_ART.blackflame, name: "Blackflame (ring): burns become chaos damage", kind: "unique", cost: "~78 ex", div: 0.25,
           what: "Stays on into maps. A big damage jump. Contagion then spreads the burn through a whole pack when one enemy dies.",
           rolls: ["High ignite magnitude", "The smallest reduced ignite duration"],
-          find: "Blackflame", buy: [{ label: "Blackflame", q: uq("Blackflame", "Amethyst Ring") }] },
+          find: "Blackflame", buy: [{ label: "ignite magnitude 90%+", q: uq("Blackflame", "Amethyst Ring", st("explicit.stat_3791899485", { min: 90 })) }, { label: "any Blackflame", q: uq("Blackflame", "Amethyst Ring") }] },
         { id: "rg-cloak", icon: "", art: RG_ART.cloak, name: "Cloak of Flame (body armour): instead of Blackbraid, if physical hits kill you", kind: "unique", cost: "~11 ex", div: 0.036,
           what: "Half the physical damage you take counts as fire, and it gives fire resistance.",
           find: "Cloak of Flame", buy: [{ label: "Cloak of Flame", q: uq("Cloak of Flame", "Silk Robe") }] },
@@ -2785,7 +2789,7 @@ const RADIANT_GRIEF: Guide = {
         { id: "rg-dusk", icon: "", art: RG_ART.dusk, name: "Dusk Vigil (staff): easier, the way Mathil did it", kind: "unique", cost: "~1 ex", div: 0.003,
           what: "One button instead of two. It comes with Firebolt, and every spell you cast also fires Ember Fusillade for free. Mathil: cosy up to about level 12.",
           rolls: ["The highest Ember Fusillade and Firebolt level you can find: his was 18"],
-          find: "Dusk Vigil", buy: [{ label: "Dusk Vigil", q: uq("Dusk Vigil", "Ashen Staff") }] },
+          find: "Dusk Vigil", buy: [{ label: "Firebolt level 15+", q: uq("Dusk Vigil", "Ashen Staff", st("skill.firebolt", { min: 15 })) }, { label: "any Dusk Vigil", q: uq("Dusk Vigil", "Ashen Staff") }] },
         { id: "rg-act1", icon: "", name: "**KallTorak's way with no twink gear: two-handed sword with Charged Slash, Earthrend and Sand Scour**", kind: "normal", md: true, cost: "vendors", div: 0,
           what: "Charged Slash is the main levelling and clear skill until the helmet.",
           gems: [{ skill: "Charged Slash", sups: ["Elemental Armament I", "Chain I"] }] },
@@ -2820,10 +2824,10 @@ const RADIANT_GRIEF: Guide = {
           buy: [{ label: "Ultimate Life Flask", q: { type: "Ultimate Life Flask" } }, { label: "Ultimate Mana Flask", q: { type: "Ultimate Mana Flask" } }, { label: "Ruby Charm", q: { type: "Ruby Charm" } }] },
         { id: "rg-heart", icon: "", art: RG_ART.heart, name: "Heart of the Well (jewel) with extra fire damage", kind: "unique", cost: "~166 ex", div: 0.55,
           what: "Over half of all Radiant Grief players wear one.", rolls: ["Gain 9-15% of damage as extra fire damage. 13% or more is about 1.5-2 div"], find: "Heart of the Well",
-          buy: [{ label: "Heart of the Well", q: uq("Heart of the Well", "Diamond") }] },
+          buy: [{ label: "extra fire 9%+", q: heartQ("stat_3015669065", 9) }, { label: "extra fire 13%+", q: heartQ("stat_3015669065", 13) }] },
         { id: "rg-shield", icon: "", art: RG_ART.chernobog, name: "Chernobog's Pillar (shield): 50% block", kind: "unique", cost: "~76 ex", div: 0.25,
           what: "Block, armour, resistances, and more fire damage from your block. He calls it your first investment piece.",
-          rolls: ["2 sockets if you can, with a block idol in one"], find: "Chernobog's Pillar", buy: [{ label: "Chernobog's Pillar", q: uq("Chernobog's Pillar", "Blacksteel Tower Shield") }] },
+          rolls: ["2 sockets if you can, with a block idol in one"], find: "Chernobog's Pillar", buy: [{ label: "2 sockets", q: { ...uq("Chernobog's Pillar", "Blacksteel Tower Shield"), filters: { equipment_filters: { filters: { rune_sockets: { min: 2 } } } } } }, { label: "any Chernobog's", q: uq("Chernobog's Pillar", "Blacksteel Tower Shield") }] },
         { id: "rg-ammy", icon: "", art: RG_ART.fireflower, name: "Fireflower (amulet), +4 fire skills", kind: "unique", cost: "~45 ex any, ~85 chaos for +4", div: 3.1,
           what: "The biggest damage piece: gem levels matter more than anything else here. Corrupted +4 ones are about 50 chaos.",
           warn: "It burns you on every ignite. Only wear it with 76-77% maximum fire resistance and plenty of armour, or you'll kill yourself.",
@@ -2848,7 +2852,7 @@ const RADIANT_GRIEF: Guide = {
         { id: "rg-axe", icon: "", art: RG_ART.axe, name: "The Fall of the Axe (charm): Onslaught when slowed", kind: "unique", cost: "~4 div", div: 4,
           what: "The second charm beside the Ruby Charm. A luxury.", find: "The Fall of the Axe", buy: [{ label: "The Fall of the Axe", q: uq("The Fall of the Axe", "Silver Charm") }] },
         { id: "rg-svalinn", icon: "", art: RG_ART.svalinn, name: "Svalinn (shield): for AFK Simulacrum", kind: "unique", cost: "~76 ex", div: 0.25,
-          what: "77-78% block, and its Cast on Block throws Contagion for you.", rolls: ["Low damage taken from blocked hits (his is 1%)"], find: "Svalinn", buy: [{ label: "Svalinn", q: uq("Svalinn", "Crucible Tower Shield") }] },
+          what: "77-78% block, and its Cast on Block throws Contagion for you.", rolls: ["Low damage taken from blocked hits (his is 1%)"], find: "Svalinn", buy: [{ label: "5% or less from blocked hits", q: uq("Svalinn", "Crucible Tower Shield", st("explicit.stat_2905515354", { max: 5 })) }, { label: "any Svalinn", q: uq("Svalinn", "Crucible Tower Shield") }] },
         { id: "rg-palm", icon: "", art: RG_ART.palm, name: "Optional: Guiding Palm of the Heart (sceptre)", kind: "unique", cost: "~200 ex", div: 0.66,
           what: "Instead of Ashcaller: no more damage, but extra spirit for another aura.", find: "Guiding Palm of the Heart", buy: [{ label: "Guiding Palm of the Heart", q: uq("Guiding Palm of the Heart", "Shrine Sceptre") }] },
       ] }] },

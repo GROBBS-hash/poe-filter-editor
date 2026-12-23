@@ -459,7 +459,42 @@ fn versus(mine: &Mine, text: &str, class: &str, lines: &[String], icons: &HashMa
     }))
 }
 
-/// What to draw on each listing the page handed over: { id: { vs, wish } }.
+/// What a listing's mods and numbers add up to, for the line under it (23 Dec, he asked by voice: "pseudo total elemental
+/// resistance, total life, total armor … at the bottom of each listing"): [what, how much, what it's made of]. Life and mana
+/// are their own mods only: Strength and Intelligence have the attributes' total.
+fn sums(text: &str, lines: &[String]) -> Vec<Value> {
+    let mut out = vec![];
+    let whole = |v: f64| if v.fract().abs() < 0.05 || v.abs() >= 100.0 { format!("{}", v.round()) } else { format!("{v:.1}") };
+    let of = |words: &[&str]| lines.iter().map(|l| { let (t, v) = filter_core::trade::template(l); if words.contains(&t.to_lowercase().as_str()) { v.first().copied().unwrap_or(0.0) } else { 0.0 } }).sum::<f64>();
+    let props = compare::properties(text);
+    for (n, v) in &props {
+        let name = match *n { "Weapon DPS" => "DPS", "Physical DPS" => "physical DPS", "Crit chance" | "Block" => continue, n => n };
+        if *v > 0.0 { out.push(json!([name, whole(*v), ""])); }
+    }
+    let mut add = |name: &str, v: f64, unit: &str, tip: String| if v.abs() >= 0.05 { out.push(json!([name, format!("{}{}{unit}", if v > 0.0 { "+" } else { "" }, whole(v)), tip])) };
+    add("life", of(&["+# to maximum life"]), "", String::new());
+    // Rings, belts, amulets; an item's own defences already have the mods on them.
+    for (own, name, words) in [("Energy Shield", "energy shield", "+# to maximum energy shield"), ("Armour", "armour", "+# to armour"), ("Evasion", "evasion", "+# to evasion rating")] {
+        if !props.iter().any(|p| p.0 == own) { add(name, of(&[words]), "", String::new()); }
+    }
+    add("mana", of(&["+# to maximum mana"]), "", String::new());
+    let r = compare::resists(lines);
+    let made = |parts: &[(&str, f64)], unit: &str| parts.iter().filter(|p| p.1.abs() >= 0.05).map(|p| format!("{} {}{unit}", p.0, whole(p.1))).collect::<Vec<_>>().join(", ");
+    add("elemental resistance", r[0] + r[1] + r[2], "%", made(&[("fire", r[0]), ("cold", r[1]), ("lightning", r[2])], "%"));
+    add("chaos resistance", r[3], "%", String::new());
+    let t = compare::totals(lines);
+    let a = ["Strength", "Dexterity", "Intelligence"].map(|n| t.get(n).copied().unwrap_or(0.0));
+    add("attributes", a.iter().sum(), "", made(&[("Strength", a[0]), ("Dexterity", a[1]), ("Intelligence", a[2])], ""));
+    add("spirit", of(&["+# to spirit"]), "", String::new());
+    add("movement speed", of(&["#% increased movement speed"]), "%", String::new());
+    // A weapon's own attack speed is in its DPS.
+    if !props.iter().any(|p| p.0 == "Weapon DPS") { add("attack speed", of(&["#% increased attack speed"]), "%", String::new()); }
+    add("cast speed", of(&["#% increased cast speed"]), "%", String::new());
+    add("item rarity", of(&["#% increased rarity of items found"]), "%", String::new());
+    out
+}
+
+/// What to draw on each listing the page handed over: { id: { vs, wish, sum } }.
 pub(crate) fn answer(app: &AppHandle, poe2: bool, list: &[Value]) -> Value {
     let st = app.state::<AppState>();
     let vs_on = st.store.lock().unwrap().settings.trade_vs;
@@ -483,7 +518,7 @@ fn answer_with(list: &[Value], mine: &Mine, wishes: &[Wish], icons: &HashMap<Str
         let own = item["name"].as_str().filter(|n| !n.is_empty()).and_then(|n| wishes.iter().filter(|w| w.name == n).find(fits));
         let wish = own.or_else(|| wishes.iter().find(fits))
             .map(|w| json!({ "name": w.name, "id": w.id, "list": w.list, "art": w.art.clone().or_else(|| w.icon.as_ref().and_then(|i| icons.get(i).cloned())) }));
-        out.insert(id.into(), json!({ "vs": vs, "wish": wish, "text": text }));
+        out.insert(id.into(), json!({ "vs": vs, "wish": wish, "text": text, "sum": sums(&text, &lines) }));
     }
     Value::Object(out)
 }
@@ -1222,6 +1257,31 @@ mod tests {
         let a = answer_with(fetch["result"].as_array().unwrap(), &mine, &wishes, &HashMap::new(), true);
         println!("{}", serde_json::to_string_pretty(&a).unwrap());
         std::fs::write(std::env::var("TRADE_OUT").unwrap(), a.to_string()).unwrap();
+    }
+
+    #[test]
+    fn what_a_listing_adds_up_to() {
+        let of = |text: &str, l: &[&str]| sums(text, &l.iter().map(|s| s.to_string()).collect::<Vec<_>>()).iter().map(|v| format!("{} {}", v[1].as_str().unwrap(), v[0].as_str().unwrap())).collect::<Vec<_>>();
+        let ring = ["+12% to Fire and Cold Resistances", "+30% to Lightning Resistance", "+7% to all Elemental Resistances", "+13% to Chaos Resistance", "+50 to maximum Life", "+22 to maximum Life", "+10 to all Attributes", "+15 to Strength", "14% increased Rarity of Items found"];
+        assert_eq!(of("Rarity: Rare\nLoop\nRuby Ring", &ring), ["+72 life", "+75% elemental resistance", "+13% chaos resistance", "+45 attributes", "+14% item rarity"]);
+        let s = sums("", &ring.map(String::from));
+        assert_eq!((s[1][2].as_str().unwrap(), s[3][2].as_str().unwrap()), ("fire 19%, cold 19%, lightning 37%", "Strength 25, Dexterity 10, Intelligence 10"));
+        assert_eq!(of("Rarity: Rare\nBoots\nX\n--------\nArmour: 120\nEnergy Shield: 40 (augmented)", &["+20 to maximum Energy Shield", "30% increased Movement Speed"]), ["120 Armour", "40 Energy Shield", "+30% movement speed"]);
+        assert_eq!(of("Rarity: Rare\nMind Bane\nParrying Dagger\n--------\nPhysical Damage: 20-80\nElemental Damage: 5-15\nAttacks per Second: 2.00", &["21% increased Attack Speed"]), ["120 DPS", "100 physical DPS"]);
+        assert_eq!(of("Rarity: Rare\nHonour Coil\nTopaz Ring", &["+162 to Evasion Rating"]), ["+162 evasion"]);
+        assert!(of("Rarity: Unique\nX", &["Historic"]).is_empty());
+    }
+
+    /// Dev check: SALES=<sales_poe2.json>, what each adds up to.
+    #[test]
+    #[ignore]
+    fn real_items_added_up() {
+        let all: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(std::env::var("SALES").unwrap()).unwrap()).unwrap();
+        for s in all.iter().filter(|s| s["text"].as_str().is_some_and(|t| !t.is_empty())) {
+            let text = s["text"].as_str().unwrap();
+            let lines: Vec<String> = filter_core::trade::mods(text).into_iter().map(|m| m.text).collect();
+            println!("## {} | {} || {}", s["name"], sums(text, &lines).iter().map(|v| format!("{} {} [{}]", v[1].as_str().unwrap(), v[0].as_str().unwrap(), v[2].as_str().unwrap())).collect::<Vec<_>>().join(", "), lines.join("; "));
+        }
     }
 
     #[test]

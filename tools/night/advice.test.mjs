@@ -35,3 +35,19 @@ test("how past picks did", async () => {
   const { record } = await load("flipRecord.ts"), p = (why, ...after) => ({ name: "x", why, at: 1, after });
   assert.deepEqual(record([p("video", 20, null, null), p("video", 5, -40, null), p("video", -30, null, null), p("fewer", 90, null, null)], "video"), [{ n: 3, up: 1, mid: 5 }, { n: 1, up: 0, mid: -40 }, { n: 0, up: 0, mid: 0 }]);
 });
+
+// "It doesn't bring up any of the lines we would be looking for" (his Heart of the Well, 23 Dec): a unique whose row says
+// which roll to get needs a Buy button that searches for it.
+test("a unique's Buy button looks for the roll its row asks for", async () => {
+  const guides = Object.values(await load("wishlistGuides.ts")).filter(Array.isArray).flat().filter((g) => g?.phases && g.id);
+  assert.ok(guides.length > 10);
+  const wants = /\bhigh(est)?\b|\blow(est)?\b|smallest|sockets if|random mods|\d+-\d+% of damage/i, bad = [];
+  for (const g of guides) for (const p of g.phases) for (const gr of p.groups || []) for (const it of gr.items || []) {
+    const named = (it.buy || []).filter((b) => b.q?.name);
+    if (it.kind !== "unique" || !named.length || !wants.test([it.name, ...(it.rolls || [])].join(" "))) continue;
+    if (!named.some((b) => (b.q.stats || []).some((s) => s.filters?.length) || b.q.filters)) bad.push(`${g.id}: ${it.name}`);
+  }
+  assert.deepEqual(bad, []);
+  const heart = guides.find((g) => g.id === "radiant-grief-ritualist").phases.flatMap((p) => p.groups).flatMap((x) => x.items).find((i) => i.id === "rg-heart");
+  assert.deepEqual(heart.buy[1].q.stats[0].filters.map((f) => [f.id, f.value.min]), [["desecrated.stat_3015669065", 13], ["explicit.stat_3015669065", 13]]);
+});
