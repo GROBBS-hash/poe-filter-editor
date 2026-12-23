@@ -298,6 +298,7 @@ impl World for Pretend {
     fn to_front(&self) {}
     fn now(&self) -> Duration { Duration::from_millis(self.t.get()) }
     fn sleep(&self, ms: u64) { self.pass(ms); }
+    fn shop_speed(&self) -> f32 { 1.0 }
     fn mouse(&self) -> (i32, i32) { self.at.get() }
     fn put_mouse(&self, to: (i32, i32)) -> Result<(), String> { self.at.set(to); Ok(()) }
     fn escape(&self) -> bool { self.esc.replace(false) }

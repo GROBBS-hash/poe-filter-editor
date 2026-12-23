@@ -4815,6 +4815,15 @@ fn get_settings(state: State<AppState>) -> Settings {
     state.store.lock().unwrap().settings.clone()
 }
 
+/// Just the shop automation speed, saved on its own so the slider (My shop window) doesn't have to send the
+/// whole settings back and re-register every hotkey each time he nudges it. 1.0 is normal; higher is faster.
+#[tauri::command]
+fn set_shop_speed(state: State<AppState>, speed: f32) -> Result<(), String> {
+    let mut store = state.store.lock().unwrap();
+    store.settings.shop_speed = speed.clamp(0.5, 2.0);
+    store.save(&state.store_path).map_err(err)
+}
+
 #[tauri::command]
 fn save_settings(app: AppHandle, state: State<AppState>, settings: Settings) -> Result<(), String> {
     let old = state.store.lock().unwrap().settings.clone();
@@ -5402,6 +5411,7 @@ pub fn run() {
             read_pack,
             import_pack,
             get_settings,
+            set_shop_speed,
             league_app::league_get,
             league_app::league_set,
             save_settings,

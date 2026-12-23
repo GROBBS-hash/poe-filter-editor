@@ -181,6 +181,11 @@ pub struct Settings {
     pub clicker_autostart: bool,
     /// The clicker script; empty = autoclick-all.ahk on the Desktop.
     pub clicker_script: String,
+    /// How fast the PoE 2 shop automation moves (Alt+S and the My shop window): 1.0 is normal, higher is
+    /// faster, lower is gentler. His "Shop speed" slider (23 Dec 2026). Only the little pauses between our
+    /// own moves and clicks change; the game still gets its full time to open each price box, so a faster
+    /// setting doesn't make it miss things.
+    pub shop_speed: f32,
 }
 
 /// A hotkey that types one chat command in game.
@@ -201,7 +206,7 @@ impl Default for Settings {
             price_compare: true, price_rolls: true, price_instant_all: false, price_buyout_only: true, hide_avoided: false, price_challenges: false, challenges_auto: true, build_with_tree: false, key_tree: "P".into(), key_atlas: "F7".into(),
             key_level: "F8".into(), key_tracker: "F9".into(), key_searches: "F10".into(), key_sheet: "F11".into(), key_notes: String::new(), key_splits: "Alt+T".into(), key_challenges: String::new(), key_next: "Alt+N".into(), key_wiki: "Alt+W".into(), key_read: "Alt+R".into(), key_find: "Alt+F".into(), key_editor: "`".into(), key_live_hit: "Alt+L".into(), key_shop: "Alt+S".into(), key_shoptab: "Alt+P".into(), key_voice: "Alt+V".into(), game_auto: true, hide_guard_chaos: 20.0, hide_guard_unit: "chaos".into(), hide_guard_poe2: 0.1, hide_guard_poe2_unit: "divine".into(),
             gold_rares: Default::default(), trade_links_here: true, trade_vs: true,
-            clicker_autostart: true, clicker_script: String::new() }
+            clicker_autostart: true, clicker_script: String::new(), shop_speed: 1.0 }
     }
 }
 

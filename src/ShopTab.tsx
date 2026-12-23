@@ -29,6 +29,9 @@ export type State = { state: "done" | "skip" | "stop" | "wait"; why: string };
 const LOCK = 10 * 60_000;
 const START: Opt = { pct: 10, low: null, dear: { n: 1, cur: "divine" }, dearOk: false, hours: 0 };
 
+/** The speed word under the slider: "Normal" in the middle, otherwise how many times normal. */
+const speedWord = (s: number) => (s === 1 ? "Normal" : `${s.toFixed(1)}×`);
+
 export const Orb = ({ p }: { p: { n: number; cur: string } }) => <span className="st-p">{p.n.toLocaleString()}<CurrencyIcon id={p.cur} size={18} /></span>;
 
 /** What it sold for before, from the sales log: a click asks that. */
@@ -94,13 +97,17 @@ export function ShopTabWindow() {
   const [busy, setBusy] = useState("");
   const [said, setSaid] = useState("");
   const [key, setKey] = useState("Alt+P");
+  const [speed, setSpeed] = useState(1);
   useFitHeight(430, 200);
 
   const hide = () => invoke("play_hide", { label: "shoptab" });
   const load = () => invoke<View>("shop_view").then(setV).catch((e) => setSaid(friendly(e)));
   useEffect(() => {
     load();
-    invoke<Record<string, string>>("get_settings").then((s) => setKey(s?.key_shoptab ?? "Alt+P")).catch(() => {});
+    invoke<Record<string, unknown>>("get_settings").then((s) => {
+      setKey(typeof s?.key_shoptab === "string" ? s.key_shoptab : "Alt+P");
+      if (typeof s?.shop_speed === "number") setSpeed(s.shop_speed);
+    }).catch(() => {});
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") hide(); };
     window.addEventListener("keydown", onKey);
     const un = [listen("play-shown", () => { load(); }),
@@ -131,6 +138,7 @@ export function ShopTabWindow() {
   };
   const set = (p: Partial<Opt>) => setO({ ...o, ...p });
   const pct = (n: number) => set({ pct: Math.max(1, Math.min(90, Math.round(n) || 1)) });
+  const bumpSpeed = (n: number) => { const s = Math.min(2, Math.max(0.5, Math.round(n * 10) / 10)); setSpeed(s); invoke("set_shop_speed", { speed: s }).catch(() => {}); };
 
   if (v && !v.poe2) return <div className="bo pw st"><WinBar title="My shop" onClose={hide} compact /><div className="bo-body"><p className="st-note">This is for Path of Exile 2.</p></div></div>;
   return (
@@ -140,6 +148,12 @@ export function ShopTabWindow() {
         <div className="st-tabs" role="tablist">
           <button role="tab" aria-selected={mode === "lower"} onClick={() => { setMode("lower"); setSaid(""); }}>Lower prices</button>
           <button role="tab" aria-selected={mode === "sell"} onClick={() => { setMode("sell"); setSaid(""); }}>Sell from my bag</button>
+        </div>
+        <div className="st-speed" title="How fast it moves the mouse in the game while pricing or selling. Faster is quicker; slower gives the game more time to keep up.">
+          <span className="st-lab">Speed</span>
+          <input type="range" min={0.5} max={2} step={0.1} value={speed} aria-label="Shop speed"
+            onChange={(e) => bumpSpeed(Number(e.target.value))} />
+          <b>{speedWord(speed)}</b>
         </div>
         {mode === "sell" ? <SellBag o={o} set={set} did={did} setDid={setDid} said={said} setSaid={setSaid} /> : <>
         <OnePrice o={o} set={set} on={!!o.lowerFix} pick={(lowerFix) => { set({ lowerFix }); setFlip({}); }} other="Drop by %" />
