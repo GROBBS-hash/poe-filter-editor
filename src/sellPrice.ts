@@ -1,7 +1,7 @@
 // "Sell now" and "Can wait" in the Ctrl+D price box (23 Dec 2026): what to list your item for, from the
 // cheapest listings a search already found (no extra search). Asking prices only: the site doesn't show sales.
 
-type Ask = { chaos: number | null; account: string; seller?: string; indexed: string };
+type Ask = { chaos: number | null; account: string; seller?: string; indexed: string; /** Instant buyout: anyone can have it at that price. */ instant?: boolean };
 export type SellPrices<L extends Ask> = {
   /** The cheapest believable seller: match them, or go just under, to be the first one buyers see. */
   now: L;
@@ -18,6 +18,9 @@ export type SellPrices<L extends Ask> = {
 /** Listed this recently, no one has had time to buy it: its price isn't proven (23 Dec, his Greentusk: seven at 1 chaos,
  *  all minutes old, hundreds standing at 20 ex; he matched the 1 chaos and was mobbed). */
 const FRESH = 15 * 60_000;
+/** An instant buyout nobody took in a day isn't bait: that's what it's worth (23 Dec, his Maelstrom Eye: two at 1 chaos for
+ *  2 and 9 days, left out as bait, and it was listed for 23). */
+const PASSED_BY = 24 * 3600_000;
 
 /** `mine`: your own listings, which aren't competition. Null with fewer than three sellers. */
 export function sellPrices<L extends Ask>(listings: L[], mine: (l: L) => boolean = () => false, at = Date.now()): SellPrices<L> | null {
@@ -36,7 +39,8 @@ export function sellPrices<L extends Ask>(listings: L[], mine: (l: L) => boolean
   if (stood.length >= 3) { fresh = s.filter((l) => l.chaos! < stood[0].chaos!).length; s = stood; }
   // Bait: one or two sellers at half the next price or less, with enough real sellers above them to tell.
   let bait = 0;
-  if (s.length >= 5) for (const i of [0, 1]) if (s[i + 1].chaos! >= s[i].chaos! * 2) bait = i + 1;
+  const passedBy = (l: L) => !!l.instant && at - Date.parse(l.indexed) >= PASSED_BY;
+  if (s.length >= 5) for (const i of [0, 1]) if (s[i + 1].chaos! >= s[i].chaos! * 2 && !passedBy(s[i])) bait = i + 1;
   s = s.slice(bait);
   const now = s[0], mid = s[Math.floor(s.length / 2)];
   const t = Date.parse(now.indexed);
@@ -44,9 +48,11 @@ export function sellPrices<L extends Ask>(listings: L[], mine: (l: L) => boolean
 }
 
 /** What the shop tools ask (23 Dec 2026, he asked by voice: "typical price minus a little bit is fine"; what doesn't sell is
- *  lowered later with Reprice): a tenth under the middle of the sellers, never under Sell now. In chaos.
+ *  lowered later with Reprice): a tenth under the middle of the sellers, never under Sell now, and never more than twice it:
+ *  on odd rares half the sellers just say "1 divine" (23 Dec: three jewels in a row at 23 chaos, a tenth under a divine).
+ *  In chaos.
  *  `typical`: the Typical the price box shows, when it is lower than that middle. */
 export function askChaos(p: { now: { chaos: number | null }; wait: { chaos: number | null } | null }, typical?: number | null): number {
   const now = p.now.chaos!, mid = Math.min(p.wait?.chaos ?? now, typical ?? Infinity);
-  return Math.max(now, mid * 0.9);
+  return Math.max(now, Math.min(mid * 0.9, now * 2));
 }

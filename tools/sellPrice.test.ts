@@ -49,3 +49,15 @@ test("the shop tools ask a tenth under typical, never under Sell now", () => {
   assert.equal(askChaos(p(10, null), 30), 10);
   assert.equal(askChaos(p(10, 20), 3), 10);
 });
+
+// Three of his jewels in a row were listed for 23 chaos (23 Dec): the real listings his price checks kept.
+test("half the sellers saying 1 divine doesn't make it worth one", () => {
+  const at = Date.parse("2026-12-23T12:12:00Z"), D = 26.226;
+  const real = (list: [number, string][]) => list.map(([chaos, indexed], i) => ({ chaos, indexed, account: "s" + i, instant: true }));
+  const eye = sellPrices(real([[1, "2026-12-21T20:44:50Z"], [1, "2026-12-14T02:51:26Z"], [3, "2026-12-21T01:51:32Z"], [3.9, "2026-12-21T23:09:05Z"], [6, "2026-12-22T15:32:08Z"],
+    [10, "2026-12-16T21:12:27Z"], [D, "2026-12-15T02:54:50Z"], [D, "2026-12-22T10:29:20Z"], [D, "2026-12-17T17:30:52Z"], [D, "2026-12-16T15:31:57Z"]]), undefined, at)!;
+  assert.deepEqual([eye.now.chaos, eye.bait, askChaos(eye)], [1, 0, 2]);
+  // Nearly everyone at a divine, and the cheapest at 18 chaos: 23 is fair.
+  const heart = sellPrices(real([[18, "2026-12-22T16:11:46Z"], ...Array.from({ length: 9 }, (_, i): [number, string] => [D, `2026-12-${13 + i}T06:00:00Z`])]), undefined, at)!;
+  assert.equal(Math.floor(askChaos(heart)), 23);
+});
