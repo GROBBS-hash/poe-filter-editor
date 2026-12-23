@@ -129,8 +129,9 @@ pub fn start(app: AppHandle) {
         loop {
             thread::sleep(Duration::from_millis(500));
             let Some(w) = app.get_webview_window("runeshape") else { continue };
-            let hide = |w: &tauri::WebviewWindow| { if w.is_visible().unwrap_or(false) { let _ = w.hide(); } };
-            if !IN_POE2.load(Ordering::Relaxed) || !game_in_front() || !play_app::runeshape_on(&app) { if shown { hide(&w); shown = false; } continue; }
+            let hide = |w: &tauri::WebviewWindow| play_app::quiet_hide(w);
+            if !IN_POE2.load(Ordering::Relaxed) || !keys_zone(&app) || !play_app::runeshape_on(&app) { if shown { hide(&w); shown = false; } continue; }
+            if !game_in_front() { continue; } // one of our small windows is in front: leave the prices as they are
             let Some((x, y, _cw, ch)) = game_client_rect() else { continue };
             let u = ch as f32; // PoE's UI scales with the window's height
             // The title strip (cheap): left of the screen, about a ninth of the way down.
@@ -190,11 +191,9 @@ fn show(w: &tauri::WebviewWindow, rows: &[Row], gx: i32, gy: i32, u: f32, divine
     let _ = w.set_ignore_cursor_events(true);
     let _ = w.emit("runeshape-rows", view);
     if !w.is_visible().unwrap_or(false) {
-        let front = game_in_front();
-        let _ = w.show();
+        play_app::quiet_show(w);
         // Never in screen pictures, so the reader always sees the game under it.
         play_app::keep_out_of_pictures(w);
-        if front { focus_game(); }
     }
 }
 
@@ -669,8 +668,9 @@ fn start_spoils(app: AppHandle) {
         loop {
             thread::sleep(Duration::from_millis(600));
             let Some(w) = app.get_webview_window("warspoils") else { continue };
-            let hide = |w: &tauri::WebviewWindow| { if w.is_visible().unwrap_or(false) { let _ = w.hide(); } };
-            if !IN_POE2.load(Ordering::Relaxed) || !game_in_front() || !play_app::runeshape_on(&app) { if shown { hide(&w); shown = false; } continue; }
+            let hide = |w: &tauri::WebviewWindow| play_app::quiet_hide(w);
+            if !IN_POE2.load(Ordering::Relaxed) || !keys_zone(&app) || !play_app::runeshape_on(&app) { if shown { hide(&w); shown = false; } continue; }
+            if !game_in_front() { continue; } // one of our small windows is in front: leave the prices as they are
             let Some((x, y, cw, ch)) = game_client_rect() else { continue };
             let u = ch as f32;
             // Its title sits higher the more rows the grid has (the panel is centred on the screen's height): 4K
@@ -869,10 +869,8 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
         ex_icon: icons.get("Exalted Orb").cloned(), div_icon: icons.get("Divine Orb").cloned(), favours, checked, deferred });
     if !w.is_visible().unwrap_or(false) {
         overlay_log(app, &format!("{} prices shown", if favours { "Ritual" } else { "War Spoils" }));
-        let front = game_in_front();
-        let _ = w.show();
+        play_app::quiet_show(w);
         play_app::keep_out_of_pictures(w);
-        if front { focus_game(); }
     }
     true
 }
@@ -938,12 +936,13 @@ fn start_favours(app: AppHandle) {
         loop {
             thread::sleep(Duration::from_millis(600));
             let Some(w) = app.get_webview_window("warspoils") else { continue };
-            let hide = |w: &tauri::WebviewWindow| { if w.is_visible().unwrap_or(false) { let _ = w.hide(); } };
-            if !IN_POE2.load(Ordering::Relaxed) || !game_in_front() || !play_app::runeshape_on(&app) {
-                if shown { hide(&w); shown = false; }
+            let hide = |w: &tauri::WebviewWindow| play_app::quiet_hide(w);
+            if !IN_POE2.load(Ordering::Relaxed) || !keys_zone(&app) || !play_app::runeshape_on(&app) {
+                if shown { overlay_log(&app, "Ritual prices hidden: the game isn't in front"); hide(&w); shown = false; }
                 at = None;
                 continue;
             }
+            if !game_in_front() { continue; } // one of our small windows is in front: leave the prices as they are
             let Some((x, y, cw, ch)) = game_client_rect() else { continue };
             let u = ch as f32;
             // The window sits in the middle, or in the middle of what the inventory leaves: the map tracker's box for it

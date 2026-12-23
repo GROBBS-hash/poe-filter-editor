@@ -3590,7 +3590,7 @@ fn switch_game(app: &AppHandle, game: Game) {
         let _ = register_hotkeys(app, &s);
         if game == Game::Poe2 {
             for label in ["atlas", "altar", "choice", "merc"] {
-                if let Some(w) = app.get_webview_window(label) { let _ = w.hide(); }
+                if let Some(w) = app.get_webview_window(label) { if label == "altar" { play_app::quiet_hide(&w); } else { let _ = w.hide(); } }
             }
         }
     }

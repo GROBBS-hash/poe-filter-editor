@@ -929,7 +929,7 @@ fn start_altar_watch(app: AppHandle) {
         loop {
             thread::sleep(Duration::from_millis(350));
             let Some(w) = app.get_webview_window("altar") else { continue };
-            let hide = |w: &tauri::WebviewWindow| { if w.is_visible().unwrap_or(false) { let _ = w.hide(); } };
+            let hide = |w: &tauri::WebviewWindow| quiet_hide(w);
             let on = !crate::poe1_only_off(&app) && with_store(&app, |s| !s.altar_off && s.maps.inside);
             if !on || !game_in_front() { hide(&w); shown_at = None; continue; }
             let Ok(p) = w.cursor_position() else { continue };
@@ -979,11 +979,7 @@ fn show_altar_marks(app: &AppHandle, w: &tauri::WebviewWindow, marks: Vec<filter
     let _ = w.set_position(PhysicalPosition::new(x0 as i32, y0 as i32));
     let _ = w.set_ignore_cursor_events(true);
     let _ = w.emit("altar-marks", view);
-    if !w.is_visible().unwrap_or(false) {
-        let front = game_in_front();
-        let _ = w.show();
-        if front { focus_game(); }
-    }
+    if !w.is_visible().unwrap_or(false) { quiet_show(w); }
     let _ = app;
 }
 
@@ -994,7 +990,7 @@ pub fn runeshape_auto_get(app: AppHandle) -> bool { with_store(&app, |s| !s.rune
 pub fn runeshape_auto_set(app: AppHandle, on: bool) {
     with_store(&app, |s| s.runeshape_off = !on);
     save_store(&app);
-    if !on { if let Some(w) = app.get_webview_window("runeshape") { let _ = w.hide(); } }
+    if !on { if let Some(w) = app.get_webview_window("runeshape") { quiet_hide(&w); } }
 }
 
 /// Runeshape prices switched on (the watcher asks each time round).
@@ -1007,7 +1003,7 @@ pub fn altar_auto_get(app: AppHandle) -> bool { with_store(&app, |s| !s.altar_of
 pub fn altar_auto_set(app: AppHandle, on: bool) {
     with_store(&app, |s| s.altar_off = !on);
     save_store(&app);
-    if !on { if let Some(w) = app.get_webview_window("altar") { let _ = w.hide(); } }
+    if !on { if let Some(w) = app.get_webview_window("altar") { quiet_hide(&w); } }
 }
 
 fn set_left(app: &AppHandle, m: Option<journey::MonstersLeft>) {
@@ -1036,6 +1032,15 @@ fn raw_show(w: &tauri::WebviewWindow, on: bool) {
 }
 #[cfg(not(windows))]
 fn raw_show(_w: &tauri::WebviewWindow, _on: bool) {}
+
+/// Shows / hides a see-through window of tags (Ritual, War Spoils, Runeshape, altar marks) without the game ever losing
+/// the front. 23 Dec, he saw the Ritual prices flash on and off and the game's frame rate jump each time: `w.show()`
+/// always makes the window the active one (the config's `focus: false` only counts when it's created), then
+/// `focus_game` had to give the front back. After an alt-tab Windows can refuse that, so the next look found "game not
+/// in front", hid the tags, the game came back, they were shown again... Windows shown this way must also be hidden
+/// this way: the library doesn't know they're up, so its `hide()` does nothing.
+pub(crate) fn quiet_show(w: &tauri::WebviewWindow) { raw_show(w, true); }
+pub(crate) fn quiet_hide(w: &tauri::WebviewWindow) { if w.is_visible().unwrap_or(false) { raw_show(w, false); } }
 
 /// Leaves the window out of screen pictures (it stays on screen for him), so a read of the screen sees the game
 /// under it. 26 Nov: the tracker sat on the game's "More than 50 monsters remain" and monsters left never showed.
