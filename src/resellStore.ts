@@ -73,9 +73,13 @@ export const priceNote = (p: Paid) => `~price ${tidy(p.n)} ${p.cur}`;
  *  Null when there is none. */
 export function claimBought(bs: Bought[], name: string, tie: { list: string; listName: string; tick: string }, now = Date.now()): Bought[] | null {
   const n = name.toLowerCase();
-  const b = [...bs].reverse().find((x) => !x.tick && !x.sold && x.name.toLowerCase() === n && now - x.at < 24 * 3600_000);
-  return b ? bs.map((x) => (x === b ? { ...x, ...tie } : x)) : null;
+  const mine = [...bs].reverse().filter((x) => !x.sold && now - x.at < 24 * 3600_000);
+  // Or the Trades box put it on another row that only has a button for it (23 Dec 2026: his Solerai's Radiance, on "Belt until 45").
+  const b = mine.find((x) => !x.tick && x.name.toLowerCase() === n) ?? mine.find((x) => x.via === "trade" && x.name.toLowerCase() !== n && uniqueIn(x.item)?.toLowerCase() === n);
+  return b ? bs.map((x) => (x === b ? { ...x, ...tie, name } : x)) : null;
 }
+/** The unique's name in a copied item, null for anything else. */
+export const uniqueIn = (text?: string): string | null => /^Rarity: Unique\r?\n(.+?)\r?$/m.exec(text ?? "")?.[1] ?? null;
 /** The other way round (22 Dec 2026: his Greymake, ticked and priced at 10:48, then answered in the Trades box at 10:50,
  *  was there twice): a purchase you priced on the wishlist in the last half hour is the one the box asks about. */
 export const samePurchase = (bs: Bought[], name: string, now = Date.now()): Bought | undefined => {

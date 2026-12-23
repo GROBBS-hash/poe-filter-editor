@@ -34,6 +34,8 @@ pub struct ListedItem {
     pub h: u32,
     pub indexed: String,
     pub id: String,
+    /// As the game writes it, rolls with their ranges: to see what others ask for one like it (Unsold, 23 Dec).
+    pub text: String,
 }
 
 #[derive(Serialize, serde::Deserialize, Clone, Default)]
@@ -158,6 +160,7 @@ fn to_item(r: &Value, rates: &std::collections::HashMap<String, f64>, look: filt
         x: l["stash"]["x"].as_u64().unwrap_or(0) as u32, y: l["stash"]["y"].as_u64().unwrap_or(0) as u32,
         w: r["item"]["w"].as_u64().unwrap_or(1) as u32, h: r["item"]["h"].as_u64().unwrap_or(1) as u32,
         indexed: l["indexed"].as_str().unwrap_or("").to_string(), id: r["id"].as_str().unwrap_or("").to_string(),
+        text: if ["Unique", "Rare", "Magic"].iter().any(|k| r["item"]["rarity"] == *k) { trade_buy::ranged_text(&r["item"]) } else { String::new() },
     })
 }
 

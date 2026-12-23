@@ -50,11 +50,13 @@ export function recordBought(d: BoughtEvent): { ticked: string | null } {
   }
   if (list) {
     const items = allItems(levelPhases(list, null));
-    const it = items.find((x) => x.id === w.id) ?? items.find((x) => plainName(x.name, x.kind) === w.name);
+    // The bought item's own row first, then the row whose search it met.
+    const own = items.find((x) => plainName(x.name, x.kind) === d.name && keys(x).some((key) => !list.ticks[key]));
+    const it = own ?? items.find((x) => x.id === w.id) ?? items.find((x) => plainName(x.name, x.kind) === w.name);
     const k = it && keys(it).find((key) => !list.ticks[key]);
     if (it && k) {
       lists = lists.map((l) => (l.id === list.id ? { ...l, ticks: tickLevelRow(l.ticks, k) } : l));
-      entry = { id: `${k}-${now.toString(36)}`, name: plainName(it.name, it.kind), art: it.art ?? (d.art || undefined), icon: it.icon || undefined,
+      entry = { id: `${k}-${now.toString(36)}`, name: d.kind === "unique" ? d.name : plainName(it.name, it.kind), art: it.art ?? (d.art || undefined), icon: it.icon || undefined,
         kind: it.kind, paid: d.paid, at: now, list: list.id, listName: list.name, tick: k, buy: buysOf(it)[0], league: list.league ?? guideOf(list)?.league };
       ticked = list.name;
     }

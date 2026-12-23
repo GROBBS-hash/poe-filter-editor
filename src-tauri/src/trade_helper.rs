@@ -478,7 +478,10 @@ fn answer_with(list: &[Value], mine: &Mine, wishes: &[Wish], icons: &HashMap<Str
         let lines: Vec<String> = filter_core::trade::mods(&text).into_iter().map(|m| m.text).collect();
         let vs = if vs_on && !mine.whose.is_empty() { versus(mine, &text, &class, &lines, icons) } else { None };
         let totals = compare::totals(&lines);
-        let wish = wishes.iter().find(|w| w.q.iter().any(|q| meets(q, item, cat.as_deref(), &totals)))
+        // Its own row before another row that also has a button for it (23 Dec: his Solerai's Radiance went to "Belt until 45").
+        let fits = |w: &&Wish| w.q.iter().any(|q| meets(q, item, cat.as_deref(), &totals));
+        let own = item["name"].as_str().filter(|n| !n.is_empty()).and_then(|n| wishes.iter().filter(|w| w.name == n).find(fits));
+        let wish = own.or_else(|| wishes.iter().find(fits))
             .map(|w| json!({ "name": w.name, "id": w.id, "list": w.list, "art": w.art.clone().or_else(|| w.icon.as_ref().and_then(|i| icons.get(i).cloned())) }));
         out.insert(id.into(), json!({ "vs": vs, "wish": wish, "text": text }));
     }

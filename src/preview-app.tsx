@@ -453,6 +453,14 @@ mockIPC((cmd, args) => {
       direct: { steps: [st("Chaos Orb", "Divine Orb", 0.03188)], out: 3.19 },
       routes: [{ steps: [st("Chaos Orb", "Exalted Orb", 7.063), st("Exalted Orb", "Divine Orb", 0.004776)], out: 3.37 }, { steps: [st("Chaos Orb", "Divine Orb", 0.03188)], out: 3.19 }] };
   }
+  // Agents, Flip and Not selling (23 Dec).
+  if (cmd === "agents_view") return { paused: ["unsold"], with_game: false, playing: false, nightly: true, now: "flip", runs: { sales: { at: Date.now() / 1000 - 600, ms: 700, said: "2 new sales", bad: [], times: 9 }, worth: { at: Date.now() / 1000 - 590, ms: 21000, said: "2 priced, 5 to go", bad: [], times: 9 },
+    nightly: { at: Date.now() / 1000 - 30000, ms: 61000, said: "2 things need a look", bad: ["Pages: tiers-poe2-1000 sticks out sideways by 12 px", "Sold too cheap: Goldrim sold for 5 exalted, others with rolls like yours asked from 15"], times: 3 } } };
+  if (cmd === "agent_may") return false;
+  if (cmd === "flip_view") { const d = Date.now() / 1000 - 86400 * 3.4, v = { by: "ShaydPoE", title: "This NEW Unique Jewel is INSANE - Thorns Ritualist", video: "x", why: "video", was: 0, left: 0, at: d, unique: true, start: 1 };
+    return { divine: 28, league: "L", rows: [{ ...v, name: "Greymake", base: "Steel Plate", why: "fewer", was: 240, left: 90, at: Date.now() / 1000 - 7200, after: [null, null, null], each: 40, listings: 90, points: [0, 2, 1, 0, 3, 2, 4], since: 3, mine: true },
+      { ...v, name: "Pale Sovereign's Demand", base: "Heavy Belt", after: [24, 30, 45], each: 530, listings: 10000, points: [0, -3.4, 6.4, 32.3, 38.6, 54.5, 72.7], since: 62, mine: false },
+      { ...v, name: "Cradle of Blood", base: "Life Flask", after: [-27, -25, -63], each: 56, listings: 2537, points: [0, 16.7, -8.2, -34.7, -32.8, -65.9, -66.6], since: -64, mine: false }] }; }
   if (cmd === "price_movers") {
     const r = (name: string, cat: string, each: number, change: number) => ({ name, cat, each, change,
       points: [0, change * 0.2, change * 0.35, change * 0.5, change * 0.8, change] });

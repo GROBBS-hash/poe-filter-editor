@@ -37,24 +37,28 @@ export async function checkSales(poe2: boolean, quiet: boolean): Promise<{ found
 
 /** What others ask for one with rolls like it, kept with each new sale (23 Dec 2026): the nightly check says from it what sold
  *  too cheap, and it's what Lodestone can learn prices from. Two at a time, well apart, and never while you use the trade site. */
-export async function priceSales(poe2: boolean, league: string, rest = 15_000) {
-  const todo = await invoke<(Sold & { league: string })[]>("sales_to_price", { poe2 });
-  for (const [i, s] of (todo ?? []).slice(0, 2).entries()) {
+export async function priceSales(poe2: boolean, league: string, rest = 15_000): Promise<{ done: number; left: number }> {
+  const todo = (await invoke<(Sold & { league: string })[]>("sales_to_price", { poe2 })) ?? [];
+  let done = 0;
+  const now = () => ({ done, left: todo.length - done });
+  for (const [i, s] of todo.slice(0, 2).entries()) {
     if (i) await new Promise((r) => setTimeout(r, rest));
     let worth: Record<string, unknown>;
     try {
       const r = await invoke<RollAnswer>("roll_price", { text: s.text, league, poe2, sold: true }), p = rollPrice(r);
-      if (p && !r.exalted) return;
+      if (p && !r.exalted) return now();
       // Nothing about it to search by (a coin, a rare with no mod people pay for): that's any of its kind, not one like it.
       const alike = r.rolls.length > 0 || (/^Rarity: Unique/m.test(s.text ?? "") && s.base !== "Timeless Jewel");
       worth = p && alike ? { ex: Math.round((p.typical! / r.exalted!) * 10) / 10, sellers: p.rolls!.sellers, loose: r.loose, at: Date.now() } : { none: true, at: Date.now() };
     } catch (e) {
       // Busy, or no answer: next time. Something it can't read is left alone.
-      if (!/look like an item/.test(String(e))) return;
+      if (!/look like an item/.test(String(e))) return now();
       worth = { none: true, at: Date.now() };
     }
     await invoke("sale_worth", { poe2, id: s.id, at: s.at, worth });
+    done++;
   }
+  return now();
 }
 
 /** Ctrl+D on something you still have to sell: Resell keeps that copy and prices it by its rolls (23 Dec 2026). */

@@ -34,6 +34,8 @@ mod gains_app;
 mod tests_app;
 mod runeshape_app;
 mod shop_app;
+mod agents_app;
+mod flip_app;
 mod live_feed;
 mod exchange_app;
 mod freeze_watch;
@@ -5234,6 +5236,7 @@ pub fn run() {
             let settings = app.state::<AppState>().store.lock().unwrap().settings.clone();
             start_price_updates(app.handle().clone());
             price_tick::start(app.handle().clone());
+            agents_app::start(app.handle().clone());
             freeze_watch::start(app.handle().clone());
             trade_api::keep_in(&app.state::<AppState>().data_dir); // before anything asks the trade site
             trade_buy::keep_in(&app.state::<AppState>().data_dir); // before the log watcher starts
@@ -5333,6 +5336,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            agents_app::agents_view, agents_app::agent_may, agents_app::agent_ran, agents_app::agent_pause, agents_app::agents_with_game, flip_app::flip_view,
             price_build_item, buy_build_item, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_close_enough, poe2_waystone_trade, live_feed::trade_travel, exchange_app::exchange_items, exchange_app::exchange_convert, craft2_bases, craft2_start, craft2_pool, craft2_ways, trade_dear_count, trade_hidden, overview,
             craft_bases, craft_start, craft_pool, craft_ways, craft_plan, craft_routes, craft_now, craft_buy, craft_search, craft_buy_plan, jewel_mods,
             create_profile,

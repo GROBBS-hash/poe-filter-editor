@@ -1,7 +1,7 @@
 // node --test tools/resellSales.test.ts (Resell marks what sold, src/resellStore.ts matchSales)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { keepCopy, matchSales, putBack, type Bought, type Sale } from "../src/resellStore.ts";
+import { claimBought, keepCopy, matchSales, putBack, type Bought, type Sale } from "../src/resellStore.ts";
 
 const T = (h: number) => Date.parse("2026-12-23T00:00:00Z") + h * 3_600_000;
 const b = (id: string, name: string, h: number, more: Partial<Bought> = {}): Bought => ({ id, name, kind: "unique", paid: { n: 5, cur: "exalted" }, at: T(h), ...more });
@@ -53,4 +53,13 @@ test("Ctrl+D keeps your copy on the right item", () => {
   assert.equal(keepCopy([{ ...list[0], item: "bought", itemBy: "trade" }], g, "someone else's"), null);
   assert.equal(keepCopy([b("a", "Goldrim", -9, { sold: { n: 1, cur: "chaos", at: T(0) } })], g, "x"), null);
   assert.equal(keepCopy([b("h", "Heavy Belt", -9)], { name: "Doom Lash", base_type: "Heavy Belt" }, "x"), null, "a named rare isn't any Heavy Belt");
+});
+
+test("a purchase the Trades box put on another row is the one you tick, not asked again", () => {
+  const item = "Item Class: Belts\nRarity: Unique\nSolerai's Radiance\nPlate Belt\n--------\nx", tie = { list: "rg", listName: "Radiant", tick: "rg-belt" };
+  const on = b("a", "Belt until 45", 0, { via: "trade", list: "rg", tick: "rg-s-belt16", item, paid: { n: 10, cur: "chaos" } });
+  assert.deepEqual(claimBought([on], "Solerai's Radiance", tie, T(1)), [{ ...on, ...tie, name: "Solerai's Radiance" }]);
+  assert.equal(claimBought([on], "Goldrim", tie, T(1)), null);
+  assert.equal(claimBought([{ ...on, name: "Solerai's Radiance", tick: "rg-belt" }], "Solerai's Radiance", { ...tie, tick: "other" }, T(1)), null, "its own row has it: that's a second one");
+  assert.equal(claimBought([on], "Solerai's Radiance", tie, T(30)), null);
 });

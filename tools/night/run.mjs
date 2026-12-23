@@ -34,7 +34,7 @@ const app = safe(() => (playing ? skip() : cargo(["test", "-p", "poe-filter-edit
 const cheap = safe(() => sold());
 const [pretend, core, turns, pics, page, price, soldCheap, log] = await Promise.all([app,
   safe(() => (playing ? skip() : cargo(["test", "-p", "filter-core"], "claude-core"))),
-  safe(() => tests(process.execPath, ["--test", "tools/night/turns.test.mjs", "tools/night/night.test.mjs"], "claude", /^ℹ pass (\d+)/gm, /^✖ (.+?) \([\d.]+ms\)/gm)),
+  safe(() => tests(process.execPath, ["--test", "tools/night/turns.test.mjs", "tools/night/night.test.mjs", "tools/night/advice.test.mjs"], "claude", /^ℹ pass (\d+)/gm, /^✖ (.+?) \([\d.]+ms\)/gm)),
   // After the app's tests: they share a build.
   app.then(() => safe(() => (playing ? skip() : pictures()))),
   safe(() => (playing ? skip() : pages())), cheap.then(async (c) => { if (c.stopped) return { ok: true, skipped: "the trade site said slow down", bad: [] }; if (c.asked) await new Promise((r) => setTimeout(r, 12_000)); return safe(() => prices(8 - (c.asked ?? 0))); }), cheap, safe(() => logs(last?.at ?? 0))]);
