@@ -1519,7 +1519,7 @@ He asked whether repricing looks like a bot: it isn't disguised as a person, on 
 
 ## Still to check in game (keep this list current)
 - [ ] (23 Dec) **Trade tabs take turns:** open three or four buy links quickly. No "slow down" from the site; the last may say it waits a few seconds. (15:53: he opened several, no block, "seems like it's working"; he's still trying it. After the next restart read trade_asked.log for what the lookup is.)
-- [ ] (23 Dec) **Repricing like his video:** Alt+P > Lower prices > Take out, put back in, a few items at one price. Ctrl should stay down while the mouse goes over them all, out and then in again.
+- [x] (23 Dec, 16:09) **Repricing like his video** (Take out, put back in): a whole tab, 40 changed, none skipped. "The basic process works." He still wants the mouse to move randomly like his own; told him no (that's passing a script off as a person). Offered instead: he sweeps out with F1 and in with F12, Lodestone prices the first and says what was missed. Waiting for his answer.
 - [ ] (23 Dec) **Take out, put back in (Alt+P, Lower prices):** open a shop tab AND your inventory, with room in the bag. Choose Take out, put back in, tick one or two cheap things, Lower. They come out, the first gets its price, the rest go back in. If it stops, the rest are in your bag.
 - [x] (23 Dec, listed 10 at 1 chaos) **Sell from my bag (Alt+P, second half):** open a shop tab with room and your inventory, press Look in my bag, check the prices, Try the first one. Then List items.
 - [x] (23 Dec, worked for selling) **One price for all (Alt+P):** Sell from my bag, pick All at, type 1 and click the chaos orb, Look in my bag, untick what stays, Try the first one.
