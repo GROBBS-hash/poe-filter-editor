@@ -74,3 +74,17 @@ test("one search isn't slowed down, and other requests aren't touched", async ()
   for (let i = 0; i < 5; i++) a.fetch("https://pathofexile2.com/other");
   assert.equal(w.hits.length, 6);
 });
+
+test("how many prefixes and suffixes a listing has", () => {
+  const part = /\/\/ affix:start[^\n]*\n([\s\S]*?)\/\/ affix:end/.exec(code)[1], { affixes } = vm.runInNewContext(`${part}; ({ affixes })`);
+  const line = (...tiers) => ({ mods: tiers.map(([name, tier]) => ({ name, tier })) }), of = (it) => { const a = affixes(it); return a && [a.p, a.s, a.other, a.max, a.fixed].join(); };
+  const rare = { rarity: "Rare", baseType: "Dragonscale Boots" };
+  assert.equal(of({ ...rare, explicitMods: [line(["Gazelle's", "P3"]), line(["Stout", "P5"]), line(["of Magma", "S2"])] }), "2,1,0,3,false");
+  assert.equal(of({ ...rare, explicitMods: [line(["Beetle's", "P4"]), line(["Beetle's", "P4"], ["Stout", "P5"])], fracturedMods: [line(["of Magma", "S2"])], corrupted: true }), "2,1,0,3,true", "two lines, one mod; two mods, one line");
+  assert.equal(of({ rarity: "Rare", baseType: "Ruby", explicitMods: [line(["a", "P1"])] }), "1,0,0,2,false");
+  assert.equal(of({ frameType: 1, baseType: "Ruby Ring", explicitMods: [line(["a", "P1"])] }), "1,0,0,1,false", "a Ruby Ring is no jewel; magic has one of each");
+  // PoE 1: the mods are in "extended", a crafted one without its side.
+  assert.equal(of({ frameType: 2, baseType: "Opal Ring", explicitMods: ["+1 to x"], extended: { mods: { explicit: [{ name: "a", tier: "P1" }, { name: "b", tier: "S1" }], crafted: [{ name: "c", tier: "R1" }], implicit: [{ name: "i", tier: "" }] } } }), "1,1,1,3,false");
+  assert.equal(of({ rarity: "Unique", explicitMods: [line(["a", "P1"])] }), null);
+  assert.equal(of({ ...rare }), null);
+});

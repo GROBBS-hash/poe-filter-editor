@@ -311,6 +311,8 @@
 .ls-tier,.ls-roll{position:absolute;top:50%;transform:translateY(-50%);font-family:Verdana,sans-serif;font-size:10px;line-height:15px;pointer-events:auto}
 .ls-tier{left:6px;min-width:20px;text-align:center;border-radius:2px;padding:0 3px}
 .ls-roll{right:6px;color:#8a8a8a}
+.ls-side{position:absolute;top:50%;transform:translateY(-50%);left:36px;font-family:Verdana,sans-serif;font-size:10px;line-height:15px}
+.ls-pre{color:#8fb8e8!important}.ls-suf{color:#e0b070!important}
 .ls-t1{background:#7a5a12;color:#ffe9a8}.ls-t2{background:#4d4d4d;color:#eee}.ls-t3{background:#3a2c20;color:#c9a882}.ls-tn{background:#222;color:#999}
 .ls-vs{margin:8px auto 2px;max-width:560px;border:1px solid #3a3326;background:#0d0b08;padding:6px 10px;font-family:FontinSmallCaps,serif;font-size:14px;line-height:1.45;text-align:left;color:#a38d6d}
 .ls-vs-h{display:flex;gap:8px;align-items:center}
@@ -453,6 +455,23 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
     return { tier: mod.tier, name: mod.name, level: mod.level,
       ranges: (mod.magnitudes || []).filter((x) => x.hash === id).map((x) => [Number(x.min), Number(x.max)]) };
   }
+  // affix:start (tested on its own)
+  // The prefixes and suffixes on an item: one mod can fill two lines (armour and life), and counts once; a line can be
+  // two mods added up. A crafted mod in PoE 1 doesn't say its side. Null for uniques and items without mods to count.
+  function affixes(it) {
+    if (!it || it.frameType === 3 || it.rarity === 'Unique' || it.frameType === 0 || it.rarity === 'Normal') return null;
+    const seen = new Map(), add = (k, m) => { if (m && m.tier) seen.set(m.name + '|' + m.tier + '|' + (m.level || ''), String(m.tier)[0]); };
+    const kinds = ['explicit', 'fractured', 'desecrated', 'crafted', 'veiled'];
+    for (const k of kinds) for (const line of it[k + 'Mods'] || []) for (const m of (line && line.mods) || []) add(k, m);
+    if (!seen.size) for (const k of kinds) for (const m of ((it.extended || {}).mods || {})[k] || []) add(k, m);
+    if (!seen.size) return null;
+    const n = (c) => [...seen.values()].filter((x) => x === c).length, p = n('P'), s = n('S');
+    const magic = it.frameType === 1 || it.rarity === 'Magic', what = String(it.baseType || it.typeLine || '');
+    const jewel = (it.properties || []).some((x) => /jewel/i.test(x.name || '')) || /Jewel$/.test(what) || /^(Time-Lost )?(Ruby|Emerald|Sapphire|Diamond)$/.test(what);
+    const max = magic ? 1 : jewel ? 2 : 3, other = seen.size - p - s;
+    return { p, s, other, max, fixed: !!(it.corrupted || it.mirrored || it.duplicated) };
+  }
+  // affix:end
   // "[Resistances|Fire Resistance]" reads as "Fire Resistance".
   function plain(t) { return String(t || '').replace(/\[(?:[^|\]]*\|)?([^\]]*)\]/g, '$1'); }
 
@@ -470,6 +489,11 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
         const b = el('span', 'ls-tier ' + (n === 1 ? 'ls-t1' : n === 2 ? 'ls-t2' : n === 3 ? 'ls-t3' : 'ls-tn'), 'T' + n);
         b.title = (mod.tier[0] === 'P' ? 'Prefix' : mod.tier[0] === 'S' ? 'Suffix' : 'Mod') + ' "' + (mod.name || '') + '", tier ' + n + ' (1 is the best)' + (mod.level ? ', item level ' + mod.level + '+' : '');
         line.appendChild(b);
+        const side = mod.tier[0];
+        if (side === 'P' || side === 'S') {
+          const s = el('span', 'ls-side ' + (side === 'P' ? 'ls-pre' : 'ls-suf'), side === 'P' ? 'prefix' : 'suffix');
+          s.title = b.title; line.appendChild(s);
+        }
       }
       // How high it rolled in its tier's range ("Adds 10 to 20": the average of both against both ranges).
       const ranges = mod.ranges.filter((x) => isFinite(x[0]) && isFinite(x[1]));
@@ -516,14 +540,26 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
   }
 
   // The totals, last on the listing: "+72 life  +75% elemental resistance" (hover one for what it's made of).
-  function totals(row, a) {
+  function totals(row, a, r) {
     const mid = row.querySelector('.middle') || row;
     let box = mid.querySelector(':scope > .ls-sum');
-    const v = (a && a.sum) || [], sig = JSON.stringify(v);
+    const v = (a && a.sum) || [], n = r && affixes(r.item), sig = JSON.stringify([n, v]);
     if (box && box.dataset.sig === sig) return;
     if (box) box.remove();
-    if (!v.length) return;
+    if (!v.length && !n) return;
     box = el('div', 'ls-sum'); box.dataset.sig = sig;
+    if (n) {
+      const c = el('div');
+      const part = (k, word, cls) => {
+        const free = n.fixed || n.other ? 0 : Math.max(0, n.max - k), s = el('span', cls);
+        s.append(el('b', null, k), ' ' + word + (k === 1 ? '' : 'es') + (free ? ' (' + free + ' open)' : ''));
+        s.title = 'Up to ' + n.max + ' on this item' + (n.fixed ? '. It can\'t be changed any more' : '');
+        c.append(s);
+      };
+      part(n.p, 'prefix', 'ls-pre'); part(n.s, 'suffix', 'ls-suf');
+      if (n.other) { const s = el('span'); s.append(el('b', null, n.other), ' crafted'); s.title = 'The site doesn\'t say whether a crafted mod is a prefix or a suffix'; c.append(s); }
+      box.append(c);
+    }
     for (const [name, n, tip] of v) { const s = el('span'); s.append(el('b', null, n), ' ' + name); s.title = tip || 'Added up by Lodestone'; box.append(s); }
     mid.appendChild(box);
   }
@@ -1262,9 +1298,9 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
         if (!off) shown.push({ row, r });
         priceLine(row, r); mods(row, r); modButtons(row); actions(row, r); newBadge(row, r);
         const id = row.getAttribute('data-id'), a = L.answers.get(id);
-        if (a) { versus(row, a); totals(row, a); wish(row, a); }
+        if (a) { versus(row, a); totals(row, a, r); wish(row, a); }
         else {
-          versus(row, null); totals(row, null); wish(row, null);
+          versus(row, null); totals(row, null, r); wish(row, null);
           const at = L.asked.get(id);
           if (!at || Date.now() - at > 15000) { L.asked.delete(id); L.queue.add(id); }
         }
