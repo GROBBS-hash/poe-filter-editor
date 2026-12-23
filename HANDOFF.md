@@ -1484,7 +1484,7 @@ storage, from `checkSales`, every 25 minutes); by item: how often, usual price, 
 **Sales graphs (he asked 23 Dec, "like Wealthy Exile used to do"):** on the Sales log: made, per hour played, items sold, best earner; columns per
 hour or day (`Columns.tsx`, `buckets`) and by time of day. Hours played come from the game's log (`filter_core::played`, `play_hours`; breaks over
 10 minutes left out), counted from the first sale kept. What he paid for things isn't taken off.
-**What it was (he asked 23 Dec):** hover a sold item for its modifiers, each roll with its range (`SoldCard.tsx`, `Sold.text` from `ranged_text`); a row
+**What it was (he asked 23 Dec):** hover a sold item for its modifiers (`SoldCard.tsx`, `Sold.text` from `ranged_text`; the site's sales history leaves the ranges out, so none show: 0 of 28); a row
 that sold more than once opens into its sales. Seen live 23 Dec: 28 sales, 27 with modifiers, and the first dozen match the game's own
 Sales History in his pictures (names, prices, order). The list is newest first; click a heading to sort by it.
 **Orb never switched (his first tries of 23 Dec, "Couldn't find Chaos Orb", both Sell and Alt+S):** the cause isn't proven; the pictures read fine, so
@@ -1515,7 +1515,10 @@ after each (and the right time; it said 10:00:00). If the lookup always fails or
 them), every page and window in a hidden browser (`pages.mjs`), poe.ninja against live trade for 8 uniques (`prices.mjs`: never while the game is open,
 stops at the first 429), and Lodestone's logs (`logs.mjs`). Its own tests: `node --test tools/night/night.test.mjs`. The scheduled task
 **Sold too cheap (he agreed 23 Dec):** `sold.mjs`, first in the run: sales of the last 3 days for under half of poe.ninja, checked on the live site (at most 4 of the 8 searches);
-coins and magic items only against what he usually gets (3 or more sales), rares not at all. Reads `sales_poe2.json`, written by `trade_sales` (the log itself is in the page's storage).
+coins and magic items only against what he usually gets (3 or more sales). **Rares and the rolls of uniques (he asked):** soon after a sale the app asks
+what others with rolls like it want (`priceSales`, `roll_price`; two per 25 minutes, only with half the limits free and the trade page idle) and keeps it as `worth` with the
+sale: 4,000 of them, his "pool for Lodestone to learn what is worth" (asked and sold prices with the full modifiers; nothing learns from it yet).
+No ranges in the sales history, so a sold unique is searched by every number on it (`rolls_without_ranges`); coins and rares with nothing to search by get none. Reads `sales_poe2.json`, written by `trade_sales` (the log itself is in the page's storage).
 `lodestone-nightly-checks` runs it at 5:30 and writes `lodestone-night/report.md`; it only reports, it never changes the app.
 He asked whether repricing looks like a bot: it isn't disguised as a person, on purpose, and nothing here should claim it is.
 

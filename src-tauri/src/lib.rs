@@ -1070,19 +1070,48 @@ async fn trade_sales(app: AppHandle, quiet: bool) -> Result<Option<Vec<serde_jso
         let s = sales_of(&trade_api::sales(poe2, &league, &sess)?);
         key_log(&app, &format!("sales: {} from the site, {} with their modifiers", s.len(), s.iter().filter(|x| x["text"] != "").count()));
         // For the nightly check of what sold too cheap (tools/night/sold.mjs): the page keeps its log where a script can't read it.
-        let file = app.state::<AppState>().data_dir.join(if poe2 { "sales_poe2.json" } else { "sales_poe1.json" });
-        let _ = filter_core::keep::save(&file, &more_sales(filter_core::keep::load(&file).unwrap_or_default(), &s, &league), false);
+        with_sales(&app, poe2, |had| *had = more_sales(std::mem::take(had), &s, &league));
         Ok(Some(s))
     }).await.map_err(|e| e.to_string())?
 }
 
-/// These sales with the new ones in front, each once, the newest 1,000.
+/// The sales written down (sales_poe2.json, sales_poe1.json), changed and kept.
+fn with_sales<T>(app: &AppHandle, poe2: bool, f: impl FnOnce(&mut Vec<serde_json::Value>) -> T) -> T {
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let file = app.state::<AppState>().data_dir.join(if poe2 { "sales_poe2.json" } else { "sales_poe1.json" });
+    let mut all: Vec<serde_json::Value> = filter_core::keep::load(&file).unwrap_or_default();
+    let had = all.clone();
+    let r = f(&mut all);
+    if all != had { let _ = filter_core::keep::save(&file, &all, false); }
+    r
+}
+
+/// Sales of the last 3 days in this league that weren't held to the market yet, newest first (23 Dec, he asked for rares and
+/// for the rolls of uniques): the page asks what others with rolls like it ask (`roll_price`) and keeps it with the sale.
+#[tauri::command]
+fn sales_to_price(app: AppHandle, poe2: bool) -> Vec<serde_json::Value> {
+    let league = trade_league(&app).1;
+    with_sales(&app, poe2, |all| to_price(all, &league, std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)))
+}
+fn to_price(all: &[serde_json::Value], league: &str, now: i64) -> Vec<serde_json::Value> {
+    all.iter().filter(|s| s["worth"].is_null() && s["league"] == league && s["text"].as_str().is_some_and(|t| !t.is_empty())
+        && s["at"].as_str().and_then(trade_helper::iso_secs).is_some_and(|t| now - t < 3 * 86_400)).cloned().collect()
+}
+
+/// `worth`: { ex, sellers, loose, at }, or { none: true } when nobody sells one like it.
+#[tauri::command]
+fn sale_worth(app: AppHandle, poe2: bool, id: String, at: String, worth: serde_json::Value) {
+    with_sales(&app, poe2, |all| if let Some(s) = all.iter_mut().find(|s| s["id"] == id.as_str() && s["at"] == at.as_str()) { s["worth"] = worth; });
+}
+
+/// These sales with the new ones in front, each once, the newest 4,000 (what Lodestone can learn prices from).
 fn more_sales(had: Vec<serde_json::Value>, got: &[serde_json::Value], league: &str) -> Vec<serde_json::Value> {
     let key = |s: &serde_json::Value| (s["id"].to_string(), s["at"].to_string());
     let known: std::collections::HashSet<_> = had.iter().map(key).collect();
     let mut all: Vec<_> = got.iter().filter(|s| !known.contains(&key(s))).cloned().map(|mut s| { s["league"] = league.into(); s }).collect();
     all.extend(had);
-    all.truncate(1000);
+    all.truncate(4000);
     all
 }
 
@@ -1115,6 +1144,37 @@ fn sales_as_the_site_sends_them() {
     assert!(s[0]["text"].as_str().unwrap().contains("+34(25-40)% to all Elemental Resistances"), "{}", s[0]["text"]);
     let kept = more_sales(more_sales(vec![], &s[1..], "L"), &s, "L");
     assert_eq!(kept.iter().map(|x| (x["id"].as_str().unwrap(), x["league"].as_str().unwrap())).collect::<Vec<_>>(), [("a1", "L"), ("a2", "L")]);
+    // Only what has modifiers, is new enough and has no price yet is held to the market.
+    let now = trade_helper::iso_secs("2026-12-23T12:00:00+00:00").unwrap();
+    assert_eq!(to_price(&kept, "L", now).len(), 1);
+    assert_eq!((to_price(&kept, "Other", now).len(), to_price(&kept, "L", now + 4 * 86_400).len()), (0, 0));
+    let mut priced = kept.clone();
+    priced[0]["worth"] = serde_json::json!({ "ex": 15.0 });
+    assert!(to_price(&priced, "L", now).is_empty());
+    // Seen again: its price stays.
+    assert_eq!(more_sales(priced, &s, "L")[0]["worth"]["ex"], 15.0);
+}
+
+#[test]
+fn a_sold_unique_goes_by_its_numbers() {
+    let f = |v: f64, junk| filter_core::trade::StatFilter { value: v, min: Some(v - 2.0), junk, ..Default::default() };
+    let of = |head: &str| { let mut s = filter_core::trade::setup(head, &Default::default()).unwrap(); s.filters = vec![f(27.0, false), f(9.0, true)]; rolls_without_ranges(&mut s); s.filters.iter().map(|f| f.enabled.then_some(f.min.unwrap())).collect::<Vec<_>>() };
+    assert_eq!(of("Rarity: Unique\nGoldrim\nFelt Cap\n--------\nItem Level: 20"), [Some(27.0), None]);
+    assert_eq!(of("Rarity: Rare\nDoom Loop\nFelt Cap\n--------\nItem Level: 20"), [None, None]);
+    assert_eq!(of("Rarity: Unique\nUndying Hate\nTimeless Jewel\n--------\nItem Level: 20"), [None, None]);
+}
+
+/// Dev check: SALES=<sales_poe2.json> says which rolls each real sale would be searched by.
+#[test]
+#[ignore]
+fn real_sales_searched_by() {
+    let Ok(f) = std::env::var("SALES") else { return };
+    let f = std::path::PathBuf::from(f);
+    let index = trade_api::stats(f.parent().unwrap(), true).unwrap();
+    for s in filter_core::keep::load::<Vec<serde_json::Value>>(&f).unwrap() {
+        let by = filter_core::trade::setup(s["text"].as_str().unwrap(), &index).map(|mut t| { rolls_without_ranges(&mut t); t }).map(|t| t.filters.iter().filter(|f| f.enabled).map(|f| f.label.clone()).collect::<Vec<_>>());
+        println!("{} {} | {} {}: {by:?}", s["name"], s["base"], s["n"], s["cur"]);
+    }
 }
 
 fn ninja_price(app: &AppHandle, item: &Item) -> Option<(f64, String)> {
@@ -1674,11 +1734,12 @@ fn loosened(s: &filter_core::trade::TradeSetup, step: u8) -> Option<filter_core:
 }
 
 #[tauri::command(async)]
-fn roll_price(app: AppHandle, text: String, league: String, poe2: bool) -> Result<RollPrice, String> {
+fn roll_price(app: AppHandle, text: String, league: String, poe2: bool, sold: Option<bool>) -> Result<RollPrice, String> {
     let room = || trade_api::has_half("search") && trade_api::has_half("fetch");
     if !room() { return Err("busy".into()); }
     let index = trade_api::stats(&app.state::<AppState>().data_dir, poe2)?;
-    let mine = filter_core::trade::setup(&text, &index).ok_or("That doesn't look like an item")?;
+    let mut mine = filter_core::trade::setup(&text, &index).ok_or("That doesn't look like an item")?;
+    if sold == Some(true) { rolls_without_ranges(&mut mine); }
     let rolls = mine.filters.iter().filter(|f| f.enabled).map(|f| f.label.clone()).collect();
     let (mut best, mut loose) = (trade_api::search(poe2, &league, &trade_query(&app, poe2, &mine))?, 0);
     for step in [1, 2] {
@@ -1697,6 +1758,17 @@ fn roll_price(app: AppHandle, text: String, league: String, poe2: bool) -> Resul
     listings.retain(|l| me.is_empty() || l.seller.to_lowercase() != me);
     Ok(RollPrice { listings, total, loose, rolls, divine: rates.get("divine").copied(), exalted: rates.get("exalted").copied() })
 }
+/// A unique from the sales history: the site leaves the ranges out there (0 of his 28, 23 Dec), so nothing says which mods
+/// roll and none is ticked. Every number then counts at least as it is; one that never varies is the same on all of them.
+fn rolls_without_ranges(s: &mut filter_core::trade::TradeSetup) {
+    // A timeless jewel's number is its seed: more isn't better.
+    if s.item.rarity != "Unique" || s.item.base_type == "Timeless Jewel" || s.filters.iter().any(|f| f.enabled || f.range.is_some()) { return; }
+    for f in s.filters.iter_mut().filter(|f| !f.junk && f.value > 0.0 && f.min.is_some() && f.kind != "property" && f.kind != "enchant") {
+        f.enabled = true;
+        f.min = Some(f.value);
+    }
+}
+
 #[test]
 fn rolls_are_let_down_by_a_fifth_of_their_range() {
     let f = |min: f64, range: Option<&str>, enabled| filter_core::trade::StatFilter { min: Some(min), enabled, range: range.map(String::from), ..Default::default() };
@@ -5310,7 +5382,7 @@ pub fn run() {
             list_farm_presets,
             apply_farm_preset,
             list_level_presets,
-            shop_app::shop_answer, shop_app::shop_view, shop_app::shop_reprice, shop_app::shop_relist, shop_app::shop_bag, shop_app::shop_league, shop_app::shop_sell, own_key_hide, get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, trade_sales, roll_price, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, wealth_app::price_kinds, price_movers, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, clicker_status, clicker_start, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
+            shop_app::shop_answer, shop_app::shop_view, shop_app::shop_reprice, shop_app::shop_relist, shop_app::shop_bag, shop_app::shop_league, shop_app::shop_sell, own_key_hide, get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, trade_sales, sales_to_price, sale_worth, roll_price, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, wealth_app::price_kinds, price_movers, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, clicker_status, clicker_start, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
             move_tier_item,
             stack_choices,
             gear_setup,

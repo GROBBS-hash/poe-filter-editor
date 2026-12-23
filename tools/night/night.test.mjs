@@ -70,6 +70,9 @@ test("sold too cheap", async () => {
   fs.writeFileSync(path.join(data, "prices_poe2.json"), JSON.stringify({ league: "L", items }));
   assert.ok((await sold({ now })).skipped, "nothing written down yet");
   fs.writeFileSync(path.join(data, "sales_poe2.json"), JSON.stringify(sales));
+  // By its rolls: a rare, and a unique whose good rolls make it worth more than its name says. One seller proves nothing.
+  const { cheap } = await import("./sold.mjs"), by = (s, ex, sellers) => ({ ...s, worth: { ex, sellers, loose: 0 } });
+  assert.deepEqual(cheap([by(sales[8], 80, 6), by(sales[1], 200, 4), by(sales[0], 12, 9), by({ ...sales[8], id: "z" }, 900, 1)], items, now).list.map((x) => [x.s.id, x.fair, x.by]), [["b", 200, "rolls"], ["r", 80, "rolls"]]);
   // While he plays the site isn't asked: only what his own sales show.
   const off = await sold({ playing: true, now });
   assert.deepEqual([off.bad.length, off.waiting, off.cantTell], [1, 2, 1]);

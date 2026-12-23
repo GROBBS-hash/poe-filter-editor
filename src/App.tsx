@@ -47,7 +47,7 @@ import { WEB_TOOLS, type WebToolId } from "./webTools";
 import { HOTKEYS, keyOf, pressed } from "./hotkeys";
 import { recordBought, type BoughtEvent } from "./tradeBought";
 import { answerShop, type ShopAsk } from "./shopPrice";
-import { checkSales, salesChecked, SALES_EVERY } from "./sales";
+import { checkSales, priceSales, salesChecked, SALES_EVERY } from "./sales";
 
 /** Where the main window's look is kept (Settings writes it too). */
 export const APP_LOOK_KEY = "app.look";
@@ -484,7 +484,11 @@ export default function App() {
   useEffect(() => {
     if (!game) return;
     const p2 = game === "Poe2";
-    const go = () => { if (Date.now() - salesChecked(p2) >= SALES_EVERY - 5000) checkSales(p2, true).catch(() => {}); };
+    const go = async () => {
+      if (Date.now() - salesChecked(p2) >= SALES_EVERY - 5000) await checkSales(p2, true).catch(() => {});
+      const league = await invoke<string>("current_trade_league").catch(() => "");
+      if (league) await priceSales(p2, league).catch(() => {});
+    };
     const first = window.setTimeout(go, 60_000), every = window.setInterval(go, SALES_EVERY);
     return () => { window.clearTimeout(first); window.clearInterval(every); };
   }, [game]);

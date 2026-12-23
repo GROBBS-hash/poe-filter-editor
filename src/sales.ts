@@ -3,6 +3,7 @@ import { emit } from "@tauri-apps/api/event";
 import { keepCopy, matchSales, resellKey, type Bought, type Sale } from "./resellStore";
 import { addSales, salesKey, type Sold } from "./saleHistory";
 import { reloadPersisted } from "./usePersist";
+import { rollPrice, type RollAnswer } from "./wishPrices";
 
 /** Asks the trade site what you sold and marks it on Resell (23 Dec 2026). Run by the main window every 25
  *  minutes, and by the Resell page when it opens (the site allows 15 of these in 3 hours). */
@@ -32,6 +33,28 @@ export async function checkSales(poe2: boolean, quiet: boolean): Promise<{ found
   localStorage.setItem(resellKey(poe2), JSON.stringify(m.list));
   reloadPersisted(resellKey(poe2));
   return { found: m.found, fresh };
+}
+
+/** What others ask for one with rolls like it, kept with each new sale (23 Dec 2026): the nightly check says from it what sold
+ *  too cheap, and it's what Lodestone can learn prices from. Two at a time, well apart, and never while you use the trade site. */
+export async function priceSales(poe2: boolean, league: string, rest = 15_000) {
+  const todo = await invoke<(Sold & { league: string })[]>("sales_to_price", { poe2 });
+  for (const [i, s] of (todo ?? []).slice(0, 2).entries()) {
+    if (i) await new Promise((r) => setTimeout(r, rest));
+    let worth: Record<string, unknown>;
+    try {
+      const r = await invoke<RollAnswer>("roll_price", { text: s.text, league, poe2, sold: true }), p = rollPrice(r);
+      if (p && !r.exalted) return;
+      // Nothing about it to search by (a coin, a rare with no mod people pay for): that's any of its kind, not one like it.
+      const alike = r.rolls.length > 0 || (/^Rarity: Unique/m.test(s.text ?? "") && s.base !== "Timeless Jewel");
+      worth = p && alike ? { ex: Math.round((p.typical! / r.exalted!) * 10) / 10, sellers: p.rolls!.sellers, loose: r.loose, at: Date.now() } : { none: true, at: Date.now() };
+    } catch (e) {
+      // Busy, or no answer: next time. Something it can't read is left alone.
+      if (!/look like an item/.test(String(e))) return;
+      worth = { none: true, at: Date.now() };
+    }
+    await invoke("sale_worth", { poe2, id: s.id, at: s.at, worth });
+  }
 }
 
 /** Ctrl+D on something you still have to sell: Resell keeps that copy and prices it by its rolls (23 Dec 2026). */
