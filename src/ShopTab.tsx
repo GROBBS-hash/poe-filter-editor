@@ -18,7 +18,9 @@ type Item = { id: string; name: string; tab: string; icon: string; amount: numbe
 type View = { listed: { time: number; total: number; items: Item[] } | null; divine: number | null; exalted: number | null; open: string | null; poe2: boolean };
 export type Opt = { pct: number; low: Paid | null; dear: Paid | null; dearOk: boolean; hours: number; quick?: boolean;
   /** One price for everything, and where it's on: lowering, selling. */
-  fix?: Paid; lowerFix?: boolean; sellFix?: boolean };
+  fix?: Paid; lowerFix?: boolean; sellFix?: boolean;
+  /** His way of lowering: out into the bag, then back in with Ctrl+right-click. */
+  putBack?: boolean };
 type Row = { it: Item; to: Paid | null; why: string; dear: boolean; up?: boolean };
 export type State = { state: "done" | "skip" | "stop" | "wait"; why: string };
 
@@ -124,7 +126,7 @@ export function ShopTabWindow() {
   const go = (one: boolean) => {
     setSaid("");
     const jobs = on.map((r) => ({ id: r.it.id, name: r.it.name, x: r.it.x, y: r.it.y, w: r.it.w, h: r.it.h, old_n: r.it.amount, old_cur: r.it.currency, n: r.to!.n, cur: r.to!.cur }));
-    invoke("shop_reprice", { jobs: one ? jobs.slice(0, 1) : jobs, big: items.some((i) => i.x + i.w > 12 || i.y + i.h > 12), one }).catch((e) => setSaid(friendly(e)));
+    invoke(o.putBack ? "shop_relist" : "shop_reprice", { jobs: one ? jobs.slice(0, 1) : jobs, big: items.some((i) => i.x + i.w > 12 || i.y + i.h > 12), one }).catch((e) => setSaid(friendly(e)));
   };
   const set = (p: Partial<Opt>) => setO({ ...o, ...p });
   const pct = (n: number) => set({ pct: Math.max(1, Math.min(90, Math.round(n) || 1)) });
@@ -147,6 +149,10 @@ export function ShopTabWindow() {
           <button aria-label="More" onClick={() => pct(o.pct + 5)}>+</button>
           <input type="range" min={1} max={50} value={Math.min(50, o.pct)} aria-label="Drop prices by, percent" onChange={(e) => pct(Number(e.target.value))} />
         </div>}
+        <div className="st-how" role="radiogroup" aria-label="How">
+          <label title="Opens each item's price and changes it where it is. Checks every price."><input type="radio" name="st-way" checked={!o.putBack} onChange={() => set({ putBack: false })} /> Change them in the shop</label>
+          <label title="Ctrl+clicks them into your bag, sets the price on the first one, then Ctrl+right-clicks the rest back in"><input type="radio" name="st-way" checked={!!o.putBack} onChange={() => set({ putBack: true })} /> Take out, put back in</label>
+        </div>
         <div className="st-bar">
           <select value={tab ?? ""} aria-label="Shop tab" onChange={(e) => { setPick(e.target.value || null); setFlip({}); }}>
             {!tab && <option value="">Which shop tab?</option>}
@@ -182,7 +188,7 @@ export function ShopTabWindow() {
           <button disabled={!on.length || !!busy} onClick={() => go(true)} title="Fills in the first ticked item and leaves the last click to you">Try the first one</button>
           <button className="primary" disabled={!on.length || !!busy} onClick={() => go(false)}>{o.lowerFix ? "Change" : "Lower"} {on.length} {on.length === 1 ? "price" : "prices"}</button>
         </div>}
-        <p className="st-note">Keep that shop tab open in the game. Escape or moving the mouse stops it.</p>
+        <p className="st-note">{o.putBack ? "Keep that shop tab and your inventory open in the game, with some room in your bag. If it stops halfway, the rest are in your bag, not for sale." : "Keep that shop tab open in the game."} Escape or moving the mouse stops it.</p>
         </>}
       </div>
     </div>
