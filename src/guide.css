@@ -368,3 +368,8 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .gd-best { display: flex; gap: 6px; margin-bottom: 8px; }
 .gd-fill { opacity: 0.8; }
 .gd-fill:hover, .gd-fill:focus-visible { opacity: 1; }
+/* The level a skill or item needs (23 Dec); the ones you can't use yet are faded. */
+.gp-lv { font-size: 11px; line-height: 16px; padding: 0 6px; border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; color: #b9b3a6; white-space: nowrap; margin-left: 6px; }
+.gp-locked { opacity: 0.6; }
+.gp-locked .gp-lv, .gp-gear .gp-lv { color: #e8b45a; border-color: rgba(232,180,90,0.5); }
+.gp-later { margin: 8px 0 2px; color: #e8b45a; }

@@ -14,8 +14,17 @@ import BestGains from "./BestGains";
 import { buyGear, GearGrid, Menu, type MenuItem, Stepper, stageName } from "./GuideSteps";
 import type { GuideTree as StageTree } from "./mobaGuide";
 import { bestGems, missingSlots, slotName } from "./guideBest";
+import { gearLevel, stageLevels } from "./useLevels";
+import type { Fill } from "./guideBest";
 import { usePersist } from "./usePersist";
 import "./guide.css";
+
+/** Why an item is there when the guide left its slot empty at this stage. */
+const fillNote = (f: Fill) => {
+  const next = f.next ? `. Next: ${f.next.name}${f.next.level ? ` at level ${f.next.level}` : ""}` : "";
+  if (!f.ready) return `from level ${f.level}: keep what you have until then`;
+  return f.later ? `not in this stage: ${stageName(f.from)} has it, and you can wear it now` : `still on from ${stageName(f.from)}${next}`;
+};
 
 /** Saved guides: the guides themselves, the one showing, the stage picked for each, and the rewards you ticked. */
 export type GuideStore = { list: Guide[]; active: string | null; stage: Record<string, number>; done: Record<string, string[]> };
@@ -153,8 +162,11 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
       {note && <p className="muted small">{note}</p>}
     </>
   );
+  // What you can use here: your level when you're in this stage, else the level it starts at.
+  const span = s && g.game === "Poe2" ? stageLevels(g.stages, si) : null;
+  const now = !span ? null : level && level >= span.from ? Math.min(level, span.to) : span.from;
   // Slots the writer left out at this stage, from the nearest stage that has them (guideBest.ts).
-  const fills = own || !s ? [] : missingSlots(g.stages, si);
+  const fills = own || !s ? [] : missingSlots(g.stages, si, g.game === "Poe2" ? gearLevel : undefined, now ?? undefined);
   const best = s && g.game === "Poe2" && !own ? bestGems(g.stages, si) : [];
   const better = best.some((b, i) => b.gem !== s!.gems[i]);
   const gemsBody = !!s && s.gems.length > 0 && <>
@@ -162,8 +174,8 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
       <button className={`wish-pill ${twink ? "on" : ""}`} aria-pressed={twink} onClick={() => setTwink(true)} title="Support gems have no level requirement, so you can use the endgame ones now. Each needs 5 of an attribute.">Best links</button>
       <button className={`wish-pill ${twink ? "" : "on"}`} aria-pressed={!twink} onClick={() => setTwink(false)} title="Exactly what the writer put at this stage">As the guide has it</button>
     </div>}
-    <Gems gems={better && twink ? best.map((b) => b.gem) : s.gems} pics={pics} sets={gemSets(g.stages, si)} />
-    {better && twink && <p className="muted small">The best links the writer gives each skill at any later stage. Support gems have no level requirement, only 5 of an attribute each. Skill gems do: use the highest you can.</p>}
+    <Gems gems={better && twink ? best.map((b) => b.gem) : s.gems} pics={pics} sets={gemSets(g.stages, si)} now={now} />
+    {better && twink && <p className="muted small">The best links the writer gives each skill at any later stage. Support gems have no level requirement, only 5 of an attribute each. Skill gems do: each says its level.</p>}
   </>;
   const gear = !!s && s.gear.length > 0 && (
     <div className="gd-gear-list">
@@ -172,17 +184,17 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
           onClick={() => buyGear(x, g.game)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); buyGear(x, g.game); } }}>
           <span className="gp-pic">{x.icon ? <img src={x.icon} alt="" /> : <span>{x.slot.slice(0, 1)}</span>}</span>
           <span className="gp-slot-name">{slotName(x.slot)}</span>
-          <span className="gp-gear"><span className={rarityClass(x)}>{x.name}</span>
+          <span className="gp-gear"><span className={rarityClass(x)}>{x.name}{now != null && (gearLevel(x.name) ?? 0) > now && <span className="gp-lv">from level {gearLevel(x.name)}</span>}</span>
             {x.mods.length > 0 && <span className="muted small">{x.mods.join(" · ")}</span>}</span>
         </div>
       ))}
       {fills.map((f, i) => (
-        <div key={`f${i}`} className="gp-slot buyable gd-fill" role="button" tabIndex={0} title={`Not in the guide at this stage. ${f.later ? "What to work towards" : "From an earlier stage"}: ${f.from}.\n${f.item.mods.join("\n")}\n\nClick to buy it on the trade site`}
+        <div key={`f${i}`} className={`gp-slot buyable gd-fill ${f.ready ? "" : "gp-locked"}`} role="button" tabIndex={0} title={`Not in the guide at this stage. ${f.later ? "What to work towards" : "From an earlier stage"}: ${f.from}.\n${f.item.mods.join("\n")}\n\nClick to buy it on the trade site`}
           onClick={() => buyGear(f.item, g.game)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); buyGear(f.item, g.game); } }}>
           <span className="gp-pic">{f.item.icon ? <img src={f.item.icon} alt="" /> : <span>{f.item.slot.slice(0, 1)}</span>}</span>
           <span className="gp-slot-name">{slotName(f.item.slot)}</span>
           <span className="gp-gear"><span className={rarityClass(f.item)}>{f.item.name}</span>
-            <span className="muted small">{f.later ? `next, from ${stageName(f.from)}: keep what you have until you can wear it` : `still on from ${stageName(f.from)}`}</span></span>
+            <span className="muted small">{fillNote(f)}</span></span>
         </div>
       ))}
     </div>
@@ -311,7 +323,7 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
             <div className="gw-col">
               {body("gems") && <section className="gw-card"><h3>Gems</h3>{body("gems")}</section>}
               {s.gear.length > 0 && <section className="gw-card"><h3>Gear<span className="gw-h-note">hover for what to look for · click to buy</span></h3><GearGrid gear={s.gear} game={g.game} />
-                {fills.length > 0 && <><div className="gw-sub">Not in the guide at this stage: what comes next, or stays on</div><GearGrid gear={fills.map((f) => ({ ...f.item, mods: [`${f.later ? "Next, from" : "Still on from"} ${stageName(f.from)}`, ...f.item.mods] }))} game={g.game} /></>}</section>}
+                {fills.length > 0 && <><div className="gw-sub">Not in the guide at this stage: what comes next, or stays on</div><GearGrid gear={fills.map((f) => ({ ...f.item, mods: [fillNote(f), ...f.item.mods] }))} game={g.game} /></>}</section>}
             </div>
           </div>
           {extras.length > 0 && (

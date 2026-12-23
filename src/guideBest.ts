@@ -31,29 +31,35 @@ export function bestGems<G extends Gem>(stages: Stage<G>[], si: number): { gem: 
   });
 }
 
+/** `ready`: you can wear it now. `next`: what the guide puts there once you're high enough. */
+export type Fill<I extends Item = Item> = { item: I; from: string; later: boolean; level: number | null; ready: boolean; next: { name: string; level: number | null } | null };
 const CORE: [string, number][] = [["Weapon", 1], ["Helmet", 1], ["Body armour", 1], ["Gloves", 1], ["Boots", 1], ["Belt", 1], ["Amulet", 1], ["Ring", 2], ["Flask", 2], ["Charm", 1]];
 export const slotName = (s: string) => (s === "ExtraRing" ? "Third ring" : s);
 
 /** The slots a stage's writer left out, filled from the nearest later stage that has them (what to work towards), else the
- *  nearest earlier one. He asked (23 Dec 2026): every slot filled at every stage, "so people don't feel lost". Nothing for
+ *  nearest earlier one. With `levelOf` and `now` (23 Dec, "you can actually use it in that level stage"): something you can
+ *  wear now comes first, wherever it's from, and `next` names what the guide moves to. He asked (23 Dec 2026): every slot filled at every stage, "so people don't feel lost". Nothing for
  *  a stage with no gear at all. */
-export function missingSlots<I extends Item>(stages: Stage<Gem, I>[], si: number): { item: I; from: string; later: boolean }[] {
+export function missingSlots<I extends Item>(stages: Stage<Gem, I>[], si: number, levelOf: (name: string) => number | null = () => null, now = 100): Fill<I>[] {
   const has = stages[si]?.gear ?? [];
   if (!has.length) return [];
-  const out: { item: I; from: string; later: boolean }[] = [];
+  const out: Fill<I>[] = [];
+  const can = (x: Item) => (levelOf(x.name) ?? 0) <= now;
   for (const [slot, n] of CORE) {
     const is = (x: Item) => x.slot === slot;
     let need = n - has.filter(is).length;
     const names = new Set(has.map((x) => x.name.toLowerCase()));
     const order = [...stages.keys()].filter((i) => i > si).concat([...stages.keys()].filter((i) => i < si).reverse());
-    for (const i of order) {
-      if (need <= 0) break;
-      for (const item of stages[i].gear.filter(is)) {
+    const all = order.flatMap((i) => stages[i].gear.filter(is).map((item) => ({ item, i })));
+    const goal = all.find((x) => x.i > si && !can(x.item));
+    {
+      for (const { item, i } of [...all.filter((x) => can(x.item)), ...all.filter((x) => !can(x.item))]) {
         if (need <= 0) break;
         // A ring he already has on, or a placeholder the writer never filled in ("Ring").
         if (names.has(item.name.toLowerCase()) || item.name.toLowerCase() === slot.toLowerCase()) continue;
         names.add(item.name.toLowerCase());
-        out.push({ item, from: stages[i].title, later: i > si });
+        out.push({ item, from: stages[i].title, later: i > si, level: levelOf(item.name), ready: can(item),
+          next: can(item) && goal && i < si ? { name: goal.item.name, level: levelOf(goal.item.name) } : null });
         need--;
       }
     }

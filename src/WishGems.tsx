@@ -2,6 +2,7 @@
  *  have icons with mouse over supports and the icon of the skill"). Each skill with its picture, then its supports beside
  *  it like sockets, in the same green and blue pills as My build's guide; hovering (or tabbing to) any gem says what it does.
  *  `list` is gems with no links (a guide's "the other gems"), shown as one wrapping row. PoE 1 lists look gems up in PoE 1. */
+import { gemLevel } from "./useLevels";
 import { type FocusEvent, type MouseEvent, useState } from "react";
 import { createPortal } from "react-dom";
 import { gemInfo } from "./gemInfo";
@@ -37,6 +38,7 @@ export default function WishGems({ gems = [], list, ordered, poe2 = true }: { ge
         <div key={i} className="gp-gemrow wg-row">
           {ordered && <span className="wg-n">{i + 1}</span>}
           <Chip name={x.skill} skill poe2={poe2} onTip={setTip} />
+          {poe2 && (gemLevel(x.skill) ?? 0) > 1 && <span className="gp-lv" title={`You can use ${x.skill} from level ${gemLevel(x.skill)}`}>level {gemLevel(x.skill)}</span>}
           {x.sups.length > 0 && <span className="gp-link" aria-hidden="true">⟶</span>}
           {x.sups.length > 0 && <span className="gp-sups">{x.sups.map((s) => <Chip key={s} name={s} poe2={poe2} onTip={setTip} />)}</span>}
           {x.note && <span className="muted small wg-note">{x.note}</span>}

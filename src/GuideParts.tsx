@@ -2,6 +2,8 @@
  *  its own line with its picture and what to look for as numbered tags, best first; gems with their pictures and
  *  their supports beside them like sockets; the writer's play notes split under place names, with combos
  *  ("Shroud -> Ethereal Knives -> Viper Strike") as gem pictures in order. Hovering a gem or item says what it is. */
+import { Fragment } from "react";
+import { gemLevel } from "./useLevels";
 import { type ReactNode, useState } from "react";
 import { ItemIcon } from "./icons";
 import { type GuideGear, type GuideGem, type GuideStage, type Line, type Part, lineText } from "./mobaGuide";
@@ -158,7 +160,14 @@ export function gemSets(stages: GuideStage[], si: number): { set: 0 | 1 | 2; fro
 }
 
 /** Gems: the skill's picture, then its supports beside it, and which weapon set (I red, II green, as on the tree). */
-export function Gems({ gems, pics, sets }: { gems: GuideGem[]; pics: Pics; sets?: ReturnType<typeof gemSets> }) {
+/** `now` (PoE 2): your level, or the stage's first. Each skill says the level it needs, and the ones you can't use yet come
+ *  last, faded (23 Dec 2026, he asked that a stage only offers skills he can use there; supports need no level). */
+export function Gems({ gems: all, pics, sets: allSets, now }: { gems: GuideGem[]; pics: Pics; sets?: ReturnType<typeof gemSets>; now?: number | null }) {
+  // Blasphemy holds a curse where a support would go: that curse needs its own level.
+  const need = (g: GuideGem) => (now == null ? 0 : Math.max(gemLevel(g.skill) ?? 0, ...g.supports.map((x) => gemLevel(x) ?? 0)));
+  const at = all.map((_, i) => i).sort((a, b) => +(need(all[a]) > (now ?? 0)) - +(need(all[b]) > (now ?? 0)) || (need(all[a]) > (now ?? 0) ? need(all[a]) - need(all[b]) : a - b));
+  const gems = at.map((i) => all[i]), sets = allSets && at.map((i) => allSets[i]);
+  const firstLater = now == null ? -1 : gems.findIndex((g) => need(g) > now);
   const R = ["", "I", "II"];
   return (
     <div className="gp-gems">
@@ -166,8 +175,11 @@ export function Gems({ gems, pics, sets }: { gems: GuideGem[]; pics: Pics; sets?
       {gems.map((x, i) => {
         const w = sets?.[i];
         return (
-          <div key={i} className="gp-gemrow">
+          <Fragment key={i}>
+          {i === firstLater && <div className="gd-sub gp-later">Not yet: you need a higher level</div>}
+          <div className={`gp-gemrow ${now != null && need(x) > now ? "gp-locked" : ""}`}>
             <Gem name={x.skill} icon={x.icon} pics={pics} />
+            {need(x) > 1 && <span className="gp-lv" title={`You can use ${x.skill} from level ${need(x)}`}>{now != null && need(x) > now ? `from level ${need(x)}` : `level ${need(x)}`}</span>}
             {x.supports.length > 0 && <span className="gp-link" aria-hidden="true">⟶</span>}
             <span className="gp-sups">{x.supports.map((sp, j) => <Gem key={j} name={sp} support icon={x.supportIcons?.[j]} pics={pics} />)}</span>
             {w && (w.set
@@ -175,6 +187,7 @@ export function Gems({ gems, pics, sets }: { gems: GuideGem[]; pics: Pics; sets?
                   <b className={`gd-set s${w.set}`}>{R[w.set]}</b> weapon set {R[w.set]}{w.from ? "*" : ""}</span>
               : <span className="gp-wset muted">both sets</span>)}
           </div>
+          </Fragment>
         );
       })}
       {sets?.some((w) => w.from) && <p className="muted small gp-set-note">* Not marked in this stage; taken from the writer's other stages.</p>}
