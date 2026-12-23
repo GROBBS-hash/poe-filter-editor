@@ -19,6 +19,7 @@ pub mod craft2;
 pub mod datafeed;
 pub mod exchange;
 pub mod ask;
+pub mod voice;
 pub mod deaths;
 pub mod dust;
 pub mod evaluate;

@@ -19,7 +19,7 @@ fn name_of(a: HotAction) -> String {
         HotAction::QuickEdit => "key_quick_edit".into(), HotAction::Batch => "key_batch".into(), HotAction::Reload => "key_reload".into(),
         HotAction::Cycle => "key_cycle".into(), HotAction::Build => "key_build".into(), HotAction::Price => "key_price".into(),
         HotAction::Atlas => "key_atlas".into(), HotAction::Wiki => "key_wiki".into(), HotAction::Read => "key_read".into(),
-        HotAction::Find => "key_find".into(), HotAction::Editor => "key_editor".into(), HotAction::LiveHit => "key_live_hit".into(), HotAction::Shop => "key_shop".into(),
+        HotAction::Find => "key_find".into(), HotAction::Editor => "key_editor".into(), HotAction::LiveHit => "key_live_hit".into(), HotAction::Shop => "key_shop".into(), HotAction::Voice => "key_voice".into(),
         HotAction::Play(l) => format!("key_{l}"), HotAction::Chat(i) => format!("chat_{i}"),
     }
 }

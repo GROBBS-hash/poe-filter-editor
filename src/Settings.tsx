@@ -11,6 +11,7 @@ import PhoneSettings from "./Phone";
 import { TW_LAYOUTS, TW_LAYOUT_KEY, TW_STYLES, TW_STYLE_KEY } from "./TradeWindow";
 import { TrackerSettings } from "./Play";
 import { hotkey } from "./hotkeys";
+import { VoiceSettings } from "./Voice";
 import LeaguePicker from "./League";
 import { DEFAULT_FONT, FONTS, currentFont, fontInGame, setFont } from "./fonts";
 
@@ -19,7 +20,7 @@ type Settings = {
   cycle_enabled: boolean; fallback_area_level: number; claude_api_key: string; map_avoid?: string[] | null;
   trade_helper?: boolean; thanks_message?: string; chat_keys?: { key: string; command: string }[];
   price_compare?: boolean; price_rolls?: boolean; price_instant_all?: boolean; price_buyout_only?: boolean; hide_avoided?: boolean; price_challenges?: boolean; build_with_tree?: boolean; key_tree?: string;
-  key_level?: string; key_tracker?: string; key_searches?: string; key_sheet?: string; key_notes?: string; key_splits?: string; key_challenges?: string; key_next?: string; key_wiki?: string; key_read?: string; key_find?: string; key_shop?: string; key_shoptab?: string; key_editor?: string; key_live_hit?: string;
+  key_level?: string; key_tracker?: string; key_searches?: string; key_sheet?: string; key_notes?: string; key_splits?: string; key_challenges?: string; key_next?: string; key_wiki?: string; key_read?: string; key_find?: string; key_shop?: string; key_shoptab?: string; key_voice?: string; key_editor?: string; key_live_hit?: string;
   clicker_autostart?: boolean; clicker_script?: string;
   hide_guard_chaos?: number;
   hide_guard_unit?: string;
@@ -83,6 +84,7 @@ const SECTIONS: [string, string, string][] = [
   ["tracker", "Map tracker", "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"],
   ["phone", "Phone", "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2"],
   ["looks", "Looks", "M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.2-1.6-.4-1 .3-2 1.4-2H17a4 4 0 0 0 4-4c0-5.5-4-10.4-9-10.4zM7.5 11h.01M10 7h.01M15 7h.01"],
+  ["voice", "Voice", "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"],
   ["ai", "AI (optional)", "M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"],
 ];
 const SEC_KEY = "settings.section";
@@ -134,6 +136,7 @@ export default function SettingsPage() {
           <KeyLabel id="key_live_hit" /><ClearableKey value={s.key_live_hit ?? "Alt+L"} onChange={(k) => set({ key_live_hit: k })} />
           <KeyLabel id="key_shop" /><ClearableKey value={s.key_shop ?? "Alt+S"} onChange={(k) => set({ key_shop: k })} />
           <KeyLabel id="key_shoptab" /><ClearableKey value={s.key_shoptab ?? "Alt+P"} onChange={(k) => set({ key_shoptab: k })} />
+          <KeyLabel id="key_voice" /><ClearableKey value={s.key_voice ?? "Alt+V"} onChange={(k) => set({ key_voice: k })} />
           <KeyLabel id="key_editor" /><ClearableKey value={s.key_editor ?? "`"} onChange={(k) => set({ key_editor: k })} />
           <KeyLabel id="key_build" /><KeyBox value={s.key_build ?? "F6"} onChange={(k) => set({ key_build: k })} />
           <KeyLabel id="key_atlas" /><KeyBox value={s.key_atlas ?? "F7"} onChange={(k) => set({ key_atlas: k })} />
@@ -225,6 +228,8 @@ export default function SettingsPage() {
           <span className="muted small">{s.fallback_area_level >= 68 ? "(maps)" : "(campaign)"}</span>
         </div>
       </div></>}
+
+      {sec === "voice" && <VoiceSettings><div className="key-grid"><KeyLabel id="key_voice" /><ClearableKey value={s.key_voice ?? "Alt+V"} onChange={(k) => set({ key_voice: k })} /></div></VoiceSettings>}
 
       {sec === "ai" && <div className="card">
         <h2>AI for the “Describe a change” box (optional)</h2>

@@ -35,6 +35,7 @@ mod tests_app;
 mod runeshape_app;
 mod shop_app;
 mod agents_app;
+mod voice_app;
 mod flip_app;
 mod live_feed;
 mod exchange_app;
@@ -95,7 +96,7 @@ struct AppState {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum HotAction { QuickEdit, Batch, Reload, Cycle, Build, Price, Atlas, Chat(usize), Play(&'static str), Wiki, Read, Find, Editor, LiveHit, Shop }
+enum HotAction { QuickEdit, Batch, Reload, Cycle, Build, Price, Atlas, Chat(usize), Play(&'static str), Wiki, Read, Find, Editor, LiveHit, Shop, Voice }
 
 /// The in-game keys are only held while Path of Exile (or one of our windows over it) is in front, like Awakened
 /// PoE Trade: elsewhere F5 refreshes the browser again (he asked 23 Nov). `KEYS_ON` = they're registered now.
@@ -201,9 +202,11 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
     if !s.key_live_hit.trim().is_empty() { wanted.push((s.key_live_hit.as_str(), HotAction::LiveHit)); }
     // PoE 2's merchant tabs (23 Dec): fills in the price box.
     if !s.key_shop.trim().is_empty() && poe2 { wanted.push((s.key_shop.as_str(), HotAction::Shop)); }
+    // Voice control, only where the listener is.
+    if !s.key_voice.trim().is_empty() && voice_app::available() { wanted.push((s.key_voice.as_str(), HotAction::Voice)); }
     let mut parsed = Vec::new();
     for (key, action) in wanted {
-        let soft = matches!(action, HotAction::Atlas | HotAction::Play(_) | HotAction::Wiki | HotAction::Read | HotAction::Find | HotAction::Editor | HotAction::LiveHit | HotAction::Shop);
+        let soft = matches!(action, HotAction::Atlas | HotAction::Play(_) | HotAction::Wiki | HotAction::Read | HotAction::Find | HotAction::Editor | HotAction::LiveHit | HotAction::Shop | HotAction::Voice);
         let sc: Shortcut = match key.parse() {
             Ok(sc) => sc,
             Err(_) if soft => { let _ = warn(format!("“{key}” isn't a key the app understands: pick another in Settings")); continue; }
@@ -242,7 +245,7 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
             Err(e) if action == HotAction::Atlas => {
                 let _ = warn(format!("Atlas strategy key unavailable (another program may own it): {e}"));
             }
-            Err(e) if matches!(action, HotAction::Play(_) | HotAction::Wiki | HotAction::Read | HotAction::Find | HotAction::Editor | HotAction::LiveHit | HotAction::Shop) => {
+            Err(e) if matches!(action, HotAction::Play(_) | HotAction::Wiki | HotAction::Read | HotAction::Find | HotAction::Editor | HotAction::LiveHit | HotAction::Shop | HotAction::Voice) => {
                 let _ = warn(format!("A play window key is unavailable (another program may own it): {e}"));
             }
             Err(e) if matches!(action, HotAction::Chat(_)) => {
@@ -300,6 +303,8 @@ fn fire_hotkey(app: &AppHandle, id: u32) {
         trade_helper::open_last(app);
     } else if action == Some(HotAction::Shop) {
         shop_app::price_key(app.clone());
+    } else if action == Some(HotAction::Voice) {
+        voice_app::key(app.clone());
     } else if action == Some(HotAction::Find) {
         price_search_app::toggle(app);
     } else if action == Some(HotAction::Read) {
@@ -5210,7 +5215,7 @@ pub fn run() {
             .with_state_flags(tauri_plugin_window_state::StateFlags::SIZE | tauri_plugin_window_state::StateFlags::POSITION
                 | tauri_plugin_window_state::StateFlags::MAXIMIZED)
             // "main" too since 10 Dec: win_place keeps it with Windows' own placement (the plugin lost its screen).
-            .with_denylist(&["main", "overlay", "build", "trade", "trades", "earnings", "atlas", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next", "shoptab", "poechallenges", "merc", "stashbox", "choice", "altar", "runeshape", "warspoils", "pricesearch", "tradepin", "gamenote"]).build())
+            .with_denylist(&["main", "voice", "overlay", "build", "trade", "trades", "earnings", "atlas", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next", "shoptab", "poechallenges", "merc", "stashbox", "choice", "altar", "runeshape", "warspoils", "pricesearch", "tradepin", "gamenote"]).build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, sc, ev| {
@@ -5237,6 +5242,7 @@ pub fn run() {
             start_price_updates(app.handle().clone());
             price_tick::start(app.handle().clone());
             agents_app::start(app.handle().clone());
+            voice_app::start(app.handle().clone());
             freeze_watch::start(app.handle().clone());
             trade_api::keep_in(&app.state::<AppState>().data_dir); // before anything asks the trade site
             trade_buy::keep_in(&app.state::<AppState>().data_dir); // before the log watcher starts
@@ -5315,7 +5321,7 @@ pub fn run() {
                 .menu(&menu)
                 .on_menu_event(|app, e| match e.id.as_ref() {
                     "open" => { win_place::bring_up(app); }
-                    "quit" => { win_place::on_quit(app); app.exit(0) }
+                    "quit" => { voice_app::stop(); win_place::on_quit(app); app.exit(0) }
                     // He asked for it: it comes back in front.
                     "restart" => { win_place::mark_front(app); app.restart(); }
                     "update" => updates::from_tray(app.clone()),
@@ -5336,6 +5342,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            voice_app::voice_view, voice_app::voice_key, voice_app::voice_say, voice_app::voice_answer, voice_app::voice_undo, voice_app::voice_put_back, voice_app::voice_close,
             agents_app::agents_view, agents_app::agent_may, agents_app::agent_ran, agents_app::agent_pause, agents_app::agents_with_game, flip_app::flip_view,
             price_build_item, buy_build_item, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_close_enough, poe2_waystone_trade, live_feed::trade_travel, exchange_app::exchange_items, exchange_app::exchange_convert, craft2_bases, craft2_start, craft2_pool, craft2_ways, trade_dear_count, trade_hidden, overview,
             craft_bases, craft_start, craft_pool, craft_ways, craft_plan, craft_routes, craft_now, craft_buy, craft_search, craft_buy_plan, jewel_mods,

@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, Contrast, PanelLeft, Search } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
+import { VoiceButton } from "./Voice";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -144,6 +145,7 @@ export function MainTitleBar({ back, forward, search, home, menu }: {
         <button className="ec-search" onClick={search}>
           <Search size={16}/><span>Search items, tools and help</span><kbd>Ctrl F</kbd>
         </button>
+        <VoiceButton />
         <GameSwitch />
       </>}
       <span className="mt-btns">

@@ -1,0 +1,34 @@
+/* Voice control (23 Dec 2026). */
+.vo { position: relative; display: grid; grid-template-columns: 60px 1fr 28px; gap: 14px; align-items: center; margin: 6px; padding: 14px 10px 14px 14px;
+  border: 1px solid #ebbf79; border-radius: 10px; background: #10151cf5; color: #f1f1ef; font: 14px/1.4 var(--ui-font, "Segoe UI", sans-serif); }
+.vo-note { border-color: #394655; }
+.vo-ic { width: 60px; min-height: 52px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px; color: #ebbf79; }
+.vo-ic img { max-width: 100%; object-fit: contain; }
+/* The microphone shows when there is no picture. */
+.vo-ic img ~ svg { display: none; }
+.vo-body { min-width: 0; display: grid; gap: 3px; }
+.vo-body > b { font-size: 17px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.vo-heard { color: #9aa7b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vo-hint { color: #9aa7b8; font-size: 13px; }
+.vo-err { color: #ff9786; }
+.vo-acts { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+.vo-acts button { padding: 6px 14px; border: 1px solid #394655; border-radius: 7px; background: #202832; color: #f1f1ef; font: inherit; }
+.vo-acts button:hover:not(:disabled) { border-color: #ebbf79; }
+.vo-acts button.vo-main { border-color: #ebbf79; background: #ebbf79; color: #14181e; font-weight: 600; }
+.vo-acts button:disabled { opacity: .7; }
+.vo .vo-x { align-self: start; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: #9aa7b8; }
+.vo .vo-x:hover { color: #f1f1ef; }
+.vo-bars { display: flex; align-items: center; gap: 4px; height: 34px; }
+.vo-bars i { width: 4px; height: 100%; border-radius: 4px; background: #ebbf79; transform: scaleY(.3); animation: vo-bar 900ms ease-in-out infinite alternate; }
+.vo-bars i:nth-child(2) { animation-delay: -300ms; } .vo-bars i:nth-child(3) { animation-delay: -700ms; }
+.vo-bars i:nth-child(4) { animation-delay: -150ms; } .vo-bars i:nth-child(5) { animation-delay: -500ms; }
+@keyframes vo-bar { to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .vo-bars i { animation: none; transform: scaleY(.6); } }
+.mt-bar button.vo-mic { flex: none; display: grid; place-items: center; width: 35px; height: 35px; padding: 0; border: 1px solid #2c3541; border-radius: 7px; background: #191f28; color: var(--muted); }
+.mt-bar button.vo-mic:hover, .mt-bar button.vo-mic.on { color: var(--gold); border-color: var(--gold); }
+.vo-try { margin: 10px 0; padding: 0; list-style: none; display: grid; gap: 4px; color: var(--text-2, inherit); }
+.vo-type { display: flex; gap: 8px; margin-bottom: 14px; }
+.vo-type input { flex: 1; min-width: 0; }
+.vo-run { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; padding: 9px 0; }
+.vo-run + .vo-run { border-top: 1px solid var(--line); }
+.vo-run b { color: var(--gold); font-weight: 600; }

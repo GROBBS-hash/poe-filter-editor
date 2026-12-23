@@ -22,6 +22,7 @@ import { ChallengesWindow } from "./Challenges";
 import { NextWindow } from "./NextSteps";
 import { ShopTabWindow } from "./ShopTab";
 import { MercWindow } from "./Merc";
+import { VoiceWindow, type VoiceView } from "./Voice";
 import { choiceView, playMock, previewPriceSearch } from "./preview-play";
 import PriceSearch from "./PriceSearch";
 import { emit } from "@tauri-apps/api/event";
@@ -32,6 +33,8 @@ import { RuneshapeWindow, WarSpoilsWindow, type RunePanel, type SpoilsView } fro
 import { useEffect as useEffectWs, useState as useStateWs } from "react";
 
 // ?page=guide opens My build (no "build" in the address: that opens the overlay); &scroll scrolls to the guide (and a guide layout) straight away: for full-size screenshots from headless Edge.
+// ?section=voice: which part of Settings opens (?page=settings).
+{ const s = new URLSearchParams(location.search).get("section"); if (s) { try { localStorage.setItem("settings.section", s); } catch { /* none */ } } }
 // ?craftitem: the Crafting page starts with a sample item, as if it came from Ctrl+D's Craft this.
 if (new URLSearchParams(location.search).has("craftitem")) { try { localStorage.setItem("craft.item", "Item Class: Body Armours\nRarity: Rare\nDoom Wrap\nHexer's Robe"); } catch { /* none */ } }
 { const q = new URLSearchParams(location.search); const t = q.get("page"); if (t) setTimeout(() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: t === "guide" ? "build" : t })), 400); if (q.has("scroll")) setTimeout(() => { document.querySelector(".gd-head")?.scrollIntoView({ block: "start" }); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; }, 2500); }
@@ -162,6 +165,11 @@ let atlas = { active: 1, variant: 0, list: [
     variants: [{ name: "Atlas tree", nodes: [29045, ...mxVariant.history.slice(0, 40)], steps: atlasSteps(mxVariant.history.slice(0, 40)), choices: [], notes: [] }] },
 ] };
 const atlasWindow = location.search.includes("atlas-window");
+const voiceMock = (phase: string): VoiceView => ({ phase: phase as VoiceView["phase"], ready: true, key: "Alt+V", can_undo: phase === "done", reload: phase === "done", stays: phase === "ask",
+  heard: phase === "ask" ? "Hide white rings and quarterstaves" : phase === "note" ? "What's the weather like?" : "For the next little while, I want all mana flasks to show.",
+  text: phase === "ask" ? "Hiding all normal Rings and all Quarterstaves" : phase === "note" ? "That isn't a loot filter change." : "Showing all Mana Flasks for an hour",
+  pics: phase === "ask" ? ["Ruby Ring", "Wrapped Quarterstaff"] : ["Gargantuan Mana Flask"],
+  running: [{ id: 1, words: "Showing all Mana Flasks for an hour", until: Date.now() / 1000 + 2520 }] });
 // ?play=level (tracker, searches, sheet, notes, choice) shows that play window with sample data (preview-play.ts).
 const playWin = new URLSearchParams(location.search).get("play") ?? (location.search.includes("sheet") ? "sheet" : null);
 const sheetWin = playWin != null;
@@ -454,6 +462,9 @@ mockIPC((cmd, args) => {
       routes: [{ steps: [st("Chaos Orb", "Exalted Orb", 7.063), st("Exalted Orb", "Divine Orb", 0.004776)], out: 3.37 }, { steps: [st("Chaos Orb", "Divine Orb", 0.03188)], out: 3.19 }] };
   }
   // Agents, Flip and Not selling (23 Dec).
+  // ?voice=listening | thinking | ask | done | note (with ?play=voice).
+  if (cmd === "voice_view") return voiceMock(new URLSearchParams(location.search).get("voice") ?? "done");
+  if (cmd.startsWith("voice_")) return null;
   if (cmd === "agents_view") return { paused: ["unsold"], with_game: false, playing: false, nightly: true, now: "flip", runs: { sales: { at: Date.now() / 1000 - 600, ms: 700, said: "2 new sales", bad: [], times: 9 }, worth: { at: Date.now() / 1000 - 590, ms: 21000, said: "2 priced, 5 to go", bad: [], times: 9 },
     nightly: { at: Date.now() / 1000 - 30000, ms: 61000, said: "2 things need a look", bad: ["Pages: tiers-poe2-1000 sticks out sideways by 12 px", "Sold too cheap: Goldrim sold for 5 exalted, others with rolls like yours asked from 15"], times: 3 } } };
   if (cmd === "agent_may") return false;
@@ -706,8 +717,8 @@ if (sheetWin) document.body.classList.add("overlay");
 };
 if (buildWin) document.body.classList.add("overlay");
 if (atlasWindow) document.body.classList.add("overlay");
-const PLAY_WINS: Record<string, () => React.ReactElement> = { level: LevelWindow, tracker: TrackerWindow, searches: SearchesWindow, sheet: SheetWindow, notes: NotesWindow, splits: SplitsWindow, challenges: ChallengesWindow, next: NextWindow, shoptab: ShopTabWindow, merc: MercWindow, choice: ChoiceWindow, pricesearch: PriceSearch };
-function PlayPreview() { const W = PLAY_WINS[playWin ?? ""] ?? SheetWindow; if (playWin === "choice") setTimeout(() => emit("choice-read", choiceView), 300); const [w, h] = ({ level: [380, 440], tracker: [280, 360], searches: (localStorage.getItem("f10.tab") === "make" ? [1120, 860] : [320, 380]), sheet: [900, 600], notes: [360, 420], splits: [250, 350], challenges: [300, 460], next: [380, 560], shoptab: [430, 760], merc: [380, 600], choice: [380, 480], pricesearch: [860, 520] } as Record<string, number[]>)[playWin ?? ""] ?? [900, 600]; return <div style={{ width: w, height: h, position: "relative", transform: "translateZ(0)" }}><style>{`.bo,.ps{height:${h}px !important}`}</style><W /></div>; }
+const PLAY_WINS: Record<string, () => React.ReactElement> = { level: LevelWindow, tracker: TrackerWindow, searches: SearchesWindow, sheet: SheetWindow, notes: NotesWindow, splits: SplitsWindow, challenges: ChallengesWindow, next: NextWindow, shoptab: ShopTabWindow, merc: MercWindow, choice: ChoiceWindow, pricesearch: PriceSearch, voice: VoiceWindow };
+function PlayPreview() { const W = PLAY_WINS[playWin ?? ""] ?? SheetWindow; if (playWin === "choice") setTimeout(() => emit("choice-read", choiceView), 300); const [w, h] = ({ level: [380, 440], tracker: [280, 360], searches: (localStorage.getItem("f10.tab") === "make" ? [1120, 860] : [320, 380]), sheet: [900, 600], notes: [360, 420], splits: [250, 350], challenges: [300, 460], next: [380, 560], shoptab: [430, 760], voice: [560, 190], merc: [380, 600], choice: [380, 480], pricesearch: [860, 520] } as Record<string, number[]>)[playWin ?? ""] ?? [900, 600]; return <div style={{ width: w, height: h, position: "relative", transform: "translateZ(0)" }}><style>{`.bo,.ps{height:${h}px !important}`}</style><W /></div>; }
 // ?warspoils: the War Spoils prices over his 15 Dec screenshot (mockups/warspoils-shot.png, kept out of git): the cells
 // cut out here the way runeshape_app::start_spoils does (grid at 33,97 in that picture, 103 px cells every 106.3 px).
 // ?warspoils=waystones: his 15 Dec chest of three tier 10 waystones (not currency: nothing should be priced).

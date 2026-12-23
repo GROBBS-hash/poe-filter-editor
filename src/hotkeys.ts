@@ -40,6 +40,8 @@ export const HOTKEYS: Hotkey[] = [
     how: "Open your shop tab, hover an item in your bag and press it: it goes into the shop, the number and the orb are filled in and the mouse waits on List Item for you to click. Escape or moving the mouse stops it." },
   { setting: "key_shoptab", def: "Alt+P", group: "windows", name: "My shop (PoE 2)", short: "My shop", extra: true,
     how: "Drops every price in the open shop tab by a percentage you set. You see each new price first and can untick any. Its other half puts what's on Resell from your bag into the shop." },
+  { setting: "key_voice", def: "Alt+V", group: "filter", name: "Talk to Lodestone", short: "Talk", extra: true,
+    how: "Press it and say what your filter should do, like \"show all mana flasks for an hour\". It tells you what it understood, and asks first before hiding anything." },
   { setting: "key_editor", def: "`", group: "windows", name: "Open the editor", short: "Editor",
     how: "Brings this editor to the front over the game, so you can change things without alt-tabbing. Press it again (or alt-tab) to go back to the game." },
   { setting: "key_build", def: "F6", group: "windows", name: "Your build", short: "Build",
