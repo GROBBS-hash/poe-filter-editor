@@ -185,8 +185,9 @@ fn register_hotkeys_now(app: &AppHandle, s: &Settings) -> Result<(), String> {
     let poe2 = IN_POE2.load(Ordering::Relaxed);
     // Last, so a clash skips the atlas key and keeps the older ones.
     if !s.key_atlas.trim().is_empty() && !poe2 { wanted.push((s.key_atlas.as_str(), HotAction::Atlas)); }
+    let none = String::new();
     // The play windows' keys (22 Nov): new, so like the atlas key a clash or a key another program owns skips just that one.
-    for (key, label) in [(&s.key_level, "level"), (&s.key_tracker, "tracker"), (&s.key_searches, "searches"), (&s.key_sheet, "sheet"), (&s.key_notes, "notes"), (&s.key_splits, "splits"), (&s.key_challenges, "challenges"), (&s.key_next, "next")] {
+    for (key, label) in [(&s.key_level, "level"), (&s.key_tracker, "tracker"), (&s.key_searches, "searches"), (&s.key_sheet, "sheet"), (&s.key_notes, "notes"), (&s.key_splits, "splits"), (&s.key_challenges, "challenges"), (&s.key_next, "next"), (if poe2 { &s.key_shoptab } else { &none }, "shoptab")] {
         if !key.trim().is_empty() { wanted.push((key.as_str(), HotAction::Play(label))); }
     }
     if !s.key_wiki.trim().is_empty() { wanted.push((s.key_wiki.as_str(), HotAction::Wiki)); }
@@ -3083,7 +3084,7 @@ fn toggle_build_window(app: &AppHandle) {
 fn own_key_hide(app: AppHandle, label: String) {
     match label.as_str() {
         "pricesearch" => price_search_app::price_search_hide(app, true),
-        "build" | "atlas" | "level" | "tracker" | "searches" | "sheet" | "notes" | "splits" | "challenges" | "next" => {
+        "build" | "atlas" | "level" | "tracker" | "searches" | "sheet" | "notes" | "splits" | "challenges" | "next" | "shoptab" => {
             play_app::play_hide(app, label);
             focus_game();
         }
@@ -5110,7 +5111,7 @@ pub fn run() {
             .with_state_flags(tauri_plugin_window_state::StateFlags::SIZE | tauri_plugin_window_state::StateFlags::POSITION
                 | tauri_plugin_window_state::StateFlags::MAXIMIZED)
             // "main" too since 10 Dec: win_place keeps it with Windows' own placement (the plugin lost its screen).
-            .with_denylist(&["main", "overlay", "build", "trade", "trades", "earnings", "atlas", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next", "poechallenges", "merc", "stashbox", "choice", "altar", "runeshape", "warspoils", "pricesearch", "tradepin", "gamenote"]).build())
+            .with_denylist(&["main", "overlay", "build", "trade", "trades", "earnings", "atlas", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next", "shoptab", "poechallenges", "merc", "stashbox", "choice", "altar", "runeshape", "warspoils", "pricesearch", "tradepin", "gamenote"]).build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, sc, ev| {
@@ -5287,7 +5288,7 @@ pub fn run() {
             list_farm_presets,
             apply_farm_preset,
             list_level_presets,
-            shop_app::shop_answer, own_key_hide, get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, trade_sales, roll_price, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, wealth_app::price_kinds, price_movers, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, clicker_status, clicker_start, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
+            shop_app::shop_answer, shop_app::shop_view, shop_app::shop_reprice, own_key_hide, get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, trade_sales, roll_price, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, wealth_app::price_kinds, price_movers, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, clicker_status, clicker_start, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
             move_tier_item,
             stack_choices,
             gear_setup,

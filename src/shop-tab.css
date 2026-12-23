@@ -1,0 +1,30 @@
+/* Reprice my shop (Alt+P): the auto-clicker's slate and gold. */
+.st .bo-body { padding: 12px 14px; }
+.st .bo-body > * + * { margin-top: 10px; }
+.st-key { font: 600 12px/1 var(--ui-font); padding: 5px 8px; border: 1px solid var(--gold); border-radius: 5px; color: var(--gold); background: var(--gold-bg); }
+.st-pct { display: grid; grid-template-columns: 1fr 34px 64px 34px; align-items: center; gap: 6px; }
+.st-pct b { text-align: center; font-size: 24px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.st-pct button { height: 34px; padding: 0; font-size: 18px; }
+.st-pct input { grid-column: 1 / -1; width: 100%; accent-color: var(--gold); }
+.st-lab { font-size: 15px; font-weight: 600; }
+.st-bar { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.st-bar select { min-width: 0; }
+.st-note { margin-bottom: 0; color: var(--muted); font-size: 12.5px; }
+.st-more { display: block; padding-left: 0; }
+.st-opts { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--input); }
+.st-opt { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.st-opt > span { flex: 1; }
+.st-opt input.text { width: 58px; } .st-opt i { font-style: normal; width: 92px; color: var(--muted); } .st-opt select { width: 92px; }
+.st-opt input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--gold); }
+.st-list { max-height: 380px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; flex: none; }
+.st-row { display: grid; grid-template-columns: 18px 30px 1fr auto 76px; align-items: center; gap: 9px; padding: 5px 10px; border-top: 1px solid var(--line); cursor: pointer; }
+.st-row:first-child { border-top: 0; }
+.st-row input { width: 17px; height: 17px; margin: 0; accent-color: var(--gold); }
+.st-row img { width: 30px; height: 30px; object-fit: contain; }
+.st-nm { min-width: 0; font-size: 13.5px; line-height: 1.25; } .st-nm small { display: block; color: var(--text-2); font-size: 12px; }
+.st-p { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
+.st-to { display: flex; justify-content: flex-end; align-items: center; gap: 4px; color: var(--gold); font-weight: 600; }
+.st-row.off { cursor: default; } .st-row.off .st-to { color: var(--muted); font-weight: 400; }
+.st-row.done small { color: var(--green); } .st-row.skip small, .st-row.stop small { color: var(--red); }
+.st-said { margin-bottom: 0; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--gold); background: var(--gold-bg); font-size: 13.5px; }
+.st-go { display: grid; grid-template-columns: auto 1fr; gap: 8px; } .st-go button { height: 38px; }

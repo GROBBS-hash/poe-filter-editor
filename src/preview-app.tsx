@@ -20,6 +20,7 @@ import { ChoiceWindow, LevelWindow, NotesWindow, SearchesWindow, SheetWindow, Tr
 import { SplitsWindow } from "./Splits";
 import { ChallengesWindow } from "./Challenges";
 import { NextWindow } from "./NextSteps";
+import { ShopTabWindow } from "./ShopTab";
 import { MercWindow } from "./Merc";
 import { choiceView, playMock, previewPriceSearch } from "./preview-play";
 import PriceSearch from "./PriceSearch";
@@ -283,6 +284,8 @@ mockIPC((cmd, args) => {
   // Resell priced by its rolls (23 Dec).
   if (cmd === "roll_price") return { total: 40, loose: 0, rolls: ["38% to all Elemental Resistances", "46% increased Rarity of Items found"], divine: 27.8, exalted: 0.09,
     listings: [20, 20, 25, 30, 40].map((n, i) => ({ amount: n, currency: "exalted", chaos: n * 0.09, account: `s${i}`, indexed: "2026-12-22T00:00:00Z" })) };
+  // Reprice my shop (23 Dec): his COINS tab.
+  if (cmd === "shop_view") return { poe2: true, divine: 28, exalted: 0.07, open: "COINS", listed: { time: Date.now() / 1000 - 300, total: 6, items: ([["Prospero's Coin - Strike Twice", 4, "chaos", 0, 6], ["Prospero's Coin - Force of Will", 5, "chaos", 1, 10], ["Prospero's Coin - Dreamer's Path", 1, "chaos", 0, 5], ["Storm Whorl Ruby Ring", 25, "exalted", 11, 11], ["Prospero's Coin - Storm's Recollection", 2, "divine", 1, 6], ["Prospero's Coin - Sunder the Flesh", 4, "chaos", 2, 0]] as [string, number, string, number, number][]).map(([name, amount, currency, x, y], i) => ({ id: `i${i}`, name, amount, currency, x, y, w: 1, h: 1, tab: "COINS", icon: "", indexed: i === 5 ? new Date().toISOString() : "2026-12-15T07:22:08Z" })) } };
   if (cmd === "trade_sales") return location.search.includes("nosale") ? [] : [{ id: "s1", name: "Goldrim", base: "Felt Cap", type: "Felt Cap", n: 15, cur: "exalted", at: new Date().toISOString() }];
   if (cmd === "wealth_get" || cmd === "wealth_tabs_refresh") return { ...wealth };
   // His PoE 2 log on 19 Dec, newest level-up first (wishlist "for your level" rows); ?nolevel = none read yet.
@@ -686,8 +689,8 @@ if (sheetWin) document.body.classList.add("overlay");
 };
 if (buildWin) document.body.classList.add("overlay");
 if (atlasWindow) document.body.classList.add("overlay");
-const PLAY_WINS: Record<string, () => React.ReactElement> = { level: LevelWindow, tracker: TrackerWindow, searches: SearchesWindow, sheet: SheetWindow, notes: NotesWindow, splits: SplitsWindow, challenges: ChallengesWindow, next: NextWindow, merc: MercWindow, choice: ChoiceWindow, pricesearch: PriceSearch };
-function PlayPreview() { const W = PLAY_WINS[playWin ?? ""] ?? SheetWindow; if (playWin === "choice") setTimeout(() => emit("choice-read", choiceView), 300); const [w, h] = ({ level: [380, 440], tracker: [280, 360], searches: (localStorage.getItem("f10.tab") === "make" ? [1120, 860] : [320, 380]), sheet: [900, 600], notes: [360, 420], splits: [250, 350], challenges: [300, 460], next: [380, 560], merc: [380, 600], choice: [380, 480], pricesearch: [860, 520] } as Record<string, number[]>)[playWin ?? ""] ?? [900, 600]; return <div style={{ width: w, height: h, position: "relative", transform: "translateZ(0)" }}><style>{`.bo,.ps{height:${h}px !important}`}</style><W /></div>; }
+const PLAY_WINS: Record<string, () => React.ReactElement> = { level: LevelWindow, tracker: TrackerWindow, searches: SearchesWindow, sheet: SheetWindow, notes: NotesWindow, splits: SplitsWindow, challenges: ChallengesWindow, next: NextWindow, shoptab: ShopTabWindow, merc: MercWindow, choice: ChoiceWindow, pricesearch: PriceSearch };
+function PlayPreview() { const W = PLAY_WINS[playWin ?? ""] ?? SheetWindow; if (playWin === "choice") setTimeout(() => emit("choice-read", choiceView), 300); const [w, h] = ({ level: [380, 440], tracker: [280, 360], searches: (localStorage.getItem("f10.tab") === "make" ? [1120, 860] : [320, 380]), sheet: [900, 600], notes: [360, 420], splits: [250, 350], challenges: [300, 460], next: [380, 560], shoptab: [430, 760], merc: [380, 600], choice: [380, 480], pricesearch: [860, 520] } as Record<string, number[]>)[playWin ?? ""] ?? [900, 600]; return <div style={{ width: w, height: h, position: "relative", transform: "translateZ(0)" }}><style>{`.bo,.ps{height:${h}px !important}`}</style><W /></div>; }
 // ?warspoils: the War Spoils prices over his 15 Dec screenshot (mockups/warspoils-shot.png, kept out of git): the cells
 // cut out here the way runeshape_app::start_spoils does (grid at 33,97 in that picture, 103 px cells every 106.3 px).
 // ?warspoils=waystones: his 15 Dec chest of three tier 10 waystones (not currency: nothing should be priced).

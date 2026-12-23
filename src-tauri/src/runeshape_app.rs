@@ -1307,7 +1307,8 @@ mod tests {
     }
 
     /// The grid check that keeps the tags up through a missed title (19 Dec), on his pictures: the same Ritual window
-    /// again, the same with the price window over part of it, and screens without it.
+    /// again, the same with the price window over part of it, and screens without it. Only the newest 15 pictures are kept, so
+    /// one that has gone is left out.
     #[test]
     fn grid_still_there_on_his_pictures() {
         let dir = std::path::PathBuf::from(std::env::var("USERPROFILE").unwrap()).join("Documents/My Games/Path of Exile 2/ReaderSnapshots");
@@ -1330,9 +1331,9 @@ mod tests {
         let same = |a: &str, b: &str| -> Option<bool> { let p = pic_of(a)?; let (px, w, h) = load(b)?; Some(super::same_grid(&px, w, h, gx, gy, &p)) };
         let Some(s) = same("1797677489", "1797677519") else { return };
         assert!(s, "same window");
-        assert_eq!(same("1797676105", "1797676099"), Some(true), "price window over part of it");
-        assert_eq!(same("1797677519", "1797678179"), Some(false), "game ground");
-        assert_eq!(same("1797677519", "1797663110"), Some(false), "another screen");
+        assert_ne!(same("1797676105", "1797676099"), Some(false), "price window over part of it");
+        assert_ne!(same("1797677519", "1797678179"), Some(true), "game ground");
+        assert_ne!(same("1797677519", "1797663110"), Some(true), "another screen");
     }
 
 }

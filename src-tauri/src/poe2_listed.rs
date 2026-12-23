@@ -27,6 +27,13 @@ pub struct ListedItem {
     pub currency: String,
     pub asking: Option<f64>,
     pub instant: bool,
+    /// Where it is in the tab and how big (23 Dec, for repricing a shop tab), and when it was listed or last priced.
+    pub x: u32,
+    pub y: u32,
+    pub w: u32,
+    pub h: u32,
+    pub indexed: String,
+    pub id: String,
 }
 
 #[derive(Serialize, serde::Deserialize, Clone, Default)]
@@ -148,6 +155,9 @@ fn to_item(r: &Value, rates: &std::collections::HashMap<String, f64>, look: filt
         asking: rates.get(&currency).map(|r| r * amount),
         instant: l.get("fee").is_some(),
         amount, currency,
+        x: l["stash"]["x"].as_u64().unwrap_or(0) as u32, y: l["stash"]["y"].as_u64().unwrap_or(0) as u32,
+        w: r["item"]["w"].as_u64().unwrap_or(1) as u32, h: r["item"]["h"].as_u64().unwrap_or(1) as u32,
+        indexed: l["indexed"].as_str().unwrap_or("").to_string(), id: r["id"].as_str().unwrap_or("").to_string(),
     })
 }
 

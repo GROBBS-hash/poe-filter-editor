@@ -1818,7 +1818,7 @@ pub fn toggle(app: &AppHandle, label: &str) {
 
 #[tauri::command]
 pub fn play_toggle(app: AppHandle, label: String) {
-    if ["level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next"].contains(&label.as_str()) { toggle(&app, &label); }
+    if ["level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next", "shoptab"].contains(&label.as_str()) { toggle(&app, &label); }
 }
 
 /// Which game windows are up, for the Show / Hide buttons on the Game windows page (the whole-app design check

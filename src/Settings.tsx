@@ -19,7 +19,7 @@ type Settings = {
   cycle_enabled: boolean; fallback_area_level: number; claude_api_key: string; map_avoid?: string[] | null;
   trade_helper?: boolean; thanks_message?: string; chat_keys?: { key: string; command: string }[];
   price_compare?: boolean; price_rolls?: boolean; price_instant_all?: boolean; price_buyout_only?: boolean; hide_avoided?: boolean; price_challenges?: boolean; build_with_tree?: boolean; key_tree?: string;
-  key_level?: string; key_tracker?: string; key_searches?: string; key_sheet?: string; key_notes?: string; key_splits?: string; key_challenges?: string; key_next?: string; key_wiki?: string; key_read?: string; key_find?: string; key_shop?: string; key_editor?: string; key_live_hit?: string;
+  key_level?: string; key_tracker?: string; key_searches?: string; key_sheet?: string; key_notes?: string; key_splits?: string; key_challenges?: string; key_next?: string; key_wiki?: string; key_read?: string; key_find?: string; key_shop?: string; key_shoptab?: string; key_editor?: string; key_live_hit?: string;
   clicker_autostart?: boolean; clicker_script?: string;
   hide_guard_chaos?: number;
   hide_guard_unit?: string;
@@ -133,6 +133,7 @@ export default function SettingsPage() {
           <KeyLabel id="key_read" /><ClearableKey value={s.key_read ?? "Alt+R"} onChange={(k) => set({ key_read: k })} />
           <KeyLabel id="key_live_hit" /><ClearableKey value={s.key_live_hit ?? "Alt+L"} onChange={(k) => set({ key_live_hit: k })} />
           <KeyLabel id="key_shop" /><ClearableKey value={s.key_shop ?? "Alt+S"} onChange={(k) => set({ key_shop: k })} />
+          <KeyLabel id="key_shoptab" /><ClearableKey value={s.key_shoptab ?? "Alt+P"} onChange={(k) => set({ key_shoptab: k })} />
           <KeyLabel id="key_editor" /><ClearableKey value={s.key_editor ?? "`"} onChange={(k) => set({ key_editor: k })} />
           <KeyLabel id="key_build" /><KeyBox value={s.key_build ?? "F6"} onChange={(k) => set({ key_build: k })} />
           <KeyLabel id="key_atlas" /><KeyBox value={s.key_atlas ?? "F7"} onChange={(k) => set({ key_atlas: k })} />

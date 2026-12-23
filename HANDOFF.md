@@ -1447,29 +1447,33 @@ Everything from the cloud chat is on main. Next job: the shop tools below; his A
 - Rust changes restart his editor, and he may be mid-purchase: put them in one go and tell him first.
 - He plays while he talks: short answers, no gem lists read out, UI "clear and not cluttered".
 
-## Shop tools: 1 built 23 Dec (not tried in game yet), 2 and 3 to do
+## Shop tools: 1 fixed and 3 built 23 Dec (3 not tried in game yet), 2 to do
 To build on: `shop_app.rs` (`Hand`: moves, clicks, stops on Escape / mouse move / game not in front; `find_box` reads the price box;
 `read_number` reads the number back), `src/shopPrice.ts` (which price; `wholePrice` steps down to a smaller orb), `roll_price` + `rollPrice`,
-`Bought.item` (his copy), `poe2_listed.rs` (everything he has for sale, from the trade site: tab name, x, y, price, when listed; check that
-merchant tabs send x and y).
+`Bought.item` (his copy), `poe2_listed.rs` (everything he has for sale, from the trade site: tab name,
+x, y, size, price, when listed: seen for his merchant tabs on 23 Dec).
 His auto-clicker's timed "press 1" was taken out on 23 Dec because it flipped the game to keyboard mode: keep it from running during these.
 He asked by voice, for his hands and wrists; he knows it's against GGG's rules (one game action per key press) and takes the risk.
 Measured at 3840x2160 (his Alt+R pictures, 23 Dec): squares are 105 px in both grids. Inventory 12x5: 35 px from the right edge, top 1182
 (from `autoclick-all.ahk`, `GridIn` / `Sweep`: also how to tell a full square from an empty one). Merchant tab 12x12: left 35, top about 324.
 He asked (23 Dec) for a limit in 2 and 3: anything dearer than an amount he sets needs its own yes, with a setting to switch that off.
-1. **One key (Alt+S), built:** he puts an item in his merchant tab, the key fills in the number and orb and leaves the mouse on List Item;
-   he clicks. Price: his Ctrl+D Sell now (last hour), else Resell's your rolls, else a trade search by its rolls. Stacks are refused for now.
-   Every fill is kept as a picture in `shop-pictures` in the data folder: check `read_number` on those before building 2 (so far only
-   proven on numbers drawn in Fontin). Not known: whether the game copies an item from the price box (hotkeys.log says "copied N letters").
+1. **One key (Alt+S), built, changed after his first try:** the game doesn't copy an item from the price box (0 letters), so now he hovers
+   the item in his BAG with a shop tab open. The key copies it, looks up the price, Ctrl+clicks it in, fills in the number and orb and
+   leaves the mouse on List Item; he clicks. Price: his Ctrl+D Sell now (last hour), else Resell's your rolls, else a trade search by its
+   rolls. Stacks are refused for now. Every fill is kept as a picture in `shop-pictures` in the data folder: check `read_number` on
+   those (so far only proven on numbers drawn in Fontin). Not known: whether Ctrl+click puts it in and opens the box.
 2. **List from Resell:** goes through the inventory, only items on Resell with a "your rolls" price; shows the list first; reads each
    price back off the screen before confirming; Escape or a mouse move stops it.
-3. **Reprice a shop tab (his idea):** every item in the open tab goes down by a percentage he sets (10%, 20%...). Prices are whole
-   orbs, so step down a currency when needed (1 divine less 10% = chaos at today's rate). Settings to offer: how much, a lowest
-   price, leave alone what was listed lately. Same preview, read-back and stop as 2. Try changing the price in place before taking
-   items out and putting them back (fewer clicks). Changing a price starts a cooldown in game: how long isn't known, look.
+3. **Reprice my shop (Alt+P), built, not tried in game:** `ShopTab.tsx` (window "shoptab"), `dropPrice.ts` (the rule), `shop_reprice`.
+   The list comes from the trade site; the open tab is told by which squares are full (`best_tab`). Same orb rounded down (5 chaos less
+   10% = 4); when that takes off far more than asked, the next smaller orb at today's rate. Limits: never under, ask over (starts
+   unticked, can be switched off), listed lately. In the game: right-click, name and old price must match, set, read back, confirm; stops
+   on Escape, a mouse move, a number that doesn't read back, or three failures in a row. "Try the first one" leaves the last click to him.
+   Guesses to check: right-click opens the price box on a listed item; the price stays locked about 10 minutes (one wiki says so).
 
 ## Still to check in game (keep this list current)
-- [ ] (23 Dec) **Price it in my shop (Alt+S):** put an item in a merchant tab; when Set Item Price opens press Alt+S. The number and orb fill in, a note says where the price came from, and the mouse waits on List Item. Try one priced in chaos and one in exalted. Escape or moving the mouse stops it.
+- [ ] (23 Dec) **Reprice my shop (Alt+P):** open a shop tab, press Alt+P, Read my shop, then Try the first one. The price box opens on that item with the new price filled in; click to confirm. If that works, Lower prices does the rest.
+- [ ] (23 Dec) **Price it in my shop (Alt+S):** with a shop tab open, hover an item in your bag and press Alt+S. It goes into the shop, the number and orb fill in, a note says where the price came from, and the mouse waits on List Item. Try one priced in chaos and one in exalted. Escape or moving the mouse stops it.
 - [ ] (on main 23 Dec) **Resell by your rolls (23 Dec):** Ctrl+D something that's on Resell, open Resell: under its price it says "your rolls" and the price matches the price window's Sell now. Buy something on the trade page: it says "your rolls" without Ctrl+D.
 - [ ] (on main 23 Dec) **Unleash (23 Dec):** My build: Elemental Weakness says Unleash, not Unleash 2.
 - [ ] (on main 23 Dec) **Price box on the trade page (23 Dec):** under the search box type 8 in max, click Chaos, search: nothing dearer than about 8 chaos, and things listed in exalted show too. Clear takes it off.

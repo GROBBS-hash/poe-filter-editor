@@ -257,6 +257,22 @@
         "shadow": false
       },
       {
+        "label": "shoptab",
+        "title": "Reprice my shop",
+        "width": 430,
+        "height": 480,
+        "x": 760,
+        "y": 60,
+        "resizable": false,
+        "focus": false,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false,
+        "shadow": false
+      },
+      {
         "label": "merc",
         "title": "Mercenary check",
         "width": 380,

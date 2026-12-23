@@ -67,7 +67,7 @@ export async function shopPrice(a: ShopAsk): Promise<ShopAnswer> {
     if (lp?.rolls && Date.now() - lp.at < PRICE_AGE) return say({ ...lp.rolls.list, chaos: lp.typical ?? null }, lp, "Resell, your rolls");
   }
   const item = a.text || (mine.length === 1 ? mine[0].item! : "");
-  if (!item) return { error: "The game didn't say what it is: press Ctrl+D on it first, then put it in your shop" };
+  if (!item) return { error: "The game won't say what's in the box. Close it, hover the item in your bag and press the key there" };
   try {
     const r = await invoke<RollAnswer>("roll_price", { text: item, league: a.league, poe2: a.poe2 });
     const p = rollPrice(r);

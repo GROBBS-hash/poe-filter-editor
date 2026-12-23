@@ -4,7 +4,7 @@ import { keyOf, pressed } from "./hotkeys";
 /** Each window over the game and the setting that holds its key. */
 const KEY: Record<string, string> = {
   build: "key_build", atlas: "key_atlas", level: "key_level", tracker: "key_tracker", searches: "key_searches", sheet: "key_sheet",
-  notes: "key_notes", splits: "key_splits", challenges: "key_challenges", next: "key_next", pricesearch: "key_find",
+  notes: "key_notes", splits: "key_splits", challenges: "key_challenges", next: "key_next", shoptab: "key_shoptab", pricesearch: "key_find",
 };
 
 /** The key that opened a window closes it too (23 Dec 2026, he asked: F6 twice, not F6 then Esc). Normally the hotkey takes
