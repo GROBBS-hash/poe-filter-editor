@@ -279,6 +279,8 @@ mockIPC((cmd, args) => {
     return { rows, total, total_text: txt(total), post };
   }
   if (cmd === "bulk_live") return new Promise((r) => setTimeout(() => r({ chaos: (args as { each: number }).each * ((args as { name: string }).name.includes("Lifeforce") ? 50 : 0.92), offers: 20, url: "", fair: !(args as { name: string }).name.includes("Lifeforce") }), 400));
+  // Resell's sold tracking (23 Dec): a Goldrim sold just now.
+  if (cmd === "trade_sales") return [{ id: "s1", name: "Goldrim", base: "Felt Cap", type: "Felt Cap", n: 15, cur: "exalted", at: new Date().toISOString() }];
   if (cmd === "wealth_get" || cmd === "wealth_tabs_refresh") return { ...wealth };
   // His PoE 2 log on 19 Dec, newest level-up first (wishlist "for your level" rows); ?nolevel = none read yet.
   if (cmd === "log_characters") return location.search.includes("nolevel") ? [] : [["PeOoEe", "Pathfinder", 39], ["PoisonBV", "Assassin", 77]];

@@ -1,0 +1,26 @@
+import { invoke } from "@tauri-apps/api/core";
+import { matchSales, resellKey, type Bought, type Sale } from "./resellStore";
+import { reloadPersisted } from "./usePersist";
+
+/** Asks the trade site what you sold and marks it on Resell (23 Dec 2026). Run by the main window every 25 minutes while
+ *  something is still to sell, and by the Resell page when it opens (the site allows 15 of these in 3 hours). */
+
+export const SALES_EVERY = 25 * 60_000;
+const lastKey = (poe2: boolean) => `resell.checked${poe2 ? ".poe2" : ""}`;
+export const salesChecked = (poe2: boolean): number => { try { return Number(localStorage.getItem(lastKey(poe2))) || 0; } catch { return 0; } };
+
+const read = (poe2: boolean): Bought[] => { try { return JSON.parse(localStorage.getItem(resellKey(poe2)) || "[]") as Bought[]; } catch { return []; } };
+
+/** What it marked as sold; null when it didn't ask. */
+export async function checkSales(poe2: boolean, quiet: boolean): Promise<Bought[] | null> {
+  if (quiet && !read(poe2).some((b) => !b.sold)) return null;
+  const sales = await invoke<Sale[] | null>("trade_sales", { quiet });
+  if (!sales) return null;
+  try { localStorage.setItem(lastKey(poe2), String(Date.now())); } catch { /* not kept */ }
+  // Read again: something may have been added while the site answered.
+  const m = matchSales(read(poe2), sales);
+  if (!m) return [];
+  localStorage.setItem(resellKey(poe2), JSON.stringify(m.list));
+  reloadPersisted(resellKey(poe2));
+  return m.found;
+}

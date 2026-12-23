@@ -297,6 +297,15 @@
 .ls-set{color:#e2c27a}
 .ls-quick{font:12px/18px Verdana,sans-serif;width:200px;padding:1px 6px;color:#e8dfe2;background:#000;border:1px solid #444;border-radius:2px}
 .ls-quick:focus{outline:none;border-color:#7a5a12}
+.ls-money{display:flex;align-items:center;gap:6px;padding:7px 10px;margin:6px 0;border:1px solid #3a3326;background:#0d0b08;font:13px Verdana,sans-serif;color:#a38d6d}
+.ls-money b{color:#e2c27a;font-weight:normal;margin-right:4px}
+.ls-money input{width:64px;box-sizing:border-box;padding:3px 6px;font:14px/20px Verdana,sans-serif;text-align:center;color:#fff8e1;background:#000;border:1px solid #4d4230;border-radius:2px}
+.ls-money input:focus{outline:none;border-color:#c8a24a}
+.ls-money input::placeholder{color:#6b6459}
+.ls-orb{display:inline-flex;align-items:center;gap:5px;font:13px/20px Verdana,sans-serif;padding:2px 9px;color:#bbb;background:#14110c;border:1px solid #3a3326;border-radius:2px;cursor:pointer}
+.ls-orb img{width:20px;height:20px}
+.ls-orb:hover{border-color:#7a5a12}
+.ls-orb.on{color:#ffe9a8;border-color:#c8a24a;background:#241c0c}
 input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
 .ls-tiers{position:fixed;z-index:99998;min-width:200px;max-height:340px;overflow:auto;background:#0d0b08;border:1px solid #7a5a12;box-shadow:0 6px 18px rgba(0,0,0,.6);font:12px/18px Verdana,sans-serif;color:#e8dfe2;padding:3px 0}
 .ls-tiers-h{padding:2px 9px 4px;color:#a38d6d;font-size:11px;border-bottom:1px solid #2a251c;margin-bottom:2px}
@@ -1031,8 +1040,141 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
     if (n) { sessionStorage.removeItem('ls-note'); setTimeout(() => flash(n, 5000), 1200); }
   } catch (e) { /* private mode */ }
 
+  // ---- the price box (23 Dec 2026, he asked: "a really easy way to not have to click show filters, go to trade
+  // filters": "put in like a 8 next to the Chaos Orb as a maximum or a minimum") ----
+  // Under the search box, before a search too. It fills in the site's own Buyout Price (which sits in the page even
+  // while the filters are folded), so the site's Search button carries it. In the site's "equivalent" currency: up to
+  // 8 chaos then also finds what's listed in exalted (checked 23 Dec: its rates are right). A little slack, as its
+  // rate and ours are never quite the same, so something listed at exactly 8 chaos isn't left out.
+  const MONEY_KEY = 'lodestone-price-' + (POE2 ? '2' : '1'), BASE = POE2 ? 'exalted' : 'chaos';
+  const ORBS = POE2 ? [['chaos', 'Chaos'], ['exalted', 'Exalted'], ['divine', 'Divine']] : [['chaos', 'Chaos'], ['divine', 'Divine']];
+  function moneyKept() { try { return JSON.parse(localStorage.getItem(MONEY_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function keepMoney(m) { try { localStorage.setItem(MONEY_KEY, JSON.stringify(m)); } catch (e) { /* private */ } }
+  function amount(v) { const n = parseFloat(String(v).replace(',', '.')); return n >= 0 ? n : null; }
+  // What to ask the site for: {min, max, option} (no option: its "equivalent").
+  function sitePrice(min, max, cur) {
+    const r = (L.data && L.data.rates) || {}, per = cur === BASE ? 1 : r[cur] > 0 && r[BASE] > 0 ? r[cur] / r[BASE] : 0;
+    if (!per) return { min, max, option: cur };
+    const slack = cur === BASE ? 0 : 0.03, r2 = (x) => Math.round(x * 100) / 100;
+    return {
+      min: min == null ? null : slack && min * per > 20 ? Math.floor(min * per * (1 - slack)) : r2(min * per * (1 - slack)),
+      max: max == null ? null : slack && max * per > 20 ? Math.ceil(max * per * (1 + slack)) : r2(max * per * (1 + slack)),
+    };
+  }
+  function priceFilter() {
+    for (const t of document.querySelectorAll('.filter-title')) {
+      if (!/^\s*Buyout Price\s*$/i.test(t.textContent)) continue;
+      const f = t.closest('.filter'), b = f ? f.querySelectorAll('input.minmax') : [];
+      if (b.length === 2) return { f, min: b[0], max: b[1] };
+    }
+    return null;
+  }
+  function optionOf(f) {
+    const t = ((f.querySelector('.multiselect__single') || f.querySelector('input.multiselect__input') || {}).textContent || '').trim();
+    if (!t || /equivalent/i.test(t)) return '';
+    return /^chaos orb$/i.test(t) ? 'chaos' : /^exalted orb$/i.test(t) ? 'exalted' : /^divine orb$/i.test(t) ? 'divine' : 'other';
+  }
+  // The amounts as they are on the search now, in your words when the search has what you typed here.
+  function moneyNow() {
+    const kept = moneyKept(), pf = priceFilter();
+    let have = null;
+    if (pf) have = { min: amount(pf.min.value), max: amount(pf.max.value), option: optionOf(pf.f) };
+    else {
+      const p = ((((L.query || {}).query || {}).filters || {}).trade_filters || {}).filters;
+      have = { min: amount((p && p.price && p.price.min) ?? ''), max: amount((p && p.price && p.price.max) ?? ''), option: (p && p.price && p.price.option) || '' };
+    }
+    const cur = ORBS.some((o) => o[0] === kept.cur) ? kept.cur : ORBS[0][0];
+    if (have.min == null && have.max == null) return { min: null, max: null, cur };
+    const s = kept.sent;
+    if (s && s.min === have.min && s.max === have.max && (s.option || '') === have.option) return { min: kept.min, max: kept.max, cur };
+    return { min: have.min, max: have.max, cur: ORBS.some((o) => o[0] === have.option) ? have.option : BASE };
+  }
+  function type(input, v) {
+    input.value = v == null ? '' : String(v);
+    for (const n of ['input', 'change']) input.dispatchEvent(new Event(n, { bubbles: true }));
+  }
+  // The site's currency list only has its choices while it's open: opened, picked and closed again unseen, and the
+  // cursor put back where it was.
+  async function pickOption(f, option) {
+    const m = f.querySelector('.multiselect'), was = document.activeElement;
+    if (!m) return false;
+    m.dispatchEvent(new FocusEvent('focus'));
+    for (let i = 0; i < 20 && !f.querySelector('.multiselect__option'); i++) await new Promise((r) => setTimeout(r, 25));
+    const want = option ? new RegExp('^' + option + ' orb$', 'i') : /equivalent/i;
+    const o = [...f.querySelectorAll('.multiselect__option')].find((x) => want.test(x.textContent.trim()));
+    if (o) o.click();
+    if (was && was !== document.activeElement && was.isConnected && was.focus) was.focus();
+    await new Promise((r) => setTimeout(r, 50));
+    return !!o;
+  }
+  let moneySeq = 0;
+  // `typing`: a key press. The currency list is left alone then (opening it takes the cursor), until you leave the box.
+  async function setMoney(min, max, cur, search, typing) {
+    const seq = ++moneySeq;
+    const w = sitePrice(min, max, cur), none = min == null && max == null, option = none ? '' : w.option || '';
+    const sent = { min: w.min ?? null, max: w.max ?? null, option };
+    keepMoney({ min, max, cur, sent });
+    const pf = priceFilter();
+    let ok = !!pf;
+    if (pf && optionOf(pf.f) !== option) {
+      if (typing) return;
+      ok = await pickOption(pf.f, option);
+      if (seq !== moneySeq) return;
+    }
+    if (ok) { type(pf.min, sent.min); type(pf.max, sent.max); if (search) setTimeout(clickSearch, 60); return; }
+    // No such boxes on this page: the search itself, changed and loaded again.
+    if (search) edit((q) => {
+      const p = {};
+      if (sent.min != null) p.min = sent.min;
+      if (sent.max != null) p.max = sent.max;
+      if (option) p.option = option;
+      setF(q, 'trade_filters', 'price', none ? null : p);
+    });
+  }
+  function moneyRow() {
+    const panel = document.querySelector('.search-panel');
+    let row = document.querySelector('.ls-money');
+    if (!panel || !panel.parentNode || (!priceFilter() && !(L.query && L.query.query))) { if (row) row.remove(); return; }
+    if (row && row.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+    const now = moneyNow(), pics = (L.data && L.data.orbs) || {};
+    const sig = JSON.stringify([now, !!pics.chaos]);
+    if (row && row.dataset.sig === sig && row.previousSibling === panel) return;
+    if (row) row.remove();
+    row = el('div', 'ls-money'); row.dataset.sig = sig;
+    let cur = now.cur;
+    const box = (v, hint, title) => { const i = el('input'); i.type = 'text'; i.inputMode = 'decimal'; i.placeholder = hint; i.title = title; i.setAttribute('aria-label', title); i.value = v == null ? '' : v; return i; };
+    const lo = box(now.min, 'min', 'The least it may cost'), hi = box(now.max, 'max', 'The most you want to spend');
+    let typed = false;
+    const put = (search, typing) => { typed = !!typing; setMoney(amount(lo.value), amount(hi.value), cur, search, typing); };
+    for (const i of [lo, hi]) {
+      i.addEventListener('input', () => put(false, true));
+      i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); typed = false; i.blur(); put(true); } });
+      i.addEventListener('blur', () => { if (typed) put(false); soon(); });
+    }
+    row.append(el('b', null, 'Price'), lo, el('span', null, 'to'), hi);
+    for (const [id, name] of ORBS) {
+      const b = el('button', 'ls-orb' + (id === cur ? ' on' : ''));
+      b.type = 'button'; b.title = 'Amounts in ' + name + ' Orbs. Things listed in other currencies for the same worth are found too.';
+      if (pics[id]) b.append(img(pics[id]));
+      b.append(name);
+      b.addEventListener('click', () => {
+        cur = id;
+        row.querySelectorAll('.ls-orb').forEach((x) => x.classList.toggle('on', x === b));
+        // With results up, picking an orb for an amount searches; before a search there's nothing to search again.
+        put(!!document.querySelector('.resultset') && (amount(lo.value) != null || amount(hi.value) != null));
+        soon();
+      });
+      row.append(b);
+    }
+    if (now.min != null || now.max != null) row.append(btn('Clear', 'Any price', () => { lo.value = hi.value = ''; put(!!document.querySelector('.resultset')); soon(); }));
+    panel.parentNode.insertBefore(row, panel.nextSibling);
+  }
+  // The site's own price boxes or its Clear button changed something: show the same here.
+  for (const n of ['input', 'click']) document.addEventListener(n, (e) => { if (e.target && e.target.closest && e.target.closest('.search-panel')) soon(); }, true);
+
   function draw() {
     addStyle();
+    try { moneyRow(); } catch (e) { L.stats.errors++; L.stats.last = String(e && e.message || e); }
     const rows = document.querySelectorAll('.resultset > div.row[data-id]');
     L.stats.rows = rows.length;
     let done = 0, hidden = 0;

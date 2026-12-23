@@ -45,6 +45,7 @@ pub fn data(file: &PriceFile, statics: &Value, icons: &HashMap<String, String>) 
         "divine": price_of(file, None, "Divine Orb", "Currency").unwrap_or(0.0),
         "rates": rates,
         "icons": { "unit": icons.get(unit_item(&file.unit)), "divine": icons.get("Divine Orb") },
+        "orbs": { "chaos": icons.get("Chaos Orb"), "exalted": icons.get("Exalted Orb"), "divine": icons.get("Divine Orb") },
         "uniques": uniques,
     })
 }

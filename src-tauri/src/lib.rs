@@ -1051,6 +1051,44 @@ fn trade_league(app: &AppHandle) -> (bool, String) {
 #[tauri::command]
 fn current_trade_league(app: AppHandle) -> String { trade_league(&app).1 }
 
+/// What you sold lately, for the Resell page (23 Dec 2026, he asked: "is there a way for us to auto track when something's
+/// sold?"): [{ id, name, base, n, cur, at }], newest first. The site allows few of these (15 in 3 hours), so `quiet` (the
+/// check every 25 minutes) only asks while half are left, and gives None when it didn't ask.
+#[tauri::command]
+async fn trade_sales(app: AppHandle, quiet: bool) -> Result<Option<Vec<serde_json::Value>>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let sess = app.state::<AppState>().store.lock().unwrap().settings.poesessid.trim().to_string();
+        if sess.is_empty() { return if quiet { Ok(None) } else { Err("Log in with pathofexile.com on the Stash worth page first".into()) }; }
+        if quiet && !trade_api::has_room("history", 1) { return Ok(None); }
+        let (poe2, league) = trade_league(&app);
+        Ok(Some(sales_of(&trade_api::sales(poe2, &league, &sess)?)))
+    }).await.map_err(|e| e.to_string())?
+}
+
+fn sales_of(v: &serde_json::Value) -> Vec<serde_json::Value> {
+    v["result"].as_array().into_iter().flatten().filter_map(|r| {
+        let (it, p) = (&r["item"], &r["price"]);
+        let base = it["baseType"].as_str().or(it["typeLine"].as_str()).unwrap_or("");
+        let name = it["name"].as_str().filter(|n| !n.is_empty()).or(it["typeLine"].as_str()).unwrap_or(base);
+        Some(serde_json::json!({ "id": r["item_id"].as_str()?, "name": name, "base": base, "type": it["typeLine"].as_str().unwrap_or(base),
+            "n": p["amount"].as_f64()?, "cur": p["currency"].as_str()?, "at": r["time"].as_str()? }))
+    }).collect()
+}
+#[test]
+fn sales_as_the_site_sends_them() {
+    // His Goldrim (23 Dec 2026).
+    let v = serde_json::json!({ "result": [
+        { "item_id": "a1", "time": "2026-12-23T00:39:05+00:00", "price": { "amount": 15, "currency": "exalted" },
+          "item": { "name": "Goldrim", "typeLine": "Felt Cap", "baseType": "Felt Cap", "rarity": "Unique" } },
+        { "item_id": "a2", "time": "2026-12-19T00:00:00+00:00", "price": { "amount": 2, "currency": "chaos" },
+          "item": { "name": "", "typeLine": "Heavy Belt", "baseType": "Heavy Belt" } },
+        { "item_id": "a3", "time": "2026-12-19T00:00:00+00:00", "item": {} } ] });
+    let s = sales_of(&v);
+    assert_eq!(s.len(), 2);
+    assert_eq!((s[0]["name"].as_str(), s[0]["n"].as_f64(), s[0]["cur"].as_str()), (Some("Goldrim"), Some(15.0), Some("exalted")));
+    assert_eq!(s[1]["name"], "Heavy Belt");
+}
+
 fn ninja_price(app: &AppHandle, item: &Item) -> Option<(f64, String)> {
     let state = app.state::<AppState>();
     let game = active_game(&state);
@@ -5174,7 +5212,7 @@ pub fn run() {
             list_farm_presets,
             apply_farm_preset,
             list_level_presets,
-            own_key_hide, get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, wealth_app::price_kinds, price_movers, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, clicker_status, clicker_start, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
+            own_key_hide, get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, trade_sales, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, wealth_app::price_kinds, price_movers, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, clicker_status, clicker_start, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
             move_tier_item,
             stack_choices,
             gear_setup,

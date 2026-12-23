@@ -7,6 +7,7 @@ import { PRICE_AGE, fmt, money, priceKeyOf, pricesKey, runPriceQueue, type LiveP
 import { bestCur, chaosOf, priceNote, ratesOf, resellKey, tidy, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
 import { ItemFind, type FoundItem } from "./ItemFind";
 import { recordBought } from "./tradeBought";
+import { checkSales, salesChecked } from "./sales";
 import "./resell.css";
 
 /** Resell (17 Dec 2026, he picked mock-up A, `mockups/resell-a.png`): gear you bought to use for a while (twink levelling
@@ -108,6 +109,18 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
     return () => { live = false; };
   }, [wl, jobsKey, recheck]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // What sold since: asked when this page opens (not twice in 5 minutes) and by the button (23 Dec).
+  const [selling, setSelling] = useState<string | null>(null);
+  const lookSold = async (quiet: boolean) => {
+    if (!quiet) setSelling("Asking the trade site what sold…");
+    try {
+      const f = await checkSales(p2, quiet);
+      if (f?.length) setSelling(`Sold: ${f.map((b) => `${b.name} for ${tidy(b.sold!.n)} ${NAME[b.sold!.cur]}`).join(", ")}`);
+      else if (!quiet) setSelling("Nothing new sold");
+    } catch (e) { if (!quiet) setSelling(String(e)); }
+  };
+  useEffect(() => { if (Date.now() - salesChecked(p2) > 5 * 60_000) lookSold(true); }, [p2]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // The lists things came from, for the pills.
   const lists = useMemo(() => {
     const m = new Map<string, { name: string; n: number }>();
@@ -197,6 +210,7 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
         {lists.length > 1 && <button className={`wish-pill ${show === "all" ? "on" : ""}`} onClick={() => setShow("all")}>All · {bought.filter((b) => !b.sold).length}</button>}
         {lists.map(([id, l]) => <button key={id} className={`wish-pill ${show === id || lists.length === 1 ? "on" : ""}`} onClick={() => setShow(id)}>{l.name} · {l.n}</button>)}
         {bought.length > 0 && <span className="rs-bar-end">
+          {unsold.length > 0 && <button className="link small" title="Lodestone looks by itself every 25 minutes and when you open this page. This asks now." onClick={() => lookSold(false)}>Check what sold</button>}
           {checking ? <span className="muted small">Checking prices: {checking.done} of {checking.all}… (slowly, so Ctrl+D keeps working)</span>
             : <button className="link small" onClick={() => {
               const mine = new Set(toSell.map(keyOf).filter(Boolean) as string[]);
@@ -206,6 +220,7 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
         </span>}
       </div>
 
+      {selling && <div className="rs-undo" role="status">{selling}</div>}
       {removed && <div className="rs-undo" role="status">Removed {removed.b.name}. <button className="link small" onClick={undo}>Undo</button></div>}
 
       {bought.length === 0 ? (
@@ -260,7 +275,7 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
                 <span className="r"><PaidText p={b.paid} /></span>
                 <span className="r">got <PaidText p={b.sold!} /></span>
                 <span className="r">{diffCell(b)}</span>
-                <span className="rs-acts"><button className="link small" title="Not sold after all: back to the list above" onClick={() => edit(b.id, (x) => ({ ...x, sold: undefined }))}>Put back</button></span>
+                <span className="rs-acts"><button className="link small" title="Not sold after all: back to the list above" onClick={() => edit(b.id, (x) => ({ ...x, sold: undefined, notSales: x.sold?.sale ? [...(x.notSales ?? []), x.sold.sale] : x.notSales }))}>Put back</button></span>
               </div>
             ))}
           </>}

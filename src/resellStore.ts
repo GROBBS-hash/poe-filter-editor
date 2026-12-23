@@ -28,7 +28,10 @@ export type Bought = {
   /** The wishlist's trade search: to price it now and open the trade site when you sell. */
   buy?: Buy;
   league?: string;
-  sold?: Paid & { at: number };
+  /** `sale`: the trade site's id for it, when Lodestone found the sale itself (23 Dec 2026). */
+  sold?: Paid & { at: number; sale?: string };
+  /** Sales you said weren't this one ("Put back"). */
+  notSales?: string[];
   /** Said in the Trades box ("Bought it?"): never taken for the same purchase again. */
   via?: "trade";
 };
@@ -79,6 +82,34 @@ export const untickBought = (bs: Bought[], list: string, tick: string): Bought[]
   if (b.list !== list || b.tick !== tick || b.sold) return [b];
   return b.via === "trade" || b.id.startsWith("trade-") ? [{ ...b, list: undefined, listName: undefined, tick: undefined }] : [];
 });
+
+/** Something you sold, from the trade site's own history. */
+export type Sale = { id: string; name: string; base: string; type: string; n: number; cur: string; at: string };
+
+/** Marks what sold (23 Dec 2026, he asked: "my Goldrim just sold for 15 exalts, and now I have to manually go to that tab
+ *  and type in 15 exalts"). Same name, sold after you bought it; two of the same: the one you've had longest goes first.
+ *  A sale you typed in yourself is that item's, so it never marks a second one. Null when nothing changed. */
+export function matchSales(bs: Bought[], sales: Sale[]): { list: Bought[]; found: Bought[] } | null {
+  const n = (s: string) => s.toLowerCase().replace(/[’]/g, "'").trim();
+  const names = (s: Sale) => [s.name, s.type, `${s.name} ${s.base}`].map(n);
+  const list = [...bs], found: Bought[] = [];
+  let changed = false;
+  const used = new Set(list.map((b) => b.sold?.sale).filter(Boolean));
+  for (const s of [...sales].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
+    const at = Date.parse(s.at);
+    if (used.has(s.id) || !CURS.includes(s.cur as Cur) || !(s.n >= 0) || !Number.isFinite(at)) continue;
+    const fits = (b: Bought) => b.at <= at && names(s).includes(n(b.name)) && !b.notSales?.includes(s.id);
+    const best = (ok: (b: Bought) => boolean) => list.reduce((x, b, i) => (ok(b) && fits(b) && (x < 0 || b.at < list[x].at) ? i : x), -1);
+    // One you marked sold yourself after this sale: it's that one, with your price kept.
+    const typed = best((b) => !!b.sold && !b.sold.sale && b.sold.at >= at);
+    const i = typed >= 0 ? typed : best((b) => !b.sold);
+    if (i < 0) continue;
+    used.add(s.id); changed = true;
+    if (typed >= 0) list[i] = { ...list[i], sold: { ...list[i].sold!, sale: s.id } };
+    else { list[i] = { ...list[i], sold: { n: s.n, cur: s.cur as Cur, at, sale: s.id } }; found.push(list[i]); }
+  }
+  return changed ? { list, found } : null;
+}
 
 /** A wishlist row's item name: a unique's name alone ("Goldrim (helmet): +25-35%…" → "Goldrim"); other rows keep what
  *  they are ("Speed jewel (Emerald)"), and the explanation too when the name alone says little ("Amulet: +2 to Level…"). */

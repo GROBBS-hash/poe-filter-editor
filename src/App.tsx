@@ -46,6 +46,7 @@ import { startGuideWatch } from "./guideWatch";
 import { WEB_TOOLS, type WebToolId } from "./webTools";
 import { HOTKEYS, keyOf, pressed } from "./hotkeys";
 import { recordBought, type BoughtEvent } from "./tradeBought";
+import { checkSales, salesChecked, SALES_EVERY } from "./sales";
 
 /** Where the main window's look is kept (Settings writes it too). */
 export const APP_LOOK_KEY = "app.look";
@@ -475,6 +476,15 @@ export default function App() {
     const pc = listen<string>("persist-changed", (e) => reloadPersisted(e.payload));
     return () => { for (const u of [un, pc]) u.then((f) => f()).catch(() => {}); };
   }, []);
+
+  // Resell marks what sold by itself (23 Dec): the trade site's sales history, now and then.
+  useEffect(() => {
+    if (!game) return;
+    const p2 = game === "Poe2";
+    const go = () => { if (Date.now() - salesChecked(p2) >= SALES_EVERY - 5000) checkSales(p2, true).catch(() => {}); };
+    const first = window.setTimeout(go, 60_000), every = window.setInterval(go, SALES_EVERY);
+    return () => { window.clearTimeout(first); window.clearInterval(every); };
+  }, [game]);
 
   useEffect(() => {
     refresh();

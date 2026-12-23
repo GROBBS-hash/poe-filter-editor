@@ -71,7 +71,7 @@ struct Limiter {
 // price checks then used up to half of every limit again on top of what the site still remembered.
 
 static KEPT: OnceLock<std::path::PathBuf> = OnceLock::new();
-const KINDS: [&str; 8] = ["search", "fetch", "exchange", "poeprices", "stash", "chars", "items", "whisper"];
+const KINDS: [&str; 9] = ["search", "fetch", "exchange", "poeprices", "stash", "chars", "items", "whisper", "history"];
 
 fn unix() -> u64 { SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
 
@@ -231,6 +231,8 @@ fn default_rules(kind: &str) -> Vec<(u32, u64)> {
         "items" => vec![(30, 60), (100, 1800)],
         // Travel to Hideout: one per click, so a gentle guess.
         "whisper" => vec![(5, 10), (20, 60)],
+        // What you sold (read live 23 Dec 2026): few, and an hour's lockout past 15 in 3 hours.
+        "history" => vec![(5, 60), (10, 600), (15, 10_800)],
         _ => vec![(8, 4), (12, 10)],
     }
 }
@@ -443,6 +445,13 @@ pub fn travel(poe2: bool, token: &str, cont: Option<&str>, referer: &str, sessid
     let req = ureq::post(&url).set("Cookie", &format!("POESESSID={}", sessid.trim())).set("X-Requested-With", "XMLHttpRequest")
         .set("Origin", "https://www.pathofexile.com").set("Referer", referer);
     call("whisper", req, Some(&body))
+}
+
+/// What you sold in a league, newest first (the trade site's Merchant History: name, price, time), signed in with your
+/// POESESSID. 23 Dec 2026: pathofexile.com's login reads it for both games.
+pub fn sales(poe2: bool, league: &str, sessid: &str) -> Result<Value, String> {
+    let url = format!("{}/history/{}{}", api_base(poe2), if poe2 { "poe2/" } else { "" }, enc(league));
+    call("history", ureq::get(&url).set("Cookie", &format!("POESESSID={}", sessid.trim())), None)
 }
 
 /// Details (price, seller…) for up to 10 listings.
