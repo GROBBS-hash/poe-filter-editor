@@ -1437,7 +1437,21 @@ in-game overlays. Built on NeverSink's filters (tags `$type->… $tier->…`), u
   both with orb icons; bulk items get "N <item> = 1 [divine]" under them (replaces the old "1 div ≈ …" line lower down).
 
 
+## Handover, 23 Dec midday (cloud chat -> Claude Code on his PC)
+Everything from the cloud chat is on main. Next job: the shop tools below; his Alt+R pictures are on this PC.
+- **Confirmed by him today:** F6 opens and closes; Check what sold (his Goldrim, 15 ex).
+- **Not tried by him yet:** the price box on the trade page; Resell by your rolls; Unleash (not "Unleash 2"); the older items under "Still to check".
+- **Written in the cloud, never compiled on Windows there:** `cargo check -p poe-filter-editor` first (`roll_price`, `trade_buy::ranged_text`).
+- `runeshape_app` test `grid_still_there_on_his_pictures` only passes on this PC (it reads his ReaderSnapshots).
+- His NeverSink copy should say 1.0.1a (19 Dec); a filter built on his own file doesn't update by itself. Worth a look in the data folder.
+- Rust changes restart his editor, and he may be mid-purchase: put them in one go and tell him first.
+- He plays while he talks: short answers, no gem lists read out, UI "clear and not cluttered".
+
 ## Shop tools: agreed 23 Dec, not started (waiting for pictures of his shop)
+Already there to build on: `enigo` (keys, mouse; see `type_in_chat`), `game_client_rect`, `screen::grab_and_read` (picture + words with
+their places), `snap_game` (Alt+R), `key_hook.rs`, `roll_price` + `wishPrices.tsx rollPrice` (what to list it for), `Bought.item` (his copy),
+`poe2_listed.rs` (everything he has for sale, from the trade site: tab name, x, y, price, when listed; check that merchant tabs send x and y).
+His auto-clicker's timed "press 1" was taken out today because it flipped the game to keyboard mode: keep it from running during these.
 He asked by voice, for his hands and wrists; he knows it's against GGG's rules (one game action per key press) and takes the risk.
 Needs his Alt+R pictures (ReaderSnapshots): merchant tab beside the inventory, the price box, the price box with its currency list open.
 His `autoclick-all.ahk` on the Desktop may already have the inventory grid ("the same grid as for our inventory"): read it first.
