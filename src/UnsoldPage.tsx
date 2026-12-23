@@ -5,7 +5,7 @@ import { friendly } from "./errors";
 import { CurrencyIcon, ItemIcon } from "./icons";
 import { MoneyShort } from "./money";
 import { priceNote, type Paid } from "./resellStore";
-import { advise, ageOf, sitting, WORTH_KEY, type Shop, type Worth } from "./unsold";
+import { advise, ageOf, inShop, sitting, WORTH_KEY, type Shop, type Worth } from "./unsold";
 import { usePersist } from "./usePersist";
 import "./agents.css";
 
@@ -31,7 +31,7 @@ export default function Unsold({ game }: { game: string }) {
   return (
     <div className="ag">
       <div className="ag-bar">
-        <span className="muted">{v?.listed ? `${rows.length} of ${v.listed.items.length} listings · shop read ${long(Date.now() - v.listed.time * 1000)} ago` : "Your shop hasn't been read yet"}</span>
+        <span className="muted">{v?.listed ? `${rows.length} of ${inShop(v.listed.items).length} listings · shop read ${long(Date.now() - v.listed.time * 1000)} ago` : "Your shop hasn't been read yet"}</span>
         <button onClick={read} disabled={busy}>{busy ? "Reading…" : "Read my shop again"}</button>
       </div>
       {said && <p className="ag-said">{said}</p>}

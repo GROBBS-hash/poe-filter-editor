@@ -7,7 +7,9 @@ import { rollPrice, type RollAnswer } from "./wishPrices";
 /** Listings that sit in your shop for two days or more, with a price that should sell (PoE 2, 23 Dec 2026, he asked by voice).
  *  The shop is read twice a day; then two of them a go are held to what others ask for one with rolls like it. */
 
-export type Listed = { id: string; name: string; tab: string; icon: string; kind: string; stack: number; market: number | null; amount: number; currency: string; indexed: string; text?: string };
+export type Listed = { id: string; name: string; tab: string; icon: string; kind: string; stack: number; market: number | null; amount: number; currency: string; indexed: string; text?: string;
+  /** In a shop tab (it has a gold fee). False: an ordinary public stash tab, which isn't the shop. */
+  instant?: boolean };
 export type Shop = { listed: { time: number; items: Listed[] } | null; divine: number | null; exalted: number | null; poe2: boolean };
 /** What others ask, in chaos; null when nobody sells one like it. `was`: the price it had then. */
 export type Worth = { chaos: number | null; sellers: number; loose: number; at: number };
@@ -16,8 +18,10 @@ export const OLD = 48 * 3600_000;
 const READ_EVERY = 12 * 3600_000, WORTH_FOR = 2 * 86400_000;
 
 const kept = (): Record<string, Worth> => { try { return JSON.parse(localStorage.getItem(WORTH_KEY) || "{}"); } catch { return {}; } };
+/** Only what is in the shop (23 Dec, his "~price 55 exalted" tab: "just a public tab that I dump stuff into"). */
+export const inShop = <T extends { instant?: boolean }>(items: T[] | undefined): T[] => (items ?? []).filter((i) => i.instant !== false);
 export const ageOf = (i: Listed, now = Date.now()) => now - Date.parse(i.indexed);
-export const sitting = (items: Listed[], now = Date.now()) => items.filter((i) => ageOf(i, now) >= OLD).sort((a, b) => ageOf(b, now) - ageOf(a, now));
+export const sitting = (items: Listed[], now = Date.now()) => inShop(items).filter((i) => ageOf(i, now) >= OLD).sort((a, b) => ageOf(b, now) - ageOf(a, now));
 
 export type Advice = { to: Paid | null; why: string; others: number | null; by: string };
 /** What to ask instead: a little under the others; when it's already at or under them, or nobody can be compared, 10% less. */

@@ -8,13 +8,14 @@ import { useFitHeight, WinBar } from "./WinFrame";
 import { CURS, chaosOf, type Cur, type Paid, type Rates } from "./resellStore";
 import { dropPrice } from "./dropPrice";
 import { SellBag } from "./SellBag";
+import { inShop } from "./unsold";
 import { groupSales, salesKey, soldBefore, type Group, type Sold } from "./saleHistory";
 import "./shop-tab.css";
 
 /** My shop (Alt+P, PoE 2, 23 Dec 2026). Sell from my bag is SellBag.tsx; Lower prices drops every price in the open shop tab by a percentage. Shows each new price
  *  first; `shop_app.rs` then changes them one by one in the game, checking each. */
 
-type Item = { id: string; name: string; tab: string; icon: string; amount: number; currency: string; x: number; y: number; w: number; h: number; indexed: string };
+type Item = { id: string; name: string; tab: string; icon: string; amount: number; currency: string; x: number; y: number; w: number; h: number; indexed: string; instant?: boolean };
 type View = { listed: { time: number; total: number; items: Item[] } | null; divine: number | null; exalted: number | null; open: string | null; poe2: boolean };
 export type Opt = { pct: number; low: Paid | null; dear: Paid | null; dearOk: boolean; hours: number; quick?: boolean;
   /** One price for everything, and where it's on: lowering, selling. */
@@ -109,11 +110,11 @@ export function ShopTabWindow() {
     return () => { window.removeEventListener("keydown", onKey); for (const u of un) u.then((f) => f()).catch(() => {}); };
   }, []);
 
-  const tabs = useMemo(() => [...new Set((v?.listed?.items ?? []).map((i) => i.tab))].sort(), [v]);
+  const tabs = useMemo(() => [...new Set(inShop(v?.listed?.items).map((i) => i.tab))].sort(), [v]);
   const tab = pick ?? v?.open ?? null;
   const rates: Rates = { divine: v?.divine ?? undefined, exalted: v?.exalted ?? undefined };
   const before = useMemo(() => readSales({ divine: v?.divine ?? undefined, exalted: v?.exalted ?? undefined }), [v]);
-  const items = (v?.listed?.items ?? []).filter((i) => i.tab === tab);
+  const items = inShop(v?.listed?.items).filter((i) => i.tab === tab);
   // An older read has no places in it: it has to be read again.
   const old = items.some((i) => !i.id);
   const rows = rowsOf(items, o, rates);
