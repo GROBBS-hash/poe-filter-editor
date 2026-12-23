@@ -1491,11 +1491,26 @@ Sales History in his pictures (names, prices, order). The list is newest first; 
 timing is suspected. `pick_orb` now waits for the box, reopens the list up to 3 times and falls back on the rows' positions. hotkeys.log ("orb list, try N")
 and `shop-pictures` keep what it saw. **Quest items** stay off the bag list (`sellable`: not a name on the trade site); the log keeps their first lines.
 Alt+S gave him 1 Exalted ("cheapest of 10 sellers") for something he thought was worth more: ask which item.
+**It worked at 15:29 on 23 Dec** (hotkeys.log: "Finished: 10 listed", all at 1 chaos, quick add on), and the quest items were gone from the list.
+**His way of repricing (he asked 23 Dec):** Alt+P, Lower prices, "Take out, put back in" (`Opt.putBack`, `shop_relist`): Ctrl+click out into the bag
+(where each landed is told by the newly full squares), then set and read back the first price, and Ctrl+right-click the rest of that price back in.
+Same prices together; more rounds when the bag is small. If it stops halfway it says how many are in the bag, not for sale. NOT tried in game: whether
+Ctrl+click takes a listed item out, and whether a locked one comes out, are guesses. He wants it because it feels more like a person; it isn't sold to him as safer.
+**The pretend shop (he asked 23 Dec):** `shop_pretend.rs`. Everything the shop tools see and touch goes through `World`: `Game` is the real one, `Pretend`
+a made-up bag, shop, mouse and clock whose pictures are put together from his own. Tests: prices, slow or deaf game, he takes over at any moment, sold,
+locked, full tab, wrong tab, lost digit. It found two real faults: a half-faded box read wrong (`settled`), and a late box that would have met the next item.
+Any change to `shop_app.rs` has to pass it; what it guesses about the game is marked GUESS.
+**Nightly checks (he asked 23 Dec: "build them all", and remind him now and then in case he wants them paused):** `node tools/night/run.mjs` (a minute;
+`--force` while the game is open). App and filter tests, every saved picture read again (`pictures.mjs`: copies are kept in `../lodestone-night`, 150 of
+them), every page and window in a hidden browser (`pages.mjs`), poe.ninja against live trade for 8 uniques (`prices.mjs`: never while the game is open,
+stops at the first 429), and Lodestone's logs (`logs.mjs`). Its own tests: `node --test tools/night/night.test.mjs`. The scheduled task
+`lodestone-nightly-checks` runs it at 5:30 and writes `lodestone-night/report.md`; it only reports, it never changes the app.
 He asked whether repricing looks like a bot: it isn't disguised as a person, on purpose, and nothing here should claim it is.
 
 ## Still to check in game (keep this list current)
-- [ ] (23 Dec) **Sell from my bag (Alt+P, second half):** open a shop tab with room and your inventory, press Look in my bag, check the prices, Try the first one. Then List items.
-- [ ] (23 Dec) **One price for all (Alt+P):** Sell from my bag, pick All at, type 1 and click the chaos orb, Look in my bag, untick what stays, Try the first one.
+- [ ] (23 Dec) **Take out, put back in (Alt+P, Lower prices):** open a shop tab AND your inventory, with room in the bag. Choose Take out, put back in, tick one or two cheap things, Lower. They come out, the first gets its price, the rest go back in. If it stops, the rest are in your bag.
+- [x] (23 Dec, listed 10 at 1 chaos) **Sell from my bag (Alt+P, second half):** open a shop tab with room and your inventory, press Look in my bag, check the prices, Try the first one. Then List items.
+- [x] (23 Dec, worked for selling) **One price for all (Alt+P):** Sell from my bag, pick All at, type 1 and click the chaos orb, Look in my bag, untick what stays, Try the first one.
 - [ ] (23 Dec) **Sales log:** Resell page, Sales log, Check what sold: your sold coins are there with their prices. Above them: what you made, per hour played, and two graphs; hover a bar. Hover a sold item for its modifiers; click one that sold more than once to see each.
 - [ ] (23 Dec, works) **Reprice my shop (Alt+P):** open a shop tab, press Alt+P, Read my shop, then Try the first one. The price box opens on that item with the new price filled in; click to confirm. If that works, Lower prices does the rest.
 - [ ] (23 Dec) **Price it in my shop (Alt+S):** with a shop tab open, hover an item in your bag and press Alt+S. It goes into the shop, the number and orb fill in, a note says where the price came from, and the mouse waits on List Item. Try one priced in chaos and one in exalted. Escape or moving the mouse stops it.

@@ -145,6 +145,7 @@ export function playMock(cmd: string, args?: unknown): unknown {
     case "play_view": case "watch_action": case "maps_done": case "pause_prefs": case "loot_prefs_save": return playView;
     case "maps_history": return sampleRuns;
     case "play_prefs_get": return false;
+    case "altar_auto_get": case "runeshape_auto_get": return true;
     case "searches_get": return searchView;
     case "notes_get": return notesText;
     case "splits_view": return location.search.includes("new") ? splitsNew(location.search.includes("game=poe2")) : splitsView;

@@ -552,6 +552,43 @@ fn out_and_back_in_stops_when_he_takes_over() {
     } }
 }
 
+/// Nightly check (tools/night): what every saved picture reads as now. PICS_DIR=<folder of .png>, PICS_OUT=<file.json>.
+/// The script compares it with what they read as before; a price box is also held to what its note says was filled in.
+#[test]
+#[ignore]
+fn saved_pictures() {
+    let (Ok(dir), Ok(to)) = (std::env::var("PICS_DIR"), std::env::var("PICS_OUT")) else { return };
+    let mut files: Vec<_> = std::fs::read_dir(dir).unwrap().flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "png")).collect();
+    files.sort();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let all = Mutex::new(serde_json::Map::new());
+    // A few at a time: he may be using the PC.
+    thread::scope(|s| for _ in 0..4 { s.spawn(|| while let Some(f) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
+        let Ok(i) = image::open(f) else { continue };
+        let i = i.to_rgba8();
+        let p = Pic { w: i.width() as i32, h: i.height() as i32, px: i.pixels().flat_map(|p| [p[2], p[1], p[0], 255]).collect() };
+        let mut out = serde_json::json!({ "size": [p.w, p.h] });
+        let lines = match screen::read_bgra(p.px.clone(), p.w, p.h) { Ok(l) => l, Err(e) => { out["error"] = e.to_string().into(); vec![] } };
+        // The shop tools' own pictures are the middle of a 4K screen, full pictures the whole of it.
+        if let Some(b) = find_box(&lines, 1.0) {
+            let (x, y, w, h) = number_area(&b, 1.0);
+            let n = (x >= 0 && y >= 0 && x + w <= p.w && y + h <= p.h).then(|| read_number(&(y..y + h).flat_map(|r| p.px[p.row(x, r, w)].to_vec()).collect::<Vec<_>>(), w, h)).flatten();
+            out["box"] = serde_json::json!({ "name": b.name, "orb": b.orb, "number": n, "list": b.list.iter().map(|o| &o.0).collect::<Vec<_>>() });
+        }
+        if (p.w, p.h) == (3840, 2160) {
+            let see = |at: Vec<(i32, i32)>, side: usize| full_squares(&at.iter().map(|(x, y)| { let i = ((y * p.w + x) * 4) as usize; [p.px[i + 2], p.px[i + 1], p.px[i]] }).collect::<Vec<_>>())
+                .chunks(side).map(|r| r.iter().map(|f| if *f { '#' } else { '.' }).collect::<String>()).collect::<Vec<_>>();
+            out["bag"] = see(bag_corners(SCREEN), 12).into();
+            out["tab"] = see(corners(SCREEN, 12), 12).into();
+        }
+        out["lines"] = lines.iter().map(|l| l.0.clone()).collect::<Vec<_>>().into();
+        all.lock().unwrap().insert(f.file_stem().unwrap().to_string_lossy().into(), out);
+    }); });
+    let all = all.into_inner().unwrap();
+    println!("{} pictures read", all.len());
+    std::fs::write(to, serde_json::to_string_pretty(&all).unwrap()).unwrap();
+}
+
 /// Dev check: PRETEND_PICS=<folder> keeps what the pretend game looks like.
 #[test]
 #[ignore]
