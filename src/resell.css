@@ -14,7 +14,12 @@
 .rs-tile b .cur-icon { width: 24px; height: 24px; vertical-align: -4px; margin-left: 4px; }
 .rs-up { color: var(--green) !important; } .rs-down { color: var(--red) !important; }
 .rs-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
-.rs-bar-end { margin-left: auto; }
+.rs-bar-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+/* Check what sold (23 Dec 2026, he: "those two buttons don't stand out very well"): a gold outline, the page's main thing to press. */
+.rs button.rs-look { border-color: #c8a24a; color: #f0d38a; font-weight: 600; }
+.rs button.rs-look:hover:not(:disabled) { background: #c8a24a22; }
+.rs-found { margin-bottom: 10px; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 8px; color: var(--text-2); }
+.rs-found.yes { border-color: #3f8f5f; background: #3f8f5f1f; color: #9be0b4; }
 
 .rs-list { padding: 4px 0 2px; }
 .rs-row { display: grid; grid-template-columns: 40px minmax(150px, 1fr) 90px 116px 84px minmax(0, 330px); gap: 10px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); }
@@ -41,7 +46,8 @@ button.rs-paid:hover:not(:disabled) { border-color: var(--line-2); background: n
 .rs-remove { margin-left: auto; }
 .rs-none { font-style: italic; }
 .rs-sold-head { padding: 10px 14px 4px; border-top: 1px dashed var(--line-2); text-transform: uppercase; letter-spacing: .07em; }
-.rs-row.rs-sold { opacity: .62; border-top: 0; }
+.rs-row.rs-sold { border-top: 0; }
+.rs-row.rs-sold > :not(.rs-acts) { opacity: .62; }
 .rs-empty h3 { margin: 0 0 4px; }
 .rs-add-btn { margin-top: 12px; }
 .rs-addcard { margin-top: 12px; display: grid; gap: 8px; }
