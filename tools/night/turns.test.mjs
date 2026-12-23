@@ -20,7 +20,7 @@ function world() {
       localStorage: { getItem: (k) => w.store.get(k) ?? null, setItem: (k, v) => w.store.set(k, String(v)), removeItem: (k) => w.store.delete(k) }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
       performance: { now: () => 5, getEntriesByType: () => [{ type: "navigate" }] }, setTimeout: (f, ms = 0) => { w.timers.push({ at: w.now + ms, f }); return w.timers.length; }, clearTimeout() {}, setInterval() {}, requestAnimationFrame() {},
       document: el(), MutationObserver: class { observe() {} disconnect() {} }, IntersectionObserver: class { observe() {} disconnect() {} unobserve() {} }, addEventListener() {}, XMLHttpRequest: XHR, navigator: { userAgent: "" },
-      fetch: async () => { const n = w.site(); const r = { headers: { get: (h) => ({ ...headers, "x-rate-limit-account-state": `${n}:5:0` })[h] ?? null }, clone: () => r, json: async () => ({ id: "a", result: [], total: 0 }) }; return r; } };
+      fetch: async () => { const n = w.site(); const r = { status: 200, headers: { get: (h) => ({ ...headers, "x-rate-limit-account-state": `${n}:5:0` })[h] ?? null }, clone: () => r, json: async () => ({ id: "a", result: [], total: 0 }) }; return r; } };
     win.window = win; win.self = win; win.globalThis = win;
     vm.runInNewContext(code, win);
     return win;
@@ -45,7 +45,7 @@ test("his case: two tabs that each ask twice, at once", async () => {
   await w.pass(20_000);
   assert.equal(w.hits.length, 4, "all of them go, in the end");
   assert.equal(w.blocked, 0);
-  const asked = a.window.__lodestone.takeEvents().filter((e) => e.t === "asked");
+  const asked = a.window.__lodestone.takeEvents().filter((e) => e.t === "asked" && !e.got);
   assert.equal(asked.map((e) => `${e.what} ${e.held > 0}`).join(), "Ashcaller false,Ashcaller false,Solerai's Radiance false,Solerai's Radiance true");
   assert.equal(b.window.__lodestone.takeEvents().filter((e) => e.t === "asked").length, 0, "told once");
 });
@@ -56,6 +56,15 @@ test("eight in a row, both ways of asking", async () => {
   await w.pass(40_000);
   assert.equal(w.hits.length, 8);
   assert.equal(w.blocked, 0);
+});
+
+test("the record says what a lookup was, and the site's count after it", async () => {
+  const w = world(), a = w.tab();
+  a.fetch(`${URL1}/H4sIAAAAAAAACabc?x=1`);
+  await w.pass(100);
+  const [ask, got] = a.window.__lodestone.takeEvents().filter((e) => e.t === "asked");
+  assert.equal(`${ask.how} ${ask.id}`, "by id H4sIAAAAAAAACa (16 long)");
+  assert.equal(`${got.got} ${got.id} ${got.count}`, "200 H4sIAAAAAAAACa (16 long) 1:5:0");
 });
 
 test("one search isn't slowed down, and other requests aren't touched", async () => {

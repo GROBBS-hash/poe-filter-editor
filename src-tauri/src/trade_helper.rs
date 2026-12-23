@@ -613,6 +613,9 @@ fn may_open(url: &str) -> bool {
         ["poe2db.tw", "poedb.tw", "www.poewiki.net", "poewiki.net", "www.poe2wiki.net", "poe2wiki.net"].contains(&h)))
 }
 
+/// A few words from the page, safe for a log line.
+fn short(v: &serde_json::Value) -> String { v.as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(80).collect() }
+
 /// The trade tab a window shows (webtools: "webtool-trade" is tab 0, "webtool-trade-t5" tab 5).
 fn tab_key(label: &str) -> Option<u32> {
     if label == "webtool-trade" { return Some(0); }
@@ -1014,10 +1017,13 @@ fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
                 if let (Some(k), Some(r), Some(s)) = (e["kind"].as_str(), e["rules"].as_str(), e["state"].as_str()) { crate::trade_api::note_page(k, r, s); }
                 if let (Some(k), Some(r), Some(s)) = (e["kind"].as_str(), e["arules"].as_str(), e["astate"].as_str()) { crate::trade_api::note_page(k, r, s); }
             }
-            "asked" => crate::trade_api::log_asked(e["at"].as_u64().unwrap_or(0) / 1000, &format!("{} \"{}\"{} ({} {} ms after its page opened, {})", tab_key(label).unwrap_or(0),
+            // Its time is read as a float: the browser writes big numbers as 1798004921000.0 (every line said 10:00:00).
+            "asked" if e["got"].is_number() => crate::trade_api::log_asked((e["at"].as_f64().unwrap_or(0.0) / 1000.0) as u64, &format!("{} answered {} for {}, the site's count {}", tab_key(label).unwrap_or(0),
+                e["got"].as_f64().unwrap_or(0.0) as u64, short(&e["id"]), short(&e["count"]))),
+            "asked" => crate::trade_api::log_asked((e["at"].as_f64().unwrap_or(0.0) / 1000.0) as u64, &format!("{} \"{}\"{} ({} {} ms after its page opened, {})", tab_key(label).unwrap_or(0),
                 e["what"].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(80).collect::<String>(),
                 e["held"].as_u64().filter(|h| *h > 0).map(|h| format!(", held back {h} ms")).unwrap_or_default(),
-                if e["how"] == "new" { "new search" } else { "by its id" }, e["since"].as_u64().unwrap_or(0), e["page"].as_str().unwrap_or("").chars().take(20).collect::<String>())),
+                if e["how"] == "new" { "new search".into() } else { format!("by its id {}", short(&e["id"])) }, e["since"].as_u64().unwrap_or(0), e["page"].as_str().unwrap_or("").chars().take(20).collect::<String>())),
             "clear_live" => { LIVE.lock().unwrap().retain(|(p, _)| *p != poe2); lists = true; }
             // Step 6: the page's own Whisper or Travel to Hideout went through (after the lock, like alerts).
             "contact" => if e["raw"].is_object() {

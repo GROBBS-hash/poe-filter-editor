@@ -227,10 +227,18 @@
       let what = '';
       try { const q = JSON.parse(body).query || {}; what = [q.name, q.type, q.term].map((x) => (x && x.option) || x).filter((x) => typeof x === 'string').join(' '); } catch (e) { /* looked up by its id */ }
       const nav = performance.getEntriesByType('navigation')[0];
-      keep('ls-asked', [...kept('ls-asked', []), { at: now, what: what.slice(0, 80), held: at - now, how: body ? 'new' : 'by id', page: (nav && nav.type) || '', since: Math.round(performance.now()) }].slice(-40));
+      keep('ls-asked', [...kept('ls-asked', []), { at: now, what: what.slice(0, 80), held: at - now, how: body ? 'new' : 'by id', id: idOf(url), page: (nav && nav.type) || '', since: Math.round(performance.now()) }].slice(-40));
     }
     if (at - now > 1500) { try { flash('Waiting ' + Math.ceil((at - now) / 1000) + ' seconds: the trade site only takes a few searches at once'); } catch (e) { /* the page isn't up yet */ } }
     return at - now;
+  }
+  /** The end of a lookup's address, shortened: what kind of id it is. */
+  function idOf(url) { const s = url.split(/[?#]/)[0].split('/').pop() || ''; return s.slice(0, 14) + ' (' + s.length + ' long)'; }
+  /** The site's answer to a search, beside it in the record: its status and its count after it. */
+  function noteAsked(url, status, get) {
+    const m = API.exec(url);
+    if (!m || m[1] !== 'search') return;
+    keep('ls-asked', [...kept('ls-asked', []), { at: Date.now(), got: status, id: idOf(url), count: [get('x-rate-limit-account-state'), get('x-rate-limit-ip-state')].filter(Boolean).join(' / ').slice(0, 80) }].slice(-40));
   }
   const hold = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const ofetch = window.fetch;
@@ -242,7 +250,7 @@
     const p = wait > 0 ? hold(wait).then(() => ofetch.apply(window, arguments)) : ofetch.apply(this, arguments);
     if (WHISPER.test(url)) { const body = init && init.body; p.then((res) => res.clone().json().then((j) => noteWhisper(body, j)).catch(() => {})).catch(() => {}); }
     if (hit) p.then((res) => {
-      try { noteLimits(url, (h) => res.headers.get(h)); } catch (e) { /* no headers */ }
+      try { noteLimits(url, (h) => res.headers.get(h)); noteAsked(url, res.status, (h) => res.headers.get(h)); } catch (e) { /* no headers */ }
       return res.clone().json().then((j) => noteAnswer(url, j)).catch(() => {});
     }).catch(() => {});
     return p;
@@ -277,7 +285,7 @@
     if (this.__lsUrl && API.test(this.__lsUrl)) {
       if (body) noteQuery(body);
       this.addEventListener('load', () => {
-        try { noteLimits(this.__lsUrl, (h) => this.getResponseHeader(h)); } catch (e) { /* no headers */ }
+        try { noteLimits(this.__lsUrl, (h) => this.getResponseHeader(h)); noteAsked(this.__lsUrl, this.status, (h) => this.getResponseHeader(h)); } catch (e) { /* no headers */ }
         try { noteAnswer(this.__lsUrl, typeof this.response === 'object' && this.response ? this.response : JSON.parse(this.responseText)); } catch (e) { /* not JSON */ }
       });
       const wait = takeTurn(this.__lsUrl, body);
