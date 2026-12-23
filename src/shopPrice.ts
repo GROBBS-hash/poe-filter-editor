@@ -81,7 +81,7 @@ export async function shopPrice(a: ShopAsk): Promise<ShopAnswer> {
     const p = rollPrice(r);
     if (!p?.rolls) return { error: "Nobody is selling one like it: price it by hand" };
     const n = p.rolls.sellers;
-    return say({ ...p.rolls.list, chaos: p.typical ?? null }, p.rolls.ask, p, `${p.rolls.ask! > p.typical! * 1.001 ? "a bit under typical," : "cheapest of"} ${n} ${n === 1 ? "seller" : "sellers"}${p.rolls.loose ? ", rolls near yours" : ""}`);
+    return say({ ...p.rolls.list, chaos: p.typical ?? null }, p.rolls.ask, p, `${p.rolls.ask! > p.typical! * 1.001 ? "a bit under typical," : "cheapest of"} ${n} ${n === 1 ? "seller" : "sellers"}${p.rolls.loose ? ", rolls near yours" : ""}${p.rolls.by.length < r.rolls.length ? `, for ${p.rolls.by.length} of its ${r.rolls.length} mods` : ""}`);
   } catch (e) {
     return { error: String(e) === "busy" ? "The trade site needs a short rest: try again in half a minute" : String(e) };
   }

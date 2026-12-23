@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { CurrencyIcon } from "./icons";
 import { tradeQuery, type Buy } from "./wishlistGuides";
-import { askChaos, sellPrices } from "./sellPrice";
+import { askChaos, bestSet, sellPrices } from "./sellPrice";
 
 /** Live trade prices for wishlist searches, shared by the Wishlist and the Resell page (17 Dec 2026). */
 
@@ -49,10 +49,12 @@ export function WithOrbs({ text }: { text: string }) {
 }
 
 export type RollAnswer = { listings: { amount: number; currency: string; chaos: number | null; account: string; seller?: string; indexed: string }[];
-  total: number; loose: number; rolls: string[]; divine?: number; exalted?: number };
+  total: number; loose: number; rolls: string[]; has?: boolean[][]; divine?: number; exalted?: number };
 /** What your own copy goes for: the cheapest believable seller of one as good (the Ctrl+D window's Sell now), with fewer
  *  than three sellers the cheapest of them. Null when nobody sells one like it. */
 export function rollPrice(r: RollAnswer): Omit<LivePrice, "at"> | null {
+  const set = r.has?.length ? bestSet(r.listings, r.has) : null;
+  if (set) r = { ...r, listings: set.list, rolls: r.rolls.filter((_, k) => k !== set.without), has: undefined };
   const p = sellPrices(r.listings);
   const now = p?.now ?? r.listings.filter((l) => (l.chaos ?? 0) > 0).sort((a, b) => a.chaos! - b.chaos!)[0];
   if (!now) return null;

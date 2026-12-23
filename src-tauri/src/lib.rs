@@ -1725,8 +1725,27 @@ struct RollPrice {
     loose: u8,
     /// The rolls it went by: "34% to all Elemental Resistances".
     rolls: Vec<String>,
+    /// A rare jewel: which of `rolls` each listing has, as good as yours (see `all_but_one`). Empty otherwise.
+    has: Vec<Vec<bool>>,
     divine: Option<f64>,
     exalted: Option<f64>,
+}
+
+/// A rare jewel is searched by all its mods but any one (23 Dec 2026, he asked: "there might be, like, 1 dead mod that just
+/// because it's on there, it makes the price really high"). One search finds every such set; the page prices each on its own.
+fn all_but_one(s: &filter_core::trade::TradeSetup) -> bool {
+    s.item.item_class == "Jewels" && s.item.rarity == "Rare" && s.filters.iter().filter(|f| f.enabled).count() >= 3
+        && s.filters.iter().filter(|f| f.enabled).all(|f| f.id.starts_with("explicit.stat_") && f.min.is_some())
+}
+fn any_but_one(q: &mut serde_json::Value) {
+    let n = q["query"]["stats"][0]["filters"].as_array().map_or(0, Vec::len);
+    q["query"]["stats"][0]["type"] = "count".into();
+    q["query"]["stats"][0]["value"] = serde_json::json!({ "min": n.saturating_sub(1) });
+}
+/// The cheapest twenty, then twenty more spread over the rest: the sets worth more are further up.
+fn spread(ids: &[String]) -> Vec<String> {
+    if ids.len() <= 40 { return ids.to_vec(); }
+    ids[..20].iter().cloned().chain((0..20).map(|i| ids[20 + i * (ids.len() - 21) / 19].clone())).collect()
 }
 
 /// The item's rolls let down by `step` fifths of their range. None when it has none to let down.
@@ -1752,7 +1771,10 @@ fn roll_price(app: AppHandle, text: String, league: String, poe2: bool, sold: Op
     let mut mine = filter_core::trade::setup(&text, &index).ok_or("That doesn't look like an item")?;
     if sold == Some(true) { rolls_without_ranges(&mut mine); }
     let rolls = mine.filters.iter().filter(|f| f.enabled).map(|f| f.label.clone()).collect();
-    let (mut best, mut loose) = (trade_api::search(poe2, &league, &trade_query(&app, poe2, &mine))?, 0);
+    let sets = poe2 && all_but_one(&mine);
+    let asked = |s: &filter_core::trade::TradeSetup| { let mut q = trade_query(&app, poe2, s); if sets { any_but_one(&mut q); } q };
+    let mut used = mine.clone();
+    let (mut best, mut loose) = (trade_api::search(poe2, &league, &asked(&mine))?, 0);
     for step in [1, 2] {
         if best.2 >= 4 { break; }
         let Some(s) = loosened(&mine, step) else { break };
@@ -1760,18 +1782,54 @@ fn roll_price(app: AppHandle, text: String, league: String, poe2: bool, sold: Op
         // no price, and it would have been the same every time.) Longer for a sale, which nobody is waiting for.
         for _ in 0..if sold == Some(true) { 45 } else { 12 } { if room() { break; } std::thread::sleep(std::time::Duration::from_secs(1)); }
         if !room() { if best.2 > 0 { break; } return Err("busy".into()); }
-        let r = trade_api::search(poe2, &league, &trade_query(&app, poe2, &s))?;
-        if r.2 > best.2 { (best, loose) = (r, step); }
+        let r = trade_api::search(poe2, &league, &asked(&s))?;
+        if r.2 > best.2 { (best, loose, used) = (r, step, s); }
     }
     let (id, ids, total) = best;
     let (rates, me) = { let st = app.state::<AppState>(); let me = st.store.lock().unwrap().settings.poe_account.trim().to_lowercase(); (gains_app::rates_for(&app, poe2), me) };
     let mut listings = if ids.is_empty() { vec![] } else { filter_core::trade::listings(&trade_api::fetch(poe2, &ids, &id)?, &rates) };
-    let more = further_up(poe2, &ids, &id, &listings, &rates);
-    listings.extend(more);
+    if sets {
+        for ten in spread(&ids).chunks(10).skip(1) {
+            let Ok(v) = trade_api::fetch(poe2, ten, &id) else { break };
+            listings.extend(filter_core::trade::listings(&v, &rates));
+        }
+    } else {
+        let more = further_up(poe2, &ids, &id, &listings, &rates);
+        listings.extend(more);
+    }
     // Yours, already listed, isn't competition.
     listings.retain(|l| me.is_empty() || l.seller.to_lowercase() != me);
-    Ok(RollPrice { listings, total, loose, rolls, divine: rates.get("divine").copied(), exalted: rates.get("exalted").copied() })
+    let has = if sets { listings.iter().map(|l| has_rolls(&used, l)).collect() } else { vec![] };
+    Ok(RollPrice { listings, total, loose, rolls, has, divine: rates.get("divine").copied(), exalted: rates.get("exalted").copied() })
 }
+/// Which of the ticked rolls a listing has, at least as good.
+fn has_rolls(s: &filter_core::trade::TradeSetup, l: &filter_core::trade::Listing) -> Vec<bool> {
+    s.filters.iter().filter(|f| f.enabled).map(|f| filter_core::trade_rules::roll_of(f, l).is_some_and(|v| v >= f.min.unwrap_or(v) - 1e-6)).collect()
+}
+
+#[test]
+fn a_rare_jewel_is_searched_by_all_its_mods_but_one() {
+    let f = |id: &str, label: &str, min: f64, enabled| filter_core::trade::StatFilter { id: id.into(), label: label.into(), value: min, min: Some(min), enabled, kind: "explicit".into(), ..Default::default() };
+    let mut s = filter_core::trade::setup("Item Class: Jewels\nRarity: Rare\nMaelstrom Eye\nEmerald\n--------\nItem Level: 53", &Default::default()).unwrap();
+    s.filters = vec![f("explicit.stat_1", "10% increased Damage with Ambushing Skills", 10.0, true), f("explicit.stat_2", "4% increased Effect of your Mark Skills", 4.0, true)];
+    assert!(!all_but_one(&s), "two mods: both count");
+    s.filters.push(f("explicit.stat_3", "7% increased Flask Effect Duration", 7.0, true));
+    s.filters.push(f("explicit.stat_4", "5% increased Light Radius", 5.0, false));
+    assert!(all_but_one(&s));
+    let mut q = filter_core::trade::query(&s);
+    any_but_one(&mut q);
+    assert_eq!((&q["query"]["stats"][0]["type"], &q["query"]["stats"][0]["value"]["min"], q["query"]["stats"][0]["filters"].as_array().unwrap().len()), (&"count".into(), &2.into(), 3));
+    // As the site answers, keywords in brackets.
+    let got = filter_core::trade::listings(&serde_json::json!({ "result": [{ "listing": { "price": { "amount": 1, "currency": "chaos" }, "account": { "name": "a" }, "indexed": "" },
+        "item": { "explicitMods": [{ "description": "13% increased Damage with [Ambushing] Skills" }, { "description": "3% increased Effect of your [Mark] Skills" }, { "description": "7% increased [Flask|Flask] Effect Duration" }] } }] }), &Default::default());
+    assert_eq!(has_rolls(&s, &got[0]), [true, false, true]);
+    s.item.rarity = "Unique".into();
+    assert!(!all_but_one(&s));
+    let ids: Vec<String> = (0..100).map(|i| i.to_string()).collect();
+    let p = spread(&ids);
+    assert_eq!((p.len(), p[19].as_str(), p[20].as_str(), p[39].as_str()), (40, "19", "20", "99"));
+}
+
 /// A unique from the sales history: the site leaves the ranges out there (0 of his 28, 23 Dec), so nothing says which mods
 /// roll and none is ticked. Every number then counts at least as it is; one that never varies is the same on all of them.
 fn rolls_without_ranges(s: &mut filter_core::trade::TradeSetup) {

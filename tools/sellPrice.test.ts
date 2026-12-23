@@ -1,7 +1,7 @@
 // node --test tools/sellPrice.test.ts (Sell now / Can wait, src/sellPrice.ts)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askChaos, sellPrices } from "../src/sellPrice.ts";
+import { askChaos, bestSet, sellPrices } from "../src/sellPrice.ts";
 
 const AT = Date.parse("2026-12-23T00:00:00Z");
 const ls = (...c: number[]) => c.map((chaos, i) => ({ chaos, account: `s${i}`, indexed: "2026-12-22T00:00:00Z" }));
@@ -60,4 +60,20 @@ test("half the sellers saying 1 divine doesn't make it worth one", () => {
   // Nearly everyone at a divine, and the cheapest at 18 chaos: 23 is fair.
   const heart = sellPrices(real([[18, "2026-12-22T16:11:46Z"], ...Array.from({ length: 9 }, (_, i): [number, string] => [D, `2026-12-${13 + i}T06:00:00Z`])]), undefined, at)!;
   assert.equal(Math.floor(askChaos(heart)), 23);
+});
+
+test("a jewel is worth its best set of mods, not its rarest", () => {
+  const at = Date.parse("2026-12-23T12:00:00Z"), mk = (chaos: number, i: number) => ({ chaos, account: "s" + i, indexed: "2026-12-20T00:00:00Z", instant: true });
+  const rows: [number, string][] = [
+    ...Array.from({ length: 8 }, (): [number, string] => [1, "1101"]),   // without the third mod: worth nothing
+    ...Array.from({ length: 6 }, (_, i): [number, string] => [30 + i, "1110"]), // the three good ones
+    [200, "1111"], [250, "1111"], [260, "1111"],                          // all four: three hopeful sellers
+  ];
+  const got = bestSet(rows.map(([c], i) => mk(c, i)), rows.map(([, h]) => [...h].map((x) => x === "1")), at)!;
+  assert.equal(got.without, 3);
+  assert.equal(Math.round(askChaos(sellPrices(got.list, undefined, at)!)), 31);
+  // Plenty sell all four, for more: then all four count.
+  const all = [...rows, ...Array.from({ length: 9 }, (): [number, string] => [220, "1111"])];
+  assert.equal(bestSet(all.map(([c], i) => mk(c, i)), all.map(([, h]) => [...h].map((x) => x === "1")), at)!.without, null);
+  assert.equal(bestSet([mk(5, 1)], [[true, true, true]], at), null);
 });

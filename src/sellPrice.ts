@@ -56,3 +56,20 @@ export function askChaos(p: { now: { chaos: number | null }; wait: { chaos: numb
   const now = p.now.chaos!, mid = Math.min(p.wait?.chaos ?? now, typical ?? Infinity);
   return Math.max(now, Math.min(mid * 0.9, now * 2));
 }
+
+/** A rare jewel's price by its sets of mods (23 Dec 2026, he asked): `has[i][k]`, listing i has your mod k. Buyers want a set
+ *  of mods, and a dead one beside it only makes it look rare. So each "all but one" is priced on its own, and the dearest set
+ *  that enough people sell is what it's worth. All the mods together count only when plenty sell that too.
+ *  `without`: the mod left out, null when all count. Null: too few to tell. */
+export function bestSet<L extends Ask>(listings: L[], has: boolean[][], at = Date.now()): { list: L[]; without: number | null } | null {
+  const n = has[0]?.length ?? 0;
+  const sellers = (l: L[]) => new Set(l.map((x) => x.seller || x.account)).size;
+  const sets = [null, ...Array.from({ length: n }, (_, k) => k)].map((without) => {
+    const list = listings.filter((_, i) => has[i].every((h, k) => h || k === without)), p = sellPrices(list, undefined, at);
+    return { without, list, many: sellers(list), ask: p ? askChaos(p) : 0 };
+  }).filter((s) => s.ask > 0);
+  const sure = sets.filter((s) => s.many >= (s.without === null ? 10 : 5)).sort((a, b) => b.ask - a.ask)[0];
+  // Few of any: the cheapest set, so a handful of hopeful sellers don't set the price.
+  const pick = sure ?? sets.filter((s) => s.without !== null).sort((a, b) => a.ask - b.ask)[0];
+  return pick ? { list: pick.list, without: pick.without } : null;
+}
