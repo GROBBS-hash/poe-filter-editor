@@ -302,78 +302,83 @@
 /* Better PathOfExile Trading's own price line says the same: one is enough while both are on. */
 .ls-has-eq .bt-equivalent-pricings{display:none!important}
 .ls-eq img{height:20px;width:auto;vertical-align:middle;margin:0 2px}
-.ls-tag{display:table;font-size:11px;line-height:16px;padding:0 5px;margin-top:3px;border:1px solid;font-family:Verdana,sans-serif}
+.ls-tag{display:table;font-size:13px;line-height:18px;padding:1px 6px;margin-top:4px;border:1px solid;font-family:Verdana,sans-serif}
 .ls-cheap{color:#8fd18f;border-color:#3f6b3f;background:#14240f}
 .ls-fair{color:#a38d6d;border-color:#4d4230;background:#14110c}
 .ls-pricey{color:#e09a8a;border-color:#6b3f35;background:#241310}
-.ls-host{position:relative}
+.ls-host{position:relative;padding-left:88px!important;padding-right:52px!important}
 .ls-hl{background:#8a560959!important;color:#fff8e1!important}
-.ls-tier,.ls-roll{position:absolute;top:50%;transform:translateY(-50%);font-family:Verdana,sans-serif;font-size:10px;line-height:15px;pointer-events:auto}
-.ls-tier{left:6px;min-width:20px;text-align:center;border-radius:2px;padding:0 3px}
-.ls-roll{right:6px;color:#8a8a8a}
-.ls-side{position:absolute;top:50%;transform:translateY(-50%);left:36px;font-family:Verdana,sans-serif;font-size:10px;line-height:15px}
+.ls-tier,.ls-roll{position:absolute;top:50%;transform:translateY(-50%);font-family:Verdana,sans-serif;font-size:12px;line-height:17px;pointer-events:auto}
+.ls-tier{left:6px;min-width:22px;text-align:center;border-radius:2px;padding:0 3px}
+.ls-roll{right:6px;color:#b3aca0}
+.ls-side{position:absolute;top:50%;transform:translateY(-50%);left:41px;font-family:Verdana,sans-serif;font-size:12px;line-height:17px}
 .ls-pre{color:#8fb8e8!important}.ls-suf{color:#e0b070!important}
-.ls-t1{background:#7a5a12;color:#ffe9a8}.ls-t2{background:#4d4d4d;color:#eee}.ls-t3{background:#3a2c20;color:#c9a882}.ls-tn{background:#222;color:#999}
-.ls-vs{margin:8px auto 2px;max-width:560px;border:1px solid #3a3326;background:#0d0b08;padding:6px 10px;font-family:FontinSmallCaps,serif;font-size:14px;line-height:1.45;text-align:left;color:#a38d6d}
+.ls-t1{background:#7a5a12;color:#ffe9a8}.ls-t2{background:#4d4d4d;color:#eee}.ls-t3{background:#3a2c20;color:#c9a882}.ls-tn{background:#2a2a2a;color:#c4c4c4}
+.ls-vs{margin:8px auto 2px;max-width:560px;border:1px solid #3a3326;background:#0d0b08;padding:7px 11px;font-family:Verdana,sans-serif;font-size:13px;line-height:1.55;text-align:left;color:#a38d6d}
 .ls-vs-h{display:flex;gap:8px;align-items:center}
 .ls-vs-h img{width:24px;height:auto;flex:none}
-.ls-verdict{margin-left:auto;white-space:nowrap;font-size:13px}
+.ls-verdict{margin-left:auto;white-space:nowrap}
 .ls-vs .up{color:#8fd18f}.ls-vs .down{color:#e06a5a}
 .ls-vs-c span{display:inline-block;margin-right:12px}
-.ls-vs-c .ls-more{color:#8a8a8a;cursor:help}
-.ls-vs-note{font-size:12px;color:#c9a882}
-.ls-sum{margin:8px auto 2px;max-width:560px;border-top:1px solid #3a3326;padding:6px 4px 0;font-family:FontinSmallCaps,serif;font-size:14px;line-height:1.5;text-align:center;color:#a38d6d}
+.ls-vs-c .ls-more{color:#b3aca0;cursor:help}
+.ls-vs-note{font-size:13px;color:#c9a882}
+.ls-sum{margin:8px auto 2px;max-width:820px;border-top:1px solid #3a3326;padding:7px 4px 0;font-family:Verdana,sans-serif;font-size:13px;line-height:1.65;text-align:center;color:#b8a27f}
 .ls-sum span{display:inline-block;margin:0 8px}
-.ls-sum b{font-weight:400;color:#fff8e1}
+.ls-sum b{font-weight:400;font-size:14px;color:#fff8e1}
 .ls-wish{box-shadow:inset 3px 0 0 #c8a24a;outline:1px solid #8a6a2a;outline-offset:-1px}
-.ls-wishtag{display:flex;align-items:center;gap:5px;margin-top:5px;color:#e2c27a;font-size:13px}
-.ls-wishtag img{width:22px;height:auto}
+.ls-wishtag{display:flex;align-items:center;gap:5px;margin-top:6px;color:#e2c27a;font:13px/18px Verdana,sans-serif}
+.ls-wishtag img{width:26px;height:auto}
 .ls-acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-.ls-btn{font:12px/18px Verdana,sans-serif;padding:1px 7px;color:#ddd;background:#222;border:1px solid #444;border-radius:2px;cursor:pointer;white-space:nowrap}
+.ls-btn{font:13px/20px Verdana,sans-serif;padding:1px 7px;color:#ddd;background:#222;border:1px solid #444;border-radius:2px;cursor:pointer;white-space:nowrap}
 .ls-btn:hover{background:#090909;border-color:#252525}
 .ls-btn.on{color:#e2c27a;border-color:#7a5a12}
-.ls-stag{font:11px/18px Verdana,sans-serif;padding:1px 6px;border:1px solid;border-radius:2px;white-space:nowrap}
+.ls-stag{font:13px/18px Verdana,sans-serif;padding:1px 6px;border:1px solid;border-radius:2px;white-space:nowrap}
 .ls-tag-now{color:#e2c27a;border-color:#7a5a12;background:#1c1609}
 .ls-tag-bad{color:#e09a8a;border-color:#6b3f35;background:#241310}
 .ls-tag-good{color:#8fd18f;border-color:#3f6b3f;background:#14240f}
-.ls-modbtns{position:absolute;top:50%;right:40px;transform:translateY(-50%);display:none;gap:2px}
+.ls-modbtns{position:absolute;top:50%;right:50px;transform:translateY(-50%);display:none;gap:2px}
 .ls-host:hover .ls-modbtns{display:inline-flex}
-.ls-modbtns .ls-btn{padding:0 5px;font-size:11px;line-height:15px}
-.ls-new{display:inline-block;margin-left:6px;padding:0 4px;font:10px/15px Verdana,sans-serif;color:#ffe9a8;background:#7a5a12;border-radius:2px;vertical-align:2px}
-.ls-fold{margin-top:5px;font-size:12px;color:#a38d6d;font-family:Verdana,sans-serif}
+.ls-modbtns .ls-btn{padding:0 6px;font-size:13px;line-height:17px}
+.ls-new{display:inline-block;margin-left:6px;padding:0 5px;font:12px/17px Verdana,sans-serif;color:#ffe9a8;background:#7a5a12;border-radius:2px;vertical-align:2px}
+.ls-fold{margin-top:6px;font-size:13px;line-height:1.5;color:#a38d6d;font-family:Verdana,sans-serif}
 .ls-fold .ls-two{color:#e0a060}
 .ls-link{color:#c9a882;cursor:pointer;text-decoration:underline}
 .ls-folded,.ls-ignored{display:none!important}
 .ls-ignored-shown{opacity:.45}
-.ls-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 10px;margin:0 0 6px;border:1px solid #3a3326;background:#0d0b08;font:12px Verdana,sans-serif;color:#a38d6d}
+.ls-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 10px;margin:0 0 6px;border:1px solid #3a3326;background:#0d0b08;font:13px Verdana,sans-serif;color:#b8a27f}
 .ls-pin{display:inline-flex;align-items:center;gap:5px;padding:1px 6px;border:1px solid #4d4230;background:#14110c;color:#e8dfe2;cursor:pointer}
 .ls-pin img{width:20px;height:auto}
-.ls-pin .ls-x{color:#8a8a8a;margin-left:2px}
+.ls-pin .ls-x{color:#b3aca0;margin-left:2px}
 .ls-pin .ls-x:hover{color:#e06a5a}
 .resultset>div.row.ls-focus{outline:2px solid #e2c27a;outline-offset:-2px;box-shadow:0 0 18px rgba(226,194,122,.45);transition:box-shadow .3s}
 .ls-quickrow{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px;padding-top:6px;border-top:1px solid #2a251c}
 .ls-quick-h{color:#a38d6d}
 .ls-set{color:#e2c27a}
-.ls-quick{font:12px/18px Verdana,sans-serif;width:200px;padding:1px 6px;color:#e8dfe2;background:#000;border:1px solid #444;border-radius:2px}
+.ls-quick{font:13px/20px Verdana,sans-serif;width:230px;padding:1px 6px;color:#e8dfe2;background:#000;border:1px solid #444;border-radius:2px}
 .ls-quick:focus{outline:none;border-color:#7a5a12}
 .ls-money{display:flex;align-items:center;gap:6px;padding:7px 10px;margin:6px 0;border:1px solid #3a3326;background:#0d0b08;font:13px Verdana,sans-serif;color:#a38d6d}
 .ls-money b{color:#e2c27a;font-weight:normal;margin-right:4px}
 .ls-money input{width:64px;box-sizing:border-box;padding:3px 6px;font:14px/20px Verdana,sans-serif;text-align:center;color:#fff8e1;background:#000;border:1px solid #4d4230;border-radius:2px}
 .ls-money input:focus{outline:none;border-color:#c8a24a}
-.ls-money input::placeholder{color:#6b6459}
+.ls-money input::placeholder{color:#8f8778}
+.ls-common{flex-wrap:wrap;gap:7px 14px;margin-top:-7px}
+.ls-common label{display:inline-flex;align-items:center;gap:6px;margin:0;font:inherit;color:#b8a27f;white-space:nowrap;cursor:text}
+.ls-common label.on{color:#ffe9a8}
+.ls-common input{width:56px}
+.ls-common label.on input{border-color:#c8a24a}
 .ls-orb{display:inline-flex;align-items:center;gap:5px;font:13px/20px Verdana,sans-serif;padding:2px 9px;color:#bbb;background:#14110c;border:1px solid #3a3326;border-radius:2px;cursor:pointer}
 .ls-orb img{width:20px;height:20px}
 .ls-orb:hover{border-color:#7a5a12}
 .ls-orb.on{color:#ffe9a8;border-color:#c8a24a;background:#241c0c}
 input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
-.ls-tiers{position:fixed;z-index:99998;min-width:200px;max-height:340px;overflow:auto;background:#0d0b08;border:1px solid #7a5a12;box-shadow:0 6px 18px rgba(0,0,0,.6);font:12px/18px Verdana,sans-serif;color:#e8dfe2;padding:3px 0}
-.ls-tiers-h{padding:2px 9px 4px;color:#a38d6d;font-size:11px;border-bottom:1px solid #2a251c;margin-bottom:2px}
+.ls-tiers{position:fixed;z-index:99998;min-width:200px;max-height:340px;overflow:auto;background:#0d0b08;border:1px solid #7a5a12;box-shadow:0 6px 18px rgba(0,0,0,.6);font:13px/20px Verdana,sans-serif;color:#e8dfe2;padding:3px 0}
+.ls-tiers-h{padding:2px 9px 4px;color:#b8a27f;font-size:12px;border-bottom:1px solid #2a251c;margin-bottom:2px}
 .ls-tiers-row{display:flex;align-items:center;gap:8px;padding:2px 9px;cursor:pointer}
 .ls-tiers-row:hover{background:#1c1609}
 .ls-tiers-row.on{background:#241c0c}
-.ls-tchip{min-width:24px;text-align:center;border-radius:2px;padding:0 3px;font-size:10px;line-height:15px}
+.ls-tchip{min-width:24px;text-align:center;border-radius:2px;padding:0 3px;font-size:12px;line-height:17px}
 .ls-tiers-v{flex:1;color:#fff8e1}
-.ls-tiers-l{color:#8a8a8a;font-size:11px}
+.ls-tiers-l{color:#b3aca0;font-size:12px}
 .ls-flash{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;padding:6px 12px;background:#14110c;border:1px solid #7a5a12;color:#e8dfe2;font:13px Verdana,sans-serif}
 `;
   function addStyle() {
@@ -1099,8 +1104,7 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
     const chip = (text, title, on, change) => row.append(btn((on ? '✓ ' : '') + text, title + (on ? ' (on: click to take it off)' : ''), () => edit(change), on ? 'on' : ''));
     row.append(el('span', 'ls-quick-h', 'Quick:'));
     chip('Instant buyout', 'Only listings you can buy at once (Travel to Hideout)', st === 'securable', (x) => { x.status = { option: st === 'securable' ? 'online' : 'securable' }; });
-    const notC = !!corr && corr.option === 'false', isC = !!corr && corr.option === 'true';
-    chip('Not corrupted', 'Leave out corrupted items', notC, (x) => setF(x, 'misc_filters', 'corrupted', notC ? null : { option: 'false' }));
+    const isC = !!corr && corr.option === 'true';
     chip('Corrupted', 'Only corrupted items', isC, (x) => setF(x, 'misc_filters', 'corrupted', isC ? null : { option: 'true' }));
     const q20 = !!qual && qual.min >= 20;
     chip('Quality 20+', 'Quality at least 20%', q20, (x) => setF(x, typ, 'quality', q20 ? null : { min: 20 }));
@@ -1239,7 +1243,7 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
   }
   function moneyRow() {
     const panel = document.querySelector('.search-panel');
-    let row = document.querySelector('.ls-money');
+    let row = document.querySelector('.ls-money:not(.ls-common)');
     if (!panel || !panel.parentNode || (!priceFilter() && !(L.query && L.query.query))) { if (row) row.remove(); return; }
     if (row && row.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
     const now = moneyNow(), pics = (L.data && L.data.orbs) || {};
@@ -1275,12 +1279,121 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
     if (now.min != null || now.max != null) row.append(btn('Clear', 'Any price', () => { lo.value = hi.value = ''; put(!!document.querySelector('.resultset')); soon(); }));
     panel.parentNode.insertBefore(row, panel.nextSibling);
   }
+  // ---- the common filters (23 Dec 2026: "we could probably do this for a few important things, things that we're going
+  // to search for very commonly") ----
+  // Under the price: the least of each you want, before a search too, without opening the site's filters. They go into
+  // the site's own search (its Vue store, the way Better PathOfExile Trading and others fill it), so they show in its
+  // filters and its Search button carries them. [name, how to read it, where: a property filter or a "total" stat, max?]
+  const COMMON = [
+    ['Level up to', 'Items you can wear at this level', 'req_filters', 'lvl', 'max'],
+    ['Life', 'At least this much total life', 'pseudo.pseudo_total_life'],
+    ['Elemental res', 'At least this much fire, cold and lightning resistance added up', 'pseudo.pseudo_total_elemental_resistance'],
+    ['Chaos res', 'At least this much chaos resistance', 'pseudo.pseudo_total_chaos_resistance'],
+    ['Move speed', 'At least this much movement speed (boots)', 'pseudo.pseudo_increased_movement_speed'],
+    ['Armour', 'At least this much armour on the item', POE2 ? 'equipment_filters' : 'armour_filters', 'ar'],
+    ['Evasion', 'At least this much evasion on the item', POE2 ? 'equipment_filters' : 'armour_filters', 'ev'],
+    ['Energy shield', 'At least this much energy shield on the item', POE2 ? 'equipment_filters' : 'armour_filters', 'es'],
+    ['DPS', 'At least this much damage per second (weapons)', POE2 ? 'equipment_filters' : 'weapon_filters', 'dps'],
+    POE2 ? ['Sockets', 'At least this many rune sockets', 'equipment_filters', 'rune_sockets'] : ['Links', 'At least this many linked sockets', 'socket_filters', 'links'],
+  ];
+  // The site's app: the thing with its store ("$store") and "save".
+  function site() {
+    const ok = (x) => x && x.$store && typeof x.$store.commit === 'function' && x.$store.state && x.$store.state.persistent;
+    if (ok(window.app)) return window.app;
+    for (const e of document.querySelectorAll('[data-v-app], #app, #trade')) {
+      const a = e.__vue_app__ && e.__vue_app__._instance && e.__vue_app__._instance.proxy, b = e.__vue__ && (e.__vue__.$root || e.__vue__);
+      for (const x of [a, b]) if (ok(x)) return x;
+    }
+    return null;
+  }
+  // The search as it stands: on the page (not searched yet too), else the last one.
+  function standing() { const s = site(); return (s && s.$store.state.persistent) || (L.query && L.query.query) || {}; }
+  const live = (f) => f && !f.disabled;
+  function andGroup(q) { return (q.stats || []).findIndex((g) => g && (g.type || 'and') === 'and' && live(g)); }
+  function commonNow([, , where, key, end = 'min'], q) {
+    let v;
+    if (key) { const g = (q.filters || {})[where]; v = live(g) && (g.filters || {})[key]; }
+    else { const g = (q.stats || [])[andGroup(q)], f = g && (g.filters || []).find((x) => x && x.id === where && live(x)); v = f && f.value; }
+    return v && v[end] != null && v[end] !== '' ? Number(v[end]) : null;
+  }
+  // Put one in (null: take it out). True when the site's own search took it.
+  function putCommon([, , where, key, end = 'min'], v) {
+    const s = site();
+    if (!s) return false;
+    const put = (k, x) => s.$store.commit(k, x), q = s.$store.state.persistent;
+    if (key) {
+      const was = Object.assign({}, (((q.filters || {})[where] || {}).filters || {})[key]);
+      if (v == null) delete was[end]; else was[end] = v;
+      put('setPropertyFilter', { group: where, index: key, value: was });
+    } else {
+      let g = andGroup(q);
+      if (g < 0) { if (v == null) return true; put('pushStatGroup', { type: 'and', filters: [] }); g = andGroup(s.$store.state.persistent); if (g < 0) return false; }
+      const list = s.$store.state.persistent.stats[g].filters || [], i = list.findIndex((x) => x && x.id === where);
+      if (v == null) { if (i >= 0) put('removeStatFilter', { group: g, index: i }); }
+      else put('setStatFilter', Object.assign({ group: g, value: { id: where, value: Object.assign({}, i >= 0 ? list[i].value : null, { min: v }), disabled: false } }, i >= 0 ? { index: i } : {}));
+    }
+    if (typeof s.save === 'function') s.save(true);
+    return true;
+  }
+  // Without the site's app: the search itself, changed and loaded again.
+  function putCommonOn(q, [, , where, key, end = 'min'], v) {
+    if (key) { setF(q, where, key, v == null ? null : { [end]: v }); return; }
+    q.stats = q.stats || [];
+    let g = q.stats[andGroup(q)];
+    if (!g) { if (v == null) return; g = { type: 'and', filters: [] }; q.stats.push(g); }
+    g.filters = (g.filters || []).filter((f) => f.id !== where);
+    if (v != null) g.filters.push({ id: where, value: { min: v }, disabled: false });
+  }
+  function commonRow() {
+    const after = document.querySelector('.ls-money:not(.ls-common)');
+    let row = document.querySelector('.ls-common');
+    if (!after) { if (row) row.remove(); return; }
+    if (row && row.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+    const q = standing(), now = COMMON.map((c) => commonNow(c, q));
+    const mf = (q.filters || {}).misc_filters, corr = live(mf) && ((mf.filters || {}).corrupted || {}).option === 'false';
+    const sig = JSON.stringify([now, corr, !!site()]);
+    if (row && row.dataset.sig === sig && row.previousSibling === after) return;
+    if (row) row.remove();
+    row = el('div', 'ls-money ls-common'); row.dataset.sig = sig;
+    row.append(el('b', null, 'Looking for'));
+    const again = () => !!document.querySelector('.resultset');
+    COMMON.forEach((c, i) => {
+      const l = el('label', now[i] != null ? 'on' : '', c[0]), b = el('input');
+      b.type = 'text'; b.inputMode = 'numeric'; b.value = now[i] == null ? '' : now[i]; l.title = c[1]; b.placeholder = c[4] ? 'any' : '–';
+      let was = b.value;
+      const put = (search) => {
+        const v = amount(b.value), same = b.value === was;
+        if (same && !search) return;
+        was = b.value; l.classList.toggle('on', v != null);
+        if (site() ? putCommon(c, v) : false) { if (search) setTimeout(clickSearch, 60); }
+        else if (search) edit((x) => putCommonOn(x, c, v));
+      };
+      b.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); put(true); b.blur(); } });
+      b.addEventListener('blur', () => { put(false); soon(); });
+      l.append(b); row.append(l);
+    });
+    row.append(btn((corr ? '✓ ' : '') + 'Not corrupted', 'Leave out corrupted items' + (corr ? ' (on: click to take it off)' : ''), () => {
+      const s = site();
+      if (!s) { edit((x) => setF(x, 'misc_filters', 'corrupted', corr ? null : { option: 'false' })); return; }
+      s.$store.commit('setPropertyFilter', { group: 'misc_filters', index: 'corrupted', value: corr ? {} : { option: 'false' } });
+      if (typeof s.save === 'function') s.save(true);
+      if (again()) setTimeout(clickSearch, 60);
+      soon();
+    }, corr ? 'on' : ''));
+    if (now.some((x) => x != null)) row.append(btn('Clear', 'Take these out of the search', () => {
+      if (site()) { COMMON.forEach((c, i) => { if (now[i] != null) putCommon(c, null); }); if (again()) setTimeout(clickSearch, 60); }
+      else edit((x) => COMMON.forEach((c, i) => { if (now[i] != null) putCommonOn(x, c, null); }));
+      soon();
+    }));
+    after.parentNode.insertBefore(row, after.nextSibling);
+  }
   // The site's own price boxes or its Clear button changed something: show the same here.
   for (const n of ['input', 'click']) document.addEventListener(n, (e) => { if (e.target && e.target.closest && e.target.closest('.search-panel')) soon(); }, true);
 
   function draw() {
     addStyle();
     try { moneyRow(); } catch (e) { L.stats.errors++; L.stats.last = String(e && e.message || e); }
+    try { commonRow(); } catch (e) { L.stats.errors++; L.stats.last = String(e && e.message || e); }
     const rows = document.querySelectorAll('.resultset > div.row[data-id]');
     L.stats.rows = rows.length;
     let done = 0, hidden = 0;
