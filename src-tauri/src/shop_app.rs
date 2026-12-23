@@ -891,7 +891,7 @@ impl World for Game<'_> {
         use enigo::{Direction, Mouse};
         let mut e = fingers()?;
         e.button(b, Direction::Press).map_err(err)?;
-        self.sleep(35);
+        self.sleep(20);
         e.button(b, Direction::Release).map_err(err)
     }
     fn ctrl(&self, down: bool) -> Result<(), String> {
@@ -933,6 +933,14 @@ impl World for Game<'_> {
     }
 }
 
+/// Our own settle and move pauses are scaled by this (23 Dec 2026: "it's pretty slow, speed it up quite a
+/// bit"). Lower = faster; 0.5 is about twice as quick. It only shrinks the little pauses between our own
+/// moves and clicks. The timeouts that wait for the game to react (the price box opening, the box settling,
+/// the orb list) keep their full budget, so going faster doesn't make it miss things. One dial so it's easy
+/// to nudge later if any step turns out to need a touch more time.
+#[cfg(windows)]
+const SPEED: f32 = 0.5;
+
 #[cfg(windows)]
 impl<'a> Hand<'a> {
     fn new(w: &'a dyn World) -> Result<Self, String> {
@@ -962,7 +970,7 @@ impl<'a> Hand<'a> {
         Ok(())
     }
     fn wait(&self, ms: u64) -> Result<(), String> {
-        let end = self.w.now() + Duration::from_millis(ms);
+        let end = self.w.now() + Duration::from_millis(((ms as f32 * SPEED) as u64).max(1));
         loop {
             self.check()?;
             let left = end.saturating_sub(self.w.now());
@@ -981,8 +989,10 @@ impl<'a> Hand<'a> {
     fn go(&mut self, to: (i32, i32)) -> Result<(), String> {
         self.check()?;
         let from = self.last;
-        for i in 1..=8 {
-            let t = i as f32 / 8.0;
+        // Already there (e.g. a Ctrl+click where the mouse sits): don't crawl through steps to the same spot.
+        if (from.0 - to.0).abs() <= 1 && (from.1 - to.1).abs() <= 1 { self.last = to; return Ok(()); }
+        for i in 1..=5 {
+            let t = i as f32 / 5.0;
             let e = t * t * (3.0 - 2.0 * t);
             let p = (from.0 + ((to.0 - from.0) as f32 * e).round() as i32, from.1 + ((to.1 - from.1) as f32 * e).round() as i32);
             self.w.put_mouse(p)?;
