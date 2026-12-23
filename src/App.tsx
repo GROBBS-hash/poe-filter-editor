@@ -25,7 +25,7 @@ import Find from "./Find";
 import Tiers from "./Tiers";
 import Gear from "./Gear";
 import MyBuild from "./MyBuild";
-import Wishlist from "./Wishlist";
+import { pruneLive } from "./wishLive";
 import Resell from "./Resell";
 import Tests from "./Tests";
 import Maps from "./Maps";
@@ -57,14 +57,14 @@ import { sitting, type Shop } from "./unsold";
 /** Where the main window's look is kept (Settings writes it too). */
 export const APP_LOOK_KEY = "app.look";
 
-type Tab = "compare" | "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "wishlist" | "tests" | "maps" | "searches" | "atlas" | "wealth" | "bulk" | "resell" | "unsold" | "flip" | "agents" | "pricecheck" | "craft" | "play" | "runs" | "challenges" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings" | WebToolId;
+type Tab = "compare" | "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "tests" | "maps" | "searches" | "atlas" | "wealth" | "bulk" | "resell" | "unsold" | "flip" | "agents" | "pricecheck" | "craft" | "play" | "runs" | "challenges" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings" | WebToolId;
 
 /** Small line icons for the side menu. */
 /** Each page's colour: a tinted tile behind its menu icon (and page title) so the menu is easy to scan. */
 const COLOURS: Record<Tab, string> = {
   compare: "#eab975", find: "#6aa8ff", tiers: "#ff8a65", presets: "#b48cff", themes: "#ff7eb6", prices: "#5fd38a",
   edits: "#4fd1c5", batch: "#ffa95a",
-  build: "#7ad0ff", wishlist: "#7ad0ff", tests: "#7ad0ff", gear: "#f0b45a",
+  build: "#7ad0ff", tests: "#7ad0ff", gear: "#f0b45a",
   maps: "#8bd67a", searches: "#8bd67a", atlas: "#a78bfa", wealth: "#f5c542", bulk: "#f5c542", resell: "#f5c542", unsold: "#f5c542", flip: "#f5c542", agents: "#9fb0c8", pricecheck: "#f5c542", craft: "#ff9f6b", play: "#6fd0a6", runs: "#8bd67a", challenges: "#e9b46a",
   profiles: "#9fb0c8", settings: "#9fb0c8", help: "#6aa8ff", home: "#e2b96f",
   solvedexile: "#6fc6d8",
@@ -85,7 +85,6 @@ const ICONS: Record<Tab, string> = {
   batch: "M4 7h13v13H4zM8 3h12v12",
   gear: "M14 3l7 7-9 9-3-3-4 4-2-2 4-4-3-3 9-9zM14 3l-2 6 3 3 6-2",
   build: "M12 3v4M12 17v4M3 12h4M17 12h4M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8",
-  wishlist: "M5 6l1.5 1.5L9 5M5 12l1.5 1.5L9 11M5 18l1.5 1.5L9 17M12 6.5h8M12 12.5h8M12 18.5h8",
   tests: "M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 14h9",
   maps: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14",
   searches: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21",
@@ -136,7 +135,6 @@ const MENU: { group: string; sub?: string; colour?: string; items: MenuItem[] }[
   ] },
   { group: "Build and gear", sub: "Your build at every stage, Act 1 to endgame, and gear for it", colour: G_PLAY, items: [
     { id: "build", name: "My build", hint: "Your Path of Building build: gems, gear and tree for every stage, Act 1 to endgame" },
-    { id: "wishlist", name: "Wishlist", hint: "Checklists towards your next build, craft or purchase: what to craft or buy next, and how close your stash is" },
     { id: "tests", name: "Tests", hint: "Things to try in game, with a tick, your numbers for each run and notes: the evidence for the next change to your build" },
     { id: "gear", name: "Unique finder", hint: "Uniques you can wear at your level that suit your skill, cheapest first, with trade links" },
     { id: "craft", name: "Crafting", hint: "What can roll on an item, and the cheapest way to get the mods you want" },
@@ -450,7 +448,13 @@ export default function App() {
   }, [look]);
   /** Bumped by the Saved note's Undo: the open page reloads so it shows the filter as it is now. */
   const [undoN, setUndoN] = useState(0);
-  const setTab = (t: Tab) => {
+  const setTab = (to: Tab | "wishlist") => {
+    // The wishlist lives beside the trade site since 23 Dec 2026: links to its old page open it there.
+    if (to === "wishlist") {
+      try { localStorage.setItem("trade.side", '"wish"'); localStorage.setItem("trade.wishlist", "true"); } catch { /* it opens as it was */ }
+      reloadPersisted("trade.side"); reloadPersisted("trade.wishlist");
+    }
+    const t: Tab = to === "wishlist" ? "trade" : to;
     if (!ALL.some(i => i.id === t)) return;
     navigate(n => {
       if (t === n.stack[n.index]) return n;
@@ -483,9 +487,9 @@ export default function App() {
 
   // Trade helper step 6: "Bought it?" said yes over the game: tick the wishlist item, put it on Resell.
   useEffect(() => {
-    const un = listen<BoughtEvent>("trade-bought", (e) => { recordBought(e.payload); });
+    const un = listen<BoughtEvent>("trade-bought", (e) => { recordBought(e.payload); pruneLive(e.payload.poe2); });
     // The next-steps window over the game ticked something on a wishlist (22 Dec).
-    const pc = listen<string>("persist-changed", (e) => reloadPersisted(e.payload));
+    const pc = listen<string>("persist-changed", (e) => { reloadPersisted(e.payload); if (e.payload.startsWith("wishlists")) pruneLive(e.payload.endsWith(".poe2")); });
     // The shop key (Alt+S, PoE 2) asks what to list something for.
     const sh = listen<ShopAsk>("shop-ask", (e) => { answerShop(e.payload); });
     return () => { for (const u of [un, pc, sh]) u.then((f) => f()).catch(() => {}); };
@@ -523,7 +527,7 @@ export default function App() {
       refresh();
     });
     // Other pages can send you somewhere (e.g. Settings → "Open the Maps page").
-    const onGoto = (e: Event) => { const t = (e as CustomEvent<string>).detail as Tab; if (t) setTab(t); };
+    const onGoto = (e: Event) => { const t = (e as CustomEvent<string>).detail as Tab | "wishlist"; if (t) setTab(t); };
     window.addEventListener("goto-tab", onGoto);
     const onFocus = () => refresh();
     window.addEventListener("focus", onFocus);
@@ -704,7 +708,6 @@ export default function App() {
       {tab === "help" && <Help key={helpStart} start={helpStart} keys={keys} go={(t) => setTab(t as Tab)} />}
       {tab === "gear" && game !== "Poe2" && <Gear />}
       {tab === "build" && <MyBuild />}
-      {tab === "wishlist" && game && <Wishlist key={game} game={game} />}
       {tab === "tests" && <Tests />}
       {tab === "maps" && game !== "Poe2" && <Maps />}
       {tab === "searches" && (game === "Poe2" ? <StashSearches2 /> : <StashSearches />)}

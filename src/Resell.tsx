@@ -245,8 +245,8 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
       {bought.length === 0 ? (
         <div className="card rs-empty">
           <h3>Nothing bought yet</h3>
-          <p className="muted">On the Wishlist, tick something when you buy it and say what you paid: it lands here, with what it sells for now. After levelling, sell it back from this page.</p>
-          <div className="row"><button className="primary" onClick={() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "wishlist" }))}>Open the Wishlist</button>
+          <p className="muted">On the wishlist (beside the trade site), tick something when you buy it and say what you paid: it lands here, with what it sells for now. After levelling, sell it back from this page.</p>
+          <div className="row"><button className="primary" onClick={() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "wishlist" }))}>Open the wishlist</button>
             <button onClick={() => setAdding(true)}>+ Add something you bought</button></div>
         </div>
       ) : (

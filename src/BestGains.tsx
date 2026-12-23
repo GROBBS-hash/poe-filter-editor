@@ -151,7 +151,7 @@ export async function measure(g: Guide, target: number, say: (t: string) => void
   // 4. The rest of the wishlist: not something PoB can try here, shown with its price.
   for (const w of items) {
     if (SLOT[w.id] || w.kind === "gem" || w.kind === "normal") continue;
-    out.push({ key: `info-${w.id}`, kind: "info", name: plain(w.name), sub: "Path of Building can't try this one here: see the Wishlist", icon: w.art || w.icon || null,
+    out.push({ key: `info-${w.id}`, kind: "info", name: plain(w.name), sub: "Path of Building can't try this one here: see the wishlist beside the trade site", icon: w.art || w.icon || null,
       div: w.div, points: 0, respec: 0, dps: 0, ehp: 0 });
   }
   if (!res.base.dps) notes.push("Path of Building shows 0 damage for this build: in Path of Building, set your main skill (the one with the most supports) and copy the code again.");

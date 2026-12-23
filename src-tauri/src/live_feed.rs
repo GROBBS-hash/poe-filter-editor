@@ -34,19 +34,19 @@ fn sessid(app: &AppHandle) -> String { app.state::<AppState>().store.lock().unwr
 
 /// Starts a feed for each live search that has none (called every few seconds by the live-search loop). A feed is
 /// "for" a search's setup in a league: if either changes, the old one stops and a new one starts.
-pub fn keep_feeds(app: &AppHandle, live: &[(u64, String, filter_core::trade::TradeSetup)]) {
+pub fn keep_feeds(app: &AppHandle, live: &[wish_live::Live]) {
     if sessid(app).is_empty() { return; }
     let (poe2, league) = trade_league(app);
-    for (id, name, setup) in live {
-        let key = format!("{poe2}|{league}|{}", serde_json::to_string(setup).unwrap_or_default());
+    for l in live {
+        let (id, key) = (l.id, format!("{poe2}|{league}|{}", l.mark()));
         {
             let mut g = RUNNING.lock().unwrap();
             let m = g.get_or_insert_with(HashMap::new);
-            if m.get(id) == Some(&key) || resting(*id) { continue; }
-            m.insert(*id, key.clone());
+            if m.get(&id) == Some(&key) || resting(id) { continue; }
+            m.insert(id, key.clone());
         }
-        let (app, id, name, setup) = (app.clone(), *id, name.clone(), setup.clone());
-        thread::spawn(move || run_feed(app, id, name, setup, key));
+        let (app, l) = (app.clone(), l.clone());
+        thread::spawn(move || run_feed(app, l, key));
     }
 }
 
@@ -62,10 +62,11 @@ pub fn drop_others(live: &[u64]) {
     if let Some(m) = RUNNING.lock().unwrap().as_mut() { m.retain(|id, _| live.contains(id)); }
 }
 
-fn run_feed(app: AppHandle, id: u64, name: String, setup: filter_core::trade::TradeSetup, key: String) {
+fn run_feed(app: AppHandle, l: wish_live::Live, key: String) {
+    let id = l.id;
     let mut wait = 20u64;
     while wanted(id, &key) {
-        match feed_once(&app, id, &name, &setup, &key) {
+        match feed_once(&app, &l, &key) {
             Ok(()) => wait = 20,
             Err(Stop::Rest(secs)) => { rest(id, secs); break; }
             Err(Stop::Retry) => {}
@@ -82,7 +83,8 @@ fn run_feed(app: AppHandle, id: u64, name: String, setup: filter_core::trade::Tr
 
 enum Stop { Rest(u64), Retry }
 
-fn feed_once(app: &AppHandle, id: u64, name: &str, setup: &filter_core::trade::TradeSetup, key: &str) -> Result<(), Stop> {
+fn feed_once(app: &AppHandle, l: &wish_live::Live, key: &str) -> Result<(), Stop> {
+    let id = l.id;
     let sess = sessid(app);
     if sess.is_empty() { return Err(Stop::Rest(600)); }
     // One search for the feed's id, only with room to spare for your own price checks.
@@ -91,7 +93,7 @@ fn feed_once(app: &AppHandle, id: u64, name: &str, setup: &filter_core::trade::T
         thread::sleep(Duration::from_secs(5));
     }
     let (poe2, league) = trade_league(app);
-    let q = trade_query(app, poe2, setup);
+    let q = l.query(app, poe2);
     let (sid, _, _) = trade_api::search_logged_in(poe2, &league, &q, &sess).map_err(|_| Stop::Retry)?;
     let mut req = trade_api::live_url(poe2, &league, &sid).into_client_request().map_err(|_| Stop::Rest(3600))?;
     let h = req.headers_mut();
@@ -133,7 +135,7 @@ fn feed_once(app: &AppHandle, id: u64, name: &str, setup: &filter_core::trade::T
                     set_open(id, key, true);
                 }
                 let new: Vec<String> = v["new"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
-                if !new.is_empty() { show_new(app, id, name, poe2, &sid, &url, &new, &sess); }
+                if !new.is_empty() { show_new(app, l, poe2, &sid, &url, &new, &sess); }
             }
             // Too many feeds open for this account (code 1013): leave it to the 90-second check for a while.
             Message::Close(Some(f)) if u16::from(f.code) == 1013 => return Err(Stop::Rest(1800)),
@@ -146,23 +148,18 @@ fn feed_once(app: &AppHandle, id: u64, name: &str, setup: &filter_core::trade::T
 /// New listings from the feed: fetched logged in (so instant buyouts carry their Travel to Hideout token), then the
 /// same pop-up as the 90-second check. Since PoE 2 1.0 one entry can stand for several listings (a long token):
 /// those are fetched on their own, plain ids ten at a time.
-fn show_new(app: &AppHandle, id: u64, name: &str, poe2: bool, sid: &str, url: &str, new: &[String], sess: &str) {
-    let fresh = app.state::<AppState>().saved.lock().unwrap().unseen(id, new);
+fn show_new(app: &AppHandle, l: &wish_live::Live, poe2: bool, sid: &str, url: &str, new: &[String], sess: &str) {
+    let fresh = app.state::<AppState>().saved.lock().unwrap().unseen(l.id, new);
     if fresh.is_empty() { return; }
     let (tokens, plain): (Vec<String>, Vec<String>) = fresh.into_iter().partition(|x| x.len() > 100);
     let mut groups: Vec<Vec<String>> = tokens.into_iter().map(|t| vec![t]).collect();
     groups.extend(plain.chunks(10).map(|c| c.to_vec()));
-    let rates = currency_rates(app);
-    let mut listings = Vec::new();
+    let mut got = Vec::new();
     for g in groups.into_iter().take(3) {
         if !trade_api::has_room("fetch", 3) { break; }
-        if let Ok(f) = trade_api::fetch_logged_in(poe2, &g, sid, sess) { listings.extend(filter_core::trade::listings(&f, &rates)); }
+        if let Ok(f) = trade_api::fetch_logged_in(poe2, &g, sid, sess) { got.push(f); }
     }
-    if listings.is_empty() { return; }
-    if let Some(w) = app.get_webview_window("trades") {
-        let _ = w.emit("live-hit", LiveHit { search: name.to_string(), listings, url: url.to_string() });
-        if !w.is_visible().unwrap_or(false) { win_place::show_over_game(app, &w); }
-    }
+    l.show(app, poe2, url, &got);
 }
 
 #[derive(Serialize)]

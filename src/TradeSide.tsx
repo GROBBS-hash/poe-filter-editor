@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import TradeWish, { type TradeTabsState } from "./TradeWish";
 import { SoundButton } from "./SoundPicker";
 import type { Sound } from "./StyleEditor";
-import { ItemIcon } from "./icons";
 import { usePersist } from "./usePersist";
+import { HOW, useWishLive } from "./wishLive";
+import { CurrencyIcon, ItemIcon } from "./icons";
 import { BuyButton, RARITY, slotName, type PobState } from "./BuildView";
 
 /** A pinned item or a live search hit (trade_helper.rs keeps them; the page sent them). */
@@ -47,6 +48,7 @@ const PERMANENT = /^(standard|hardcore|solo self-found|ssf |hardcore ssf)/i;
 export default function TradeSide({ game, tabs }: { game: "Poe1" | "Poe2"; tabs: TradeTabsState | null }) {
   const p2 = game === "Poe2";
   const [side, setSide] = usePersist<Side>("trade.side", "wish");
+  const wishLive = useWishLive(p2);
   const [lists, setLists] = useState<Lists | null>(null);
   const [league, setLeague] = useState<string | null>(null);
   const [seenLive, setSeenLive] = useState<string | null>(null);
@@ -103,7 +105,7 @@ export default function TradeSide({ game, tabs }: { game: "Poe1" | "Poe2"; tabs:
           </button>
         ))}
       </div>
-      <TradeWish game={game} tabs={tabs} hidden={side !== "wish"} />
+      <TradeWish game={game} tabs={tabs} hidden={side !== "wish"} live={wishLive} />
       {side === "build" && <BuildGear />}
       {side === "fav" && lists && <Favourites lists={lists} league={league} p2={p2} edit={edit} openSearch={openSearch} openHit={openHit} />}
       {side === "recent" && lists && (
@@ -143,7 +145,7 @@ export default function TradeSide({ game, tabs }: { game: "Poe1" | "Poe2"; tabs:
             <span className="muted small tside-grow">{lists.live.length ? `${lists.live.length} new listing${lists.live.length === 1 ? "" : "s"}` : "Live searches"}</span>
             {lists.live.length > 0 && <button className="link small" onClick={() => edit({ t: "clear_live" })}>Clear</button>}
           </div>
-          {lists.searches.length > 0 && (
+          {lists.searches.length + wishLive.lives.length > 0 && (
             <div className="tside-running">
               {lists.searches.map((r) => (
                 <div key={`${r.tab}-${r.id}`} className="tside-run">
@@ -159,11 +161,18 @@ export default function TradeSide({ game, tabs }: { game: "Poe1" | "Poe2"; tabs:
                   </span>
                 </div>
               ))}
+              {wishLive.lives.map((l) => (
+                <div key={l.key} className="tside-run">
+                  <span className={`tside-run-dot ${l.how === "instant" ? "" : "slow"}`} title={HOW[l.how]} />
+                  <span className="tside-run-nm" title={`From your wishlist. ${HOW[l.how]}`}>★ {l.name}, {l.n}<CurrencyIcon id={l.cur} size={13} /> or less</span>
+                  <span className="tside-run-sw"><button className="on" title="Stop watching for it" onClick={() => wishLive.off([l.key])}>×</button></span>
+                </div>
+              ))}
               <div className="tside-run-sound small muted">Alert sound <SoundButton value={lists.sound} onChange={(v) => edit({ t: "live_sound", sound: v })} /></div>
             </div>
           )}
           <div className="tside-list">
-            {lists.live.length === 0 && <p className="tside-empty">Start a live search on the trade site (the <b>Activate Live Search</b> button next to Search). Each new listing it finds comes here, from every tab at once, even the ones in the background.</p>}
+            {lists.live.length === 0 && <p className="tside-empty">Start a live search on the trade site (the <b>Activate Live Search</b> button next to Search), or press <b>Live</b> on a wishlist item. Each new listing it finds comes here, from every tab at once, even the ones in the background.</p>}
             {lists.live.map((h) => <HitRow key={h.id} h={h} sub={[h.price, h.seller, ago(h.at)].filter(Boolean).join(" · ")} extra={h.search}
               tip={`${[h.name, h.base !== h.name ? h.base : "", ...h.mods].filter(Boolean).join("\n")}\n\n${h.tab != null && tabs?.tabs.some((t) => t.key === h.tab) ? "Click: to its tab." : "Click: open its search."}`}
               onClick={() => openHit(h)} />)}

@@ -378,7 +378,7 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
       </>}
 
       {isOwn(g)
-        ? <p className="muted small">Your own build: each note says who it came from. The gear to buy is in the Wishlist.</p>
+        ? <p className="muted small">Your own build: each note says who it came from. The gear to buy is on the wishlist beside the trade site.</p>
         : <p className="muted small">From {g.author}'s guide on Mobalytics. Open it there for videos and comments.</p>}
     </div>
   );

@@ -70,6 +70,7 @@ const nextView = () => {
 // ?guides: three guides, to try the pills on My build and in the F6 window (?build=none&game=poe2&guides).
 let guideStore = new URLSearchParams(location.search).has("guides") ? { ...previewGuides, list: [previewGuides.list[0], ...[["Ritualist", "[1.0] Radiant Grief Ritualist - Leveling & End Game"], ["Assassin", "[1.0] The ULTIMATE Shadow Leveling Build"]]
   .map(([asc, title]) => ({ ...previewGuides.list[0], url: `https://mobalytics.gg/poe-2/builds/${asc}`, asc, title }))] } : previewGuides;
+let wishLives: { key: string; name: string; n: number; cur: string; query: unknown; how: string }[] = [];
 let savedSearches = [
   { id: 1, name: "Stygian Vise, life + res", live: true, setup: { filters: [{ enabled: true, label: "+# to maximum Life" }, { enabled: true, label: "+#% total Elemental Resistance" }] } },
   { id: 2, name: "Large Cluster Jewel: Lightning", live: false, setup: { filters: [{ enabled: true, label: "1 Added Passive Skill is Thunderstruck" }] } },
@@ -451,6 +452,10 @@ mockIPC((cmd, args) => {
   ] : [];
   // Price check page: saved searches (Live on/off and delete work in the preview).
   if (cmd === "saved_list") return savedSearches;
+  // Wishlist live searches.
+  if (cmd === "wish_live_get") return wishLives;
+  if (cmd === "wish_live_set") { const a = args as { key: string; name: string; n: number; cur: string; query: unknown }; wishLives = [...wishLives.filter((l) => l.key !== a.key), { ...a, how: wishLives.length < 3 ? "instant" : "turns" }]; return wishLives; }
+  if (cmd === "wish_live_off") { const a = args as { keys: string[] }; wishLives = wishLives.filter((l) => !a.keys.includes(l.key)); return wishLives; }
   if (cmd === "saved_live") { const a = args as { id: number; on: boolean }; savedSearches = savedSearches.map((s) => s.id === a.id ? { ...s, live: a.on } : s); return savedSearches; }
   if (cmd === "saved_delete") { const a = args as { id: number }; savedSearches = savedSearches.filter((s) => s.id !== a.id); return savedSearches; }
   { const p = playMock(cmd, args); if (p !== undefined) return p; }

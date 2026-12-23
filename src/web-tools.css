@@ -93,7 +93,6 @@
 .twish-state.open { color: var(--green); }
 .twish-state.buy { color: var(--gold); border: 1px solid var(--gold); border-radius: 6px; padding: 0 7px; }
 .twish .wish-paid { margin: 2px 0 6px; padding: 8px 10px; gap: 6px 8px; font-size: 12.5px; }
-.twish-all { margin: 0; padding: 8px 12px 10px; border-top: 1px solid var(--line); text-align: left; }
 .webtool-bar > button.on { border-color: var(--gold); color: var(--gold); }
 .webtool-exts { display: grid; gap: 12px; max-width: 760px; }
 .webtool-exts h3 { margin: 0 0 6px; }
@@ -141,3 +140,53 @@
 .tbuild-buy { display: contents; }
 .tbuild-row .bv-buy { grid-column: 3; grid-row: 1; }
 .tbuild-row .bv-buynote { grid-column: 2 / -1; grid-row: 2; }
+
+/* One wishlist, beside the trade site (23 Dec 2026): its tools, notes, Live and adding an item. */
+.twish-top { display: flex; gap: 5px; }
+.twish-top .twish-pick { flex: 1; min-width: 0; }
+.twish-top > button { min-height: 0; padding: 0; width: 32px; font-size: 16px; line-height: 1; flex: none; }
+.twish-top > button.on { border-color: var(--gold); color: var(--gold); }
+.twish-head .cur-icon { vertical-align: -3px; margin-left: 2px; }
+.twish-head b { color: var(--text); }
+.twish-bar { height: 5px; border-radius: 3px; background: var(--raised); overflow: hidden; }
+.twish-bar i { display: block; height: 100%; background: var(--gold); border-radius: 3px; transition: width .3s; }
+.twish-manage, .twish-add, .twish-live { display: grid; gap: 7px; padding: 9px 10px; border: 1px solid var(--line-2); border-radius: 7px; background: var(--raised); }
+.twish-manage label, .twish-manage .text { display: block; width: 100%; margin: 0; }
+.twish-manage select { width: 100%; }
+.twish-manage-links { display: flex; gap: 12px; }
+.twish-manage .link, .twish-add .link { justify-self: start; text-align: left; padding: 0; }
+.twish-manage .danger { border-color: var(--red); color: var(--red); }
+.twish-add { margin: 6px 0; }
+.twish-live { margin: 2px 6px 8px; font-size: 12.5px; }
+.twish-live-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.twish-live-row > .text { flex: 1 1 64px; min-width: 0; width: 64px; margin: 0; }
+.twish .orb-pick button { padding: 3px 6px; font-size: 11.5px; }
+.twish-watch { display: flex; gap: 6px; align-items: flex-start; }
+.twish-watch input { margin: 2px 0 0; }
+.twish-on { font-size: 11.5px; line-height: 1.3; color: var(--green); }
+.twish-on .cur-icon, .tside-run-nm .cur-icon { width: 13px; height: 13px; vertical-align: -2px; margin-left: 2px; }
+.tside-run-dot.slow { box-shadow: none; opacity: .6; }
+.twish-btns { display: flex; align-items: center; gap: 3px; }
+.twish-b { min-height: 0; padding: 0 5px; font-size: 11px; line-height: 17px; border-radius: 6px; color: var(--muted); background: transparent; border: 1px solid var(--line-2); }
+.twish-b:hover { color: var(--text); border-color: var(--gold); }
+.twish-b.live { color: var(--green); border-color: var(--green); }
+.twish-more { margin: 0 8px 8px 34px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.twish-more p { margin: 3px 0; }
+.twish-more ol { margin: 2px 0 6px; padding-left: 18px; }
+.twish-more li { margin: 3px 0; }
+.twish-more ol .item-icon { vertical-align: middle; width: 20px; height: 20px; }
+.twish-more .wish-warn { padding: 6px 8px; }
+.twish-step { align-items: flex-start; }
+.twish-step .wish-md { font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.twish-step .item-icon, .twish-step .wish-noicon { width: 24px; height: 24px; }
+.twish-notes { padding: 0 8px 4px; }
+.twish-notes > .link { padding: 3px 0; color: var(--muted); }
+.twish-notes .wish-notes { margin: 2px 0 6px; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.twish-notes .wish-notes p { margin: 3px 0; }
+.twish-level { display: flex; align-items: center; gap: 6px; margin: 2px 6px 6px; }
+.twish-none { padding: 14px 8px; }
+.twish .ifind { min-width: 0; }
+.twish-wide { width: 100%; min-width: 0; margin: 0; }
+.twish-many { display: flex; align-items: center; gap: 8px; }
+.twish-many .wish-n { width: 62px; margin: 0 !important; }
+.twish .wg-note { white-space: normal; min-width: 0; flex: 1 1 100%; }

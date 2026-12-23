@@ -41,6 +41,7 @@ mod agents_app;
 mod voice_app;
 mod flip_app;
 mod live_feed;
+mod wish_live;
 mod exchange_app;
 mod freeze_watch;
 mod data_feed;
@@ -1971,44 +1972,48 @@ struct LiveHit { search: String, listings: Vec<filter_core::trade::Listing>, url
 /// limits with requests to spare, and never just after you price check something.
 fn start_live_searches(app: AppHandle) {
     thread::spawn(move || {
+        let every = Duration::from_secs(90);
         let mut due: std::collections::HashMap<u64, std::time::Instant> = Default::default();
+        // Past the first three (wish_live.rs): one of them at a time, the one not looked at the longest.
+        let mut turn = std::time::Instant::now();
+        let mut looked: std::collections::HashMap<u64, std::time::Instant> = Default::default();
         loop {
             thread::sleep(Duration::from_secs(5));
-            let state = app.state::<AppState>();
-            let live: Vec<(u64, String, filter_core::trade::TradeSetup)> = state.saved.lock().unwrap().list.iter()
-                .filter(|s| s.live).map(|s| (s.id, s.name.clone(), s.setup.clone())).collect();
-            due.retain(|id, _| live.iter().any(|l| l.0 == *id));
-            // Logged in: each live search gets the trade site's live feed (instant); the check below covers the rest.
-            live_feed::drop_others(&live.iter().map(|l| l.0).collect::<Vec<_>>());
-            live_feed::keep_feeds(&app, &live);
+            let live = wish_live::all(&app.state::<AppState>());
+            due.retain(|id, _| live.iter().any(|l| l.id == *id));
+            looked.retain(|id, _| live.iter().any(|l| l.id == *id));
+            let (first, rest) = live.split_at(live.len().min(wish_live::FIRST));
+            // Logged in: each of the first gets the trade site's live feed (instant); the check below covers the rest.
+            live_feed::drop_others(&first.iter().map(|l| l.id).collect::<Vec<_>>());
+            live_feed::keep_feeds(&app, first);
             let now = std::time::Instant::now();
-            for (id, name, setup) in live {
-                if live_feed::is_open(id) { due.insert(id, now + Duration::from_secs(90)); continue; }
-                if due.get(&id).map(|t| *t > now).unwrap_or(false) { continue; }
-                if LAST_MANUAL.lock().unwrap().map(|t| t.elapsed() < Duration::from_secs(20)).unwrap_or(false) { break; }
-                if !trade_api::has_room("search", 3) || !trade_api::has_room("fetch", 3) { break; }
-                let (poe2, league) = trade_league(&app);
-                let q = trade_query(&app, poe2, &setup);
-                let fresh = match trade_api::search(poe2, &league, &q) {
-                    Ok((sid, ids, _)) => {
-                        due.insert(id, now + Duration::from_secs(90));
-                        let fresh = state.saved.lock().unwrap().fresh(id, &ids);
-                        if fresh.is_empty() { continue; }
-                        (sid, fresh)
-                    }
-                    Err(_) => { due.insert(id, now + Duration::from_secs(180)); continue; }
-                };
-                let (sid, ids) = fresh;
-                let Ok(fetched) = trade_api::fetch(poe2, &ids, &sid) else { continue };
-                let listings = filter_core::trade::listings(&fetched, &currency_rates(&app));
-                if listings.is_empty() { continue; }
-                if let Some(w) = app.get_webview_window("trades") {
-                    let _ = w.emit("live-hit", LiveHit { search: name, listings, url: trade_api::site_url(poe2, &league, &sid) });
-                    if !w.is_visible().unwrap_or(false) { win_place::show_over_game(&app, &w); }
+            let mut room = true;
+            for l in first {
+                if live_feed::is_open(l.id) { due.insert(l.id, now + every); continue; }
+                if due.get(&l.id).map(|t| *t > now).unwrap_or(false) { continue; }
+                match look_live(&app, l) {
+                    None => { room = false; break; }
+                    Some(ok) => { due.insert(l.id, now + if ok { every } else { every * 2 }); }
                 }
             }
+            if !room || now < turn { continue; }
+            let Some(l) = rest.iter().min_by_key(|l| looked.get(&l.id).copied()) else { continue };
+            if look_live(&app, l).is_some() { looked.insert(l.id, now); turn = now + every; }
         }
     });
+}
+
+/// Searches for one live search and shows what's new. None: not now (no room under the site's limits, or you just
+/// price checked something). Some(false): the site refused.
+fn look_live(app: &AppHandle, l: &wish_live::Live) -> Option<bool> {
+    if LAST_MANUAL.lock().unwrap().map(|t| t.elapsed() < Duration::from_secs(20)).unwrap_or(false) { return None; }
+    if !trade_api::has_room("search", 3) || !trade_api::has_room("fetch", 3) { return None; }
+    let (poe2, league) = trade_league(app);
+    let Ok((sid, ids, _)) = trade_api::search(poe2, &league, &l.query(app, poe2)) else { return Some(false) };
+    let fresh = app.state::<AppState>().saved.lock().unwrap().fresh(l.id, &ids);
+    if fresh.is_empty() { return Some(true); }
+    if let Ok(got) = trade_api::fetch(poe2, &fresh, &sid) { l.show(app, poe2, &trade_api::site_url(poe2, &league, &sid), &[got]); }
+    Some(true)
 }
 
 /// Sends a seller the trade site's whisper: brings the game to the front and types it (one message per press).
@@ -5404,7 +5409,7 @@ pub fn run() {
             list_farm_presets,
             apply_farm_preset,
             list_level_presets,
-            shop_app::shop_answer, shop_app::shop_view, shop_app::shop_reprice, shop_app::shop_relist, shop_app::shop_bag, shop_app::shop_league, shop_app::shop_sell, own_key_hide, get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, trade_sales, sales_to_price, sale_worth, roll_price, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, wealth_app::price_kinds, price_movers, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, clicker_status, clicker_start, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
+            wish_live::wish_live_get, wish_live::wish_live_set, wish_live::wish_live_off, shop_app::shop_answer, shop_app::shop_view, shop_app::shop_reprice, shop_app::shop_relist, shop_app::shop_bag, shop_app::shop_league, shop_app::shop_sell, own_key_hide, get_tiers, only_show_stack, get_threads, reset_item, get_rule_section, get_map_tiers, set_tiers, build_tree_opt, set_build_tree, trade_search, trade_bulk, map_dangers, map_suggest, map_tool_get, map_tool_save, map_tool_regex, map_regex_read, map_regex_wants, map_tool_stats, current_trade_league, trade_sales, sales_to_price, sale_worth, roll_price, poe2_search_get, poe2_search_save, poe2_search_text, poe2_avoid_from_regex, file_trouble, map_regex_copy, map_tool_trade, trade_action, hide_trades_window, wealth_app::wealth_get, wealth_app::price_kinds, price_movers, money_unit, poe2_listed::poe2_listed_read, poe2_listed::poe2_listed_get, bulk_app::bulk_get, bulk_app::bulk_basket, bulk_app::bulk_live, wealth_app::wealth_setup, wealth_app::wealth_prefs, wealth_app::wealth_scan, wealth_app::wealth_profile_save, wealth_app::wealth_profile_delete, wealth_app::wealth_profile_use, wealth_app::wealth_tabs_refresh, wealth_app::wealth_price_rares, wealth_app::wealth_find, wealth_app::wealth_count_rares, wealth_app::wealth_guild, updates::update_status, open_editor, editor_to_game, clicker_status, clicker_start, price_count_below, price_thin_cards, updates::update_install, wealth_app::session_start, wealth_app::session_check, wealth_app::session_pause, wealth_app::session_stop, wealth_app::session_delete, wealth_app::earnings_overlay, saved_list, saved_add, saved_delete, saved_live, report_problem, send_whisper, copy_text, hide_trade_window, keep_on_screen,
             move_tier_item,
             stack_choices,
             gear_setup,

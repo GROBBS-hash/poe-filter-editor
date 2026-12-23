@@ -29,8 +29,14 @@ export function ItemFind({ onPick, start = "", small }: { onPick: (i: FoundItem 
   useEffect(() => {
     const n = ++seq.current;
     if (q.trim().length < 2 || picked) { setR(null); return; }
-    invoke<Found>("price_search", { q: q.trim() }).then((x) => { if (n === seq.current) { setR(x); setSel(0); } }).catch(() => {});
-  }, [q, picked]);
+    invoke<Found>("price_search", { q: q.trim() }).then((x) => {
+      if (n !== seq.current) return;
+      setR(x); setSel(0);
+      // Typed in full without picking it from the list: still that item ("Headhunter" the belt, not a rare called that).
+      const same = x.results.find((e) => e.name.toLowerCase() === q.trim().toLowerCase());
+      if (same) onPick(itemOf(same));
+    }).catch(() => {});
+  }, [q, picked]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = (r?.results ?? []).slice(0, small ? 5 : 8);
   const pick = (e: Entry) => { const i = itemOf(e); setPicked(i); setQ(e.name); setOpen(false); onPick(i); };
   const type = (v: string) => { setQ(v); setPicked(null); setOpen(true); onPick(v.trim() ? typedItem(v.trim()) : null); };

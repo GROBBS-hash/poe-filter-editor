@@ -1013,6 +1013,8 @@ impl<'a> Hand<'a> {
                 }
                 self.wait(30)?;
                 self.w.tap(b)?;
+                // Took the mouse during the click itself: seen before the next move puts it back.
+                self.check()?;
             }
             self.wait(20)
         })();

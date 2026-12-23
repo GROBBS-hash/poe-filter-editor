@@ -852,7 +852,7 @@ pub fn trade_search_url(app: AppHandle, poe2: bool, id: String, league: Option<S
 
 /// A live search's new listings in the Trades box over the game (the same box as saved searches' live hits), with
 /// each item's picture, whether it beats what you wear, a sound, and "Open in Lodestone".
-fn alert(app: &AppHandle, poe2: bool, search: &str, url: &str, tab: Option<u32>, fresh: &[(Value, Value)], sound: Option<Value>) {
+fn alert(app: &AppHandle, poe2: bool, search: &str, url: &str, tab: Option<u32>, fresh: &[(Value, Value)], sound: Option<Value>, travel: bool) {
     let rates = currency_rates(app);
     let raws: Vec<Value> = fresh.iter().filter(|(_, r)| r["item"].is_object()).map(|(p, r)| json!({ "id": p["id"], "item": r["item"] })).collect();
     let answers = if raws.is_empty() { json!({}) } else { answer(app, poe2, &raws) };
@@ -862,7 +862,7 @@ fn alert(app: &AppHandle, poe2: bool, search: &str, url: &str, tab: Option<u32>,
         let Some(mut l) = filter_core::trade::listings(&json!({ "result": [raw] }), &rates).into_iter().next() else { continue };
         // Travel to Hideout goes through pathofexile.com's login; a token from the new PoE 2 site may not work there,
         // so those listings show "Instant" and Open in Lodestone (the site's own Travel button) instead.
-        if url.contains("pathofexile2.com") { l.travel = None; }
+        if !travel && url.contains("pathofexile2.com") { l.travel = None; }
         let a = &answers[p["id"].as_str().unwrap_or("")];
         items.push(json!({ "id": p["id"], "name": p["name"], "base": p["base"], "art": p["art"], "vs": a["vs"], "wish": a["wish"] }));
         listings.push(l);
@@ -873,6 +873,33 @@ fn alert(app: &AppHandle, poe2: bool, search: &str, url: &str, tab: Option<u32>,
     let Some(w) = app.get_webview_window("trades") else { return };
     let _ = w.emit("live-hit", json!({ "search": search, "listings": listings, "url": url, "items": items, "tab": tab, "sound": sound, "lodestone": true }));
     if !w.is_visible().unwrap_or(false) { win_place::show_over_game(app, &w); }
+}
+
+/// A wishlist item listed at your price or less (wish_live.rs): the same box and sound. Its Travel button works: these
+/// were read with pathofexile.com's login.
+pub(crate) fn alert_wish(app: &AppHandle, poe2: bool, search: &str, url: &str, fresh: &[(Value, Value)]) {
+    let sound = live_sound(&marks_for(&app.state::<AppState>(), poe2));
+    {
+        // And on the side list's Live tab, with the other live searches' hits.
+        let mut live = LIVE.lock().unwrap();
+        for (p, raw) in fresh {
+            if live.iter().any(|(_, x)| x["id"] == p["id"]) { continue; }
+            let (pr, text) = (&raw["listing"]["price"], |v: &Value| v.as_str().unwrap_or("").to_string());
+            let mut h = p.clone();
+            h["price"] = json!(format!("{} {}", pr["amount"], text(&pr["currency"])));
+            h["seller"] = json!(text(&raw["listing"]["account"]["name"]));
+            h["mods"] = raw["item"]["explicitMods"].clone();
+            h["url"] = json!(url);
+            let Some(mut h) = clean_pin(&h) else { continue };
+            h["tab"] = Value::Null;
+            h["search"] = json!(search);
+            h["at"] = json!(unix_now());
+            live.insert(0, (poe2, h));
+        }
+        live.truncate(150);
+    }
+    let _ = app.emit("trade-lists", json!({ "poe2": poe2 }));
+    alert(app, poe2, search, url, None, fresh, Some(sound), true);
 }
 
 /// "Open in Lodestone" on a live hit (or its key): the trade page in front, on the tab the hit came in on (or its
@@ -1084,7 +1111,7 @@ fn handle(app: &AppHandle, poe2: bool, label: &str, events: &[Value]) {
     drop(lock);
     if changed || lists { let _ = app.emit("trade-lists", json!({ "poe2": poe2 })); }
     if changed { push_marks(app); }
-    for (search, url, key, fresh, sound) in alerts { alert(app, poe2, &search, &url, key, &fresh, sound); }
+    for (search, url, key, fresh, sound) in alerts { alert(app, poe2, &search, &url, key, &fresh, sound, false); }
     for (how, raw, url, tab) in contacts { crate::trade_buy::from_page(app, poe2, how, &raw, &url, tab); }
     for e in helpers { crate::trade_search::on_event(app, poe2, label, e); }
 }
