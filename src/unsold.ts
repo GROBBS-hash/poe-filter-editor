@@ -28,13 +28,13 @@ export function advise(i: Listed, w: Worth | undefined, r: Rates): Advice {
   if (!CURS.includes(i.currency as Cur) || !Number.isInteger(i.amount)) return { to: null, why: "Priced in another orb", others, by };
   const from: Paid = { n: i.amount, cur: i.currency as Cur }, mine = chaosOf(from, r);
   const ten = dropPrice(from, 10, r);
-  if (others == null || mine == null) return { to: ten, why: ten ? "Nothing to compare it with: 10% less" : "Already as low as it goes", others, by };
+  if (others == null || mine == null) return { to: ten, why: ten ? "Nothing to compare it with, so a bit less" : "Already as low as it goes", others, by };
   if (others < mine * 0.97) {
     // More than 90% off is a wrong match sooner than a wrong price.
     const pct = Math.min(90, (1 - (others * 0.95) / mine) * 100), to = dropPrice(from, pct, r);
     return { to, why: to ? "Others ask less" : "Already as low as it goes", others, by };
   }
-  return { to: ten, why: ten ? "Your price is fair, but nobody took it: 10% less" : "Already as low as it goes", others, by };
+  return { to: ten, why: ten ? "Your price is fair, but nobody took it, so a bit less" : "Already as low as it goes", others, by };
 }
 
 /** Which to ask about next: rolls count on uniques and rares, oldest first, not asked in the last two days. */
