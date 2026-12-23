@@ -118,6 +118,7 @@ export default function WebToolPage({ tool, covered, game, pin }: { tool: WebToo
   const [exts, setExts] = useState(false);
   const [gearOpen, setGearOpen] = useState(false);
   const [gearRev, setGearRev] = useState(0);
+  const [optsOpen, setOptsOpen] = usePersist("trade.options", false);
   // "+ Wishlist" on a trade listing (trade_helper.js -> trade_helper.rs): the wishlist column takes it when it's
   // open (it holds the lists), otherwise it goes straight into the saved list.
   useEffect(() => {
@@ -220,31 +221,41 @@ export default function WebToolPage({ tool, covered, game, pin }: { tool: WebToo
     catch (e) { setError(friendly(e)); }
   };
 
-  return (
-    <div className="webtool">
-      <div className="webtool-bar">
-        <button title="Back" disabled={exts} onClick={() => nav("back")}>←</button>
-        <button title="Forward" disabled={exts} onClick={() => nav("forward")}>→</button>
-        <button title="Reload the page" disabled={exts} onClick={() => nav("reload")}>⟳</button>
-        <button title={`Back to ${tool.name}'s start page`} disabled={exts} onClick={() => nav("home")}>Home</button>
-        {wishTool && <button className={wishShown ? "on" : ""} disabled={exts} onClick={() => setWishOn(!wishOn)}
-          title={wishShown ? "Fold the side list away for a wider trade site" : "Show the side list beside the trade site: your wishlist, favourites, recent searches, live hits and ignored sellers"}>★ Side list</button>}
-        <span className="webtool-fan muted small" title={tool.hint}>{tool.by}</span>
-        {guide && <button className="small" disabled={exts} onClick={() => invoke("webtool_go", { id: tool.id, url: guide.url }).catch((e) => setError(friendly(e)))}
-          title={`Open ${guide.title}, the guide in My build`}>Your guide</button>}
-        {tool.id === "mobalytics" && <button className="primary small" disabled={adding} onClick={addGuide} title="Bring the build guide open here into My build">{adding ? "Reading…" : "Add this guide to My build"}</button>}
-        {tool.id === "trade" && !exts && <SettingSeg field="trade_vs" label="Each listing vs" yes="My gear" no="Off"
-          title={"Each listing gets a box: better or worse than what you wear in that slot, stat by stat.\nPoE 1 reads your gear from pathofexile.com. That site has no PoE 2 characters, so in PoE 2 paste your character's Path of Building code (the Your gear link next to this). Without either, the gear of the build shown on My build."} />}
-        {tool.id === "trade" && !exts && <GearLabel game={game} rev={gearRev} onClick={() => setGearOpen(!gearOpen)} />}
-        {tool.id === "trade" && !exts && <SettingSeg field="trade_links_here" label="Buy links open" yes="Here" no="In your browser" title="Where Buy links from the Wishlist, Ctrl+D and Resell open" />}
+  // The trade page's bar holds its tabs; what's rarely changed folds away under Options (23 Dec, look B of mockups/trade-tidy).
+  const trade = tool.id === "trade";
+  const shared = <>
         {tool.extensions && (
           <button className={exts ? "on" : ""} onClick={() => setExts(!exts)} title="Add trade extensions, switch them off or remove them">
             {exts ? `Back to the ${tool.name.toLowerCase()}` : "Extensions"}
           </button>
         )}
         <button className="link small" onClick={outside} title="Open this page in your normal web browser">Open in browser ↗</button>
+  </>;
+
+  return (
+    <div className="webtool">
+      <div className="webtool-bar">
+        <button title="Back" disabled={exts} onClick={() => nav("back")}>←</button>
+        <button title="Forward" disabled={exts} onClick={() => nav("forward")}>→</button>
+        <button title="Reload the page" disabled={exts} onClick={() => nav("reload")}>⟳</button>
+        {!trade && <button title={`Back to ${tool.name}'s start page`} disabled={exts} onClick={() => nav("home")}>Home</button>}
+        {wishTool && <button className={wishShown ? "on" : ""} disabled={exts} onClick={() => setWishOn(!wishOn)}
+          title={wishShown ? "Fold the side list away for a wider trade site" : "Show the side list beside the trade site: your wishlist, favourites, recent searches, live hits and ignored sellers"}>★ Side list</button>}
+        {trade && !exts ? <TradeTabs t={tabs} /> : <span className="webtool-fan muted small" title={tool.hint}>{tool.by}</span>}
+        {guide && <button className="small" disabled={exts} onClick={() => invoke("webtool_go", { id: tool.id, url: guide.url }).catch((e) => setError(friendly(e)))}
+          title={`Open ${guide.title}, the guide in My build`}>Your guide</button>}
+        {tool.id === "mobalytics" && <button className="primary small" disabled={adding} onClick={addGuide} title="Bring the build guide open here into My build">{adding ? "Reading…" : "Add this guide to My build"}</button>}
+        {trade ? <button className={`webtool-opt ${optsOpen ? "on" : ""}`} aria-expanded={optsOpen} onClick={() => setOptsOpen(!optsOpen)}
+          title="Compare with your gear, where Buy links open, extensions, open in your browser">Options {optsOpen ? "▴" : "▾"}</button> : shared}
         {pin}
       </div>
+      {trade && optsOpen && <div className="webtool-bar webtool-opts">
+        {!exts && <SettingSeg field="trade_vs" label="Each listing vs" yes="My gear" no="Off"
+          title={"Each listing gets a box: better or worse than what you wear in that slot, stat by stat.\nPoE 1 reads your gear from pathofexile.com. That site has no PoE 2 characters, so in PoE 2 paste your character's Path of Building code (the Your gear link next to this). Without either, the gear of the build shown on My build."} />}
+        {!exts && <GearLabel game={game} rev={gearRev} onClick={() => setGearOpen(!gearOpen)} />}
+        {!exts && <SettingSeg field="trade_links_here" label="Buy links open" yes="Here" no="In your browser" title="Where Buy links from the Wishlist, Ctrl+D and Resell open" />}
+        {shared}
+      </div>}
       {error && <div className="error small">{error}</div>}
       {tool.id === "trade" && !exts && gearOpen && <GearPaste poe2={game === "Poe2"} onDone={(saved) => { setGearOpen(false); if (saved) setGearRev((r) => r + 1); }} />}
       {seNote !== null && (
@@ -269,8 +280,7 @@ export default function WebToolPage({ tool, covered, game, pin }: { tool: WebToo
         <div ref={split} className="webtool-split">
           {wishShown && <TradeSide game={game as "Poe1" | "Poe2"} tabs={tabs} />}
           <div className="webtool-col">
-            {tool.id === "trade" && <TradeTabs t={tabs} />}
-            <div ref={area} className={`webtool-area ${tool.id === "trade" ? "tabbed" : ""}`}>
+            <div ref={area} className="webtool-area">
               <span className="muted small">Loading {tool.name}…</span>
             </div>
           </div>

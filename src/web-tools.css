@@ -124,7 +124,11 @@
 .webtool-tab-x:hover { color: var(--text); background: var(--line); }
 .webtool-tab-new { flex: none; border: 0; background: transparent; color: var(--muted); font-size: 17px; padding: 3px 10px 6px; }
 .webtool-tab-new:hover { color: var(--gold); }
-.webtool-area.tabbed { border-top-left-radius: 0; }
+.webtool-bar .webtool-tabs { flex: 1; min-width: 0; align-self: stretch; margin: 0 6px; gap: 6px; align-items: center; }
+.webtool-bar .webtool-tab { border-bottom: 1px solid var(--line); border-radius: 8px; padding: 4px 6px 4px 9px; }
+.webtool-bar .webtool-tab.on { border-color: var(--gold); box-shadow: none; }
+.webtool-bar > .webtool-opt { margin-left: auto; }
+.webtool-opts { flex-wrap: wrap; gap: 8px 18px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 
 /* Recommended trade extensions (19 Dec 2026). */
 .webtool-pick { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }

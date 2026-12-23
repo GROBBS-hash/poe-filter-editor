@@ -46,6 +46,7 @@
     tierTables: {},        // step 7: page context key -> { "explicit|+# to maximum Life": [{ t, lvl, min, max }] }
     tierAsked: {},         // context key -> when Lodestone was last asked
     tierWhat: {},          // context key -> the item kind the tiers are for ("armour.chest", "Zodiac Leather")
+    quickMore: (() => { try { return localStorage.getItem('lodestone-more') === 'on'; } catch (e) { return false; } })(),
     fuzzy: (() => { try { return localStorage.getItem('lodestone-fuzzy') !== 'off'; } catch (e) { return true; } })(),
     set(d) { this.data = d; if (d && d.marks) this.marks = d.marks; soon(); },
     setMarks(m) { this.marks = m && m.pins ? m : { pins: [], ignored: [], sellers: {}, contacts: [] }; soon(); },
@@ -381,6 +382,101 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
 .ls-tchip{min-width:24px;text-align:center;border-radius:2px;padding:0 3px;font-size:12px;line-height:17px}
 .ls-tiers-v{flex:1;color:#fff8e1}
 .ls-tiers-l{color:#b3aca0;font-size:12px}
+/* ---- look B (23 Dec 2026, he picked it: mockups/trade-tidy-b.png): each listing side by side, the totals and your gear in
+   their own column, each total in its colour. Only on the site's newer listings (.item-popup), and only when there's room. */
+.resultset>div.row.ls-b{display:grid!important;grid-template-columns:104px minmax(0,1fr) 250px 250px;column-gap:22px;align-items:start!important;padding:16px 18px!important;margin:0 0 10px!important;
+  background:#151b23!important;border:1px solid #28313c;border-radius:9px;box-shadow:none;font-family:FontinSmallCaps,"Fontin SmallCaps",Verdana,sans-serif;font-variant-ligatures:none}
+.resultset>div.row.ls-b.ls-wish{outline:0;border-color:#8a6a2a;box-shadow:none}
+.resultset>div.row.ls-b.ls-focus{outline:2px solid #ebbf79}
+.ls-b>.left,.ls-b>.middle,.ls-b>.right{width:auto!important;max-width:none!important;margin:0!important;padding:0!important;float:none!important;flex:none!important}
+/* The site's grid leaves an empty ::before and ::after in each row: they'd take a column each. */
+.resultset>div.row.ls-b::before,.resultset>div.row.ls-b::after{display:none!important}
+.ls-b>.left{grid-column:1;min-height:110px}.ls-b>.middle{grid-column:2}.ls-b>.ls-facts{grid-column:3}.ls-b>.right{grid-column:4}
+.ls-b>.left,.ls-b>.middle,.ls-b>.right,.ls-b>.ls-facts{grid-row:1;min-width:0}
+.ls-b>.middle{background:none!important}
+.ls-b .item-popup{width:100%!important;max-width:none!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important;text-align:left!important;font-size:15px}
+.ls-b .item-popup__header{background:none!important;height:auto!important;min-width:0!important;padding:0!important;margin:0 0 2px!important;text-align:left!important;font-size:20px!important;line-height:1.25!important}
+.ls-b .item-popup__header::before,.ls-b .item-popup__header::after,.ls-b .item-popup__symbol,.ls-b .item-popup__separator{display:none!important}
+.ls-b .item-popup__header-line{display:inline-block;padding:0 .35em 0 0!important}
+.ls-b .item-popup__content{padding:0!important;text-align:left!important;background:none!important}
+.ls-b .item-popup .lc{padding-left:0!important;padding-right:0!important}
+.ls-b .item-popup__property{display:inline-block;margin:0 14px 0 0;text-align:left!important}
+.ls-b .item-mod{text-align:left!important;line-height:1.35;background:none!important}
+.ls-b .item-mod--implicit,.ls-b .item-mod--enchant,.ls-b .item-mod--rune{margin-top:3px}
+.ls-b .ls-host{display:grid!important;grid-template-columns:30px minmax(0,1fr) auto;column-gap:10px;align-items:baseline;width:100%;max-width:none!important;padding:0!important;margin-top:4px}
+.ls-b .ls-host>*{grid-column:2}
+.ls-b .ls-host>.ls-tier,.ls-b .ls-host>.ls-roll{position:static;transform:none;font-family:inherit;font-size:13px;line-height:19px}
+.ls-b .ls-host>.ls-tier{grid-column:1;grid-row:2;border-radius:4px}
+.ls-b .ls-host>.lc.s{grid-row:2;justify-self:start}
+.ls-b .ls-host>.ls-roll{grid-column:3;grid-row:2;color:#9aa7b8}
+.ls-b .ls-tn,.ls-b .ls-t3{background:#262c35;color:#c9d0da}
+.ls-b .ls-side{display:none}
+.ls-b.ls-mixed .ls-host{grid-template-columns:30px 44px minmax(0,1fr) auto}
+.ls-b.ls-mixed .ls-host>*{grid-column:3}.ls-b.ls-mixed .ls-host>.ls-tier{grid-column:1}.ls-b.ls-mixed .ls-host>.ls-roll{grid-column:4}
+.ls-b.ls-mixed .ls-host>.ls-side{display:block;position:static;transform:none;grid-column:2;grid-row:2;font:inherit;font-size:13px}
+.ls-b .ls-gh{margin-top:10px}
+.ls-b .ls-gh::before{content:attr(data-ls-head);grid-column:1/-1;grid-row:1;font-size:14px}
+.ls-b .ls-gp::before{color:#8fb8e8}.ls-b .ls-gs::before{color:#e0b070}
+.ls-b .ls-hl{background:none!important}
+.ls-b .ls-hl .lc,.ls-b .ls-hl .lc *{color:#ffe9a8!important}
+.ls-b .ls-modbtns{top:auto;bottom:0;right:44px;transform:none;background:#151b23;padding-left:6px}
+.ls-facts{min-width:0}
+.ls-b>.ls-facts{border-left:1px solid #28313c;padding-left:22px;align-self:stretch}
+.ls-facts .ls-sum{max-width:none;margin:0;border:0;padding:0;text-align:left;font:inherit;font-size:15px;line-height:1.3;color:#c9d0da}
+.ls-facts .ls-sum>.ls-t{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 5px;color:var(--c,#c9d0da)}
+.ls-facts .ls-t b{font-weight:400;font-size:18px;color:inherit;white-space:nowrap}
+.ls-facts .ls-sum .ls-t span,.ls-facts .ls-sum .ls-t b{margin:0}
+.ls-facts .ls-parts{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:0 12px;margin:-5px 0 6px;font-size:13px}
+.ls-facts .ls-parts span{margin:0;color:var(--c)}
+.ls-facts .ls-sum .ls-t.ls-asked{color:var(--c)!important}
+.ls-facts .ls-t.ls-asked b{color:inherit;border-bottom:1px solid currentColor}
+.ls-facts .ls-openings{margin:0 0 6px;font-size:13px;color:#9aa7b8}
+.ls-facts .ls-vs{max-width:none;margin:14px 0 0;border:0;background:none;padding:0;font:inherit;font-size:14px;line-height:1.5;color:#9aa7b8}
+.ls-facts .ls-vs-h{flex-wrap:wrap;gap:0 8px}
+.ls-facts .ls-verdict{margin:0;flex-basis:100%}
+.ls-facts .ls-vs-c{display:flex;flex-wrap:wrap;gap:0 14px}
+.ls-facts .ls-vs-c span{margin:0}
+.ls-facts .ls-vs-note{font-size:13px;color:#9aa7b8}
+.ls-facts .up{color:#83d7ae}.ls-facts .down{color:#ff9786}
+.ls-b .details{display:flex;flex-direction:column;align-items:stretch;height:auto!important;margin:0!important;text-align:left!important;font-family:inherit!important}
+.ls-b .details>*{order:2}
+.ls-b .details .price{order:0;background:none!important;padding:0!important;font-size:18px!important;text-align:left!important}
+.ls-b .details .price>span{padding:0!important}
+.ls-b .details .price>.price-label,.ls-b .details .price>br{display:none!important}
+.ls-b .details .price>span:not(.ls-eq):not(.s){display:inline-block}
+.ls-b .details .info{background:none!important;padding:4px 0!important;margin:0!important;text-align:left!important;font-size:14px;color:#9aa7b8}
+.ls-b .details .btns{order:1;margin:8px 0 2px!important;padding:0!important}
+.ls-b .details .direct-btn{flex:1 0 100%;padding:7px 12px!important;font:inherit;font-size:15px!important;color:#14181e!important;background:#ebbf79!important;border:1px solid #ebbf79!important;border-radius:7px!important;text-align:center}
+.ls-b .details .direct-btn:hover{background:#f6d394!important}
+.ls-b .details .btns .btn:not(.direct-btn){font:inherit;font-size:13px;color:#9aa7b8!important;background:none!important;border-color:transparent!important;padding:2px 0!important;margin-right:12px}
+.ls-b .details .btns .btn:not(.direct-btn):hover{color:#f1f1ef;text-decoration:underline}
+.ls-b .ls-wishtag{order:2;font:inherit;font-size:14px;margin-top:4px}
+.ls-b .ls-eq{color:#9aa7b8;font-size:14px}
+.ls-b .ls-fold{font:inherit;font-size:14px;color:#9aa7b8}
+.ls-b .ls-acts{gap:2px;margin:6px 0 0 -7px}
+.ls-b .ls-acts .ls-stag{font:inherit;font-size:13px;margin:0 0 4px 7px;flex-basis:auto}
+.ls-ic{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.ls-ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ls-b .ls-btn.ls-ic{min-width:32px;height:32px;padding:0 7px;background:none;border-color:transparent;color:#9aa7b8;border-radius:6px;font:inherit;font-size:13px}
+.ls-b .ls-btn.ls-ic:hover{background:#202832;color:#f1f1ef}
+.ls-b .ls-btn.ls-ic.on{color:#ebbf79}
+/* The bars above the results, in the same look: a filter in use is a gold box, the rest are small buttons. */
+.ls-money,.ls-top{border:0;background:#151b23;color:#c9d0da;font-family:FontinSmallCaps,"Fontin SmallCaps",Verdana,sans-serif;font-variant-ligatures:none;font-size:15px;padding:10px 14px}
+.ls-money{margin:8px 0 0;border-radius:9px 9px 0 0;gap:8px}.ls-money.ls-common{margin:0 0 8px;border-radius:0 0 9px 9px;padding-top:0;gap:7px 8px}
+.ls-top{border-radius:9px;margin:0 0 10px;gap:8px 12px}
+.ls-money b{color:#c9d0da}
+.ls-money input,.ls-quick{background:#0d1219;border-color:#394655;border-radius:6px;font-family:inherit}
+.ls-money input:focus,.ls-quick:focus{border-color:#ebbf79}
+.ls-orb,.ls-money .ls-btn,.ls-top .ls-btn,.ls-top .ls-pin{font:inherit;font-size:14px;line-height:20px;color:#c9d0da;background:none;border:1px solid #394655;border-radius:16px;padding:4px 12px}
+.ls-orb:hover,.ls-money .ls-btn:hover,.ls-top .ls-btn:hover{background:#202832;border-color:#5b6b80}
+.ls-orb.on,.ls-money .ls-btn.on,.ls-top .ls-btn.on{color:#ebbf79;border-color:#ebbf79;background:#e6b26218}
+.ls-money .ls-chip svg,.ls-top .ls-btn svg{width:14px;height:14px}
+.ls-common label.ls-chip{gap:7px;border:1px solid #394655;border-radius:16px;padding:0 4px 0 12px;height:30px;color:#c9d0da}
+.ls-common label.ls-chip.on{color:#ebbf79;border-color:#ebbf79;background:#e6b26218}
+.ls-common label.ls-chip input{width:48px;height:22px;padding:0 4px;border-color:transparent;font-size:15px}
+.ls-money .ls-btn.ls-out{border:0;padding:4px;background:none;min-width:0}
+.ls-top .ls-quickrow{flex:1 1 0;border:0;padding:0;gap:7px 8px}
+.ls-top .ls-save{border-color:transparent;margin-left:auto}
 .ls-flash{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;padding:6px 12px;background:#14110c;border:1px solid #7a5a12;color:#e8dfe2;font:13px Verdana,sans-serif}
 `;
   function addStyle() {
@@ -482,6 +578,39 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
   // "[Resistances|Fire Resistance]" reads as "Fire Resistance".
   function plain(t) { return String(t || '').replace(/\[(?:[^|\]]*\|)?([^\]]*)\]/g, '$1'); }
 
+  // "Prefixes, 2 of 3" over the first of each side (look B). Drawn by the style sheet from the line's own attribute, so
+  // nothing is put between the site's lines.
+  function headings(row, r) {
+    const n = affixes(r.item), seen = new Set(), all = [...row.querySelectorAll('.ls-side')], kind = (s) => s.classList.contains('ls-pre');
+    // Not in two tidy groups (a fractured mod first): each line says its own side instead.
+    const mixed = all.filter((s, i) => i && kind(s) !== kind(all[i - 1])).length > 1;
+    row.classList.toggle('ls-mixed', mixed);
+    for (const side of all) {
+      const line = side.parentElement, p = kind(side), first = !mixed && !seen.has(p);
+      seen.add(p);
+      const k = n && (p ? n.p : n.s), free = n && !n.fixed && !n.other ? Math.max(0, n.max - k) : 0;
+      const text = !first ? '' : (p ? 'Prefixes' : 'Suffixes') + (n ? ', ' + k + ' of ' + n.max + (free ? ' (' + free + ' open)' : '') : '');
+      line.classList.toggle('ls-gh', first); line.classList.toggle('ls-gp', first && p); line.classList.toggle('ls-gs', first && !p);
+      if (line.getAttribute('data-ls-head') !== text) line.setAttribute('data-ls-head', text);
+    }
+    return seen;
+  }
+
+  // Look B's third column, or (no room, the site's compact list, PoE 1's older listings) the same things under the mods.
+  function facts(row) {
+    let f = row.querySelector('.ls-facts');
+    if (!f) f = el('div', 'ls-facts');
+    const mid = row.querySelector(':scope > .middle'), wide = row.classList.contains('ls-b');
+    const home = wide ? row : mid || row;
+    if (f.parentElement !== home) { if (wide) row.insertBefore(f, row.querySelector(':scope > .right')); else home.appendChild(f); }
+    return f;
+  }
+  function side(row) {
+    const parts = ['.left', '.middle', '.right'].every((c) => row.querySelector(':scope > ' + c));
+    const on = parts && row.clientWidth >= 900 && !row.closest('.compact') && !!row.querySelector('.item-popup:not(.divination-card)');
+    row.classList.toggle('ls-b', on);
+  }
+
   function mods(row, r) {
     for (const { kind, line, id, text } of modLines(row)) {
       if (!id) continue;
@@ -521,7 +650,7 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
   function slotWord(s) { return s === 'Weapon 1' ? 'weapon' : s === 'Weapon 2' ? 'off hand' : String(s || '').toLowerCase(); }
 
   function versus(row, a) {
-    const mid = row.querySelector('.middle') || row;
+    const mid = facts(row);
     let box = mid.querySelector(':scope > .ls-vs');
     const v = a && a.vs;
     const sig = v ? JSON.stringify(v) : '';
@@ -529,10 +658,10 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
     if (box) box.remove();
     if (!v) return;
     box = el('div', 'ls-vs'); box.dataset.sig = sig;
-    box.title = [v.who, ...(v.resists && v.resists.length ? ['All your gear (no tree, jewels or auras): ' + v.resists.join(', ')] : [])].filter(Boolean).join('\n');
+    box.title = [v.current, v.who, ...(v.resists && v.resists.length ? ['All your gear (no tree, jewels or auras): ' + v.resists.join(', ')] : [])].filter(Boolean).join('\n');
     const h = el('div', 'ls-vs-h');
     if (v.icon) h.append(img(v.icon));
-    h.append(el('span', null, 'Better than ' + v.whose + ' ' + slotWord(v.slot) + ' (' + v.current + ')?'));
+    h.append(el('span', null, 'Against ' + v.whose + ' ' + slotWord(v.slot)));
     const words = (v.up ? v.up + ' better' : '') + (v.up && v.down ? ' · ' : '') + (v.down ? v.down + ' worse' : '') + (!v.up && !v.down ? 'same stats' : '');
     h.append(el('span', 'ls-verdict ' + (v.up > v.down ? 'up' : v.down > v.up ? 'down' : ''), words));
     box.append(h);
@@ -543,7 +672,7 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
     more(v.lose, 'down', (n) => 'you\'d lose ' + n + ' mod' + (n > 1 ? 's' : ''));
     if (c.childNodes.length) box.append(c);
     if (v.note) box.append(el('div', 'ls-vs-note', v.note));
-    mid.insertBefore(box, mid.querySelector(':scope > .ls-sum'));
+    mid.appendChild(box);
   }
 
   // The totals, last on the listing: "+72 life  +75% elemental resistance" (hover one for what it's made of).
@@ -558,9 +687,14 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
   }
   // same:end
 
+  // Each total in the colour the game gives it (23 Dec, he asked: "could be coloured to make them easier to read").
+  const COLOURS = [[/life/i, '#ff8f8f'], [/mana/i, '#82b4ff'], [/energy shield/i, '#8fdcf0'], [/chaos res/i, '#dc94e6'], [/elemental/i, '#ffc074'], [/^fire/i, '#ff9a6b'], [/^cold/i, '#82c8ff'], [/^lightning/i, '#ffe26b'],
+    [/^strength/i, '#ff9f95'], [/^dexterity/i, '#9be28c'], [/^intelligence/i, '#95b8ff'], [/attributes/i, '#c8d99a'], [/evasion/i, '#a5dd84'], [/armour/i, '#d9bd94'], [/dps/i, '#ffd77a'], [/spirit/i, '#b9b2ff'], [/speed/i, '#84e3cd'], [/rarity/i, '#e9d27a']];
+  function colourOf(name) { const c = COLOURS.find((x) => x[0].test(name)); return c ? c[1] : '#c9d0da'; }
+
   function totals(row, a, r) {
-    const mid = row.querySelector('.middle') || row;
-    let box = mid.querySelector(':scope > .ls-sum');
+    const mid = row.querySelector('.middle') || row, home = facts(row);
+    let box = home.querySelector(':scope > .ls-sum');
     const v = (a && a.sum) || [], n = r && affixes(r.item), asked = [];
     const pseudo = [...mid.querySelectorAll('.item-mod--pseudo, .pseudoMod, [data-field^="stat.pseudo."]')].map((x) => x.closest('.item-mod, .pseudoMod') || x);
     for (const l of new Set(pseudo)) {
@@ -569,12 +703,18 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
       l.classList.toggle('ls-twice', !!s);
       if (s) asked.push(s);
     }
-    const sig = JSON.stringify([n, v, asked]);
+    // Look B says the counts over the mods; here only a side with nothing on it, or what the site doesn't tell apart.
+    const heads = row.classList.contains('ls-b') ? [!!row.querySelector('.ls-gp'), !!row.querySelector('.ls-gs')] : null;
+    const sig = JSON.stringify([n, v, asked, heads]);
     if (box && box.dataset.sig === sig) return;
     if (box) box.remove();
     if (!v.length && !n) return;
     box = el('div', 'ls-sum'); box.dataset.sig = sig;
-    if (n) {
+    if (n && heads && (heads[0] || heads[1])) {
+      const none = [['prefixes', n.p], ['suffixes', n.s]].filter((x, i) => !heads[i] && !x[1]).map((x) => 'No ' + x[0] + (n.fixed || n.other ? '' : ', ' + n.max + ' open'));
+      if (n.other) none.push(n.other + ' crafted');
+      if (none.length) box.append(el('div', 'ls-openings', none.join('. ')));
+    } else if (n) {
       const c = el('div');
       const part = (k, word, cls) => {
         const free = n.fixed || n.other ? 0 : Math.max(0, n.max - k), s = el('span', cls);
@@ -586,8 +726,20 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
       if (n.other) { const s = el('span'); s.append(el('b', null, n.other), ' crafted'); s.title = 'The site doesn\'t say whether a crafted mod is a prefix or a suffix'; c.append(s); }
       box.append(c);
     }
-    for (const [name, n, tip] of v) { const s = el('span', asked.includes(name) ? 'ls-asked' : null); s.append(el('b', null, n), ' ' + name); s.title = tip || 'Added up by Lodestone'; box.append(s); }
-    mid.appendChild(box);
+    for (const [name, n, tip] of v) {
+      const t = el('div', 'ls-t' + (asked.includes(name) ? ' ls-asked' : ''));
+      t.style.setProperty('--c', colourOf(name));
+      t.append(el('span', null, (name[0].toUpperCase() + name.slice(1)).replace('resistance', 'res')), el('b', null, n));
+      t.title = (tip || 'Added up by Lodestone') + (asked.includes(name) ? '. You searched for this' : '');
+      box.append(t);
+      // "fire 31%, cold 16%": each in its own colour under the total, when there's more than one.
+      const parts = String(tip || '').split(', ').filter((x) => /^(fire|cold|lightning|strength|dexterity|intelligence) /i.test(x));
+      if (parts.length < 2) continue;
+      const p = el('div', 'ls-parts');
+      for (const x of parts) { const s = el('span', null, x.replace(/^(\w+) (.*)$/, '$2 $1')); s.style.setProperty('--c', colourOf(x)); p.append(s); }
+      box.append(p);
+    }
+    home.insertBefore(box, home.firstChild);
   }
 
   function wish(row, a) {
@@ -629,6 +781,20 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
     const b = el('button', 'ls-btn' + (cls ? ' ' + cls : ''), text);
     b.type = 'button'; b.title = title;
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); onClick(b); });
+    return b;
+  }
+  const ICONS = { pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7', list: 'M4 6h10M4 12h10M4 18h6M18 13v8M14 17h8', copy: 'M9 9h10v11H9zM15 9V4H5v11h4', ban: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM6.5 6.5l11 11', more: 'M5 12h.01M12 12h.01M19 12h.01',
+    plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', star: 'M12 4l2.4 5 5.6.7-4 3.8 1 5.5-5-2.7-5 2.7 1-5.5-4-3.8 5.6-.7z', check: 'M5 12l5 5 9-10' };
+  function icon(name) {
+    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICONS[name]); s.appendChild(p);
+    return s;
+  }
+  // A picture button: its words are in the tooltip (`text`: shown beside the picture).
+  function ibtn(name, title, onClick, cls, text) {
+    const b = btn('', title, onClick, 'ls-ic' + (cls ? ' ' + cls : ''));
+    b.setAttribute('aria-label', text || title); b.append(icon(name));
+    if (text) b.append(el('span', null, text));
     return b;
   }
   function copy(text) {
@@ -708,27 +874,28 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
       if (tag.at) { const tm = el('span', 'ls-timer', ''); tm.dataset.at = tag.at; tm.dataset.wait = tag.wait; t.appendChild(tm); }
       b.append(t);
     }
-    b.append(btn(pinned ? '★ Pinned' : '☆ Pin', pinned ? 'Unpin it' : 'Keep it at the top of the trade page, whatever you search next', () => {
+    b.append(ibtn('pin', pinned ? 'Pinned: click to unpin it' : 'Pin: keep it at the top of the trade page, whatever you search next', () => {
       if (pinned) { L.marks.pins = L.marks.pins.filter((x) => x.id !== id); L.events.push({ t: 'unpin', id }); }
       else { const p = pinOf(r); L.marks.pins = [p, ...L.marks.pins]; L.events.push({ t: 'pin', pin: p }); }
       soon();
     }, pinned ? 'on' : ''));
-    b.append(btn('+ Wishlist', 'Add it to the wishlist shown beside the trade site', (x) => {
-      L.events.push({ t: 'wish', item: wishItem(r) }); x.textContent = '✓ Added'; x.classList.add('on');
+    b.append(ibtn('list', 'Add it to the wishlist shown beside the trade site', (x) => {
+      L.events.push({ t: 'wish', item: wishItem(r) }); x.classList.add('on'); x.replaceChildren(icon('check')); flash('Added to your wishlist');
     }));
-    b.append(btn('Copy for PoB', 'Copy the item, to paste into Path of Building (Items, Create custom, Ctrl+V)', (x) => {
+    b.append(ibtn('copy', 'Copy for Path of Building: copy the item, to paste into Path of Building (Items, Create custom, Ctrl+V)', (x) => {
       const a = L.answers.get(id);
       if (!a || !a.text) { flash('One moment: Lodestone is still reading this listing'); return; }
-      copy(a.text).then(() => { x.textContent = '✓ Copied'; setTimeout(() => { x.textContent = 'Copy for PoB'; }, 1800); });
+      copy(a.text).then(() => { flash('Copied for Path of Building'); x.replaceChildren(icon('check')); setTimeout(() => x.replaceChildren(icon('copy')), 1800); });
     }));
-    if (who) b.append(btn(ignored ? 'Stop ignoring' : '⦸ Seller', ignored ? 'Show ' + who + "'s listings again" : 'Hide every listing from ' + who, () => {
+    if (who) b.append(ibtn('ban', ignored ? 'Show ' + who + "'s listings again" : 'Hide every listing from ' + who, () => {
       if (ignored) { L.marks.ignored = L.marks.ignored.filter((x) => x.account !== who); L.events.push({ t: 'unignore', account: who }); }
       else { L.marks.ignored = [{ account: who, at: Date.now() / 1000 }, ...L.marks.ignored]; L.events.push({ t: 'ignore', account: who }); flash('Hidden: listings from ' + who); }
       soon();
-    }));
+    }, ignored ? 'on' : ''));
     const pg = pages(it);
-    b.append(btn('Wiki', 'Open its wiki page in your browser', () => L.events.push({ t: 'open', url: pg.wiki })));
-    b.append(btn('PoEDB', 'Open its PoEDB page in your browser', () => L.events.push({ t: 'open', url: pg.db })));
+    b.append(ibtn('more', 'More: its wiki and PoEDB pages', (x) => x.replaceWith(
+      btn('Wiki', 'Open its wiki page in your browser', () => L.events.push({ t: 'open', url: pg.wiki }), 'ls-ic'),
+      btn('PoEDB', 'Open its PoEDB page in your browser', () => L.events.push({ t: 'open', url: pg.db }), 'ls-ic'))));
     (row.querySelector('.right') || row).appendChild(b);
   }
 
@@ -857,17 +1024,17 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
     let bar = rs.parentNode.querySelector(':scope > .ls-top');
     const pins = L.marks.pins || [];
     const qs = L.query && L.query.query ? JSON.stringify(L.query.query) : '';
-    const sig = pins.map((p) => p.id).join(',') + '|' + hidden + '|' + L.showIgnored + '|' + L.marks.ignored.length + '|' + qs + '|' + L.savedNow + '|' + L.fuzzy + '|' + sets().map((s) => s.name).join(',');
+    const sig = pins.map((p) => p.id).join(',') + '|' + hidden + '|' + L.showIgnored + '|' + L.marks.ignored.length + '|' + qs + '|' + L.savedNow + '|' + L.fuzzy + '|' + L.quickMore + '|' + sets().map((s) => s.name).join(',');
     if (bar && bar.dataset.sig === sig && bar.nextSibling === rs) return;
     if (bar) bar.remove();
     if (!pins.length && !hidden && !L.showIgnored && !qs) return;
     bar = el('div', 'ls-top'); bar.dataset.sig = sig;
     if (qs) {
       const saved = L.savedNow === qs;
-      bar.append(btn(saved ? '★ Saved' : '☆ Save this search', saved ? "It's in Favourites in Lodestone's side list" : "Keep this search in Favourites in Lodestone's side list", () => {
+      bar.append(quickRow(), ibtn('star', saved ? "It's in Favourites in Lodestone's side list" : "Keep this search in Favourites in Lodestone's side list", () => {
         if (saved) return;
         L.events.push({ t: 'save', league: L.league, body: L.query }); L.savedNow = qs; flash('Saved: it is in Favourites in the side list'); soon();
-      }, saved ? 'on' : ''));
+      }, 'ls-save' + (saved ? ' on' : ''), saved ? 'Saved' : 'Save search'));
     }
     if (pins.length) {
       bar.append(el('span', null, '★ Pinned (' + pins.length + '):'));
@@ -891,7 +1058,6 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
       h.style.marginLeft = 'auto';
       bar.append(h);
     }
-    if (qs) bar.append(quickRow());
     rs.parentNode.insertBefore(bar, rs);
   }
 
@@ -1122,8 +1288,7 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
     const g = (grp, k) => (((q.filters || {})[grp] || {}).filters || {})[k];
     const typ = POE2 ? 'type_filters' : 'misc_filters';
     const st = (q.status || {}).option, corr = g('misc_filters', 'corrupted'), qual = g(typ, 'quality'), links = g('socket_filters', 'links'), idx = g('trade_filters', 'indexed');
-    const chip = (text, title, on, change) => row.append(btn((on ? '✓ ' : '') + text, title + (on ? ' (on: click to take it off)' : ''), () => edit(change), on ? 'on' : ''));
-    row.append(el('span', 'ls-quick-h', 'Quick:'));
+    const chip = (text, title, on, change) => row.append(ibtn(on ? 'check' : 'plus', title + (on ? ' (on: click to take it off)' : ''), () => edit(change), 'ls-chip' + (on ? ' on' : ''), text));
     chip('Instant buyout', 'Only listings you can buy at once (Travel to Hideout)', st === 'securable', (x) => { x.status = { option: st === 'securable' ? 'online' : 'securable' }; });
     const isC = !!corr && corr.option === 'true';
     chip('Corrupted', 'Only corrupted items', isC, (x) => setF(x, 'misc_filters', 'corrupted', isC ? null : { option: 'true' }));
@@ -1149,7 +1314,11 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
       }, 'Searching with your set: ' + s.name));
       row.append(c);
     }
-    row.append(btn('＋ Save these filters', "Keep this search's filters (not its stats or item kind) as a set you can put on any search with one click", () => {
+    row.append(btn(L.quickMore ? 'Less' : 'More', 'Keep these filters as a set, typed shortcuts, partial words', () => {
+      L.quickMore = !L.quickMore; try { localStorage.setItem('lodestone-more', L.quickMore ? 'on' : ''); } catch (e) { /* private */ } soon();
+    }, 'ls-ic'));
+    if (!L.quickMore) return row;
+    row.append(btn('Save these filters', "Keep this search's filters (not its stats or item kind) as a set you can put on any search with one click", () => {
       const s = filtersOf(q), name = describe(s);
       if (!name) { flash('This search has no filters to keep, only stats'); return; }
       keepSets([Object.assign({ name }, s), ...sets().filter((y) => y.name !== name)]);
@@ -1365,6 +1534,7 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
     g.filters = (g.filters || []).filter((f) => f.id !== where);
     if (v != null) g.filters.push({ id: where, value: { min: v }, disabled: false });
   }
+  const opened = new Set(); // filters he opened that are still empty
   function commonRow() {
     const after = document.querySelector('.ls-money:not(.ls-common)');
     let row = document.querySelector('.ls-common');
@@ -1372,15 +1542,21 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
     if (row && row.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
     const q = standing(), now = COMMON.map((c) => commonNow(c, q));
     const mf = (q.filters || {}).misc_filters, corr = live(mf) && ((mf.filters || {}).corrupted || {}).option === 'false';
-    const sig = JSON.stringify([now, corr, !!site()]);
+    const sig = JSON.stringify([now, corr, !!site(), [...opened]]);
     if (row && row.dataset.sig === sig && row.previousSibling === after) return;
     if (row) row.remove();
     row = el('div', 'ls-money ls-common'); row.dataset.sig = sig;
-    row.append(el('b', null, 'Looking for'));
     const again = () => !!document.querySelector('.resultset');
-    COMMON.forEach((c, i) => {
+    // In use first, then the rest as small "+ Chaos res" buttons: a click turns one into its box.
+    const inUse = (i) => now[i] != null || opened.has(i), order = COMMON.map((_, i) => i).sort((a, b) => inUse(b) - inUse(a) || a - b);
+    order.forEach((i) => {
+      const c = COMMON[i];
+      if (!inUse(i)) {
+        row.append(ibtn('plus', c[1], () => { opened.add(i); commonRow(); const b = document.querySelector('.ls-common input[data-i="' + i + '"]'); if (b) b.focus(); }, 'ls-chip', c[0]));
+        return;
+      }
       const l = el('label', now[i] != null ? 'on' : '', c[0]), b = el('input');
-      b.type = 'text'; b.inputMode = 'numeric'; b.value = now[i] == null ? '' : now[i]; l.title = c[1]; b.placeholder = c[4] ? 'any' : '–';
+      b.type = 'text'; b.inputMode = 'numeric'; b.value = now[i] == null ? '' : now[i]; l.title = c[1]; b.placeholder = 'any'; b.dataset.i = i; l.classList.add('ls-chip');
       let was = b.value;
       const put = (search) => {
         const v = amount(b.value), same = b.value === was;
@@ -1390,18 +1566,28 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
         else if (search) edit((x) => putCommonOn(x, c, v));
       };
       b.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); put(true); b.blur(); } });
-      b.addEventListener('blur', () => { put(false); soon(); });
-      l.append(b); row.append(l);
+      b.addEventListener('blur', () => { put(false); if (amount(b.value) == null) opened.delete(i); soon(); });
+      l.append(b);
+      if (now[i] != null) {
+        const x = ibtn('x', 'Take ' + c[0] + ' out of the search', () => {
+          opened.delete(i);
+          if (site()) { putCommon(c, null); if (again()) setTimeout(clickSearch, 60); } else edit((q2) => putCommonOn(q2, c, null));
+          soon();
+        }, 'ls-out');
+        x.addEventListener('mousedown', (e) => e.preventDefault());
+        l.append(x);
+      }
+      row.append(l);
     });
-    row.append(btn((corr ? '✓ ' : '') + 'Not corrupted', 'Leave out corrupted items' + (corr ? ' (on: click to take it off)' : ''), () => {
+    row.append(ibtn(corr ? 'check' : 'plus', 'Leave out corrupted items' + (corr ? ' (on: click to take it off)' : ''), () => {
       const s = site();
       if (!s) { edit((x) => setF(x, 'misc_filters', 'corrupted', corr ? null : { option: 'false' })); return; }
       s.$store.commit('setPropertyFilter', { group: 'misc_filters', index: 'corrupted', value: corr ? {} : { option: 'false' } });
       if (typeof s.save === 'function') s.save(true);
       if (again()) setTimeout(clickSearch, 60);
       soon();
-    }, corr ? 'on' : ''));
-    if (now.some((x) => x != null)) row.append(btn('Clear', 'Take these out of the search', () => {
+    }, 'ls-chip' + (corr ? ' on' : ''), 'Not corrupted'));
+    if (now.filter((x) => x != null).length > 1) row.append(btn('Clear all', 'Take these out of the search', () => {
       if (site()) { COMMON.forEach((c, i) => { if (now[i] != null) putCommon(c, null); }); if (again()) setTimeout(clickSearch, 60); }
       else edit((x) => COMMON.forEach((c, i) => { if (now[i] != null) putCommonOn(x, c, null); }));
       soon();
@@ -1430,7 +1616,7 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
         row.classList.toggle('ls-ignored-shown', off && L.showIgnored);
         if (off && !L.showIgnored) hidden++;
         if (!off) shown.push({ row, r });
-        priceLine(row, r); mods(row, r); modButtons(row); actions(row, r); newBadge(row, r);
+        side(row); priceLine(row, r); mods(row, r); headings(row, r); modButtons(row); actions(row, r); newBadge(row, r);
         const id = row.getAttribute('data-id'), a = L.answers.get(id);
         if (a) { versus(row, a); totals(row, a, r); wish(row, a); }
         else {
@@ -1448,5 +1634,6 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
   }
   // The site redraws its results (new pages, "load more", sorting): draw again after each change.
   const watch = () => new MutationObserver((ms) => { if (ms.some((m) => m.addedNodes.length)) soon(); }).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('resize', soon);
   if (document.documentElement) watch(); else document.addEventListener('DOMContentLoaded', watch);
 })();
