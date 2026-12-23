@@ -1,7 +1,7 @@
 // node --test tools/resellSales.test.ts (Resell marks what sold, src/resellStore.ts matchSales)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { matchSales, type Bought, type Sale } from "../src/resellStore.ts";
+import { matchSales, putBack, type Bought, type Sale } from "../src/resellStore.ts";
 
 const T = (h: number) => Date.parse("2026-12-23T00:00:00Z") + h * 3_600_000;
 const b = (id: string, name: string, h: number, more: Partial<Bought> = {}): Bought => ({ id, name, kind: "unique", paid: { n: 5, cur: "exalted" }, at: T(h), ...more });
@@ -30,6 +30,13 @@ test("one you typed in yourself keeps your price and uses up that sale", () => {
 });
 test("Put back stays put back", () => {
   assert.equal(matchSales([b("g", "Goldrim", -9, { notSales: ["x"] })], [s("x", "Goldrim", "Felt Cap", 1)]), null);
+});
+test("put back one you typed in: the sale is found again; put back a found one: it isn't", () => {
+  const sale = [s("x", "Goldrim", "Felt Cap", 1)];
+  const typed = matchSales([b("g", "Goldrim", -9, { sold: { n: 15, cur: "exalted", at: T(2) + 123 } })], sale)!.list[0];
+  const again = matchSales([putBack(typed)], sale)!;
+  assert.equal(again.found.length, 1);
+  assert.equal(matchSales([putBack(again.list[0])], sale), null);
 });
 test("rares by name, or name and base", () => {
   assert.ok(matchSales([b("r", "Agony Quill Toxic Quiver", -9)], [s("x", "Agony Quill", "Toxic Quiver", 1, 3, "chaos")]));

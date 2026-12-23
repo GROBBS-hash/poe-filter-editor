@@ -111,6 +111,14 @@ export function matchSales(bs: Bought[], sales: Sale[]): { list: Bought[]; found
   return changed ? { list, found } : null;
 }
 
+/** "Put back". A sale Lodestone found isn't matched to it again. One you typed in yourself can be (23 Dec 2026, he wanted
+ *  to put his Goldrim back to see Lodestone find it): typed ones carry the moment you saved, found ones the site's time,
+ *  which is always a whole second. */
+export function putBack(b: Bought): Bought {
+  const found = b.sold?.sale && b.sold.at % 1000 === 0 ? b.sold.sale : null;
+  return { ...b, sold: undefined, notSales: found ? [...(b.notSales ?? []), found] : b.notSales };
+}
+
 /** A wishlist row's item name: a unique's name alone ("Goldrim (helmet): +25-35%…" → "Goldrim"); other rows keep what
  *  they are ("Speed jewel (Emerald)"), and the explanation too when the name alone says little ("Amulet: +2 to Level…"). */
 export function plainName(name: string, kind: Kind): string {

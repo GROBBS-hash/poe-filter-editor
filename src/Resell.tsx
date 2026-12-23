@@ -4,7 +4,7 @@ import { usePersist } from "./usePersist";
 import { CurrencyIcon, ItemIcon } from "./icons";
 import { tradeUrl, type Buy, type Kind } from "./wishlistGuides";
 import { PRICE_AGE, fmt, money, priceKeyOf, pricesKey, runPriceQueue, type LivePrice } from "./wishPrices";
-import { bestCur, chaosOf, priceNote, ratesOf, resellKey, tidy, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
+import { bestCur, chaosOf, priceNote, ratesOf, resellKey, tidy, putBack, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
 import { ItemFind, type FoundItem } from "./ItemFind";
 import { recordBought } from "./tradeBought";
 import { checkSales, salesChecked } from "./sales";
@@ -275,7 +275,7 @@ export default function Resell({ game = "Poe1" }: { game?: "Poe1" | "Poe2" }) {
                 <span className="r"><PaidText p={b.paid} /></span>
                 <span className="r">got <PaidText p={b.sold!} /></span>
                 <span className="r">{diffCell(b)}</span>
-                <span className="rs-acts"><button className="link small" title="Not sold after all: back to the list above" onClick={() => edit(b.id, (x) => ({ ...x, sold: undefined, notSales: x.sold?.sale ? [...(x.notSales ?? []), x.sold.sale] : x.notSales }))}>Put back</button></span>
+                <span className="rs-acts"><button className="link small" title="Not sold after all: back to the list above" onClick={() => edit(b.id, putBack)}>Put back</button></span>
               </div>
             ))}
           </>}
