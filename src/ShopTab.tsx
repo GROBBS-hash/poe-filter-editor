@@ -59,6 +59,7 @@ export function OnePrice({ o, set, on, pick, other, all }: { all?: { on: boolean
     <div className="st-how">
       <label><input type="radio" name="st-how" checked={!on && !all?.on} onChange={() => pick(false)} /> {other}</label>
       {all && <label title="Everything in your bag, each priced the way Alt+S does it"><input type="radio" name="st-how" checked={!on && all.on} onChange={all.pick} /> Price everything</label>}
+      {all && <span className="st-break" />}
       <label><input type="radio" name="st-how" checked={on} onChange={() => pick(true)} /> All at</label>
       <input className="text" inputMode="numeric" aria-label="One price for everything" value={p.n || ""} onFocus={() => pick(true)}
         onChange={(e) => set({ fix: { ...p, n: Math.max(0, parseInt(e.target.value, 10) || 0) } })} />

@@ -39,7 +39,7 @@
 .st-paid { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
 .st-ask { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .st-ask input.text { width: 58px; height: 30px; padding: 0 8px; text-align: right; color: var(--gold); font-weight: 600; }
-.st-how { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.st-how { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13.5px; } .st-how .st-break { flex: 0 0 100%; height: 0; }
 .st-how label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .st-how label:first-child { margin-right: auto; }
 .st-how input[type=radio] { width: 16px; height: 16px; margin: 0; accent-color: var(--gold); }
 .st-how input.text { width: 58px; height: 32px; padding: 0 8px; text-align: right; color: var(--gold); font-weight: 600; }
