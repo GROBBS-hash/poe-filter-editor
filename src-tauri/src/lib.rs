@@ -1745,7 +1745,10 @@ fn roll_price(app: AppHandle, text: String, league: String, poe2: bool, sold: Op
     for step in [1, 2] {
         if best.2 >= 4 { break; }
         let Some(s) = loosened(&mine, step) else { break };
-        if !room() { return Err("busy".into()); }
+        // One after another they fill the few-seconds limit: wait for it. (23 Dec: it gave up instead, so his first sale got
+        // no price, and it would have been the same every time.) Longer for a sale, which nobody is waiting for.
+        for _ in 0..if sold == Some(true) { 45 } else { 12 } { if room() { break; } std::thread::sleep(std::time::Duration::from_secs(1)); }
+        if !room() { if best.2 > 0 { break; } return Err("busy".into()); }
         let r = trade_api::search(poe2, &league, &trade_query(&app, poe2, &s))?;
         if r.2 > best.2 { (best, loose) = (r, step); }
     }
