@@ -1484,12 +1484,15 @@ storage, from `checkSales`, every 25 minutes); by item: how often, usual price, 
 **Sales graphs (he asked 23 Dec, "like Wealthy Exile used to do"):** on the Sales log: made, per hour played, items sold, best earner; columns per
 hour or day (`Columns.tsx`, `buckets`) and by time of day. Hours played come from the game's log (`filter_core::played`, `play_hours`; breaks over
 10 minutes left out), counted from the first sale kept. What he paid for things isn't taken off.
+**What it was (he asked 23 Dec):** hover a sold item for its modifiers, each roll with its range (`SoldCard.tsx`, `Sold.text` from `ranged_text`); a row
+that sold more than once opens into its sales. Not seen live yet whether the site's history sends modifiers: hotkeys.log says
+"sales: N from the site, M with their modifiers" at each check. If M is 0, keep the text when it's listed or read (`poe2_listed`) instead.
 He asked whether repricing looks like a bot: it isn't disguised as a person, on purpose, and nothing here should claim it is.
 
 ## Still to check in game (keep this list current)
 - [ ] (23 Dec) **Sell from my bag (Alt+P, second half):** open a shop tab with room and your inventory, press Look in my bag, check the prices, Try the first one. Then List items.
 - [ ] (23 Dec) **One price for all (Alt+P):** Sell from my bag, pick All at, type 1 and click the chaos orb, Look in my bag, untick what stays, Try the first one.
-- [ ] (23 Dec) **Sales log:** Resell page, Sales log, Check what sold: your sold coins are there with their prices. Above them: what you made, per hour played, and two graphs; hover a bar.
+- [ ] (23 Dec) **Sales log:** Resell page, Sales log, Check what sold: your sold coins are there with their prices. Above them: what you made, per hour played, and two graphs; hover a bar. Hover a sold item for its modifiers; click one that sold more than once to see each.
 - [ ] (23 Dec, works) **Reprice my shop (Alt+P):** open a shop tab, press Alt+P, Read my shop, then Try the first one. The price box opens on that item with the new price filled in; click to confirm. If that works, Lower prices does the rest.
 - [ ] (23 Dec) **Price it in my shop (Alt+S):** with a shop tab open, hover an item in your bag and press Alt+S. It goes into the shop, the number and orb fill in, a note says where the price came from, and the mouse waits on List Item. Try one priced in chaos and one in exalted. Escape or moving the mouse stops it.
 - [ ] (on main 23 Dec) **Resell by your rolls (23 Dec):** Ctrl+D something that's on Resell, open Resell: under its price it says "your rolls" and the price matches the price window's Sell now. Buy something on the trade page: it says "your rolls" without Ctrl+D.

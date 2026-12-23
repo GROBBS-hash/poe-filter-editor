@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { buckets } from "./saleHistory";
 import { Columns } from "./Columns";
+import { SoldCard } from "./SoldCard";
 import { CurrencyIcon, ItemIcon } from "./icons";
 import { bestCur, chaosOf, tidy, type Cur, type Paid, type Rates } from "./resellStore";
 import { groupSales, saleName, salesKey, type Sold } from "./saleHistory";
@@ -17,6 +18,11 @@ export default function SalesLog({ poe2, rates, when }: { poe2: boolean; rates: 
   const [days, setDays] = usePersist<number>("sales.days", 0);
   const [find, setFind] = useState("");
   const [all, setAll] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [card, setCard] = useState<{ s: Sold; at: DOMRect; of: number } | null>(null);
+  /** A sold item's card while the mouse (or Tab) is on its row. */
+  const over = (x: Sold, of = 1) => ({ onMouseEnter: (e: React.MouseEvent) => setCard({ s: x, at: e.currentTarget.getBoundingClientRect(), of }), onMouseLeave: () => setCard(null),
+    onFocus: (e: React.FocusEvent) => setCard({ s: x, at: e.currentTarget.getBoundingClientRect(), of }), onBlur: () => setCard(null) });
   const view = useMemo(() => {
     const words = find.toLowerCase().split(/\s+/).filter(Boolean);
     return log.filter((s) => (!days || Date.now() - Date.parse(s.at) < days * DAY) && words.every((w) => saleName(s).toLowerCase().includes(w)));
@@ -37,6 +43,9 @@ export default function SalesLog({ poe2, rates, when }: { poe2: boolean; rates: 
   const day = (t: number) => new Date(t).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
   const hour = (h: number) => new Date(2026, 0, 1, h % 24).toLocaleTimeString([], { hour: "numeric" });
   const pic = (s: Sold) => <span className="rs-pic">{s.icon ? <img className="item-icon" src={s.icon} alt="" width={36} height={36} loading="lazy" /> : <ItemIcon name={s.name} base={s.base} size={36} />}</span>;
+
+  const single = (s: Sold) => (
+    <div key={`${s.id} ${s.at}`} className="rs-row sl-row one" tabIndex={0} {...over(s)}>{pic(s)}<span className="wish-nm">{saleName(s)}</span><b className="r sl-usual">{tidy(s.n).toLocaleString()}<CurrencyIcon id={s.cur} /></b><span className="r muted small">{when(Date.parse(s.at))}</span></div>);
 
   if (!log.length) return <div className="card rs-empty"><h3>No sales yet</h3>
     <p className="muted">Everything that sells from your shop lands here with its price. Lodestone looks every 25 minutes; "Check what sold" asks now. It needs your pathofexile.com login.</p></div>;
@@ -63,14 +72,19 @@ export default function SalesLog({ poe2, rates, when }: { poe2: boolean; rates: 
         {by === "item" ? <>
           <div className="rs-row sl-row rs-head"><span /><span>Item</span><span className="r">Sold</span><span className="r">Usually for</span><span className="r">Lowest to highest</span><span className="r">Last one</span></div>
           {groups.slice(0, show).map((g) => (
-            <div key={g.key} className="rs-row sl-row">{pic(g.s)}<span className="wish-nm">{g.name}</span><span className="r">{g.n}×</span>
-              <b className="r sl-usual">{g.usual ? <Money p={g.usual} /> : "-"}</b>
-              <span className="r">{g.low && g.high ? (chaosOf(g.low, rates) === chaosOf(g.high, rates) ? <span className="muted">always that</span> : <><Money p={g.low} /> to <Money p={g.high} /></>) : "-"}</span>
-              <span className="r muted small">{when(g.last)}</span></div>))}
-        </> : view.slice(0, show).map((s) => (
-          <div key={`${s.id} ${s.at}`} className="rs-row sl-row one">{pic(s)}<span className="wish-nm">{saleName(s)}</span><b className="r sl-usual">{tidy(s.n).toLocaleString()}<CurrencyIcon id={s.cur as Cur} /></b><span className="r muted small">{when(Date.parse(s.at))}</span></div>))}
+            <div key={g.key}>
+              <div className={`rs-row sl-row ${g.n > 1 ? "more" : ""}`} tabIndex={0} role={g.n > 1 ? "button" : undefined} aria-expanded={g.n > 1 ? open === g.key : undefined} {...over(g.s, g.n)}
+                onClick={() => g.n > 1 && setOpen(open === g.key ? null : g.key)} onKeyDown={(e) => { if (e.key === "Enter" && g.n > 1) setOpen(open === g.key ? null : g.key); }}>
+                {pic(g.s)}<span className="wish-nm">{g.name}</span><span className="r">{g.n}×{g.n > 1 && <i className="sl-open">{open === g.key ? "▾" : "▸"}</i>}</span>
+                <b className="r sl-usual">{g.usual ? <Money p={g.usual} /> : "-"}</b>
+                <span className="r">{g.low && g.high ? (chaosOf(g.low, rates) === chaosOf(g.high, rates) ? <span className="muted">always that</span> : <><Money p={g.low} /> to <Money p={g.high} /></>) : "-"}</span>
+                <span className="r muted small">{when(g.last)}</span></div>
+              {open === g.key && <div className="sl-each">{g.all.map(single)}</div>}
+            </div>))}
+        </> : view.slice(0, show).map(single)}
         {!n && <div className="rs-row"><span /><span className="muted">Nothing sold that fits.</span></div>}
       </div>
+      {card && <SoldCard s={card.s} at={card.at} of={card.of} />}
       {n > show && <button className="rs-add-btn" onClick={() => setAll(true)}>Show all {n}</button>}
     </>
   );

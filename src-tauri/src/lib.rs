@@ -1067,7 +1067,9 @@ async fn trade_sales(app: AppHandle, quiet: bool) -> Result<Option<Vec<serde_jso
         if sess.is_empty() { return if quiet { Ok(None) } else { Err("Log in with pathofexile.com on the Stash worth page first".into()) }; }
         if quiet && !trade_api::has_room("history", 1) { return Ok(None); }
         let (poe2, league) = trade_league(&app);
-        Ok(Some(sales_of(&trade_api::sales(poe2, &league, &sess)?)))
+        let s = sales_of(&trade_api::sales(poe2, &league, &sess)?);
+        key_log(&app, &format!("sales: {} from the site, {} with their modifiers", s.len(), s.iter().filter(|x| x["text"] != "").count()));
+        Ok(Some(s))
     }).await.map_err(|e| e.to_string())?
 }
 
@@ -1078,7 +1080,9 @@ fn sales_of(v: &serde_json::Value) -> Vec<serde_json::Value> {
         let name = it["name"].as_str().filter(|n| !n.is_empty()).or(it["typeLine"].as_str()).unwrap_or(base);
         Some(serde_json::json!({ "id": r["item_id"].as_str()?, "name": name, "base": base, "type": it["typeLine"].as_str().unwrap_or(base),
             "n": p["amount"].as_f64()?, "cur": p["currency"].as_str()?, "at": r["time"].as_str()?,
-            "icon": it["icon"].as_str() }))
+            "icon": it["icon"].as_str(),
+            // As the game writes it, rolls with their ranges, for the sales log's card. Empty when the site sent no modifiers.
+            "text": if ["explicitMods", "implicitMods"].iter().any(|k| it[*k].as_array().is_some_and(|a| !a.is_empty())) { trade_buy::ranged_text(it) } else { String::new() } }))
     }).collect()
 }
 #[test]
@@ -1086,14 +1090,16 @@ fn sales_as_the_site_sends_them() {
     // His Goldrim (23 Dec 2026).
     let v = serde_json::json!({ "result": [
         { "item_id": "a1", "time": "2026-12-23T00:39:05+00:00", "price": { "amount": 15, "currency": "exalted" },
-          "item": { "name": "Goldrim", "typeLine": "Felt Cap", "baseType": "Felt Cap", "rarity": "Unique" } },
+          "item": { "name": "Goldrim", "typeLine": "Felt Cap", "baseType": "Felt Cap", "rarity": "Unique",
+            "explicitMods": [ { "description": "+34% to all [ElementalResistances|Elemental Resistances]", "mods": [{ "magnitudes": [{ "min": "25", "max": "40" }] }] } ] } },
         { "item_id": "a2", "time": "2026-12-19T00:00:00+00:00", "price": { "amount": 2, "currency": "chaos" },
           "item": { "name": "", "typeLine": "Heavy Belt", "baseType": "Heavy Belt" } },
         { "item_id": "a3", "time": "2026-12-19T00:00:00+00:00", "item": {} } ] });
     let s = sales_of(&v);
     assert_eq!(s.len(), 2);
     assert_eq!((s[0]["name"].as_str(), s[0]["n"].as_f64(), s[0]["cur"].as_str()), (Some("Goldrim"), Some(15.0), Some("exalted")));
-    assert_eq!(s[1]["name"], "Heavy Belt");
+    assert_eq!((s[1]["name"].as_str(), s[1]["text"].as_str()), (Some("Heavy Belt"), Some("")));
+    assert!(s[0]["text"].as_str().unwrap().contains("+34(25-40)% to all Elemental Resistances"), "{}", s[0]["text"]);
 }
 
 fn ninja_price(app: &AppHandle, item: &Item) -> Option<(f64, String)> {

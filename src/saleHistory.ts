@@ -3,7 +3,9 @@ import { chaosOf, CURS, type Cur, type Paid, type Rates, type Sale } from "./res
 /** Everything you sold (23 Dec 2026, he asked for "a sales tab so we can see what kind of items sold for how much… so we know
  *  what to price them at from the start"). The trade site only shows the latest sales, so each one is kept here as it's seen. */
 
-export type Sold = Sale & { icon?: string };
+/** `text`: the item as the game writes it, with its modifiers (kept for the newest ones only: they take room). */
+export type Sold = Sale & { icon?: string; text?: string };
+const KEEP_TEXT = 1000;
 export const salesKey = (poe2: boolean) => `sales${poe2 ? ".poe2" : ""}`;
 const KEEP = 4000;
 
@@ -14,11 +16,29 @@ export const saleName = (s: Sold) => (s.name && s.name !== s.type && s.name !== 
 /** The log with these added, newest first; the same list when there's nothing new. */
 export function addSales(log: Sold[], got: Sold[]): Sold[] {
   const have = new Set(log.map((s) => `${s.id} ${s.at}`));
+  // Kept before the log had modifiers: they're added.
+  const now = new Map(got.filter((s) => s.text).map((s) => [`${s.id} ${s.at}`, s]));
+  if (log.some((s) => !s.text && now.has(`${s.id} ${s.at}`))) log = log.map((s) => (s.text ? s : now.get(`${s.id} ${s.at}`) ?? s));
   const fresh = got.filter((s) => !have.has(`${s.id} ${s.at}`) && Number.isFinite(Date.parse(s.at)));
-  return fresh.length ? [...fresh, ...log].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, KEEP) : log;
+  return fresh.length ? [...fresh, ...log].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, KEEP).map((s, i) => (i >= KEEP_TEXT && s.text ? { ...s, text: undefined } : s)) : log;
 }
 
-export type Group = { key: string; name: string; s: Sold; n: number; usual: Paid | null; low: Paid | null; high: Paid | null; last: number; chaos: number };
+export type Card = { rarity: string; name: string; base: string; about: string[]; mods: string[][] };
+/** The item's text in parts: what it's called, its item level and such, and its modifiers section by section. */
+export function cardOf(text: string): Card {
+  const parts = text.split(/\r?\n-{4,}\r?\n?/).map((p) => p.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)).filter((p) => p.length);
+  const head = parts[0] ?? [], at = head.findIndex((l) => l.startsWith("Rarity:"));
+  const about: string[] = [], mods: string[][] = [];
+  for (const p of parts.slice(1)) {
+    if (p[0] === "Requirements:") continue;
+    // "Item Level: 20", "Armour: 120 (augmented)", "Sockets: S S".
+    const facts = p.filter((l) => /^[A-Z][A-Za-z '%()-]*: /.test(l)), rest = p.filter((l) => !facts.includes(l) && !/^\{.*\}$/.test(l));
+    about.push(...facts.filter((l) => !l.startsWith("Note:"))); if (rest.length) mods.push(rest);
+  }
+  return { rarity: at < 0 ? "" : head[at].slice(7).trim(), name: head[at + 1] ?? "", base: head[at + 2] ?? "", about, mods };
+}
+
+export type Group = { key: string; name: string; all: Sold[]; s: Sold; n: number; usual: Paid | null; low: Paid | null; high: Paid | null; last: number; chaos: number };
 
 const paid = (s: Sold): Paid | null => (CURS.includes(s.cur as Cur) ? { n: s.n, cur: s.cur as Cur } : null);
 
@@ -28,7 +48,7 @@ export function groupSales(log: Sold[], r: Rates): Group[] {
   for (const s of log) { const k = plain(saleName(s)); by.set(k, [...(by.get(k) ?? []), s]); }
   return [...by].map(([key, all]) => {
     const worth = all.map((s) => ({ p: paid(s), c: paid(s) && chaosOf(paid(s)!, r) })).filter((x): x is { p: Paid; c: number } => x.p != null && x.c != null).sort((a, b) => a.c - b.c);
-    return { key, name: saleName(all[0]), s: all[0], n: all.length, usual: worth[Math.floor((worth.length - 1) / 2)]?.p ?? null, low: worth[0]?.p ?? null, high: worth[worth.length - 1]?.p ?? null,
+    return { key, name: saleName(all[0]), all, s: all[0], n: all.length, usual: worth[Math.floor((worth.length - 1) / 2)]?.p ?? null, low: worth[0]?.p ?? null, high: worth[worth.length - 1]?.p ?? null,
       last: Date.parse(all[0].at), chaos: worth.reduce((a, x) => a + x.c, 0) };
   }).sort((a, b) => b.n - a.n || b.last - a.last);
 }
