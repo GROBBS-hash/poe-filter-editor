@@ -1538,7 +1538,7 @@ He asked whether repricing looks like a bot: it isn't disguised as a person, on 
 
 ## Still to check in game (keep this list current)
 - [ ] (23 Dec) **Voice control:** press Alt+V in game and say "for the next little while, I want all mana flasks to show". The box should read it back; press Load it in game and check mana flasks drop visibly. Then say "undo that". Does the microphone pick you up over the game's sound?
-- [ ] (23 Dec) **"Looking for" row on the trade page:** type Life 70, press Enter: it searches, and the site's own Show Filters has "total maximum Life" with 70 in it. Clear takes it out. Is the text easy to read now?
+- [ ] (23 Dec) **"Looking for" row on the trade page** (Life 70 + Enter searches and every result has 70+: confirmed 23 Dec; the rest still to check)**:** type Life 70, press Enter: it searches, and the site's own Show Filters has "total maximum Life" with 70 in it. Clear takes it out. Is the text easy to read now?
 - [ ] (23 Dec) **Prefix/suffix on listings:** each mod says prefix or suffix beside its tier, and the bottom line says how many of each and how many are open.
 - [ ] (23 Dec) **Heart of the Well button:** in the Radiant Grief list, "extra fire 13%+" opens the trade site with that line filled in and finds jewels.
 - [ ] (23 Dec) **Totals under listings:** search a rare ring on the trade page: a line under its mods says e.g. "+72 life, +75% elemental resistance"; hover a total for its parts.
