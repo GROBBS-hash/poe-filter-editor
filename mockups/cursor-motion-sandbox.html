@@ -228,7 +228,7 @@ document.querySelectorAll('#sweepSeg button').forEach(b=>b.addEventListener('cli
   document.querySelectorAll('#sweepSeg button').forEach(o=>o.classList.remove('on'));
   b.classList.add('on'); syncLabels();
 }));
-function spamMs(){ return Math.max(16, 55/speed()); } // click spam interval while gliding
+function spamMs(){ return Math.max(8, 12/speed()); } // fast click spam, so even quick flicks catch
 
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
 
@@ -295,7 +295,7 @@ function boustrophedon(points){
 // Glide sweep: hold Ctrl, spam-click on a timer, slide the cursor across the items
 // in one continuous motion without stopping on any of them (how holding F1 works).
 async function sweepGlide(points){
-  ctrlHeld = true; caught = new Set();
+  ctrlHeld = true; caught = new Set(); window.minePath = [];
   // serpentine row-by-row: across, down, back — adjacent squares, no weird jumps.
   // Aim for a slightly random spot in each square (not dead centre) so it looks human,
   // but kept well inside the square so the spam still catches it.
@@ -311,32 +311,36 @@ async function sweepGlide(points){
   await sleep(spamMs());
   // Speed ceiling: one click must land per square, so the cursor can't cross a square
   // faster than one spam interval. Everything below stays under this, however random.
-  const safe = BAG.cell / (spamMs()/1000) * 0.9;       // px/s ceiling from the click rate
-  const stepPx = 6;
+  const safe = BAG.cell / (spamMs()/1000) * 0.9;       // px/s ceiling: still one click per square
   const rand=(a,b)=>a+Math.random()*(b-a);
   let from = {...cur};
   for(const to of order){
     if(cancel.stop) break;
     const straight = dist(from,to) || 1;
-    // natural bow to one side, like a hand sweeping — randomised each hop
+    // ~half the hops are a FLICK: fast and fairly straight, like a hand snapping across.
+    // the rest are an easier, more curved glide. (matches his flicky, broad-loop recording)
+    const flick = Math.random() < 0.5;
+    const bow = (flick ? rand(-0.1,0.1) : rand(-0.35,0.35)) * BAG.cell;
     const mx=(from.x+to.x)/2, my=(from.y+to.y)/2;
     const nx=-(to.y-from.y)/straight, ny=(to.x-from.x)/straight;   // perpendicular
-    const bow = rand(-0.4,0.4)*BAG.cell;
     const cx=mx+nx*bow, cy=my+ny*bow;
-    // varied speed each hop (his peak was ~4x his average), but never above the one-click ceiling
-    const pxps = Math.min(HIS_PXPS*speed()*rand(0.55,1.7), safe);
+    // flicks burst fast; glides amble — clamped so the fast spam still lands on every square
+    let pxps = flick ? rand(2800,5200) : rand(550,1400);
+    pxps = Math.min(pxps*speed(), safe);
+    // coarser steps on a flick so it truly snaps (the browser timer floors tiny sleeps)
+    const stepPx = flick ? Math.max(16, BAG.cell*0.4) : 6;
     const n = Math.max(2, Math.round(straight/stepPx));
     for(let i=1;i<=n;i++){
       if(cancel.stop) break;
       const t=i/n, u=1-t;
-      // curve through the bowed point, plus a little texture so it never runs dead straight
-      const px = u*u*from.x + 2*u*t*cx + t*t*to.x + rand(-1.5,1.5);
-      const py = u*u*from.y + 2*u*t*cy + t*t*to.y + rand(-1.5,1.5);
+      const px = u*u*from.x + 2*u*t*cx + t*t*to.x;   // smooth arc, no buzz
+      const py = u*u*from.y + 2*u*t*cy + t*t*to.y;
       cur = {x:px, y:py}; trail.push({...cur, a:1});
-      await sleep(Math.max(2, (straight/n)/pxps*1000));
+      window.minePath.push({x:px, y:py, t:performance.now()});
+      await sleep(Math.max(1, (straight/n)/pxps*1000));
     }
-    // the odd tiny hesitation, like the few in his recording
-    if(Math.random()<0.07){ await sleep(rand(40,120)); }
+    // hand catches up after some flicks
+    if(flick && Math.random()<0.5) await sleep(rand(30,90));
     from = {...to};
   }
   spamming = false; ctrlHeld = false;
