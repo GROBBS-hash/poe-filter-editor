@@ -3,6 +3,7 @@ import CompareDrops from "./CompareDrops";
 import type { Item as SampleItem } from "./types";
 import { ChevronDown, ChevronsLeft, ChevronsRight, Pin, PinOff } from "lucide-react";
 import { reloadPersisted, usePersist } from "./usePersist";
+import { newListNames, showNewLists } from "./Wishlist";
 import { friendly } from "./errors";
 import { PoeLogin, needsLogin } from "./LoginNeeded";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
@@ -59,14 +60,14 @@ import { ratesOf, sitting, type Shop } from "./unsold";
 /** Where the main window's look is kept (Settings writes it too). */
 export const APP_LOOK_KEY = "app.look";
 
-type Tab = "compare" | "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "tests" | "maps" | "searches" | "atlas" | "wealth" | "bulk" | "resell" | "unsold" | "flip" | "agents" | "pricecheck" | "craft" | "play" | "runs" | "challenges" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings" | WebToolId;
+type Tab = "compare" | "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "wishlist" | "tests" | "maps" | "searches" | "atlas" | "wealth" | "bulk" | "resell" | "unsold" | "flip" | "agents" | "pricecheck" | "craft" | "play" | "runs" | "challenges" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings" | WebToolId;
 
 /** Small line icons for the side menu. */
 /** Each page's colour: a tinted tile behind its menu icon (and page title) so the menu is easy to scan. */
 const COLOURS: Record<Tab, string> = {
   compare: "#eab975", find: "#6aa8ff", tiers: "#ff8a65", presets: "#b48cff", themes: "#ff7eb6", prices: "#5fd38a",
   edits: "#4fd1c5", batch: "#ffa95a",
-  build: "#7ad0ff", tests: "#7ad0ff", gear: "#f0b45a",
+  build: "#7ad0ff", wishlist: "#7ad0ff", tests: "#7ad0ff", gear: "#f0b45a",
   maps: "#8bd67a", searches: "#8bd67a", atlas: "#a78bfa", wealth: "#f5c542", bulk: "#f5c542", resell: "#f5c542", unsold: "#f5c542", flip: "#f5c542", agents: "#9fb0c8", pricecheck: "#f5c542", craft: "#ff9f6b", play: "#6fd0a6", runs: "#8bd67a", challenges: "#e9b46a",
   profiles: "#9fb0c8", settings: "#9fb0c8", help: "#6aa8ff", home: "#e2b96f",
   solvedexile: "#6fc6d8",
@@ -74,6 +75,7 @@ const COLOURS: Record<Tab, string> = {
 };
 
 const ICONS: Record<Tab, string> = {
+  wishlist: "M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2",
   compare: "M3 4h18v16H3zM12 2v20M6 11h3M15 11h3M16.5 9.5v3",
   home: "M4 11l8-7 8 7M6 9.5V20h4.5v-5.5h3V20H18V9.5",
   runs: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
@@ -137,6 +139,7 @@ const MENU: { group: string; sub?: string; colour?: string; items: MenuItem[] }[
   ] },
   { group: "Build and gear", sub: "Your build at every stage, Act 1 to endgame, and gear for it", colour: G_PLAY, items: [
     { id: "build", name: "My build", hint: "Your Path of Building build: gems, gear and tree for every stage, Act 1 to endgame" },
+    { id: "wishlist", name: "Wishlist", hint: "What to buy for your builds, step by step, beside the trade site: tick things off, click to buy" },
     { id: "tests", name: "Tests", hint: "Things to try in game, with a tick, your numbers for each run and notes: the evidence for the next change to your build" },
     { id: "gear", name: "Unique finder", hint: "Uniques you can wear at your level that suit your skill, cheapest first, with trade links" },
     { id: "craft", name: "Crafting", hint: "What can roll on an item, and the cheapest way to get the mods you want" },
@@ -441,7 +444,10 @@ export default function App() {
   }, [look]);
   /** Bumped by the Saved note's Undo: the open page reloads so it shows the filter as it is now. */
   const [undoN, setUndoN] = useState(0);
-  const setTab = (to: Tab | "wishlist") => {
+  /** The Wishlist is the trade page with its list open: which of the two menu lines is lit (25 Dec 2026). */
+  const [onWish, setOnWish] = useState(false);
+  const setTab = (to: Tab) => {
+    setOnWish(to === "wishlist");
     // The wishlist lives beside the trade site since 23 Dec 2026: links to its old page open it there.
     if (to === "wishlist") {
       try { localStorage.setItem("trade.side", '"wish"'); localStorage.setItem("trade.wishlist", "true"); } catch { /* it opens as it was */ }
@@ -523,7 +529,7 @@ export default function App() {
       refresh();
     });
     // Other pages can send you somewhere (e.g. Settings → "Open the Maps page").
-    const onGoto = (e: Event) => { const t = (e as CustomEvent<string>).detail as Tab | "wishlist"; if (t) setTab(t); };
+    const onGoto = (e: Event) => { const t = (e as CustomEvent<string>).detail as Tab; if (t) setTab(t); };
     window.addEventListener("goto-tab", onGoto);
     const onFocus = () => refresh();
     window.addEventListener("focus", onFocus);
@@ -621,10 +627,13 @@ export default function App() {
     const n = pages.indexOf(i.id) + 1;
     const here = n >= 1 && n <= 9 ? `Ctrl+${n}` : "";
     const g = gameKey(i.id);
+    const on = i.id === "wishlist" ? tab === "trade" && onWish : tab === i.id && !(i.id === "trade" && onWish);
+    const fresh = i.id === "wishlist" ? newListNames(game === "Poe2") : [];
     return (
-      <button key={i.id} aria-label={i.name} aria-current={tab === i.id ? "page" : undefined} className={`menu-item ${tab === i.id ? "on" : ""}`} title={`${i.name} · ${i.hint}${here ? " (" + here + ")" : ""}`} onClick={() => setTab(i.id)}>
+      <button key={i.id} aria-label={i.name} aria-current={on ? "page" : undefined} className={`menu-item ${on ? "on" : ""}`} title={`${i.name} · ${i.hint}${here ? " (" + here + ")" : ""}`} onClick={() => { setTab(i.id); if (i.id === "wishlist") showNewLists(); }}>
         <span className="menu-ico" style={{ "--c": tabColour(i.id) } as CSSProperties}><Icon d={ICONS[i.id]} /></span><span>{i.name}</span>
         {i.id === "batch" && ov.batch_on && <span className="menu-dot" title="Batch mode is on" />}
+        {fresh.length > 0 && <span className="menu-count" title={`New: ${fresh.join(", ")}`}>New</span>}
         {i.id === "unsold" && stuck > 0 && <span className="menu-count" title={`${stuck} listed for six hours or more: time to drop the price`}>{stuck}</span>}
         {g && <span className="menu-keys"><span className="menu-key game" title={g[1]}>{g[0]}</span></span>}
       </button>

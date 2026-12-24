@@ -10,6 +10,7 @@ import { checkGuide, watchState, type WatchState } from "./guideWatch";
 import { shortTitle } from "./BuildPicker";
 import { NextPage } from "./NextSteps";
 import { isOwn, makeRageGuide, RAGE_URL } from "./ownGuide";
+import { makeSquireGuide, offerSquire, SQUIRE_URL } from "./squireGuide";
 
 type Saved = { id: string; name: string; link: string; class: string; level: number; active: boolean; old?: string | null };
 
@@ -49,7 +50,7 @@ export default function MyBuild() {
   const [guideMsg, setGuideMsg] = useState("");
   const [level, setLevel] = useState<number | null>(null);
   useEffect(() => {
-    loadGuides().then(setGuides);
+    loadGuides().then((s) => { const more = offerSquire(s); setGuides(more ?? s); if (more) saveGuides(more).catch(() => {}); });
     invoke<{ char_level: number | null }>("level_view").then((v) => setLevel(v.char_level)).catch(() => {});
     // The background check (guideWatch.ts) saved a newer reading of the guide.
     const un = listen("guides-changed", () => loadGuides().then(setGuides));
@@ -133,6 +134,8 @@ export default function MyBuild() {
         { label: "Find a guide on Mobalytics", hint: "Browse guides inside Lodestone, then press Add this guide there", onClick: findGuide },
         guides.list.some((x) => x.game === "Poe2") && !guides.list.some((x) => x.url === RAGE_URL)
           && { label: "Make our own Rage poison Assassin", hint: "One build put together from Blakeu, Spud and Uncovering, with a tree you plan here", onClick: makeOwn },
+        !guides.list.some((x) => x.url === SQUIRE_URL)
+          && { label: "Add our Immortal Squire Knight", hint: "Twink levelling to BigWingz's endgame, from BigWingz, Jorgen and Ruetoo", onClick: () => putGuides({ ...guides, list: [makeSquireGuide(), ...guides.list], active: SQUIRE_URL }) },
       ]} />
     </div>
   );

@@ -30,6 +30,8 @@ export type SavedList = {
   ticks: Record<string, boolean>;
   /** The league it was made in (lists from an older league hide until you show old leagues; 11 Dec). */
   league?: string;
+  /** Made from a build guide's own gear (My build > Make a wishlist): its stages, kept with the list. */
+  phases?: WishPhase[];
 };
 export type Found = { name: string; tab: string; mods?: string };
 /** A gem's level: the first "Level: N" line (the requirement's level comes later). */
@@ -56,9 +58,10 @@ export const keys = (it: WishItem) => (it.n ? Array.from({ length: it.n }, (_, i
 export const guideOf = (l: SavedList): Guide | undefined => GUIDES.find((g) => g.id === l.guide);
 function phasesOf(l: SavedList): WishPhase[] {
   const g = guideOf(l);
-  const own: WishPhase[] = l.extra.length || !g
-    ? [{ id: OWN_PHASE, title: g ? "My additions" : "To get", sub: g ? "Things you added" : "", base: !g, groups: [{ items: l.extra }] }] : [];
-  return [...(g?.phases ?? []), ...own];
+  const from = g?.phases ?? l.phases;
+  const own: WishPhase[] = l.extra.length || !from
+    ? [{ id: OWN_PHASE, title: from ? "My additions" : "To get", sub: from ? "Things you added" : "", base: !from, groups: [{ items: l.extra }] }] : [];
+  return [...(from ?? []), ...own];
 }
 export const allItems = (ps: WishPhase[]) => ps.flatMap((p) => p.groups.flatMap((g) => g.items));
 export const hasLevelRows = (p: WishPhase) => p.groups.some((g) => g.items.some((it) => it.forLevel));
@@ -104,18 +107,51 @@ export const START_POE2: SavedList[] = [
 export const leagueKnown = (league: string | undefined, p2: boolean) =>
   !!league && league !== "Standard" && !GUIDES.some((g) => !!g.poe2 !== p2 && g.league === league);
 
+/** Built-in lists you haven't been shown yet: the Wishlist's "New" tag in the menu. */
+export function newListNames(p2: boolean): string[] {
+  try {
+    const seen = JSON.parse(localStorage.getItem(`wishlist.offered${p2 ? ".poe2" : ""}`) ?? "null") as string[] | null;
+    // Never opened: every list is new, which says nothing.
+    return seen ? (p2 ? START_POE2 : START_POE1).filter((s) => !seen.includes(s.id)).map((s) => s.name) : [];
+  } catch { return []; }
+}
+/** "Buy gear for this build" opens one list on purpose: a new list waits (and keeps its tag) until you open the Wishlist itself. */
+let heldAt = 0;
+export const holdNewLists = () => { heldAt = Date.now(); };
+/** The menu's Wishlist line: a waiting new list opens, also when the trade page is showing already. */
+export const showNewLists = () => { heldAt = 0; window.dispatchEvent(new Event("wishlist-new")); };
+
+/** What the last stash scan saw of these items (local, no network), by item id. */
+export async function stashFound(items: WishItem[]): Promise<{ found: Record<string, number>; time: number }> {
+  const found: Record<string, number> = {};
+  let time = 0;
+  for (const it of items) {
+    if (!it.find) continue;
+    try {
+      const r = await invoke<FindResult>("wealth_find", { query: it.find });
+      time = r.time;
+      const hits = it.level ? r.hits.filter((h) => gemLevel(h) >= it.level!) : r.hits;
+      if (hits.length) found[it.id] = hits.length;
+    } catch { /* no scan yet */ }
+  }
+  return { found, time };
+}
+
 /** Built-in lists added after you first opened the Wishlist appear once and open (one you delete stays deleted). Also
  *  run by the trade page's side list (22 Dec 2026: Radiant Grief was only under "+ New list": "why is there no wishlist?"). */
 export function useNewLists(p2: boolean, setLists: (f: (ls: SavedList[]) => SavedList[]) => void, setActiveId: (id: string) => void) {
   const START = p2 ? START_POE2 : START_POE1;
   const [offered, setOffered] = usePersist<string[]>(`wishlist.offered${p2 ? ".poe2" : ""}`, p2 ? ["mine"] : ["sebk-fireball", "mastert-tendrils"]);
+  const [asked, setAsked] = useState(0);
+  useEffect(() => { const h = () => setAsked((n) => n + 1); window.addEventListener("wishlist-new", h); return () => window.removeEventListener("wishlist-new", h); }, []);
   useEffect(() => {
+    if (Date.now() - heldAt < 5000) return;
     const fresh = START.filter((s) => !offered.includes(s.id));
     if (!fresh.length) return;
     setLists((ls) => [...ls, ...fresh.filter((s) => !ls.some((l) => l.id === s.id))]);
     setActiveId(fresh[fresh.length - 1].id);
     setOffered([...offered, ...fresh.map((s) => s.id)]);
-  }, [offered]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [offered, asked]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** Tidies saved lists: a built-in list merged into another moves its ticks there and goes; Ky's list had a row for every

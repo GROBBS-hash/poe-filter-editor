@@ -15,8 +15,9 @@ import { bestCur, chaosOf, claimBought, plainName, untickBought, ratesOf, resell
 import type { WealthView } from "./Wealth";
 import { levelLine, tickLevelRow, type LogChar } from "./forLevel";
 import { HOW, liveBuys, liveKey, pruneLive, type useWishLive, type WishLive } from "./wishLive";
-import { KIND_CLASS, Line, Md, OWN_PHASE, PaidAsk, Price, START_POE1, START_POE2, TextIcon, allItems, buysOf, gemLevel, guideOf, hasLevelRows, keys, levelPhases,
-  resellable, leagueKnown, useNewLists, useTidyLists, worth, type FindResult, type SavedList } from "./Wishlist";
+import { KIND_CLASS, Line, Md, OWN_PHASE, PaidAsk, Price, START_POE1, START_POE2, TextIcon, allItems, buysOf, guideOf, hasLevelRows, keys, levelPhases,
+  resellable, leagueKnown, useNewLists, useTidyLists, stashFound, worth, type SavedList } from "./Wishlist";
+import { buyGear } from "./GuideSteps";
 
 export type TradeTab = { key: number; title: string; icon: string | null };
 export type TradeTabsState = { tabs: TradeTab[]; active: number };
@@ -131,20 +132,7 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
   const [scanTime, setScanTime] = useState(0);
   useEffect(() => {
     let on = true;
-    (async () => {
-      const out: Record<string, number> = {};
-      let t = 0;
-      for (const it of items) {
-        if (!it.find) continue;
-        try {
-          const r = await invoke<FindResult>("wealth_find", { query: it.find });
-          t = r.time;
-          const hits = it.level ? r.hits.filter((h) => gemLevel(h) >= it.level!) : r.hits;
-          if (hits.length) out[it.id] = hits.length;
-        } catch { /* no scan yet */ }
-      }
-      if (on) { setFound(out); setScanTime(t); }
-    })();
+    stashFound(items).then((r) => { if (on) { setFound(r.found); setScanTime(r.time); } });
     return () => { on = false; };
   }, [items]);
 
@@ -173,7 +161,7 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
 
   const [prices, setPrices] = usePersist<Record<string, LivePrice>>(pricesKey(p2), {});
   const league = wealth?.league || (list && guideOf(list)?.league) || "Standard";
-  const priceKey = (it: WishItem) => priceKeyOf(it.md ? undefined : buysOf(it)[0], league, p2);
+  const priceKey = (it: WishItem) => priceKeyOf(it.md || it.gear ? undefined : buysOf(it)[0], league, p2);
   const liveOf = (it: WishItem) => { const k = priceKey(it); return k ? prices[k] : undefined; };
   const [bought, setBought] = usePersist<Bought[]>(resellKey(p2), []);
   const [asking, setAsking] = useState<string | null>(null);
@@ -241,6 +229,7 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
     if (t) { invoke("webtool_tab_select", { key: t.key }).catch(() => {}); return; }
     const buy = b ?? buysOf(it)[0];
     if (!buy) return;
+    if (it.gear) { buyGear(it.gear, game); return; }
     tradeUrl(league, buy, p2).then((url) => invoke("webtool_tab_open", { url, title: plainName(it.name, it.kind), icon: it.art ?? null })).catch(() => {});
   };
 
@@ -292,7 +281,7 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
   const row = (it: WishItem) => {
     const n = keys(it).length;
     const got = keys(it).filter((_, i) => isOn(it, i)).length;
-    const buys = buysOf(it), can = liveBuys(buys);
+    const buys = buysOf(it), can = it.gear ? [] : liveBuys(buys);
     const t = tabOf(it);
     const ask = keys(it).indexOf(asking ?? "");
     const [nm, rest] = split(it.name);

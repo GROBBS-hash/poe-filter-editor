@@ -375,3 +375,6 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .gw-item .gp-lv { font-size: inherit; }
 .gp-slot > .gp-lv { margin-left: auto; padding-left: 10px; }
 .gp-gemrow .gp-lv { margin-left: 2px; }
+/* Buy gear for this build (25 Dec 2026): the button and how much of its wishlist you have. */
+.gw-buy { display: flex; flex-direction: column; align-items: center; line-height: 1.2; padding: 7px 16px; white-space: nowrap; }
+.gw-buy small { font-weight: 500; font-size: 11.5px; opacity: .8; }

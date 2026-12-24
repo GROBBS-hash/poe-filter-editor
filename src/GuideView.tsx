@@ -10,6 +10,8 @@ import { GuideAscendancy, GuideNotables, GuideTreeMap, TreeFallbackNote, treeSta
 import GuidePanels, { type Panel } from "./GuidePanels";
 import { watchState, type WatchState } from "./guideWatch";
 import { isOwn } from "./ownGuide";
+import { SQUIRE_URL } from "./squireGuide";
+import BuyGear from "./BuildWishlist";
 import TreePlanner, { RoutePanel } from "./TreePlanner";
 import BestGains from "./BestGains";
 import { buyGear, GearGrid, Menu, type MenuItem, Stepper, stageName } from "./GuideSteps";
@@ -200,6 +202,7 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
           {g.game === "Poe2" && <LevelTag n={f.level} now={now} />}
         </div>
       ))}
+      {!!s.squire?.length && <><div className="gw-sub">The Squire wears</div><GearGrid gear={s.squire} game={g.game} now={now ? now - 1 : now} /></>}
     </div>
   );
   const rewardsDone = g.rewards.filter((r) => done.has(r.quest)).length;
@@ -239,7 +242,7 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
     own
       ? { id: "notables", title: "Your route: what to take next", body: <RoutePanel g={g} stage={si} done={done} tick={tick} /> }
       : { id: "notables", title: "Notables in order", body: hasTree && <><TreeFallbackNote g={g} stage={si} /><GuideNotables g={g} stage={ti} onPick={pickNode} /></> },
-    { id: "gains", title: "Best gains first: what to do next", body: own && <BestGains g={g} stage={si} putGuide={putGuide} />, fill: true },
+    { id: "gains", title: "Best gains first: what to do next", body: own && g.url !== SQUIRE_URL && <BestGains g={g} stage={si} putGuide={putGuide} />, fill: true },
     { id: "gems", title: "Gems", body: gemsBody },
     { id: "gear", title: "Gear", body: gear },
     { id: "search", title: "Search at vendors and in your stash", body: search },
@@ -293,6 +296,7 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
             </div>
             <div className="gw-acts">
               {steps.switcher}
+              <BuyGear key={g.url} guide={g} />
               <Menu label="⋯" title="More" className="gw-dots" items={[
                 !isOwn(g) && { label: `Open on Mobalytics`, hint: "The guide's own page, with its videos and comments", onClick: () => invoke("open_url", { url: g.url }) },
                 own && { label: "Rename this stage", onClick: () => renameStage(si) },
@@ -327,6 +331,7 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
               {body("gems") && <section className="gw-card"><h3>Gems</h3>{body("gems")}</section>}
               {s.gear.length > 0 && <section className="gw-card"><h3>Gear<span className="gw-h-note">hover for what to look for · click to buy</span></h3><GearGrid gear={s.gear} game={g.game} now={now} />
                 {fills.length > 0 && <><div className="gw-sub">Not in the guide at this stage: what comes next, or stays on</div><GearGrid gear={fills.map((f) => ({ ...f.item, mods: [fillNote(f), ...f.item.mods] }))} game={g.game} now={now} /></>}</section>}
+              {!!s.squire?.length && <section className="gw-card"><h3>The Squire's gear<span className="gw-h-note">he wears it, not you · click to buy</span></h3><GearGrid gear={s.squire} game={g.game} now={now ? now - 1 : now} /></section>}
             </div>
           </div>
           {extras.length > 0 && (

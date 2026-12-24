@@ -40,6 +40,8 @@ export type WishItem = {
   art?: string;
   /** Trade searches for the Buy button(s). Guides write `{buy: Name}` (see parseBuys). */
   buy?: Buy[];
+  /** A rare from a build guide (BuildWishlist.tsx): bought by its base with the guide's mods, so it has no price of its own. */
+  gear?: { slot: string; name: string; unique: boolean; mods: string[]; icon: string | null };
   /** Gems drawn as pictures under the row: each skill with its supports (PoE 2; pictures and hover text in gemInfo.ts). */
   gems?: GemLink[];
   /** The gems are in the order to get them: number them. */
@@ -2593,7 +2595,7 @@ const CHAYULA_DECAY: Guide = {
 /** PoE 2: KallTorak's Radiant Grief Ritualist (Mobalytics, verified, updated 19 Dec 2026). Added 19 Dec as a build to
  *  maybe play next ("potential build"): read from the guide page, not checked in Path of Building. Prices from the app's poe.ninja file, 22 Dec. */
 const t = (name: string): Buy[] => [{ label: name, q: { term: name } }];
-const RG_ART = {
+export const RG_ART = {
   blackbraid: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL0JsYWNrYnJhaWQiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/1195c80b8d/Blackbraid.png",
   azis: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQW11bGV0cy9VbmlxdWVzL0JlYWNvbk9mQXppcyIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/2d0ad03930/BeaconOfAzis.png",
   painter: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9HbG92ZXMvVW5pcXVlcy9QYWludGVyc1NlcnZhbnQiLCJ3IjoyLCJoIjoyLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/b0ab8bb2b3/PaintersServant.png",
@@ -3008,7 +3010,7 @@ const GLOOMSWARM: Guide = {
 /** PoE 2: BigWingz's Immortal Squire Knight (video VR8RbBdIR9c, 24 Dec 2026). Added 25 Dec from his video transcript, his live
  *  character (poe.ninja, slayk0r-2714 / Slay_nerfed), the levelling comment under the video, and Ruetoo's and Jorgen's Squire
  *  guides (Mobalytics stages). Prices: poe.ninja 25 Dec 2026 (1 div = 311 ex = 24.7 chaos). Not checked in Path of Building. */
-const SQ_ART = {
+export const SQ_ART = {
   agnar: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Ud29IYW5kU3dvcmRzL1VuaXF1ZS9BZ25hciIsInciOjIsImgiOjQsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/3fc3ec385a/Agnar.png",
   brutus: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9PbmVIYW5kTWFjZXMvVW5pcXVlcy9CcnV0dXNMZWFkU3ByaW5rbGVyIiwidyI6MiwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ed0bbac0eb/BrutusLeadSprinkler.png",
   greentusk: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9PbmVIYW5kU3dvcmRzL1VuaXF1ZXMvR3JlZW50dXNrIiwidyI6MiwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/05c75a3f37/Greentusk.png",

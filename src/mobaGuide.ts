@@ -31,6 +31,8 @@ export type GuideStage = {
   title: string; from: number | null; to: number | null;
   notes: Line[]; gear: GuideGear[]; gearNotes: Line[]; gems: GuideGem[]; gemNotes: Line[]; searches: GuideSearch[];
   tree?: GuideTree | null;
+  /** A Knight's Squire wears his own gear (25 Dec 2026). */
+  squire?: GuideGear[];
 };
 export type GuideReward = { act: string; quest: string; area: string; reward: string; what: string };
 export type Guide = {
@@ -224,6 +226,7 @@ export function parseMobalytics(found: { doc: Any; game: "Poe1" | "Poe2" }, url:
       notes, gear: gearOf(v.equipment), gearNotes, gems: gemsOf(v.skillGems), gemNotes,
       searches: searchesIn([...notes, ...gearNotes, ...gemNotes]),
       tree: treeOf(v.passiveTree),
+      ...(v.squireEquipment && gearOf(v.squireEquipment).length ? { squire: gearOf(v.squireEquipment) } : {}),
     };
   });
 
