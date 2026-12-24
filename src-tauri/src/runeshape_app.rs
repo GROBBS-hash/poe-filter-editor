@@ -454,6 +454,118 @@ fn deferred_mark(px: &[u8], pw: i32, ph: i32, x: f32, y: f32, s: f32) -> bool {
     nw > 0 && nd > 0 && lit * 10 > nw * 8 && white / nw as f32 - dark / nd as f32 > 100.0
 }
 
+// The Ritual window's corner ornaments (24 Dec, his read-1798106028 and -115: "the prices are sort of not on the items").
+// Every piece of gear has one over its top left square and one over its bottom right, orange when he can pay for it and
+// grey when he can't; stacks have none, and a deferred item has the ritual mark at the bottom right instead. So they
+// say where each item starts and ends. Without them a faint item (six of them that evening) looked close enough to
+// smaller pictures, and parts of it got tags: a 2 x 2 helmet on a 2 x 3 sword, The Last Flame on an omen.
+// 12 x 12 brightness (x10, less its average) over the outer 0.24 of a square, averaged from six items.
+const ORN_START: [i8; 144] = [
+    24, 24, 23, 17, 19, 19, 13, 12, 8, 9, 11, 11,
+    21, 20, 24, 21, 19, 14, 12, 11, 13, 2, 3, 6,
+    19, 19, 9, 2, -1, 2, -1, -4, 9, 7, -6, -14,
+    11, 11, 4, 6, 10, 12, 10, 7, 8, 6, 11, -11,
+    8, 6, 1, -2, -5, -6, -4, 1, -4, -9, 6, -11,
+    7, 4, -1, 3, -7, -9, -7, -2, 6, -4, -1, -13,
+    6, -3, -4, 3, -9, -9, -11, -8, 6, 5, 1, -15,
+    5, -6, -9, 5, -1, -10, -11, -6, -2, -5, 8, -15,
+    0, -6, -11, -4, 4, 0, 2, -2, -5, -9, 2, -10,
+    -5, -8, -9, -11, -14, -9, -9, -11, -6, -5, -1, -10,
+    -4, -9, -12, -12, -12, -10, -8, -4, -2, -3, -2, -10,
+    -4, -1, -14, -14, -13, -13, -12, -10, -11, -10, -11, -10,
+];
+const ORN_END: [i8; 144] = [
+    -10, -9, -8, -7, -8, -10, -12, -12, -13, 8, 11, 6,
+    -7, -2, 0, 2, 7, 4, -3, -13, -13, 9, 12, 8,
+    -8, -2, 19, 20, 19, 23, 31, 24, 12, 9, 14, 17,
+    -7, -5, 13, 10, 6, 1, -1, 17, 12, -1, 0, 16,
+    -8, -8, 13, 14, 10, 11, 13, 20, 22, 5, 4, 14,
+    -10, -9, 14, 2, 1, 2, 3, 1, 0, 10, 8, 9,
+    -14, -12, 3, -4, 5, 7, -10, -11, -9, -2, 9, 6,
+    -14, -16, -10, 0, 7, 3, -12, -11, -11, -10, -1, 10,
+    -12, -16, -1, -7, 1, 2, -12, -9, -11, -13, -1, 9,
+    -11, -7, 0, -10, -4, 11, -2, -13, -12, -11, -2, 4,
+    2, 3, -3, -12, -10, 2, 1, -9, -9, -9, -5, 1,
+    -5, -7, -7, -7, -8, -9, -2, 1, -2, -1, -5, 2,
+];
+const ORN: f32 = 0.24;
+
+/// How much a square's corner looks like the ornament (1 = the same shape, whatever its colour or how faint it is).
+/// On his three pictures: top left 0.86-0.99 on items, at most 0.73 anywhere else; bottom right 0.68-0.96, at most 0.44.
+#[allow(clippy::too_many_arguments)]
+fn ornament(px: &[u8], pw: i32, ph: i32, x: f32, y: f32, s: f32, end: bool) -> f32 {
+    const N: usize = 12;
+    let grey = |xx: f32, yy: f32| -> f32 {
+        let (xi, yi) = ((xx as i32).clamp(0, pw - 1), (yy as i32).clamp(0, ph - 1));
+        let k = ((yi * pw + xi) * 4) as usize;
+        (px[k] as f32 + px[k + 1] as f32 + px[k + 2] as f32) / 3.0
+    };
+    let tpl = if end { &ORN_END } else { &ORN_START };
+    let tn = tpl.iter().map(|&v| (v as f32).powi(2)).sum::<f32>().sqrt();
+    let (x, y) = if end { (x + s * (1.0 - ORN), y + s * (1.0 - ORN)) } else { (x, y) };
+    let (st, nudge) = (s * ORN / N as f32, s * 0.02);
+    let mut best = -1f32;
+    for (dx, dy) in [-1.0f32, 0.0, 1.0].into_iter().flat_map(|a| [-1.0f32, 0.0, 1.0].map(|b| (a * nudge, b * nudge))) {
+        let mut q = [0f32; N * N];
+        for (i, v) in q.iter_mut().enumerate() {
+            let (cx, cy) = ((i % N) as f32, (i / N) as f32);
+            for (fx, fy) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] { *v += grey(x + dx + (cx + fx) * st, y + dy + (cy + fy) * st) / 4.0; }
+        }
+        let m = q.iter().sum::<f32>() / (N * N) as f32;
+        let qn = q.iter().map(|v| (v - m).powi(2)).sum::<f32>().sqrt();
+        if qn > 1.0 { best = best.max(q.iter().zip(tpl).map(|(v, &t)| (v - m) * t as f32).sum::<f32>() / (qn * tn)); }
+    }
+    best
+}
+
+/// Where the Ritual window's items start and end, square by square.
+struct Edges { start: Vec<bool>, end: Vec<bool>, cols: u32, rows: u32 }
+
+impl Edges {
+    /// `marked`: squares with the ritual mark, which sits where the end ornament would be.
+    #[allow(clippy::too_many_arguments)]
+    fn read(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, pitch: f32, size: f32, cols: u32, rows: u32, filled: &[bool], marked: &[bool]) -> Edges {
+        let look = |i: usize, end: bool| ornament(px, pw, ph, ox + (i as u32 % cols) as f32 * pitch, oy + (i as u32 / cols) as f32 * pitch, size, end);
+        let n = (cols * rows) as usize;
+        Edges { start: (0..n).map(|i| filled[i] && look(i, false) > 0.80).collect(),
+            end: (0..n).map(|i| marked[i] || filled[i] && look(i, true) > 0.57).collect(), cols, rows }
+    }
+    /// Can an item of this size sit here? It ends on an end; it starts on a start, or (deferred: a frame can cover that
+    /// corner) has the ritual mark; and no other item starts or ends inside it.
+    fn fits(&self, row: u32, col: u32, w: u32, h: u32, marked: &[bool]) -> bool {
+        let at = |r: u32, c: u32| (r * self.cols + c) as usize;
+        let (first, last) = (at(row, col), at(row + h - 1, col + w - 1));
+        self.end[last] && (self.start[first] || marked.get(last).copied().unwrap_or(false))
+            && (row..row + h).all(|r| (col..col + w).all(|c| { let i = at(r, c); (i == first || !self.start[i]) && (i == last || !self.end[i]) }))
+    }
+    /// The size (w, h) of the item that starts on this square: up to its nearest end.
+    fn size_at(&self, row: u32, col: u32) -> Option<(u32, u32)> {
+        if !self.start[(row * self.cols + col) as usize] { return None; }
+        (row..self.rows.min(row + 5)).flat_map(|r| (col..self.cols.min(col + 3)).map(move |c| (r, c)))
+            .filter(|&(r, c)| self.end[(r * self.cols + c) as usize]).map(|(r, c)| (c - col + 1, r - row + 1)).min_by_key(|(w, h)| w * h)
+    }
+    /// For a tag already up: no other item is in the way. Looser than `fits`, since the mouse over an
+    /// item lights a frame over its corners.
+    fn may_stay(&self, row: u32, col: u32, w: u32, h: u32) -> bool {
+        let at = |r: u32, c: u32| (r * self.cols + c) as usize;
+        let (first, last) = (at(row, col), at(row + h - 1, col + w - 1));
+        let other = |r: u32, c: u32| self.size_at(r, c).is_some_and(|(iw, ih)| (r, c, iw, ih) != (row, col, w, h)
+            && r < row + h && row < r + ih && c < col + w && col < c + iw);
+        !(0..self.rows).any(|r| (0..self.cols).any(|c| other(r, c)))
+            && (row..row + h).all(|r| (col..col + w).all(|c| { let i = at(r, c); (i == first || !self.start[i]) && (i == last || !self.end[i]) }))
+    }
+    /// The squares under gear bigger than one square: no stack can be there.
+    fn gear(&self) -> Vec<bool> {
+        let mut out = vec![false; self.start.len()];
+        for i in 0..self.start.len() as u32 {
+            let (row, col) = (i / self.cols, i % self.cols);
+            let Some((w, h)) = self.size_at(row, col).filter(|&s| s != (1, 1)) else { continue };
+            for r in row..row + h { for c in col..col + w { out[(r * self.cols + c) as usize] = true; } }
+        }
+        out
+    }
+}
+
 /// A War Spoils square with something in it (20 x 20 RGB from `shrink`): an empty one is dark grey; an item sits on
 /// a coloured square (blue, or red when he can't use it) or is bright itself.
 fn spoil_filled(c: &[u8]) -> bool {
@@ -471,10 +583,11 @@ fn spoil_filled(c: &[u8]) -> bool {
 /// Uniques found in the grid: column by column (the game fills it that way), each filled square no item has taken
 /// yet is the top left of an item; every unique picture whose size fits there (only filled, untaken squares) is laid
 /// over that box and the closest wins, when it is close enough and clearly closer than any other picture its size.
+/// `edges` (Ritual window): only boxes that start and end where the window draws an item's corners.
 /// Returns (row, col, which candidate, distance, the next picture of its size's distance) for each, and the squares taken.
 #[allow(clippy::too_many_arguments)]
 fn find_uniques(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, pitch: f32, size: f32, cols: u32, rows: u32, filled: &[bool],
-    marked: &[bool], cands: &[&UniquePic]) -> (Vec<(u32, u32, usize, f32, f32)>, Vec<bool>) {
+    marked: &[bool], edges: Option<&Edges>, cands: &[&UniquePic]) -> (Vec<(u32, u32, usize, f32, f32)>, Vec<bool>) {
     let mut taken = vec![false; (cols * rows) as usize];
     let mut hits = vec![];
     let free = |taken: &[bool], r: u32, c: u32| filled[(r * cols + c) as usize] && !taken[(r * cols + c) as usize];
@@ -486,6 +599,7 @@ fn find_uniques(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, pitch: f32, size:
             for (k, p) in cands.iter().enumerate() {
                 if col + p.w > cols || row + p.h > rows { continue; }
                 if !(row..row + p.h).all(|r| (col..col + p.w).all(|c| free(&taken, r, c))) { continue; }
+                if edges.is_some_and(|e| !e.fits(row, col, p.w, p.h, marked)) { continue; }
                 let b = boxes.entry((p.w, p.h)).or_insert_with(|| shrink_box(px, pw, ph, ox + col as f32 * pitch, oy + row as f32 * pitch,
                     p.w as f32 * pitch - (pitch - size), p.h as f32 * pitch - (pitch - size), p.w as usize * UN, p.h as usize * UN));
                 // The ritual mark sits on a deferred item's bottom right square.
@@ -818,7 +932,8 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
         _ => {
             let refs: Vec<&UniquePic> = have.iter().map(|&i| &pics[&uniq[i].0]).collect();
             let marked: Vec<bool> = cells.iter().map(|c| c.deferred).collect();
-            let (mut h, mut t) = find_uniques(&g.px, g.w, g.h, ox, oy, pitch, size, cols, rows, &filled, &marked, &refs);
+            let edges = favours.then(|| Edges::read(&g.px, g.w, g.h, ox, oy, pitch, size, cols, rows, &filled, &marked));
+            let (mut h, mut t) = find_uniques(&g.px, g.w, g.h, ox, oy, pitch, size, cols, rows, &filled, &marked, edges.as_ref(), &refs);
             let n: Vec<String> = have.iter().map(|&i| uniq[i].0.clone()).collect();
             // A unique found last time and missed now stays while its box still looks like it, by a looser measure (19 Dec:
             // he saw tags come and go; the light changes, and the mouse over an item lights its box).
@@ -832,12 +947,20 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
                         p.w as f32 * pitch - (pitch - size), p.h as f32 * pitch - (pitch - size), p.w as usize * UN, p.h as usize * UN);
                     let mark = marked[((row + p.h - 1) * cols + col + p.w - 1) as usize];
                     let limit = if p.w * p.h == 1 { 0.04 } else { 0.07 };
-                    if pic_distance(&b, &p.px, p.w as usize * UN, p.h as usize * UN, mark) < 1.5 * limit {
+                    if edges.as_ref().is_some_and(|e| !e.may_stay(row, col, p.w, p.h)) { continue; }
+                    let far = |x: &UniquePic| pic_distance(&b, &x.px, x.w as usize * UN, x.h as usize * UN, mark);
+                    let d = far(p);
+                    // In the Ritual window it must still be the closest picture of its size: on a faint item nearly every
+                    // picture is within the limit, so seven wrong tags once up never went (24 Dec, his overlays.log).
+                    let closest = !favours || refs.iter().filter(|x| x.w == p.w && x.h == p.h).all(|x| far(x) >= d * 0.9);
+                    if d < 1.5 * limit && closest {
                         for r in row..row + p.h { for c in col..col + p.w { t[(r * cols + c) as usize] = true; } }
                         h.push((row, col, nk, d0, same));
                     }
                 }
             }
+            // Rares' squares aren't matched against stacks.
+            if let Some(e) = &edges { for (i, g) in e.gear().into_iter().enumerate() { t[i] |= g; } }
             *last = Some((key, h.clone(), t.clone(), n.clone()));
             (h, t, n)
         }
@@ -1163,7 +1286,7 @@ mod tests {
         println!("{} unique pictures loaded in {:?}", pics.len(), t0.elapsed());
         let refs: Vec<&super::UniquePic> = pics.iter().map(|p| &p.1).collect();
         let t0 = std::time::Instant::now();
-        let (hits, _) = super::find_uniques(&px, gw, gh, 0.0, 0.0, pitch, size, cols, rows, &filled, &vec![false; filled.len()], &refs);
+        let (hits, _) = super::find_uniques(&px, gw, gh, 0.0, 0.0, pitch, size, cols, rows, &filled, &vec![false; filled.len()], None, &refs);
         println!("compared in {:?}", t0.elapsed());
         for (r, c, k, d, same) in &hits {
             let names = &uniq.iter().find(|u| u.0 == pics[*k].0).unwrap().1;
@@ -1276,14 +1399,19 @@ mod tests {
         let marked: Vec<bool> = (0..rows).flat_map(|r| (0..cols).map(move |c| (r, c)))
             .map(|(r, c)| super::deferred_mark(&px, gw, gh, ox + c as f32 * pitch, oy + r as f32 * pitch, size)).collect();
         println!("deferred: {:?}", (0..rows * cols).filter(|&i| marked[i as usize]).map(|i| (i / cols, i % cols)).collect::<Vec<_>>());
-        let (hits, taken) = super::find_uniques(&px, gw, gh, ox, oy, pitch, size, cols, rows, &filled, &marked, &refs);
+        let edges = super::Edges::read(&px, gw, gh, ox, oy, pitch, size, cols, rows, &filled, &marked);
+        let was = super::find_uniques(&px, gw, gh, ox, oy, pitch, size, cols, rows, &filled, &marked, None, &refs).0;
+        println!("without corners: {:?}", was.iter().map(|&(r, c, k, ..)| (r, c, uniq.iter().find(|u| u.0 == pics[k].0).unwrap().1[0].0.clone())).collect::<Vec<_>>());
+        let (hits, taken) = super::find_uniques(&px, gw, gh, ox, oy, pitch, size, cols, rows, &filled, &marked, Some(&edges), &refs);
+        let gear = edges.gear();
         let mut found = vec![];
         for (r, c, k, d, same) in &hits {
             let names = &uniq.iter().find(|u| u.0 == pics[*k].0).unwrap().1;
             println!("row {r} col {c} {}x{}: {:?}  d {d:.4} next of its size {same:.4}", pics[*k].1.w, pics[*k].1.h, names);
             found.push((*r, *c, names[0].0.clone()));
         }
-        let left: Vec<(u32, u32)> = (0..rows * cols).filter(|&i| filled[i as usize] && !taken[i as usize]).map(|i| (i / cols, i % cols)).collect();
+        let left: Vec<(u32, u32)> = (0..rows * cols).filter(|&i| filled[i as usize] && !taken[i as usize] && !gear[i as usize]).map(|i| (i / cols, i % cols)).collect();
+        println!("left for stacks: {left:?}");
         let deferred: Vec<(u32, u32)> = (0..rows * cols).filter(|&i| marked[i as usize]).map(|i| (i / cols, i % cols)).collect();
         if path.contains("1797666594") {
             assert_eq!(found, vec![(0, 0, "Atziri's Disdain".to_string()), (2, 0, "Midnight Braid".to_string()), (3, 0, "Oaksworn".to_string())]);
@@ -1299,6 +1427,15 @@ mod tests {
             assert!(found.contains(&(7, 0, "Heatshiver".to_string())) && found.contains(&(2, 2, "Lifesprig".to_string())), "{found:?}");
             // And two one-square uniques he named ("the ring and charm were uniques"), under the corner marks.
             assert!(found.contains(&(9, 0, "Gifts from Above".to_string())) && found.contains(&(0, 1, "Beira's Anguish".to_string())), "{found:?}");
+        }
+        // 24 Dec, "prices are sort of not on the items": six faint pieces of gear, five deferred items, two omens.
+        if path.contains("1798106028") || path.contains("1798106115") {
+            let boxes = [(0, 0, 2, 3), (0, 2, 2, 3), (0, 4, 2, 3), (3, 0, 1, 1), (3, 1, 2, 2), (3, 4, 2, 4), (5, 2, 2, 4), (7, 0, 2, 3)];
+            for (r, c, k, ..) in &hits { assert!(boxes.contains(&(*r, *c, pics[*k].1.w, pics[*k].1.h)), "not on an item: {r},{c}"); }
+            for b in &boxes { assert!(edges.fits(b.0, b.1, b.2, b.3, &marked), "{b:?}"); }
+            // The tags his log had up on these items at 19:53 (row, col, w, h): none may stay.
+            for (r, c, w, h) in [(4, 1, 2, 2), (0, 2, 2, 2), (2, 2, 2, 2), (6, 2, 2, 2), (3, 4, 2, 2)] { assert!(!edges.may_stay(r, c, w, h), "{r},{c}"); }
+            for s in [(5, 1), (6, 1)] { assert!(left.contains(&s), "{left:?}"); }
         }
         if path.contains("1797677519") {
             assert_eq!(deferred, vec![(2, 1), (3, 0), (6, 1)]);

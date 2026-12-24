@@ -2511,6 +2511,7 @@ fn reload_in_game(app: &AppHandle, wait_for_focus_ms: u64) -> Result<(), String>
     }
     type_in_chat(&format!("/itemfilter {name}"), wait_for_focus_ms)?;
     *LAST_SWITCH.lock().unwrap() = Some((name, std::time::SystemTime::now()));
+    play_app::filter_picked(app);
     Ok(())
 }
 
@@ -3689,7 +3690,9 @@ fn set_active(app: AppHandle, state: State<AppState>, id: String) -> Result<(), 
     store.active = Some(id);
     store.save(&state.store_path).map_err(err)?;
     drop(store);
+    let same_game = g == Some(active_game(&state));
     if let Some(g) = g { switch_game(&app, g); }
+    if same_game { play_app::filter_picked(&app); }
     Ok(())
 }
 
@@ -5504,7 +5507,7 @@ pub fn run() {
             play_app::searches_save, play_app::search_type, stash_price_list, guides_app::guides_get, guides_app::guides_save, guides_app::guide_tree_window, play_app::stash_highlight, play_app::sheets_list, play_app::sheets_add, play_app::lab_layout, play_app::show_lab,
             play_app::sheets_remove, play_app::notes_get, play_app::notes_save, play_app::play_toggle, play_app::play_windows_state, play_app::play_hide,
             play_app::trade_price_check, play_app::show_stash_spot, play_app::hide_stash_spot, play_app::alerts_get, play_app::alerts_save, play_app::play_prefs, play_app::play_prefs_get, play_app::altar_auto_get, play_app::altar_auto_set, play_app::runeshape_auto_get, play_app::runeshape_auto_set, play_app::price_names,
-            play_app::chat_prefs, play_app::chat_get, splits_app::splits_view, splits_app::play_hours, splits_app::splits_hide, challenges_app::challenges_view, data_feed::game_data_text, challenges_app::challenges_tick, challenges_app::challenges_clear_ticks, challenges_app::challenges_read, webtools::webtool_show, webtools::webtool_tabs, webtools::webtool_tab_select, webtools::webtool_tab_new, webtools::webtool_tab_open, webtools::webtool_tab_close, trade_helper::trade_helper_wishes, trade_helper::trade_gear, trade_helper::trade_gear_paste, trade_helper::trade_lists, trade_helper::trade_lists_edit, trade_helper::trade_search_url, trade_helper::trade_live_open, trade_helper::trade_room, trade_helper::search_room, trade_helper::known_sellers, trade_helper::mark_seller, pin_app::trade_pin, pin_app::trade_pinned, pin_app::trade_unpin, pin_app::trade_pin_done, pin_app::trade_pin_clicked, keys_check::hotkey_states, keys_check::admin_blocked, keys_check::admin_not_now, keys_check::restart_as_admin,
+            play_app::chat_prefs, play_app::char_filters, play_app::char_filter_set, play_app::char_filters_on, play_app::chat_get, splits_app::splits_view, splits_app::play_hours, splits_app::splits_hide, challenges_app::challenges_view, data_feed::game_data_text, challenges_app::challenges_tick, challenges_app::challenges_clear_ticks, challenges_app::challenges_read, webtools::webtool_show, webtools::webtool_tabs, webtools::webtool_tab_select, webtools::webtool_tab_new, webtools::webtool_tab_open, webtools::webtool_tab_close, trade_helper::trade_helper_wishes, trade_helper::trade_gear, trade_helper::trade_gear_paste, trade_helper::trade_lists, trade_helper::trade_lists_edit, trade_helper::trade_search_url, trade_helper::trade_live_open, trade_helper::trade_room, trade_helper::search_room, trade_helper::known_sellers, trade_helper::mark_seller, pin_app::trade_pin, pin_app::trade_pinned, pin_app::trade_unpin, pin_app::trade_pin_done, pin_app::trade_pin_clicked, keys_check::hotkey_states, keys_check::admin_blocked, keys_check::admin_not_now, keys_check::restart_as_admin,
             trade_buy::trade_buys, trade_buy::trade_buy_answer, trade_buy::trade_buy_dismiss, trade_buy::trade_buy_next, trade_buy::trade_buy_travel, webtools::webtool_hide, webtools::webtool_nav, webtools::webtool_url, webtools::webtool_relogin, webtools::webtool_go, webtools::webtool_read_guide, webtools::webtool_fetch_guide, webtools::webtool_ext_list, webtools::webtool_ext_add_folder, webtools::webtool_ext_add_file, webtools::webtool_ext_add_store, webtools::webtool_ext_set, webtools::webtool_ext_remove, merc_app::merc_view, merc_app::merc_remove, merc_app::merc_details, merc_app::merc_recruit_details, merc_app::merc_hide, phone_app::phone_get, phone_app::phone_save, phone_app::phone_test, phone_app::phone_check_shop, phone_app::phone_new_key, play_app::pause_setup, play_app::pause_prefs, play_app::tracker_over_panels, play_app::tracker_use_atlas, play_app::tracker_set_tracking, play_app::maps_set_atlas, play_app::loot_prefs_save, wealth_app::poe_login,
             open_rule,
             gear_picks,

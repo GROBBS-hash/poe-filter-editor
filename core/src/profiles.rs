@@ -62,6 +62,17 @@ pub struct Store {
     /// Items you hid again after a rescue ("poe1|Omen of Return" -> its worth in chaos then).
     #[serde(default)]
     pub kept_hidden: BTreeMap<String, f64>,
+    /// The filter last used on each character ("poe2|NerfDis" -> filter id), picked again when you log in on it (24 Dec).
+    #[serde(default)]
+    pub char_filters: BTreeMap<String, String>,
+    /// Remembering a filter per character is switched off.
+    #[serde(default)]
+    pub char_filters_off: bool,
+}
+
+/// How a character is kept in `char_filters`.
+pub fn char_key(game: Game, name: &str) -> String {
+    format!("{}|{name}", if game == Game::Poe2 { "poe2" } else { "poe1" })
 }
 
 /// App settings (Settings tab).
@@ -256,6 +267,30 @@ impl Store {
         });
         self.active.get_or_insert(id.clone());
         id
+    }
+
+    /// The active filter becomes this character's. False when nothing changed (off, no name, or a filter of the other game).
+    pub fn remember_char(&mut self, game: Game, name: &str) -> bool {
+        if self.char_filters_off || name.is_empty() { return false; }
+        let Some(id) = self.active.clone().filter(|id| self.profiles.get(id).is_some_and(|p| p.game == game)) else { return false };
+        self.char_filters.insert(char_key(game, name), id.clone()).as_deref() != Some(id.as_str())
+    }
+
+    /// You logged in on this character: its filter becomes the active one. Returns that filter's id when it wasn't active
+    /// yet. `picked`: you chose a filter since logging in, so that choice is this character's from now on. A character
+    /// not seen before keeps the filter that's active.
+    pub fn char_login(&mut self, game: Game, name: &str, picked: bool) -> Option<String> {
+        if self.char_filters_off || name.is_empty() { return None; }
+        let kept = self.char_filters.get(&char_key(game, name)).cloned()
+            .filter(|id| self.profiles.get(id).is_some_and(|p| p.game == game));
+        match kept {
+            Some(id) if !picked => {
+                if self.active.as_deref() == Some(id.as_str()) { return None; }
+                self.active = Some(id.clone());
+                Some(id)
+            }
+            _ => { self.remember_char(game, name); None }
+        }
     }
 
     /// "Save as new". `inherit` = the copy keeps following the original's edits.
@@ -662,5 +697,66 @@ mod repair_tests {
         assert_eq!(conditions, &["BaseType == \"Soul Core of Azcapa\""]);
         // Once is enough.
         assert!(!s.repair_old_edits());
+    }
+}
+
+#[cfg(test)]
+mod char_filter_tests {
+    use super::*;
+
+    fn store() -> Store {
+        let mut s = Store::default();
+        s.create("League Start", Game::Poe2, "a.filter");
+        s.create("Uber", Game::Poe2, "a.filter");
+        s.create("Old one", Game::Poe1, "a.filter");
+        s
+    }
+    fn pick(s: &mut Store, name: &str) { s.active = s.profiles.values().find(|p| p.name == name).map(|p| p.id.clone()); }
+    fn active(s: &Store) -> &str { &s.profiles[s.active.as_ref().unwrap()].name }
+
+    #[test]
+    fn each_character_gets_its_filter_back() {
+        let mut s = store();
+        pick(&mut s, "Uber");
+        assert_eq!(s.char_login(Game::Poe2, "Mapper", false), None); // first seen: keeps what's active
+        assert_eq!(s.char_login(Game::Poe2, "Newbie", false), None);
+        pick(&mut s, "League Start");
+        assert!(s.remember_char(Game::Poe2, "Newbie"));
+        assert!(!s.remember_char(Game::Poe2, "Newbie")); // nothing new
+        assert!(s.char_login(Game::Poe2, "Mapper", false).is_some());
+        assert_eq!(active(&s), "Uber");
+        assert_eq!(s.char_login(Game::Poe2, "Mapper", false), None); // already on it: no note
+        assert!(s.char_login(Game::Poe2, "Newbie", false).is_some());
+        assert_eq!(active(&s), "League Start");
+    }
+
+    #[test]
+    fn a_pick_after_logging_in_wins() {
+        let mut s = store();
+        pick(&mut s, "Uber");
+        s.char_login(Game::Poe2, "Mapper", false);
+        pick(&mut s, "League Start");
+        assert_eq!(s.char_login(Game::Poe2, "Mapper", true), None);
+        assert_eq!(active(&s), "League Start");
+        pick(&mut s, "Uber");
+        assert!(s.char_login(Game::Poe2, "Mapper", false).is_some());
+        assert_eq!(active(&s), "League Start");
+    }
+
+    #[test]
+    fn deleted_filters_other_game_and_off() {
+        let mut s = store();
+        pick(&mut s, "Uber");
+        s.char_login(Game::Poe2, "Mapper", false);
+        let id = s.active.clone().unwrap();
+        s.profiles.remove(&id);
+        pick(&mut s, "League Start");
+        assert_eq!(s.char_login(Game::Poe2, "Mapper", false), None); // its filter is gone: takes the active one
+        assert_eq!(s.char_filters[&char_key(Game::Poe2, "Mapper")], s.active.clone().unwrap());
+        assert_eq!(s.char_login(Game::Poe1, "Mapper", false), None); // same name in PoE 1: never a PoE 2 filter
+        assert!(!s.char_filters.contains_key(&char_key(Game::Poe1, "Mapper")));
+        s.char_filters_off = true;
+        s.char_filters.insert(char_key(Game::Poe2, "Mapper"), "uber".into());
+        assert_eq!(s.char_login(Game::Poe2, "Mapper", false), None);
     }
 }
