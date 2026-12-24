@@ -15,8 +15,8 @@
     font-family:"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
   .wrap{display:flex;gap:18px;padding:18px;align-items:flex-start;flex-wrap:wrap}
   .stage{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;
-    box-shadow:0 10px 30px rgba(0,0,0,.4)}
-  canvas{display:block;border-radius:10px;background:
+    box-shadow:0 10px 30px rgba(0,0,0,.4);overflow:auto;max-width:calc(100vw - 30px)}
+  canvas{display:block;border-radius:10px;max-width:none;background:
     radial-gradient(120% 120% at 30% 0%, #141924 0%, #0d1016 70%)}
   .panel{width:320px;background:var(--panel);border:1px solid var(--line);border-radius:14px;
     padding:16px 16px 18px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
@@ -72,6 +72,13 @@
   <div class="panel">
     <h1>Cursor motion <span class="g">sandbox</span></h1>
     <p class="sub">A fake shop and bag — nothing touches your game. The cursor moves the way our tool does so you can tune the feel, then I put the numbers you pick into the real thing.</p>
+
+    <div class="grp">
+      <label class="row">Bag square size <b id="bagV">70 px</b></label>
+      <input id="bagSize" type="range" min="34" max="110" value="70">
+      <div class="ends"><span>Smaller</span><span>Real size</span></div>
+      <p class="sub" style="margin:8px 0 0">Set to match your real bag on screen (12&times;5). Assuming the game at 3840&times;2160 full screen — drag until the squares look the same size as yours.</p>
+    </div>
 
     <div class="grp">
       <label class="row">Speed <b id="speedV">1.0&times;</b></label>
@@ -138,12 +145,24 @@
 
 <script>
 const c = document.getElementById('c'), x = c.getContext('2d');
-const W = c.width, H = c.height;
+let W = c.width, H = c.height;
 
-// ---- fake layout (canvas coords) ----
-const SHOP = {x:40, y:52,  cols:12, rows:6, cell:28};
-const BAG  = {x:40, y:356, cols:12, rows:6, cell:28};
-const PARK = {x:W/2, y:332};
+// ---- fake layout (canvas coords), rebuilt to scale by layout() ----
+let SHOP = {x:40, y:52,  cols:12, rows:4, cell:28};
+let BAG  = {x:40, y:356, cols:12, rows:5, cell:28};
+let PARK = {x:280, y:320};
+
+function layout(){
+  const cell = +document.getElementById('bagSize').value;
+  const pad = 40, gap = 54;
+  SHOP = {x:pad, y:52, cols:12, rows:4, cell};
+  const shopBottom = SHOP.y + SHOP.rows*cell;
+  BAG  = {x:pad, y:shopBottom + gap, cols:12, rows:5, cell};
+  W = pad*2 + 12*cell;
+  H = BAG.y + BAG.rows*cell + 40;
+  c.width = W; c.height = H;
+  PARK = { x:W/2, y:(shopBottom + BAG.y)/2 };
+}
 
 // which bag cells hold an item (col,row)
 const BAGITEMS = [[1,0],[2,0],[4,1],[6,0],[7,2],[9,1],[10,3],[3,3],[5,4]];
@@ -177,6 +196,7 @@ function wobR(){ return +el('wob').value; }
 function perPointMs(){ return Math.max(9, 70/speed()); } // viewing delay, faster speed = shorter
 
 function syncLabels(){
+  el('bagV').textContent = el('bagSize').value+' px';
   el('speedV').innerHTML = speed().toFixed(1)+'&times;';
   el('wobV').textContent = wobR()+' px';
   const sm = mode()==='smooth';
@@ -191,6 +211,7 @@ function syncLabels(){
   el('roSweep').textContent = sweepStyle()==='glide' ? 'Glide across, spamming (no pausing)' : 'Stop on each item';
 }
 ['speed','detail','wob'].forEach(id=>el(id).addEventListener('input',syncLabels));
+el('bagSize').addEventListener('input',()=>{ layout(); syncLabels(); });
 document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('#modeSeg button').forEach(o=>o.classList.remove('on'));
   b.classList.add('on'); syncLabels();
@@ -453,7 +474,10 @@ function frame(){
   }
   requestAnimationFrame(frame);
 }
-syncLabels(); frame();
+// default the bag square to real size for this screen (105 game-px / device pixel ratio)
+(function(){ const def=Math.round(105/(window.devicePixelRatio||1));
+  el('bagSize').value=Math.max(34,Math.min(110,def)); })();
+layout(); syncLabels(); frame();
 </script>
 </body>
 </html>
