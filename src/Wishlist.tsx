@@ -96,6 +96,7 @@ export const START_POE2: SavedList[] = [
   { id: "rage-poison-assassin", name: "Rage poison Assassin", guide: "rage-poison-assassin", extra: [], ticks: {}, league: "Conquerors of Wraeclast" },
   { id: "ky-bv-pathfinder", name: "Ky's Blade Vortex Pathfinder", guide: "ky-bv-pathfinder", extra: [], ticks: {}, league: "Conquerors of Wraeclast" },
   { id: "radiant-grief-ritualist", name: "Radiant Grief Ritualist", guide: "radiant-grief-ritualist", extra: [], ticks: {}, league: "Conquerors of Wraeclast" },
+  { id: "immortal-squire-knight", name: "Immortal Squire Knight", guide: "immortal-squire-knight", extra: [], ticks: {}, league: "Conquerors of Wraeclast" },
 ];
 
 /** Whether the league the app gave is really this game's. Just after a start it's "Standard" (prices not loaded yet), or
