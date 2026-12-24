@@ -498,7 +498,7 @@ fn take_out(hand: &mut Hand, jobs: &[&Job], side: u32, before: &[bool]) -> Resul
     let mut stuck = 0;
     while stuck < 2 {
         let cell = TAB.2 / side as f32 * hand.s;
-        let spots = left.iter().map(|j| jitter::nudge(middle(hand.rect, side, j.x, j.y, j.w, j.h), cell)).collect();
+        let spots = left.iter().map(|j| (j.x, j.y, jitter::nudge(middle(hand.rect, side, j.x, j.y, j.w, j.h), cell))).collect();
         hand.sweep(spots, enigo::Button::Left)?;
         hand.park()?;
         let (mut same, mut adds_up) = (0, false);
@@ -549,7 +549,7 @@ fn put_back(hand: &mut Hand, out: &[&Job], mut cells: Vec<u32>, one: bool, again
     }
     let mut stuck = 0;
     while !cells.is_empty() {
-        hand.sweep(cells.iter().map(|c| at(hand.rect, *c)).collect(), enigo::Button::Right)?;
+        hand.sweep(cells.iter().map(|c| (c % 12, c / 12, at(hand.rect, *c))).collect(), enigo::Button::Right)?;
         hand.park()?;
         let left = hand.still_full(&cells)?;
         stuck = if left.len() < cells.len() { 0 } else { stuck + 1 };
@@ -947,6 +947,41 @@ impl World for Game<'_> {
 #[cfg(windows)]
 const BASE_PACE: f32 = 0.5;
 
+/// Orders grid squares into one of three human sweeps, picked at random each time so the path isn't the
+/// same every run: across each row (snaking down), down each column (snaking across), or an outside-in
+/// spiral. Each square given is visited once; a safety pass appends any a pattern somehow missed, so
+/// nothing is ever skipped. Takes (column, row, where on screen) and returns the screen points in order.
+#[cfg(windows)]
+fn in_pattern(cells: &[(u32, u32, (i32, i32))]) -> Vec<(i32, i32)> {
+    if cells.is_empty() { return vec![]; }
+    let (minc, maxc) = (cells.iter().map(|c| c.0).min().unwrap(), cells.iter().map(|c| c.0).max().unwrap());
+    let (minr, maxr) = (cells.iter().map(|c| c.1).min().unwrap(), cells.iter().map(|c| c.1).max().unwrap());
+    let find = |col: u32, row: u32| cells.iter().find(|c| c.0 == col && c.1 == row).map(|c| c.2);
+    let mut seq: Vec<(i32, i32)> = vec![];
+    match (jitter::unit() * 3.0) as u32 {
+        0 => for (i, row) in (minr..=maxr).enumerate() {
+            let cols: Vec<u32> = if i % 2 == 0 { (minc..=maxc).collect() } else { (minc..=maxc).rev().collect() };
+            for col in cols { if let Some(p) = find(col, row) { seq.push(p); } }
+        },
+        1 => for (i, col) in (minc..=maxc).enumerate() {
+            let rows: Vec<u32> = if i % 2 == 0 { (minr..=maxr).collect() } else { (minr..=maxr).rev().collect() };
+            for row in rows { if let Some(p) = find(col, row) { seq.push(p); } }
+        },
+        _ => {
+            let (mut top, mut btm, mut left, mut right) = (minr as i32, maxr as i32, minc as i32, maxc as i32);
+            while top <= btm && left <= right {
+                for col in left..=right { if let Some(p) = find(col as u32, top as u32) { seq.push(p); } }
+                for row in (top + 1)..=btm { if let Some(p) = find(right as u32, row as u32) { seq.push(p); } }
+                if top < btm { for col in (left..right).rev() { if let Some(p) = find(col as u32, btm as u32) { seq.push(p); } } }
+                if left < right { for row in ((top + 1)..btm).rev() { if let Some(p) = find(left as u32, row as u32) { seq.push(p); } } }
+                top += 1; btm -= 1; left += 1; right -= 1;
+            }
+        }
+    }
+    for c in cells { if !seq.contains(&c.2) { seq.push(c.2); } }
+    seq
+}
+
 #[cfg(windows)]
 impl<'a> Hand<'a> {
     fn new(w: &'a dyn World) -> Result<Self, String> {
@@ -1000,46 +1035,57 @@ impl<'a> Hand<'a> {
     }
     fn go(&mut self, to: (i32, i32)) -> Result<(), String> {
         self.check()?;
-        // Every mouse move the shop automation makes comes through here, so this is where the small
-        // anti-"same pixel every time" wobble goes on. Grid squares are already scattered more widely
-        // by jitter::nudge before they reach here; this keeps the fixed targets (price box buttons,
-        // orb list, the resting spots) off the exact same pixel too, while staying tiny enough never
-        // to miss a button.
+        // Every mouse move the shop automation makes comes through here, so this is where the human
+        // movement lives: a small anti-"same pixel" wobble on the target, then a travel that's sometimes
+        // a quick flick and sometimes an easier glide, with a slight random bow to the path and a little
+        // speed variation — so no two moves are identical and nothing runs dead straight. Grid squares
+        // are already scattered off-centre by jitter::nudge before they reach here. Whatever the path, the
+        // move always ENDS exactly on the target, so buttons and squares are still hit precisely.
         let to = jitter::wobble(to, (6.0 * self.s).max(3.0));
         let from = self.last;
         // Already there (e.g. a Ctrl+click where the mouse sits): don't crawl through steps to the same spot.
         if (from.0 - to.0).abs() <= 1 && (from.1 - to.1).abs() <= 1 { self.last = to; return Ok(()); }
-        for i in 1..=5 {
-            let t = i as f32 / 5.0;
-            let e = t * t * (3.0 - 2.0 * t);
-            let p = (from.0 + ((to.0 - from.0) as f32 * e).round() as i32, from.1 + ((to.1 - from.1) as f32 * e).round() as i32);
+        let flick = jitter::unit() < 0.5;
+        let (dx, dy) = ((to.0 - from.0) as f32, (to.1 - from.1) as f32);
+        let len = (dx * dx + dy * dy).sqrt().max(1.0);
+        // A bow perpendicular to the straight line, bigger on an easy glide than on a flick, and kept
+        // proportional to the distance so short hops don't loop wildly.
+        let bow = (if flick { 0.10 } else { 0.35 }) * (jitter::unit() * 2.0 - 1.0) * len.min(90.0 * self.s);
+        let (nx, ny) = (-dy / len, dx / len);
+        let cx = (from.0 as f32 + to.0 as f32) / 2.0 + nx * bow;
+        let cy = (from.1 as f32 + to.1 as f32) / 2.0 + ny * bow;
+        // Fewer, quicker steps on a flick; more and smoother on a glide.
+        let base = if flick { 3 } else { 7 };
+        let steps = (base + (len / (120.0 * self.s)) as i32).clamp(2, if flick { 6 } else { 16 });
+        for i in 1..=steps {
+            let p = if i == steps { to } else {
+                let t = i as f32 / steps as f32;
+                let u = 1.0 - t;
+                ((u * u * from.0 as f32 + 2.0 * u * t * cx + t * t * to.0 as f32).round() as i32,
+                 (u * u * from.1 as f32 + 2.0 * u * t * cy + t * t * to.1 as f32).round() as i32)
+            };
             self.w.put_mouse(p)?;
             self.last = p;
-            self.wait(10)?;
+            self.wait(if flick { 4 } else { 9 })?;
         }
         Ok(())
     }
     /// Off the shop and the bag, so no item's box hides a square.
     fn park(&mut self) -> Result<(), String> { self.go((self.rect.0 + self.rect.2 / 2, self.rect.1 + (560.0 * self.s) as i32)) }
-    /// Clicks each of these with Ctrl held from the first to the last, as his F1 and F12 keys do, always on to the
-    /// nearest one left, without stopping in between. Ctrl always comes up again.
-    fn sweep(&mut self, mut spots: Vec<(i32, i32)>, b: enigo::Button) -> Result<(), String> {
+    /// Ctrl+clicks each of these squares, Ctrl held from first to last, as his F1 / F12 keys do. The order
+    /// is a random human sweep — rows, columns or a spiral (see `in_pattern`) — and the travel between
+    /// squares is the flicky human move from `go`, so it looks like a hand sweeping the bag rather than a
+    /// machine hitting dead centres in a fixed order. Each square still gets its own click, so nothing is
+    /// missed. Ctrl always comes up again. Each cell is (column, row, where on screen).
+    fn sweep(&mut self, cells: Vec<(u32, u32, (i32, i32))>, b: enigo::Button) -> Result<(), String> {
         self.check()?;
-        let far = |a: (i32, i32), b: (i32, i32)| (((a.0 - b.0).pow(2) + (a.1 - b.1).pow(2)) as f32).sqrt();
+        let spots = in_pattern(&cells);
         self.w.ctrl(true)?;
         let r = (|| {
             self.wait(30)?;
-            while let Some(i) = (0..spots.len()).min_by(|a, b| far(spots[*a], self.last).total_cmp(&far(spots[*b], self.last))) {
-                let to = spots.swap_remove(i);
-                let from = self.last;
-                let n = ((far(from, to) / (26.0 * self.s)) as i32).clamp(2, 14);
-                for k in 1..=n {
-                    let p = (from.0 + (to.0 - from.0) * k / n, from.1 + (to.1 - from.1) * k / n);
-                    self.w.put_mouse(p)?;
-                    self.last = p;
-                    self.wait(10)?;
-                }
-                self.wait(30)?;
+            for to in spots {
+                self.go(to)?;       // flicky human travel (Ctrl stays held throughout)
+                self.wait(18)?;     // a touch of settle so the click lands in the square
                 self.w.tap(b)?;
                 // Took the mouse during the click itself: seen before the next move puts it back.
                 self.check()?;
