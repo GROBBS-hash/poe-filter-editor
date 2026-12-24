@@ -1000,6 +1000,12 @@ impl<'a> Hand<'a> {
     }
     fn go(&mut self, to: (i32, i32)) -> Result<(), String> {
         self.check()?;
+        // Every mouse move the shop automation makes comes through here, so this is where the small
+        // anti-"same pixel every time" wobble goes on. Grid squares are already scattered more widely
+        // by jitter::nudge before they reach here; this keeps the fixed targets (price box buttons,
+        // orb list, the resting spots) off the exact same pixel too, while staying tiny enough never
+        // to miss a button.
+        let to = jitter::wobble(to, (6.0 * self.s).max(3.0));
         let from = self.last;
         // Already there (e.g. a Ctrl+click where the mouse sits): don't crawl through steps to the same spot.
         if (from.0 - to.0).abs() <= 1 && (from.1 - to.1).abs() <= 1 { self.last = to; return Ok(()); }

@@ -26,6 +26,16 @@ pub fn nudge(p: (i32, i32), cell: f32) -> (i32, i32) {
     (p.0 + off(), p.1 + off())
 }
 
+/// A small wobble of a few pixels, for targets that aren't grid squares: fixed buttons like the price
+/// box's List Item / orb / close, the number field, and the resting spots the mouse parks on between
+/// moves. `nudge` scatters across a whole square; this only keeps a click off the very same pixel, so
+/// it stays small enough never to miss a button. `r` is the most it may move on each axis, in screen
+/// pixels. Applied low down in `Hand::go`, so every mouse move the shop automation makes gets it.
+pub fn wobble(p: (i32, i32), r: f32) -> (i32, i32) {
+    let off = || ((next_unit() * 2.0 - 1.0) * r).round() as i32;
+    (p.0 + off(), p.1 + off())
+}
+
 /// A random number in [0, 1). A tiny xorshift kept here so clicking needs no extra crate; the seed is
 /// set once per thread from the clock.
 fn next_unit() -> f32 {
