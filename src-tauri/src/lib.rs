@@ -1135,7 +1135,7 @@ fn sales_of(v: &serde_json::Value) -> Vec<serde_json::Value> {
         let name = it["name"].as_str().filter(|n| !n.is_empty()).or(it["typeLine"].as_str()).unwrap_or(base);
         Some(serde_json::json!({ "id": r["item_id"].as_str()?, "name": name, "base": base, "type": it["typeLine"].as_str().unwrap_or(base),
             "n": p["amount"].as_f64()?, "cur": p["currency"].as_str()?, "at": r["time"].as_str()?,
-            "icon": it["icon"].as_str(),
+            "icon": it["icon"].as_str(), "rarity": it["rarity"].as_str(),
             // As the game writes it, rolls with their ranges, for the sales log's card. Empty when the site sent no modifiers.
             "text": if ["explicitMods", "implicitMods"].iter().any(|k| it[*k].as_array().is_some_and(|a| !a.is_empty())) { trade_buy::ranged_text(it) } else { String::new() } }))
     }).collect()
@@ -1154,6 +1154,7 @@ fn sales_as_the_site_sends_them() {
     assert_eq!(s.len(), 2);
     assert_eq!((s[0]["name"].as_str(), s[0]["n"].as_f64(), s[0]["cur"].as_str()), (Some("Goldrim"), Some(15.0), Some("exalted")));
     assert_eq!((s[1]["name"].as_str(), s[1]["text"].as_str()), (Some("Heavy Belt"), Some("")));
+    assert_eq!(s[0]["rarity"], "Unique");
     assert!(s[0]["text"].as_str().unwrap().contains("+34(25-40)% to all Elemental Resistances"), "{}", s[0]["text"]);
     let kept = more_sales(more_sales(vec![], &s[1..], "L"), &s, "L");
     assert_eq!(kept.iter().map(|x| (x["id"].as_str().unwrap(), x["league"].as_str().unwrap())).collect::<Vec<_>>(), [("a1", "L"), ("a2", "L")]);

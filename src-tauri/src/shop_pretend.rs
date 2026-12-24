@@ -156,20 +156,20 @@ enum Hey { Mouse, Escape, OtherWindow }
 
 /// How the game behaves this time (milliseconds).
 #[derive(Clone, Debug)]
-struct Ways { box_after: u64, fade: u64, list_after: u64, close_after: u64, deaf_orb_clicks: u32, lose_digit: bool, full: bool, locked_stay: bool, ordinary_tab: bool, list_stuck: bool, lag: u64, miss: usize, stop: Option<(u64, Hey)> }
-impl Default for Ways { fn default() -> Self { Self { box_after: 120, fade: 150, list_after: 80, close_after: 120, deaf_orb_clicks: 0, lose_digit: false, full: false, locked_stay: true, ordinary_tab: false, list_stuck: false, lag: 0, miss: 0, stop: None } } }
+struct Ways { box_after: u64, fade: u64, list_after: u64, close_after: u64, deaf_orb_clicks: u32, lose_digit: bool, full: bool, locked_stay: bool, ordinary_tab: bool, list_stuck: bool, lag: u64, miss: usize, hover: u64, stop: Option<(u64, Hey)> }
+impl Default for Ways { fn default() -> Self { Self { box_after: 120, fade: 150, list_after: 80, close_after: 120, deaf_orb_clicks: 0, lose_digit: false, full: false, locked_stay: true, ordinary_tab: false, list_stuck: false, lag: 0, miss: 0, hover: 0, stop: None } } }
 
 struct State { bag: Vec<Thing>, shop: Vec<Thing>, win: Option<PriceWin>, last: Option<(u32, usize)>, sold_at: Vec<(usize, u32, usize)>, acts: Vec<(u64, String)>, log: Vec<String>, steps: Vec<(String, &'static str, String)>, ctrl: bool, ctrl_downs: u32,
     /// Ctrl+clicks the server still has to answer (`lag`): when, which, out of the shop or into it.
     moving: Vec<(u64, usize, bool)>, ctrl_clicks: usize }
 
-struct Pretend { ways: Ways, t: Cell<u64>, at: Cell<(i32, i32)>, hit: Cell<bool>, esc: Cell<bool>, away: Cell<bool>, s: RefCell<State>, price: Option<(u32, &'static str)> }
+struct Pretend { ways: Ways, t: Cell<u64>, came: Cell<u64>, at: Cell<(i32, i32)>, hit: Cell<bool>, esc: Cell<bool>, away: Cell<bool>, s: RefCell<State>, price: Option<(u32, &'static str)> }
 
 const SCREEN: (i32, i32, i32, i32) = (0, 0, 3840, 2160);
 
 impl Pretend {
     fn new(bag: Vec<Thing>, shop: Vec<Thing>, ways: Ways) -> Self {
-        Self { ways, t: Cell::new(0), at: Cell::new((1900, 500)), hit: Cell::new(false), esc: Cell::new(false), away: Cell::new(false), price: None,
+        Self { ways, t: Cell::new(0), came: Cell::new(0), at: Cell::new((1900, 500)), hit: Cell::new(false), esc: Cell::new(false), away: Cell::new(false), price: None,
             s: RefCell::new(State { bag, shop, win: None, last: None, sold_at: vec![], acts: vec![], log: vec![], steps: vec![], ctrl: false, ctrl_downs: 0, moving: vec![], ctrl_clicks: 0 }) }
     }
     fn pass(&self, ms: u64) {
@@ -300,7 +300,7 @@ impl World for Pretend {
     fn sleep(&self, ms: u64) { self.pass(ms); }
     fn shop_speed(&self) -> f32 { 1.0 }
     fn mouse(&self) -> (i32, i32) { self.at.get() }
-    fn put_mouse(&self, to: (i32, i32)) -> Result<(), String> { self.at.set(to); Ok(()) }
+    fn put_mouse(&self, to: (i32, i32)) -> Result<(), String> { self.at.set(to); self.came.set(self.t.get()); Ok(()) }
     fn escape(&self) -> bool { self.esc.replace(false) }
     fn held(&self, _vk: i32) -> bool { false }
     fn tap(&self, b: enigo::Button) -> Result<(), String> {
@@ -326,7 +326,8 @@ impl World for Pretend {
         let text = {
             let s = self.s.borrow();
             let p = self.at.get();
-            if s.win.is_some() { None }
+            // The mouse only just got there: the game hasn't seen it yet.
+            if s.win.is_some() || self.t.get() < self.came.get() + self.ways.hover { None }
             else if let Some((x, y)) = Self::bag_square(p) { s.bag.iter().find(|i| i.on(x, y)).map(|i| i.text()) }
             else { Self::shop_square(p).and_then(|(x, y)| s.shop.iter().find(|i| i.on(x, y)).map(|i| i.text())) }
         };
@@ -449,6 +450,8 @@ fn slow_or_deaf(box_after: u64) {
 #[test]
 fn stops_when_he_takes_over() {
     for hey in [Hey::Mouse, Hey::Escape, Hey::OtherWindow] { for at in (40..9000).step_by(97) {
+        // Before it starts, a moving mouse is only waited for.
+        if matches!(hey, Hey::Mouse) && at <= STILL + 20 { continue; }
         let what = format!("{hey:?} at {at}");
         let w = Pretend::new(four(), vec![], Ways { stop: Some((at, hey)), ..Default::default() });
         let said = sell(&w, &sells(&w, &FOUR), false, at % 2 == 0);
@@ -501,6 +504,8 @@ fn reprices_a_tab() {
 #[test]
 fn repricing_stops_when_he_takes_over() {
     for hey in [Hey::Mouse, Hey::Escape, Hey::OtherWindow] { for at in (40..9000).step_by(131) {
+        // Before it starts, a moving mouse is only waited for.
+        if matches!(hey, Hey::Mouse) && at <= STILL + 20 { continue; }
         let what = format!("{hey:?} at {at}");
         let w = Pretend::new(vec![], shop_of(), Ways { stop: Some((at, hey)), ..Default::default() });
         let said = reprice(&w, &jobs(&w, &LOWER), false, false);
@@ -607,6 +612,8 @@ fn out_and_back_in() {
 #[test]
 fn out_and_back_in_stops_when_he_takes_over() {
     for hey in [Hey::Mouse, Hey::Escape, Hey::OtherWindow] { for at in (40..11000).step_by(127) {
+        // Before it starts, a moving mouse is only waited for.
+        if matches!(hey, Hey::Mouse) && at <= STILL + 20 { continue; }
         let what = format!("{hey:?} at {at}");
         // Every price its own, and all the same.
         let want = if at % 2 == 0 { LOWER } else { [(2, CHAOS); 5] };
@@ -621,6 +628,39 @@ fn out_and_back_in_stops_when_he_takes_over() {
         assert_eq!(s.bag.len() + s.shop.len(), 5, "{what}: nothing goes missing");
         assert!(!s.ctrl, "{what}: Ctrl left down");
     } }
+}
+
+/// 25 Dec, his two tries at speed 1.5: the game copied nothing for a mouse that only just arrived, and his hand was still
+/// on the mouse as it began.
+#[test]
+fn a_game_slow_to_see_the_mouse_and_a_hand_still_moving() {
+    for hover in [30, 100, 300] {
+        let w = Pretend::new(vec![], shop_of(), Ways { hover, ..Default::default() });
+        assert_eq!(relist(&w, &jobs(&w, &[(2, CHAOS); 5]), false, false), Ok("Finished: 5 changed.".into()), "hover {hover}: {:#?}", w.s.borrow().log);
+        let w = Pretend::new(four(), vec![], Ways { hover, ..Default::default() });
+        assert_eq!(read_bag(&w).unwrap().len(), 4);
+        assert_eq!(sell(&w, &sells(&w, &FOUR), false, false), Ok("Finished: 4 listed.".into()));
+    }
+    let w = Pretend::new(vec![], shop_of(), Ways { stop: Some((100, Hey::Mouse)), ..Default::default() });
+    assert_eq!(relist(&w, &jobs(&w, &[(2, CHAOS); 5]), false, false), Ok("Finished: 5 changed.".into()));
+}
+
+/// Stopped while taking them out: only what left the shop is said to be in the bag.
+#[test]
+fn only_what_came_out_is_said_to_be_in_the_bag() {
+    let mut some = 0;
+    for at in (STILL + 30..1500).step_by(13) {
+        let w = Pretend::new(vec![], shop_of(), Ways { stop: Some((at, Hey::Escape)), ..Default::default() });
+        if relist(&w, &jobs(&w, &[(2, CHAOS); 5]), false, false).is_ok() { continue; }
+        let s = w.s.borrow();
+        if !s.sold_at.is_empty() || s.win.is_some() { continue; }
+        let mut said: Vec<String> = s.steps.iter().filter(|x| x.1 == "stop").map(|x| x.0.clone()).collect();
+        let mut there: Vec<String> = s.bag.iter().map(|t| t.id.to_string()).collect();
+        (said.sort(), there.sort());
+        assert_eq!(said, there, "at {at}");
+        some += (1..5).contains(&there.len()) as u32;
+    }
+    assert!(some > 0, "never stopped halfway");
 }
 
 /// Nightly check (tools/night): what every saved picture reads as now. PICS_DIR=<folder of .png>, PICS_OUT=<file.json>.

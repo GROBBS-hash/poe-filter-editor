@@ -3321,3 +3321,7 @@ button.tw-seller-name:hover { background: none; text-decoration: underline; }
 .xh-tag { background: #ebbf79; color: #14181e; border-radius: .3em; padding: .1em .5em; white-space: nowrap; }
 .xh-g { text-align: right; color: #e4d08a; font-size: .9em; white-space: nowrap; } .xh-g small { display: block; } .xh-g.over { color: #ff9786; } .xh-g .least { color: #83d7ae; }
 .xh-note { border-top: 1px solid #28313c; margin-top: .45em; padding-top: .5em; color: #c9d0da; font-size: .92em; } .xh-note b { font-weight: 400; color: #83d7ae; }
+
+/* An item's name by its rarity, on every page (rarity.ts, KIND_CLASS). */
+.k-unique { color: #d98a3d; } .k-rare { color: #e8d35f; } .k-magic { color: #8f8fff; } .k-gem { color: #3fbfa8; }
+.k-normal { color: var(--text); } .k-currency { color: #c8b98a; }

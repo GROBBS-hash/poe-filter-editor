@@ -8,6 +8,7 @@ import { askFor, itemName, matchBag, resellPrice, wholeBag, type BagItem, type M
 import { pricesKey, runPriceQueue, type LivePrice } from "./wishPrices";
 import { checkedPrice, same } from "./shopPrice";
 import { soldBefore } from "./saleHistory";
+import { rarityClass, rarityOf } from "./rarity";
 import { Amount, Before, OnePrice, Orb, readSales, type Opt, type State } from "./ShopTab";
 
 /** Sell from my bag (23 Dec 2026): looks through the bag, keeps what's on Resell, prices each by its rolls and shows the list;
@@ -115,7 +116,7 @@ export function SellBag({ o, set, did, setDid, said, setSaid }: { o: Opt; set: (
             <label key={r.bag.id} className={`st-row sell ${r.base ? "" : "off"} ${r.d?.state ?? ""}`}>
               <input type="checkbox" checked={r.on} disabled={!r.p || r.d?.state === "done"} onChange={(e) => setFlip({ ...flip, [r.bag.id]: e.target.checked })} />
               <span><ItemIcon name={n.name || n.base} base={n.base} size={30} /></span>
-              <span className="st-nm">{n.name || n.base}<small>{why}</small><Before g={soldBefore(before, r.name)} /></span>
+              <span className="st-nm"><span className={rarityClass(rarityOf(r.bag.text))}>{n.name || n.base}</span><small>{why}</small><Before g={soldBefore(before, r.name)} /></span>
               <span className="st-paid" title="What you paid">{r.b && r.b.paid.n > 0 && <>paid <Orb p={r.b.paid} /></>}</span>
               {r.base ? <span className="st-ask"><input className="text" inputMode="numeric" aria-label={`Price for ${n.name || n.base}`} value={own[r.bag.id] === undefined ? r.base.n : own[r.bag.id] || ""} disabled={r.d?.state === "done"}
                 onChange={(e) => setOwn({ ...own, [r.bag.id]: Math.max(0, parseInt(e.target.value, 10) || 0) })} /><CurrencyIcon id={r.base.cur} size={18} /></span> : <span className="st-to" />}

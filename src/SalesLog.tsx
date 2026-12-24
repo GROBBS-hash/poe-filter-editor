@@ -5,7 +5,8 @@ import { Columns } from "./Columns";
 import { SoldCard } from "./SoldCard";
 import { CurrencyIcon, ItemIcon } from "./icons";
 import { bestCur, chaosOf, tidy, type Cur, type Paid, type Rates } from "./resellStore";
-import { groupSales, saleName, salesKey, type Sold } from "./saleHistory";
+import { groupSales, saleName, salesKey, soldRarity, type Sold } from "./saleHistory";
+import { rarityClass } from "./rarity";
 import { usePersist } from "./usePersist";
 
 const Money = ({ p }: { p: Paid }) => <>{tidy(p.n).toLocaleString()}<CurrencyIcon id={p.cur} /></>;
@@ -49,7 +50,7 @@ export default function SalesLog({ poe2, rates, when }: { poe2: boolean; rates: 
   const pic = (s: Sold) => <span className="rs-pic">{s.icon ? <img className="item-icon" src={s.icon} alt="" width={36} height={36} loading="lazy" /> : <ItemIcon name={s.name} base={s.base} size={36} />}</span>;
 
   const single = (s: Sold) => (
-    <div key={`${s.id} ${s.at}`} className="rs-row sl-row one" tabIndex={0} {...over(s)}>{pic(s)}<span className="wish-nm">{saleName(s)}</span><b className="r sl-usual">{tidy(s.n).toLocaleString()}<CurrencyIcon id={s.cur} /></b><span className="r muted small">{when(Date.parse(s.at))}</span></div>);
+    <div key={`${s.id} ${s.at}`} className="rs-row sl-row one" tabIndex={0} {...over(s)}>{pic(s)}<span className={`wish-nm ${rarityClass(soldRarity(s))}`}>{saleName(s)}</span><b className="r sl-usual">{tidy(s.n).toLocaleString()}<CurrencyIcon id={s.cur} /></b><span className="r muted small">{when(Date.parse(s.at))}</span></div>);
 
   if (!log.length) return <div className="card rs-empty"><h3>No sales yet</h3>
     <p className="muted">Everything that sells from your shop lands here with its price. Lodestone looks every 25 minutes; "Check what sold" asks now. It needs your pathofexile.com login.</p></div>;
@@ -79,7 +80,7 @@ export default function SalesLog({ poe2, rates, when }: { poe2: boolean; rates: 
             <div key={g.key}>
               <div className={`rs-row sl-row ${g.n > 1 ? "more" : ""}`} tabIndex={0} role={g.n > 1 ? "button" : undefined} aria-expanded={g.n > 1 ? open === g.key : undefined} {...over(g.s, g.n)}
                 onClick={() => g.n > 1 && setOpen(open === g.key ? null : g.key)} onKeyDown={(e) => { if (e.key === "Enter" && g.n > 1) setOpen(open === g.key ? null : g.key); }}>
-                {pic(g.s)}<span className="wish-nm">{g.name}</span><span className="r">{g.n}×{g.n > 1 && <i className="sl-open">{open === g.key ? "▾" : "▸"}</i>}</span>
+                {pic(g.s)}<span className={`wish-nm ${rarityClass(soldRarity(g.s))}`}>{g.name}</span><span className="r">{g.n}×{g.n > 1 && <i className="sl-open">{open === g.key ? "▾" : "▸"}</i>}</span>
                 <b className="r sl-usual">{g.usual ? <Money p={g.usual} /> : "-"}</b>
                 <span className="r">{g.n < 2 ? null : g.low && g.high ? (chaosOf(g.low, rates) === chaosOf(g.high, rates) ? <span className="muted">always that</span> : <><Money p={g.low} /> to <Money p={g.high} /></>) : "-"}</span>
                 <span className="r muted small">{when(g.last)}</span></div>

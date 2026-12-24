@@ -6,6 +6,7 @@ import { CurrencyIcon, ItemIcon } from "./icons";
 import { MoneyShort } from "./money";
 import { priceNote, type Paid } from "./resellStore";
 import { advise, ageOf, inShop, ratesOf, sitting, WORTH_KEY, type Shop, type Worth } from "./unsold";
+import { rarityClass } from "./rarity";
 import { usePersist } from "./usePersist";
 import "./agents.css";
 
@@ -46,7 +47,7 @@ export default function Unsold({ game }: { game: string }) {
           return (
             <div className="ag-row un" key={i.id}>
               <span className="ag-ic">{i.icon ? <img src={i.icon} alt="" /> : <ItemIcon name={i.name} size={38} />}</span>
-              <div className="ag-n"><b>{i.name}{i.stack > 1 ? ` ×${i.stack}` : ""}</b><span>{long(ageOf(i))}</span></div>
+              <div className="ag-n"><b className={rarityClass(i.kind)}>{i.name}{i.stack > 1 ? ` ×${i.stack}` : ""}</b><span>{long(ageOf(i))}</span></div>
               <div className="ag-n"><b>{i.amount.toLocaleString()}<CurrencyIcon id={i.currency} size={18} /></b><span>you ask</span></div>
               <div className="ag-n">{a.others != null ? <><b><MoneyShort c={a.others} divine={v?.divine ?? null} /></b><span>{a.by}</span></> : <span>no price to compare</span>}</div>
               <div className="ag-n">{a.to ? <b className="ag-gold">Try {a.to.n.toLocaleString()}<CurrencyIcon id={a.to.cur} size={18} /></b> : null}<span>{a.why}</span></div>

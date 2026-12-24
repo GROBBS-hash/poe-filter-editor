@@ -12,7 +12,7 @@
 .ag-row.aa { grid-template-columns: minmax(170px, 1.5fr) minmax(130px, 1fr) minmax(150px, 1.1fr) minmax(110px, 1fr) 74px; }
 .ag-all { display: flex; justify-content: space-between; }
 .ag-n { display: grid; gap: 2px; }
-.ag-n b { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.ag-n b { font-weight: 600; overflow-wrap: anywhere; } .ag-n b:not([class*="k-"]) { color: var(--text); }
 .ag-n > span { color: var(--muted); font-size: 12.5px; }
 .ag-n > .ag-strong { color: var(--text-2); font-size: 13.5px; }
 .ag-n > .link { text-align: left; padding: 0; justify-self: start; white-space: normal; }
@@ -23,7 +23,7 @@
 .ag-acts button, .ag-row > button { white-space: nowrap; font-size: 12.5px; padding: 5px 10px; }
 .ag button.ag-main { border-color: var(--gold); color: var(--gold); background: var(--gold-bg); }
 .ag button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
-.ag-up { color: var(--green); } .ag-down { color: var(--red); } .ag-n b.ag-gold { color: var(--gold); }
+.ag-up { color: var(--green); } .ag-down { color: var(--red); } .ag-n b.ag-gold.ag-gold { color: var(--gold); }
 .ag-tag { font-style: normal; margin-left: 6px; color: var(--gold); }
 .ag-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .ag-tabs button { border-radius: 20px; padding: 4px 13px; background: none; color: var(--text-2); }

@@ -10,12 +10,13 @@ import { dropPrice } from "./dropPrice";
 import { SellBag } from "./SellBag";
 import { inShop } from "./unsold";
 import { groupSales, salesKey, soldBefore, type Group, type Sold } from "./saleHistory";
+import { rarityClass } from "./rarity";
 import "./shop-tab.css";
 
 /** My shop (Alt+P, PoE 2, 23 Dec 2026). Sell from my bag is SellBag.tsx; Lower prices drops every price in the open shop tab by a percentage. Shows each new price
  *  first; `shop_app.rs` then changes them one by one in the game, checking each. */
 
-type Item = { id: string; name: string; tab: string; icon: string; amount: number; currency: string; x: number; y: number; w: number; h: number; indexed: string; instant?: boolean };
+type Item = { id: string; name: string; tab: string; icon: string; kind?: string; amount: number; currency: string; x: number; y: number; w: number; h: number; indexed: string; instant?: boolean };
 type View = { listed: { time: number; total: number; items: Item[] } | null; divine: number | null; exalted: number | null; open: string | null; poe2: boolean };
 export type Opt = { pct: number; low: Paid | null; dear: Paid | null; dearOk: boolean; hours: number; quick?: boolean;
   /** One price for everything, and where it's on: lowering, selling. */
@@ -195,7 +196,7 @@ export function ShopTabWindow() {
               <label key={r.it.id} className={`st-row ${r.to ? "" : "off"} ${d?.state ?? ""}`}>
                 <input type="checkbox" checked={isOn(r)} disabled={!r.to || d?.state === "done"} onChange={(e) => setFlip({ ...flip, [r.it.id]: e.target.checked })} />
                 {r.it.icon ? <img src={r.it.icon} alt="" loading="lazy" /> : <span />}
-                <span className="st-nm">{r.it.name}<small>{d?.state === "done" ? "Changed ✓" : d?.why || (d?.state === "wait" ? "Waiting for your click" : r.why || (r.up ? "This would raise it" : r.dear && !isOn(r) ? "Over your limit: tick to lower it" : ""))}</small><Before g={soldBefore(before, r.it.name)} /></span>
+                <span className="st-nm"><span className={rarityClass(r.it.kind)}>{r.it.name}</span><small>{d?.state === "done" ? "Changed ✓" : d?.why || (d?.state === "wait" ? "Waiting for your click" : r.why || (r.up ? "This would raise it" : r.dear && !isOn(r) ? "Over your limit: tick to lower it" : ""))}</small><Before g={soldBefore(before, r.it.name)} /></span>
                 <Orb p={{ n: r.it.amount, cur: r.it.currency }} />
                 <span className="st-to">{r.to ? <>→ <Orb p={r.to} /></> : "stays"}</span>
               </label>

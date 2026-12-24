@@ -473,6 +473,16 @@ fn relist(w: &dyn World, jobs: &[Job], big: bool, one: bool) -> Result<String, S
             let mut bag = String::new();
             if !out.is_empty() {
                 w.sleep(250);
+                // Stopped while taking out: only some of them had left the shop. Those are told by their empty squares, when
+                // that adds up with the bag (25 Dec: all 39 rows said "look in your bag" with 2 in it).
+                if !sure && w.in_front() {
+                    let look = |at: Vec<(i32, i32)>| w.colours(&at).ok().map(|c| full_squares(&c));
+                    if let (Some(tab), Some(now)) = (look(corners(hand.rect, side)), look(bag_corners(hand.rect))) {
+                        let gone: Vec<&Job> = out.iter().copied().filter(|j| !tab[sq(j)]).collect();
+                        let new = now.iter().zip(&before).filter(|(now, was)| **now && !**was).count();
+                        if gone.iter().map(|j| (j.w * j.h) as usize).sum::<usize>() == new { out = gone; }
+                    }
+                }
                 let seen = if w.in_front() { w.colours(&bag_corners(hand.rect)).ok().map(|c| full_squares(&c)) } else { None };
                 let left = seen.map(|s| s.iter().zip(&before).filter(|(now, was)| **now && !**was).count());
                 bag = match left {
@@ -482,7 +492,7 @@ fn relist(w: &dyn World, jobs: &[Job], big: bool, one: bool) -> Result<String, S
                     }
                     _ => " Look in your bag: some may be there, not for sale.".into(),
                 };
-                for j in &out { if bag.is_empty() && sure { step(j, "done", ""); } else { step(j, "stop", "stopped here: look in your bag"); } }
+                for j in &out { if bag.is_empty() && sure { step(j, "done", ""); } else { step(j, "stop", "look in your bag: not for sale"); } }
             }
             Err(format!("{why}. {done} changed{}.{bag}", skips(skipped)))
         }
@@ -533,10 +543,9 @@ fn put_back(hand: &mut Hand, out: &[&Job], mut cells: Vec<u32>, one: bool, again
     if !again {
         let c = cells[0];
         hand.go(at(hand.rect, c))?;
-        hand.wait(80)?;
-        let text = hand.w.copy();
-        hand.check()?;
+        let text = hand.copy_when(|t| out.iter().any(|j| same_name(&j.name, &called(t))))?;
         let name = called(&text);
+        if name.is_empty() { return Err(format!("Couldn't read what came out ({}), so it stopped", out[0].name)); }
         let Some(j) = out.iter().find(|j| same_name(&j.name, &name)) else { return Err(format!("\"{name}\" came out where {} should be, so it stopped", out[0].name)); };
         let s = Sell { id: j.id.clone(), name: j.name.clone(), x: c % 12, y: c / 12, text, n: j.n, cur: j.cur.clone(), also: vec![] };
         match sell_one(hand, &s, one, false)? {
@@ -714,9 +723,7 @@ fn read_bag(w: &dyn World) -> Result<Vec<BagItem>, String> {
         let i = (if c % 2 == 0 { r } else { 4 - r }) * 12 + c;
         if !full[i] { continue; }
         hand.go(jitter::nudge(bag_at(hand.rect, c as f32 + 0.5, (i / 12) as f32 + 0.5), BAG.2 * hand.s))?;
-        hand.wait(60)?;
-        squares[i] = w.copy();
-        hand.check()?;
+        squares[i] = hand.copy_when(|t| !t.is_empty())?;
         nothing = if squares[i].is_empty() { nothing + 1 } else { 0 };
         if nothing >= 4 && squares.iter().all(|t| t.is_empty()) { return Err("Couldn't see your bag: open your inventory and try again".into()); }
     } }
@@ -780,9 +787,7 @@ fn sell_one(hand: &mut Hand, j: &Sell, one: bool, again: bool) -> Result<Done, S
     let orb = orb_name(&j.cur).ok_or("That orb isn't known")?;
     if j.n == 0 || j.x > 11 || j.y > 4 { return Err("That price or place can't be right".into()); }
     hand.go(jitter::nudge(bag_at(hand.rect, j.x as f32 + 0.5, j.y as f32 + 0.5), BAG.2 * hand.s))?;
-    hand.wait(80)?;
-    let now = hand.w.copy();
-    hand.check()?;
+    let now = hand.copy_when(|t| t == j.text)?;
     if now != j.text { return Ok(Done::Skipped("it isn't in that square any more".into())); }
     if again {
         // His own way (23 Dec): the game lists it at the last price, without asking.
@@ -947,6 +952,10 @@ impl World for Game<'_> {
 #[cfg(windows)]
 const BASE_PACE: f32 = 0.5;
 
+/// How long the mouse has to lie still before the tools start (ms).
+#[cfg(windows)]
+const STILL: u64 = 250;
+
 /// Orders grid squares into one of three human sweeps, picked at random each time so the path isn't the
 /// same every run: across each row (snaking down), down each column (snaking across), or an outside-in
 /// spiral. Each square given is visited once; a safety pass appends any a pattern somehow missed, so
@@ -997,7 +1006,34 @@ impl<'a> Hand<'a> {
         for _ in 0..40 { if w.in_front() { break; } w.sleep(25); }
         let mut hand = Self::new(w)?;
         hand.keys_up()?;
+        hand.mouse_still()?;
         Ok(hand)
+    }
+    /// Waits for the mouse to lie still: his hand is still on it from clicking our button, and that last bit of movement
+    /// counted as taking over (25 Dec: stopped a second after he pressed Lower, two coins left in the bag).
+    fn mouse_still(&mut self) -> Result<(), String> {
+        let mut since = self.w.now();
+        let end = since + Duration::from_secs(4);
+        while self.w.now() < end {
+            if self.w.escape() { return Err("Stopped: you pressed Escape".into()); }
+            let m = self.w.mouse();
+            if m != self.last { (self.last, since) = (m, self.w.now()); }
+            if self.w.now() - since >= Duration::from_millis(STILL) { return Ok(()); }
+            self.w.sleep(15);
+        }
+        Err("The mouse kept moving, so it didn't start. Let go of it and try again".into())
+    }
+    /// What the game copies for the item under the mouse, once `good`; else what it last gave. The game needs a moment to
+    /// see the mouse there, whatever the Shop speed: at 1.5 it was asked after 26 ms and gave nothing (25 Dec).
+    fn copy_when(&self, good: impl Fn(&str) -> bool) -> Result<String, String> {
+        let mut text = String::new();
+        for ms in [60, 120, 250] {
+            self.wait_game(ms)?;
+            text = self.w.copy();
+            self.check()?;
+            if good(&text) { break; }
+        }
+        Ok(text)
     }
     fn spot(&self, b: &PriceBox, d: (f32, f32)) -> (i32, i32) { {
         let y = if d.1 == ORB.1 { b.row } else { d.1 };
@@ -1008,7 +1044,10 @@ impl<'a> Hand<'a> {
         if self.w.escape() { return Err("Stopped: you pressed Escape".into()); }
         let m = self.w.mouse();
         let far = (10.0 * self.s).max(6.0) as i32;
-        if (m.0 - self.last.0).abs() > far || (m.1 - self.last.1).abs() > far { return Err("Stopped: you moved the mouse".into()); }
+        if (m.0 - self.last.0).abs() > far || (m.1 - self.last.1).abs() > far {
+            self.w.log(&format!("the mouse was at {m:?}, not {:?}", self.last));
+            return Err("Stopped: you moved the mouse".into());
+        }
         if !self.w.in_front() { return Err("Stopped: the game isn't in front".into()); }
         Ok(())
     }

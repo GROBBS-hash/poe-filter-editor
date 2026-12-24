@@ -1,10 +1,13 @@
 import { chaosOf, CURS, type Cur, type Paid, type Rates, type Sale } from "./resellStore";
+import { rarityOf } from "./rarity";
 
 /** Everything you sold (23 Dec 2026, he asked for "a sales tab so we can see what kind of items sold for how much… so we know
  *  what to price them at from the start"). The trade site only shows the latest sales, so each one is kept here as it's seen. */
 
 /** `text`: the item as the game writes it, with its modifiers (kept for the newest ones only: they take room). */
-export type Sold = Sale & { icon?: string; text?: string };
+export type Sold = Sale & { icon?: string; text?: string; rarity?: string };
+/** "Rare", "Unique"…; "" when the site didn't say. */
+export const soldRarity = (s: Sold) => s.rarity || rarityOf(s.text);
 const KEEP_TEXT = 1000;
 export const salesKey = (poe2: boolean) => `sales${poe2 ? ".poe2" : ""}`;
 const KEEP = 4000;
@@ -16,11 +19,12 @@ export const saleName = (s: Sold) => (s.name && s.name !== s.type && s.name !== 
 /** The log with these added, newest first; the same list when there's nothing new. */
 export function addSales(log: Sold[], got: Sold[]): Sold[] {
   const have = new Set(log.map((s) => `${s.id} ${s.at}`));
-  // Kept before the log had modifiers: they're added.
-  const now = new Map(got.filter((s) => s.text).map((s) => [`${s.id} ${s.at}`, s]));
-  if (log.some((s) => !s.text && now.has(`${s.id} ${s.at}`))) log = log.map((s) => (s.text ? s : now.get(`${s.id} ${s.at}`) ?? s));
+  // Kept before the log had modifiers or rarities: they're added.
+  const bare = (s: Sold) => !s.text && !s.rarity;
+  const now = new Map(got.filter((s) => !bare(s)).map((s) => [`${s.id} ${s.at}`, s]));
+  if (log.some((s) => bare(s) && now.has(`${s.id} ${s.at}`))) log = log.map((s) => (!bare(s) ? s : now.get(`${s.id} ${s.at}`) ?? s));
   const fresh = got.filter((s) => !have.has(`${s.id} ${s.at}`) && Number.isFinite(Date.parse(s.at)));
-  return fresh.length ? [...fresh, ...log].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, KEEP).map((s, i) => (i >= KEEP_TEXT && s.text ? { ...s, text: undefined } : s)) : log;
+  return fresh.length ? [...fresh, ...log].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, KEEP).map((s, i) => (i >= KEEP_TEXT && s.text ? { ...s, rarity: soldRarity(s), text: undefined } : s)) : log;
 }
 
 export type Card = { rarity: string; name: string; base: string; about: string[]; mods: string[][] };
