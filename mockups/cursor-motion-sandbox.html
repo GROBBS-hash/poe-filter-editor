@@ -164,8 +164,8 @@ function layout(){
   PARK = { x:W/2, y:(shopBottom + BAG.y)/2 };
 }
 
-// which bag cells hold an item (col,row)
-const BAGITEMS = [[1,0],[2,0],[4,1],[6,0],[7,2],[9,1],[10,3],[3,3],[5,4]];
+// which bag cells hold an item (col,row) — whole bag full, for a full-dump recording
+const BAGITEMS = (()=>{ const a=[]; for(let r=0;r<5;r++) for(let col=0;col<12;col++) a.push([col,r]); return a; })();
 // a few shop cells already filled, for looks
 const SHOPITEMS = [[0,0],[1,0],[3,1],[5,0],[8,2]];
 
