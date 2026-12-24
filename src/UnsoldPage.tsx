@@ -5,13 +5,13 @@ import { friendly } from "./errors";
 import { CurrencyIcon, ItemIcon } from "./icons";
 import { MoneyShort } from "./money";
 import { priceNote, type Paid } from "./resellStore";
-import { advise, ageOf, inShop, sitting, WORTH_KEY, type Shop, type Worth } from "./unsold";
+import { advise, ageOf, inShop, ratesOf, sitting, WORTH_KEY, type Shop, type Worth } from "./unsold";
 import { usePersist } from "./usePersist";
 import "./agents.css";
 
 const long = (ms: number) => { const d = Math.floor(ms / 86400_000); return d >= 2 ? `${d} days` : (ms < 3600_000 ? "under an hour" : `${Math.floor(ms / 3600_000)} h`); };
 
-/** Not selling (PoE 2, 23 Dec 2026): what has been in your shop for two days or more, and what to ask instead. */
+/** Not selling (PoE 2, 23 Dec 2026): what has been in your shop for six hours or more (two days when it's dear), and what to ask instead. */
 export default function Unsold({ game }: { game: string }) {
   const [v, setV] = useState<Shop | null>(null);
   const [worth] = usePersist<Record<string, Worth>>(WORTH_KEY, {});
@@ -22,9 +22,9 @@ export default function Unsold({ game }: { game: string }) {
   // Opening the page reads the shop again when that's half an hour old (23 Dec: he had repriced them all and they still showed).
   useEffect(() => { load().then((s) => { if (s?.poe2 && Date.now() - (s.listed?.time ?? 0) * 1000 > 30 * 60_000) read(); }); const un = listen("agents-changed", load); return () => { un.then((f) => f()).catch(() => {}); }; }, []);
   if (game !== "Poe2") return <div className="card no-game-filter"><h3>PoE 2 only</h3><p className="muted">This page reads your Path of Exile 2 shop. Switch to PoE 2 at the top to see it.</p></div>;
-  const rates = { divine: v?.divine ?? undefined, exalted: v?.exalted ?? undefined };
+  const rates = ratesOf(v);
   // By shop tab, the one with the most first: a whole tab is lowered in one go with Reprice.
-  const rows = sitting(v?.listed?.items ?? []);
+  const rows = sitting(v?.listed?.items ?? [], rates);
   const tabs = [...rows.reduce((m, i) => m.set(i.tab, [...(m.get(i.tab) ?? []), i]), new Map<string, typeof rows>())].sort((a, b) => b[1].length - a[1].length);
   const [folds, setFolds] = usePersist<string[]>("unsold.folded", []);
   const read = () => { setBusy(true); setSaid(""); invoke("poe2_listed_read").then(load).catch((e) => setSaid(friendly(e))).finally(() => setBusy(false)); };
@@ -36,7 +36,7 @@ export default function Unsold({ game }: { game: string }) {
         <button onClick={read} disabled={busy}>{busy ? "Reading…" : "Read my shop again"}</button>
       </div>
       {said && <p className="ag-said">{said}</p>}
-      {v?.listed && !rows.length && <div className="card"><h3>Nothing is stuck</h3><p className="muted">Nothing in your shop has been there for two days without a new price.</p></div>}
+      {v?.listed && !rows.length && <div className="card"><h3>Nothing is stuck</h3><p className="muted">Everything in your shop was listed or repriced in the last 6 hours. Items over your My shop limit get 2 days.</p></div>}
       {rows.length > 0 && <p className="muted ag-tip">To drop a whole tab: open it in your shop in game and press Alt+P.</p>}
       {tabs.map(([tab, list]) => { const shut = folds.includes(tab); return <Fragment key={tab}>
       <button className="ag-tabhead" aria-expanded={!shut} onClick={() => setFolds(shut ? folds.filter((f) => f !== tab) : [...folds, tab])}><span aria-hidden="true">{shut ? "▸" : "▾"}</span><b>{tab}</b><span className="muted">{list.length} not selling</span></button>

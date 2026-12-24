@@ -9,7 +9,7 @@ const LIST = [
   { id: "sales", name: "Sales log", what: "Asks the trade site what you sold", when: "Every 25 minutes", cost: "One small request" },
   { id: "worth", name: "Sales pricing", what: "Checks what each thing you sold was worth", when: "Every 25 minutes", cost: "Two items at a time" },
   { id: "flip", name: "Flip finder", what: "New videos, the items in them, and items selling out", when: "Every hour", cost: "Under two minutes, mostly waiting" },
-  { id: "unsold", name: "Unsold listings", what: "Listings sitting for two days, with a better price", when: "Reads your shop twice a day", cost: "Two items at a time" },
+  { id: "unsold", name: "Unsold listings", what: "Listings sitting for six hours, with a better price", when: "Reads your shop every four hours", cost: "Two items at a time" },
   { id: "nightly", name: "Nightly checks", what: "Tests Lodestone and looks for sales that were too cheap", when: "Once a day, after 5:30 am", cost: "About a minute of hard work" },
 ];
 const ago = (s: number) => { const m = Math.max(0, Math.round((Date.now() / 1000 - s) / 60)); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
