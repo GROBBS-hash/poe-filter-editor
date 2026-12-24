@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cursor motion sandbox</title>
+<style>
+  :root{
+    --bg:#0f1217; --panel:#1B1F27; --panel2:#151921; --line:#2A303C;
+    --gold:#C9A84C; --gold-soft:#E7CC78; --text:#E5E9F0; --dim:#8B93A3;
+    --good:#6FCF97; --cursor:#E7CC78;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{display:flex;gap:18px;padding:18px;align-items:flex-start;flex-wrap:wrap}
+  .stage{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;
+    box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  canvas{display:block;border-radius:10px;background:
+    radial-gradient(120% 120% at 30% 0%, #141924 0%, #0d1016 70%)}
+  .panel{width:320px;background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:16px 16px 18px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  h1{font-size:16px;margin:2px 0 2px;letter-spacing:.3px}
+  h1 .g{color:var(--gold)}
+  .sub{color:var(--dim);font-size:12.5px;line-height:1.5;margin:0 0 14px}
+  .grp{margin:0 0 15px;padding:0 0 14px;border-bottom:1px solid var(--line)}
+  .grp:last-of-type{border-bottom:0;padding-bottom:0}
+  label.row{display:flex;justify-content:space-between;align-items:baseline;
+    font-size:13px;margin:0 0 7px}
+  label.row b{color:var(--gold-soft);font-variant-numeric:tabular-nums;font-size:13px}
+  input[type=range]{width:100%;height:26px;-webkit-appearance:none;background:transparent;margin:0}
+  input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;
+    background:linear-gradient(90deg,#3a4152,#2A303C)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;
+    margin-top:-6px;border-radius:50%;background:var(--gold);border:2px solid #1a1d24;
+    box-shadow:0 2px 6px rgba(0,0,0,.5);cursor:pointer}
+  .ends{display:flex;justify-content:space-between;color:var(--dim);font-size:12px;margin-top:2px}
+  .seg{display:flex;gap:6px;margin-top:4px}
+  .seg button{flex:1;padding:8px 6px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--dim);font-size:12.5px;cursor:pointer;transition:.12s}
+  .seg button.on{background:#2a2410;border-color:var(--gold);color:var(--gold-soft)}
+  .seg button:hover{border-color:#3c4556}
+  .chk{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--text);cursor:pointer;margin-top:4px}
+  .chk input{width:16px;height:16px;accent-color:var(--gold)}
+  .play{display:flex;gap:8px;margin-top:4px}
+  .play button{flex:1;padding:11px;border-radius:10px;border:1px solid var(--gold);
+    background:linear-gradient(180deg,#3a3214,#2a2410);color:var(--gold-soft);
+    font-size:14px;font-weight:600;cursor:pointer}
+  .play button.ghost{background:var(--panel2);border-color:var(--line);color:var(--dim);font-weight:500}
+  .play button:hover{filter:brightness(1.1)}
+  .readout{margin-top:14px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+    padding:11px 12px;font-size:12.5px;line-height:1.7}
+  .readout .t{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px}
+  .readout b{color:var(--gold-soft);font-variant-numeric:tabular-nums}
+  .legend{display:flex;gap:14px;margin-top:10px;font-size:12px;color:var(--dim);flex-wrap:wrap}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .note{color:var(--dim);font-size:12px;line-height:1.5;margin-top:12px;font-style:italic}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage">
+    <canvas id="c" width="560" height="620"></canvas>
+    <div class="legend">
+      <span><i style="background:#2a3550"></i>Shop (items go here)</span>
+      <span><i style="background:#3a2e18"></i>Your bag</span>
+      <span><i style="background:var(--gold)"></i>Cursor</span>
+      <span><i style="background:var(--good)"></i>Click</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h1>Cursor motion <span class="g">sandbox</span></h1>
+    <p class="sub">A fake shop and bag — nothing touches your game. The cursor moves the way our tool does so you can tune the feel, then I put the numbers you pick into the real thing.</p>
+
+    <div class="grp">
+      <label class="row">Speed <b id="speedV">1.0&times;</b></label>
+      <input id="speed" type="range" min="5" max="20" value="10">
+      <div class="ends"><span>Gentle</span><span>Fast</span></div>
+    </div>
+
+    <div class="grp">
+      <label class="row">Smoothness</label>
+      <div class="seg" id="modeSeg">
+        <button data-mode="current" class="on">Current (5 steps)</button>
+        <button data-mode="smooth">Smooth glide</button>
+      </div>
+      <label class="row" style="margin-top:12px" id="smoothRow">Glide detail <b id="detailV">auto</b></label>
+      <input id="detail" type="range" min="16" max="60" value="34">
+      <div class="ends"><span>Looser</span><span>Silky</span></div>
+    </div>
+
+    <div class="grp">
+      <label class="row">Wobble (anti same-pixel) <b id="wobV">4 px</b></label>
+      <input id="wob" type="range" min="0" max="12" value="4">
+      <div class="ends"><span>Off</span><span>More</span></div>
+      <label class="chk"><input type="checkbox" id="trail" checked> Show the trail it leaves</label>
+    </div>
+
+    <div class="play">
+      <button id="run">▶ Play a sell run</button>
+      <button id="loop" class="ghost">Loop</button>
+    </div>
+
+    <div class="readout">
+      <div class="t">If you like a setting, read me this</div>
+      <div>Speed: <b id="roSpeed">1.0&times;</b></div>
+      <div>Feel: <b id="roMode">Current — 5 steps per hop</b></div>
+      <div>Wobble: <b id="roWob">4 px</b></div>
+    </div>
+
+    <p class="note">Timing is scaled up here so your eye can follow it — in the real game the travel is quicker. What you're judging is the <b style="color:var(--gold-soft);font-style:normal">shape</b> of the motion: smooth vs steppy.</p>
+  </div>
+</div>
+
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const W = c.width, H = c.height;
+
+// ---- fake layout (canvas coords) ----
+const SHOP = {x:40, y:52,  cols:12, rows:6, cell:28};
+const BAG  = {x:40, y:356, cols:12, rows:6, cell:28};
+const PARK = {x:W/2, y:332};
+
+// which bag cells hold an item (col,row)
+const BAGITEMS = [[1,0],[2,0],[4,1],[6,0],[7,2],[9,1],[10,3],[3,3],[5,4]];
+// a few shop cells already filled, for looks
+const SHOPITEMS = [[0,0],[1,0],[3,1],[5,0],[8,2]];
+
+function cellCenter(g,col,row){
+  return { x: g.x + col*g.cell + g.cell/2, y: g.y + row*g.cell + g.cell/2 };
+}
+
+// ---- motion maths, mirrored from the Rust (shop_app.rs) ----
+function smoothstep(t){ return t*t*(3-2*t); }           // ease in/out, like Hand::go
+function rnd(n){ return (Math.random()*2-1)*n; }
+function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
+// grid-tile scatter (jitter::nudge, ±0.30 * cell)
+function nudgeTile(p,cell){ return {x:p.x+rnd(0.30*cell), y:p.y+rnd(0.30*cell)}; }
+// small anti-same-pixel wobble on any target (jitter::wobble)
+function wobble(p,r){ return {x:p.x+rnd(r), y:p.y+rnd(r)}; }
+
+// state
+let cur = {...PARK}, last = {...PARK};
+let trail = [], flashes = [], ctrlHeld = false;
+let cancel = {stop:false}, looping = false;
+
+// controls
+const el = id => document.getElementById(id);
+function speed(){ return el('speed').value/10; }      // 0.5 .. 2.0
+function mode(){ return document.querySelector('#modeSeg .on').dataset.mode; }
+function detail(){ return +el('detail').value; }       // px per step in smooth mode
+function wobR(){ return +el('wob').value; }
+function perPointMs(){ return Math.max(9, 70/speed()); } // viewing delay, faster speed = shorter
+
+function syncLabels(){
+  el('speedV').innerHTML = speed().toFixed(1)+'&times;';
+  el('wobV').textContent = wobR()+' px';
+  const sm = mode()==='smooth';
+  el('smoothRow').style.opacity = sm?1:.4;
+  el('detail').disabled = !sm;
+  el('detailV').textContent = sm ? ('1 pt / '+detail()+'px') : 'auto';
+  el('roSpeed').innerHTML = speed().toFixed(1)+'&times;';
+  el('roMode').textContent = sm
+     ? ('Smooth glide — many eased steps (1 point every '+detail()+'px)')
+     : 'Current — 5 steps per hop';
+  el('roWob').textContent = wobR()+' px'+(wobR()===0?' (off)':'');
+}
+['speed','detail','wob'].forEach(id=>el(id).addEventListener('input',syncLabels));
+document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#modeSeg button').forEach(o=>o.classList.remove('on'));
+  b.classList.add('on'); syncLabels();
+}));
+
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+// number of eased sub-points for a hop
+function stepsFor(from,to){
+  if(mode()==='smooth'){
+    return Math.min(90, Math.max(6, Math.round(dist(from,to)/detail())));
+  }
+  return 5; // Hand::go: fixed five
+}
+
+// one eased hop: teleports through N eased points with a pause between (like put_mouse + wait)
+async function hop(to){
+  if(cancel.stop) return;
+  to = wobble(to, wobR());
+  const from = {...cur};
+  if(Math.abs(from.x-to.x)<=1 && Math.abs(from.y-to.y)<=1){ cur={...to}; last={...to}; return; }
+  const n = stepsFor(from,to);
+  for(let i=1;i<=n;i++){
+    if(cancel.stop) return;
+    const t = i/n, e = smoothstep(t);
+    cur = { x: from.x+(to.x-from.x)*e, y: from.y+(to.y-from.y)*e };
+    trail.push({...cur, a:1});
+    await sleep(perPointMs());
+  }
+  last = {...cur};
+}
+
+function flash(p){ flashes.push({x:p.x,y:p.y,r:3,a:1}); }
+
+async function click(){ if(cancel.stop) return; flash(cur); await sleep(perPointMs()*2.2); }
+
+// Ctrl-held sweep, nearest-first (Hand::sweep)
+async function sweep(points){
+  ctrlHeld = true;
+  await sleep(perPointMs()*2);
+  let pts = points.slice();
+  while(pts.length && !cancel.stop){
+    // nearest to where the cursor is now
+    let bi=0, bd=Infinity;
+    pts.forEach((p,i)=>{ const d=dist(p,cur); if(d<bd){bd=d;bi=i;} });
+    const to = pts.splice(bi,1)[0];
+    await hop(to);
+    await sleep(perPointMs());
+    await click();
+  }
+  ctrlHeld = false;
+  await sleep(perPointMs()*2);
+}
+
+// a believable sell + price-edit routine
+async function sellRun(){
+  cancel = {stop:false};
+  cur = {...PARK}; last={...PARK}; trail=[]; flashes=[];
+  await sleep(120);
+  // 1) sweep items out of the bag, Ctrl held, nearest-first
+  const bagPts = BAGITEMS.map(([col,row])=> nudgeTile(cellCenter(BAG,col,row), BAG.cell));
+  await sweep(bagPts);
+  if(cancel.stop) return;
+  // 2) park off the grids
+  await hop(PARK);
+  // 3) open a price box on a shop item and edit the number
+  const box = cellCenter(SHOP, 5, 0);
+  await hop({x:box.x+70, y:box.y+54}); await click();   // "List item" button
+  await hop({x:box.x+70, y:box.y+84}); await click();   // orb dropdown
+  await hop({x:box.x+70, y:box.y+118}); await click();  // pick an orb
+  await hop({x:box.x+30, y:box.y+84}); await click();   // number field
+  await sleep(perPointMs()*3);                          // typing
+  await hop({x:box.x+112, y:box.y+54}); await click();  // confirm / close
+  // 4) back to rest
+  await hop(PARK);
+  if(looping && !cancel.stop){ await sleep(500); sellRun(); }
+}
+
+el('run').addEventListener('click', ()=>{ cancel.stop=true; setTimeout(()=>sellRun(),60); });
+el('loop').addEventListener('click', ()=>{
+  looping = !looping;
+  el('loop').classList.toggle('ghost', !looping);
+  el('loop').textContent = looping ? 'Stop loop' : 'Loop';
+  if(looping){ cancel.stop=true; setTimeout(()=>sellRun(),60); }
+});
+
+// ---- draw loop ----
+function grid(g, items, fill){
+  for(let r=0;r<g.rows;r++) for(let col=0;col<g.cols;col++){
+    const px=g.x+col*g.cell, py=g.y+r*g.cell;
+    x.fillStyle='rgba(255,255,255,.015)';
+    x.strokeStyle='rgba(255,255,255,.06)';
+    x.lineWidth=1;
+    x.fillRect(px+1,py+1,g.cell-2,g.cell-2);
+    x.strokeRect(px+1.5,py+1.5,g.cell-3,g.cell-3);
+  }
+  items.forEach(([col,row])=>{
+    const px=g.x+col*g.cell, py=g.y+row*g.cell;
+    x.fillStyle=fill;
+    roundRect(px+3,py+3,g.cell-6,g.cell-6,5); x.fill();
+    x.fillStyle='rgba(255,255,255,.18)';
+    roundRect(px+6,py+6,g.cell-16,4,2); x.fill();
+  });
+}
+function roundRect(px,py,w,h,r){
+  x.beginPath();
+  x.moveTo(px+r,py); x.arcTo(px+w,py,px+w,py+h,r); x.arcTo(px+w,py+h,px,py+h,r);
+  x.arcTo(px,py+h,px,py,r); x.arcTo(px,py,px+w,py,r); x.closePath();
+}
+function label(t,px,py){ x.fillStyle='#8B93A3'; x.font='600 12px Segoe UI'; x.fillText(t,px,py); }
+
+function frame(){
+  x.clearRect(0,0,W,H);
+  // titles
+  label('SHOP — where items go', SHOP.x, SHOP.y-12);
+  label('YOUR BAG', BAG.x, BAG.y-12);
+  grid(SHOP, SHOPITEMS, '#2a3550');
+  grid(BAG, BAGITEMS, '#3a2e18');
+
+  // trail
+  if(el('trail').checked){
+    for(let i=1;i<trail.length;i++){
+      const a=trail[i].a;
+      if(a<=0) continue;
+      x.strokeStyle='rgba(231,204,120,'+(a*0.5)+')';
+      x.lineWidth=2;
+      x.beginPath(); x.moveTo(trail[i-1].x,trail[i-1].y); x.lineTo(trail[i].x,trail[i].y); x.stroke();
+      trail[i].a -= 0.012;
+    }
+    while(trail.length>600) trail.shift();
+  } else { trail=[]; }
+
+  // click flashes
+  flashes.forEach(f=>{
+    x.strokeStyle='rgba(111,207,151,'+f.a+')'; x.lineWidth=2;
+    x.beginPath(); x.arc(f.x,f.y,f.r,0,7); x.stroke();
+    f.r+=1.6; f.a-=0.04;
+  });
+  flashes = flashes.filter(f=>f.a>0);
+
+  // cursor
+  x.save();
+  x.shadowColor='rgba(231,204,120,.9)'; x.shadowBlur=14;
+  x.fillStyle='var(--cursor)';
+  x.fillStyle='#E7CC78';
+  x.beginPath(); x.arc(cur.x,cur.y,6,0,7); x.fill();
+  x.restore();
+  x.fillStyle='rgba(15,18,23,.9)';
+  x.beginPath(); x.arc(cur.x,cur.y,2.3,0,7); x.fill();
+
+  if(ctrlHeld){
+    x.fillStyle='rgba(201,168,76,.18)';
+    roundRect(cur.x+12,cur.y-10,64,20,6); x.fill();
+    x.strokeStyle='rgba(201,168,76,.6)'; x.lineWidth=1; x.stroke();
+    x.fillStyle='#E7CC78'; x.font='600 11px Segoe UI';
+    x.fillText('Ctrl held',cur.x+20,cur.y+4);
+  }
+  requestAnimationFrame(frame);
+}
+syncLabels(); frame();
+</script>
+</body>
+</html>
