@@ -49,6 +49,7 @@ import { recordBought, type BoughtEvent } from "./tradeBought";
 import { answerShop, type ShopAsk } from "./shopPrice";
 import { SALES_EVERY } from "./sales";
 import { runHelpers } from "./agents";
+import { livePricesOn } from "./livePrices";
 import Agents from "./AgentsPage";
 import Flip from "./Flip";
 import Unsold from "./UnsoldPage";
@@ -484,6 +485,9 @@ export default function App() {
   const refresh = useCallback(async () => {
     try { setOv(await invoke<Overview>("overview")); } catch (e) { setError(String(e)); }
   }, []);
+
+  // Live prices on every PoE 2 filter, new ones too (24 Dec).
+  useEffect(() => { if (ov) livePricesOn(ov.profiles).then((on) => { if (on.length) refresh(); }).catch(() => {}); }, [ov, refresh]);
 
   // Trade helper step 6: "Bought it?" said yes over the game: tick the wishlist item, put it on Resell.
   useEffect(() => {

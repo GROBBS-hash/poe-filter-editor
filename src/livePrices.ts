@@ -1,0 +1,35 @@
+// Live prices on every PoE 2 filter (24 Dec, he asked by voice: "we should have live prices for everything").
+// A filter that has never been looked at gets them switched on once, the way his other PoE 2 filters have them: the
+// currency ladder on, the other groups as NeverSink has them. Switched off by hand after that, it stays off.
+import { invoke } from "@tauri-apps/api/core";
+import type { ProfileInfo } from "./types";
+
+const DONE = "livePrices.done";
+type Settings = { enabled: boolean; groups: { group: string; enabled: boolean }[] };
+
+let busy = false;
+
+/** Returns the names of the filters it switched on. */
+export async function livePricesOn(profiles: ProfileInfo[]): Promise<string[]> {
+  if (busy) return [];
+  busy = true;
+  const on: string[] = [];
+  try {
+    let done: string[] = [];
+    try { done = JSON.parse(localStorage.getItem(DONE) ?? "[]"); } catch { /* start again */ }
+    for (const p of profiles) {
+      if (p.game !== "Poe2" || done.includes(p.id)) continue;
+      try {
+        const { settings } = await invoke<{ settings: Settings }>("get_price_settings", { id: p.id });
+        if (!settings.enabled) {
+          const groups = settings.groups.map((g) => ({ ...g, enabled: g.group === "Currency" }));
+          await invoke("set_price_settings", { id: p.id, settings: { ...settings, enabled: true, groups } });
+          on.push(p.name);
+        }
+        done = [...done, p.id];
+        localStorage.setItem(DONE, JSON.stringify(done));
+      } catch { /* tried again next time */ }
+    }
+  } finally { busy = false; }
+  return on;
+}
