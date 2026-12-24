@@ -292,6 +292,29 @@ function boustrophedon(points){
   return order;
 }
 
+// Pick the traversal order, so each run looks different: rows top-to-bottom,
+// columns left-to-right (down/up), or an outside-in spiral. Every cell is still visited.
+function gridOrder(points, kind){
+  const cols=12, rows=BAG.rows, map={};
+  points.forEach(p=>{ const col=Math.floor((p.x-BAG.x)/BAG.cell), row=Math.floor((p.y-BAG.y)/BAG.cell); map[col+','+row]=p; });
+  const seq=[];
+  if(kind==='rows'){
+    for(let r=0;r<rows;r++){ const line=[...Array(cols).keys()]; if(r%2) line.reverse(); line.forEach(c=>seq.push([c,r])); }
+  } else if(kind==='cols'){
+    for(let c=0;c<cols;c++){ const line=[...Array(rows).keys()]; if(c%2) line.reverse(); line.forEach(r=>seq.push([c,r])); }
+  } else { // spiral, outside-in
+    let t=0,b=rows-1,l=0,r=cols-1;
+    while(t<=b && l<=r){
+      for(let c=l;c<=r;c++) seq.push([c,t]);
+      for(let y=t+1;y<=b;y++) seq.push([r,y]);
+      if(t<b) for(let c=r-1;c>=l;c--) seq.push([c,b]);
+      if(l<r) for(let y=b-1;y>=t+1;y--) seq.push([l,y]);
+      t++; b--; l++; r--;
+    }
+  }
+  return seq.map(([c,r])=>map[c+','+r]).filter(Boolean);
+}
+
 // Glide sweep: hold Ctrl, spam-click on a timer, slide the cursor across the items
 // in one continuous motion without stopping on any of them (how holding F1 works).
 async function sweepGlide(points){
@@ -300,7 +323,9 @@ async function sweepGlide(points){
   // Aim for a slightly random spot in each square (not dead centre) so it looks human,
   // but kept well inside the square so the spam still catches it.
   const scatter = Math.min(wobR()*3, BAG.cell*0.3);
-  const order = boustrophedon(points).map(p=> wobble(p, scatter));
+  const kind = ['rows','cols','spiral'][Math.floor(Math.random()*3)];
+  window.lastPattern = kind;
+  const order = gridOrder(points, kind).map(p=> wobble(p, scatter));
   // spam the click on its own timer; a square counts as caught only when a real
   // spam tick happens while the cursor is over it (so a too-fast sweep would miss some).
   let spamming = true;
