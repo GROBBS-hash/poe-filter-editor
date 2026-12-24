@@ -125,6 +125,8 @@ fn main_in_front(app: &AppHandle) -> bool {
     app.get_webview_window("main").and_then(|w| w.hwnd().ok()).is_some_and(|h| h.0 as isize == front)
 }
 #[cfg(not(windows))]
+fn main_in_front(_app: &AppHandle) -> bool { false }
+#[cfg(not(windows))]
 fn keys_zone(_app: &AppHandle) -> bool { true }
 
 /// Registers the keys from the saved settings when the game comes in front, and lets them go when it doesn't.
@@ -2404,7 +2406,15 @@ fn editor_to_game(app: AppHandle) {
 /// still in front and Windows lets us, then the editor minimises without handing the focus to anything. It used to
 /// minimise first, which let Windows bring up whatever window was next, and then the game wasn't always let in front.
 fn to_game(app: &AppHandle) {
-    let game = focus_game();
+    // 24 Dec: Windows can say no the first time (or say yes and not do it), so it's checked and tried again.
+    let mut game = focus_game();
+    for _ in 0..3 {
+        if game_in_front() { game = true; break; }
+        thread::sleep(Duration::from_millis(30));
+        if game_in_front() { game = true; break; }
+        game = focus_game();
+    }
+    if !game { key_log(app, "back to the game: Windows didn't bring the game forward, only minimised"); }
     let Some(w) = app.get_webview_window("main") else { return };
     #[cfg(windows)]
     if game {
@@ -2426,7 +2436,7 @@ fn to_game(app: &AppHandle) {
 fn editor_key(app: &AppHandle) {
     let main = app.get_webview_window("main");
     let up = main.as_ref().is_some_and(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(true));
-    let in_editor = main.as_ref().is_some_and(|w| w.is_focused().unwrap_or(false))
+    let in_editor = main.as_ref().is_some_and(|w| w.is_focused().unwrap_or(false)) || main_in_front(app)
         || app.webview_windows().iter().any(|(l, w)| l.starts_with("webtool-") && !l.starts_with("webtool-pop-") && w.is_focused().unwrap_or(false));
     if up && in_editor {
         let app = app.clone();
