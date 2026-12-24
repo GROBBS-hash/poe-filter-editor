@@ -409,7 +409,10 @@ fn quick_add_lists_at_the_last_price() {
     let w = Pretend::new(four(), vec![], Ways::default());
     let p = [(1, CHAOS); 4];
     assert_eq!(sell(&w, &sells(&w, &p), false, true), Ok("Finished: 4 listed.".into()));
-    assert_eq!(w.s.borrow().sold_at, wanted(&p));
+    // The quick-add sweep now lists the extras in a random human order (rows / columns / spiral),
+    // so compare the set of listings without caring which order they went in.
+    let (mut got, mut exp) = (w.s.borrow().sold_at.clone(), wanted(&p)); got.sort(); exp.sort();
+    assert_eq!(got, exp);
     // One price box, then three Ctrl+right-clicks.
     assert_eq!(w.s.borrow().acts.iter().filter(|a| a.1.starts_with("ctrl+right")).count(), 3);
     // Two prices: never the first one's on the second.

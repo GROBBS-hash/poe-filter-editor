@@ -36,6 +36,10 @@ pub fn wobble(p: (i32, i32), r: f32) -> (i32, i32) {
     (p.0 + off(), p.1 + off())
 }
 
+/// A random number in [0, 1), for the shop automation's own randomness (which sweep pattern to use,
+/// how flicky a move is). Same tiny generator as the click scatter, so there's no extra crate.
+pub fn unit() -> f32 { next_unit() }
+
 /// A random number in [0, 1). A tiny xorshift kept here so clicking needs no extra crate; the seed is
 /// set once per thread from the clock.
 fn next_unit() -> f32 {
