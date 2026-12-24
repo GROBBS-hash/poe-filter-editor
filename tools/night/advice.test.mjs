@@ -26,9 +26,11 @@ test("a price to ask instead", async () => {
 
 test("which to ask about, oldest first", async () => {
   const { toAsk, sitting } = await load("unsold.ts"), at = (h) => new Date(Date.now() - h * H).toISOString();
-  const l = [it({ id: "new", indexed: at(5) }), it({ id: "b", indexed: at(60) }), it({ id: "c", indexed: at(90) }), it({ id: "coin", kind: "Currency", indexed: at(99) }), it({ id: "had", indexed: at(80) })];
-  assert.deepEqual(sitting(l).map((i) => i.id), ["coin", "c", "had", "b"]);
-  assert.deepEqual(toAsk(l, { had: { chaos: 1, sellers: 3, loose: 0, at: Date.now() } }).map((i) => i.id), ["c", "b"]);
+  const l = [it({ id: "new", indexed: at(5) }), it({ id: "b", indexed: at(7) }), it({ id: "dear", amount: 2, currency: "divine", indexed: at(40) }), it({ id: "c", indexed: at(90) }), it({ id: "coin", kind: "Currency", indexed: at(99) }), it({ id: "had", indexed: at(80) })];
+  // Six hours (24 Dec, he asked); over his "Ask me about" limit, 1 divine unless he changed it: two days.
+  assert.deepEqual(sitting(l, rates).map((i) => i.id), ["coin", "c", "had", "b"]);
+  assert.deepEqual(sitting([it({ id: "d", amount: 2, currency: "divine", indexed: at(49) }), it({ id: "one", amount: 1, currency: "divine", indexed: at(7) })], rates).map((i) => i.id), ["d", "one"]);
+  assert.deepEqual(toAsk(l, { had: { chaos: 1, sellers: 3, loose: 0, at: Date.now() } }, rates).map((i) => i.id), ["c", "b"]);
 });
 
 test("how past picks did", async () => {
