@@ -91,6 +91,15 @@
     </div>
 
     <div class="grp">
+      <label class="row">Bag sweep</label>
+      <div class="seg" id="sweepSeg">
+        <button data-sw="stop">Stop on each</button>
+        <button data-sw="glide" class="on">Glide across (spam)</button>
+      </div>
+      <p class="sub" style="margin:9px 0 0">Glide = holds Ctrl, spams the click, and slides over the items without stopping — like holding your F1.</p>
+    </div>
+
+    <div class="grp">
       <label class="row">Wobble (anti same-pixel) <b id="wobV">4 px</b></label>
       <input id="wob" type="range" min="0" max="12" value="4">
       <div class="ends"><span>Off</span><span>More</span></div>
@@ -106,6 +115,7 @@
       <div class="t">If you like a setting, read me this</div>
       <div>Speed: <b id="roSpeed">1.0&times;</b></div>
       <div>Feel: <b id="roMode">Current — 5 steps per hop</b></div>
+      <div>Bag sweep: <b id="roSweep">Glide across, spamming</b></div>
       <div>Wobble: <b id="roWob">4 px</b></div>
     </div>
 
@@ -165,12 +175,19 @@ function syncLabels(){
      ? ('Smooth glide — many eased steps (1 point every '+detail()+'px)')
      : 'Current — 5 steps per hop';
   el('roWob').textContent = wobR()+' px'+(wobR()===0?' (off)':'');
+  el('roSweep').textContent = sweepStyle()==='glide' ? 'Glide across, spamming (no pausing)' : 'Stop on each item';
 }
 ['speed','detail','wob'].forEach(id=>el(id).addEventListener('input',syncLabels));
 document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('#modeSeg button').forEach(o=>o.classList.remove('on'));
   b.classList.add('on'); syncLabels();
 }));
+function sweepStyle(){ return document.querySelector('#sweepSeg .on').dataset.sw; }
+document.querySelectorAll('#sweepSeg button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#sweepSeg button').forEach(o=>o.classList.remove('on'));
+  b.classList.add('on'); syncLabels();
+}));
+function spamMs(){ return Math.max(16, 55/speed()); } // click spam interval while gliding
 
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
 
@@ -221,6 +238,39 @@ async function sweep(points){
   await sleep(perPointMs()*2);
 }
 
+// Glide sweep: hold Ctrl, spam-click on a timer, slide the cursor across the items
+// in one continuous motion without stopping on any of them (how holding F1 works).
+async function sweepGlide(points){
+  ctrlHeld = true;
+  // nearest-first order, from where the cursor is now
+  let pts = points.slice(), order = [], here = {...cur};
+  while(pts.length){
+    let bi=0, bd=Infinity;
+    pts.forEach((p,i)=>{ const d=dist(p,here); if(d<bd){bd=d;bi=i;} });
+    order.push(pts.splice(bi,1)[0]); here = order[order.length-1];
+  }
+  // spam the click on its own timer while we move
+  let spamming = true;
+  (async()=>{ while(spamming && !cancel.stop){ flash(cur); await sleep(spamMs()); } })();
+  await sleep(spamMs());
+  let from = {...cur};
+  for(const to of order){
+    if(cancel.stop) break;
+    const stepPx = mode()==='smooth' ? detail() : 22;
+    const n = Math.max(6, Math.round(dist(from,to)/stepPx));
+    for(let i=1;i<=n;i++){
+      if(cancel.stop) break;
+      const t = i/n;                   // steady speed across the sweep (no easing stop)
+      cur = { x: from.x+(to.x-from.x)*t, y: from.y+(to.y-from.y)*t };
+      trail.push({...cur, a:1});
+      await sleep(perPointMs()*0.8);
+    }
+    from = {...to};
+  }
+  spamming = false; ctrlHeld = false;
+  await sleep(perPointMs()*2);
+}
+
 // a believable sell + price-edit routine
 async function sellRun(){
   cancel = {stop:false};
@@ -228,7 +278,7 @@ async function sellRun(){
   await sleep(120);
   // 1) sweep items out of the bag, Ctrl held, nearest-first
   const bagPts = BAGITEMS.map(([col,row])=> nudgeTile(cellCenter(BAG,col,row), BAG.cell));
-  await sweep(bagPts);
+  if(sweepStyle()==='glide') await sweepGlide(bagPts); else await sweep(bagPts);
   if(cancel.stop) return;
   // 2) park off the grids
   await hop(PARK);
