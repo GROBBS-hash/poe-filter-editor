@@ -107,10 +107,11 @@
     </div>
 
     <div class="grp">
-      <label class="row">Wobble (anti same-pixel) <b id="wobV">4 px</b></label>
+      <label class="row">Wobble / randomness <b id="wobV">4 px</b></label>
       <input id="wob" type="range" min="0" max="12" value="4">
-      <div class="ends"><span>Off</span><span>More</span></div>
-      <label class="chk"><input type="checkbox" id="trail" checked> Show the trail it leaves</label>
+      <div class="ends"><span>Dead centre</span><span>More random</span></div>
+      <p class="sub" style="margin:8px 0 0">How far off-centre each square it aims, so it looks human — kept inside the square so it still catches every one.</p>
+      <label class="chk" style="margin-top:10px"><input type="checkbox" id="trail" checked> Show the trail it leaves</label>
     </div>
 
     <div class="play">
@@ -295,8 +296,11 @@ function boustrophedon(points){
 // in one continuous motion without stopping on any of them (how holding F1 works).
 async function sweepGlide(points){
   ctrlHeld = true; caught = new Set();
-  // serpentine row-by-row: across, down, back — adjacent squares, no weird jumps
-  const order = boustrophedon(points);
+  // serpentine row-by-row: across, down, back — adjacent squares, no weird jumps.
+  // Aim for a slightly random spot in each square (not dead centre) so it looks human,
+  // but kept well inside the square so the spam still catches it.
+  const scatter = Math.min(wobR()*3, BAG.cell*0.3);
+  const order = boustrophedon(points).map(p=> wobble(p, scatter));
   // spam the click on its own timer; a square counts as caught only when a real
   // spam tick happens while the cursor is over it (so a too-fast sweep would miss some).
   let spamming = true;
