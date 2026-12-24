@@ -185,6 +185,12 @@ function wobble(p,r){ return {x:p.x+rnd(r), y:p.y+rnd(r)}; }
 // state
 let cur = {...PARK}, last = {...PARK};
 let trail = [], flashes = [], ctrlHeld = false;
+let caught = new Set();   // bag cells the spam has clicked during a sweep
+function bagCellUnder(p){
+  const col=Math.floor((p.x-BAG.x)/BAG.cell), row=Math.floor((p.y-BAG.y)/BAG.cell);
+  if(col<0||col>=12||row<0||row>=BAG.rows) return null;
+  return row*12+col;
+}
 let cancel = {stop:false}, looping = false;
 
 // controls
@@ -272,47 +278,68 @@ async function sweep(points){
   await sleep(perPointMs()*2);
 }
 
+// How fast GROBBS swept by hand (from his recording): ~1240 px/s average.
+const HIS_PXPS = 1240;
+// Row-by-row serpentine (boustrophedon): across a row, down, back the other way.
+// This is what a human full-bag scrub traces, and it passes over every cell.
+function boustrophedon(points){
+  const rows = {};
+  points.forEach(p=>{ const r=Math.round((p.y-BAG.y)/BAG.cell); (rows[r]=rows[r]||[]).push(p); });
+  const keys = Object.keys(rows).map(Number).sort((a,b)=>a-b);
+  let order=[], flip=false;
+  keys.forEach(k=>{ let row=rows[k].sort((a,b)=>a.x-b.x); if(flip) row.reverse(); order=order.concat(row); flip=!flip; });
+  return order;
+}
+
 // Glide sweep: hold Ctrl, spam-click on a timer, slide the cursor across the items
 // in one continuous motion without stopping on any of them (how holding F1 works).
 async function sweepGlide(points){
-  ctrlHeld = true;
-  // nearest-first order, from where the cursor is now
-  let pts = points.slice(), order = [], here = {...cur};
-  while(pts.length){
-    let bi=0, bd=Infinity;
-    pts.forEach((p,i)=>{ const d=dist(p,here); if(d<bd){bd=d;bi=i;} });
-    order.push(pts.splice(bi,1)[0]); here = order[order.length-1];
-  }
-  // spam the click on its own timer while we move
+  ctrlHeld = true; caught = new Set();
+  // serpentine row-by-row: across, down, back — adjacent squares, no weird jumps
+  const order = boustrophedon(points);
+  // spam the click on its own timer; a square counts as caught only when a real
+  // spam tick happens while the cursor is over it (so a too-fast sweep would miss some).
   let spamming = true;
-  (async()=>{ while(spamming && !cancel.stop){ flash(cur); await sleep(spamMs()); } })();
+  (async()=>{ while(spamming && !cancel.stop){
+    flash(cur); const cell=bagCellUnder(cur); if(cell!=null) caught.add(cell);
+    await sleep(spamMs());
+  } })();
   await sleep(spamMs());
+  // Speed: aim for his hand speed, but never faster than lets one click land per square.
+  // Time to cross a square must be >= one spam interval (with margin), or it skips squares.
+  const safe = BAG.cell / (spamMs()/1000) * 0.85;      // px/s ceiling from the click rate
+  const target = Math.min(HIS_PXPS * speed(), safe);
+  const stepPx = 7;
   let from = {...cur};
   for(const to of order){
     if(cancel.stop) break;
-    const stepPx = mode()==='smooth' ? detail() : 22;
-    const n = Math.max(6, Math.round(dist(from,to)/stepPx));
+    const n = Math.max(2, Math.round(dist(from,to)/stepPx));
+    const dms = Math.max(2, (dist(from,to)/n)/target*1000);
     for(let i=1;i<=n;i++){
       if(cancel.stop) break;
       const t = i/n;                   // steady speed across the sweep (no easing stop)
       cur = { x: from.x+(to.x-from.x)*t, y: from.y+(to.y-from.y)*t };
       trail.push({...cur, a:1});
-      await sleep(perPointMs()*0.8);
+      await sleep(dms);
     }
     from = {...to};
   }
   spamming = false; ctrlHeld = false;
-  await sleep(perPointMs()*2);
+  await sleep(300);
 }
 
 // a believable sell + price-edit routine
 async function sellRun(){
   cancel = {stop:false};
-  cur = {...PARK}; last={...PARK}; trail=[]; flashes=[];
+  cur = {...PARK}; last={...PARK}; trail=[]; flashes=[]; caught=new Set();
   await sleep(120);
   // 1) sweep items out of the bag, Ctrl held, nearest-first
-  const bagPts = BAGITEMS.map(([col,row])=> nudgeTile(cellCenter(BAG,col,row), BAG.cell));
-  if(sweepStyle()==='glide') await sweepGlide(bagPts); else await sweep(bagPts);
+  if(sweepStyle()==='glide'){
+    // clean square centres so the serpentine runs straight across each row
+    await sweepGlide(BAGITEMS.map(([col,row])=> cellCenter(BAG,col,row)));
+  } else {
+    await sweep(BAGITEMS.map(([col,row])=> nudgeTile(cellCenter(BAG,col,row), BAG.cell)));
+  }
   if(cancel.stop) return;
   // 2) park off the grids
   await hop(PARK);
@@ -402,7 +429,7 @@ async function replayMine(){
 }
 
 // ---- draw loop ----
-function grid(g, items, fill){
+function grid(g, items, fill, isBag){
   for(let r=0;r<g.rows;r++) for(let col=0;col<g.cols;col++){
     const px=g.x+col*g.cell, py=g.y+r*g.cell;
     x.fillStyle='rgba(255,255,255,.015)';
@@ -413,10 +440,17 @@ function grid(g, items, fill){
   }
   items.forEach(([col,row])=>{
     const px=g.x+col*g.cell, py=g.y+row*g.cell;
-    x.fillStyle=fill;
+    const hit = isBag && caught.has(row*12+col);
+    x.fillStyle = hit ? '#243a28' : fill;
     roundRect(px+3,py+3,g.cell-6,g.cell-6,5); x.fill();
     x.fillStyle='rgba(255,255,255,.18)';
     roundRect(px+6,py+6,g.cell-16,4,2); x.fill();
+    if(hit){ // tick to show the spam clicked this square
+      x.strokeStyle='#6FCF97'; x.lineWidth=Math.max(2,g.cell*0.05);
+      const cx=px+g.cell*0.3, cy=py+g.cell*0.55;
+      x.beginPath(); x.moveTo(cx,cy); x.lineTo(cx+g.cell*0.12,cy+g.cell*0.14);
+      x.lineTo(cx+g.cell*0.34,cy-g.cell*0.2); x.stroke();
+    }
   });
 }
 function roundRect(px,py,w,h,r){
@@ -431,8 +465,8 @@ function frame(){
   // titles
   label('SHOP — where items go', SHOP.x, SHOP.y-12);
   label('YOUR BAG', BAG.x, BAG.y-12);
-  grid(SHOP, SHOPITEMS, '#2a3550');
-  grid(BAG, BAGITEMS, '#3a2e18');
+  grid(SHOP, SHOPITEMS, '#2a3550', false);
+  grid(BAG, BAGITEMS, '#3a2e18', true);
 
   // trail
   if(el('trail').checked){
