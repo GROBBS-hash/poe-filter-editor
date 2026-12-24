@@ -103,3 +103,304 @@ pub fn exchange_convert(app: AppHandle, from: String, to: String, amount: f64) -
     let (direct, routes) = exchange::routes(&m, &from, &to, amount.max(0.0), &value, div * 0.5, &hubs, 5);
     Ok(Converted { direct, routes, hubs, newest, hours })
 }
+
+// ---------- The helper over the game's Currency Exchange (24 Dec 2026) ----------
+// He sells one thing (Auric Gold) and each currency pays differently: "I want to sell it for the most I can get". While
+// PoE 2's exchange window is open and something is in "I have", a see-through panel over the window's empty lower half
+// ranks Divine, Exalted and Chaos by what the sale is worth, with the gold each costs. The rate of the currency picked
+// in the window is read off its "Market ratio" line (and remembered for a while); the others come from the hourly
+// figures. A way round through other currencies is only a side note, when it beats the best sale by a lot.
+
+/// Everything is placed from "PLACE ORDER": its middle and top, in window heights (measured on his three 4K pictures).
+/// [left, top, width, height] of each part, from there.
+type Part = [f32; 4];
+const WANT_NAME: Part = [-0.296, -0.0852, 0.150, 0.0315];
+const HAVE_NAME: Part = [0.166, -0.0852, 0.142, 0.0315];
+const RATIO: Part = [-0.056, -0.1195, 0.112, 0.0215];
+const WANT_N: Part = [-0.1185, -0.0790, 0.068, 0.0245];
+const HAVE_N: Part = [0.0510, -0.0790, 0.066, 0.0245];
+/// The order's own ratio, between the two amounts.
+const ORDER_RATIO: Part = [-0.056, -0.0800, 0.112, 0.0235];
+const FEE: Part = [-0.058, -0.0320, 0.116, 0.0195];
+const ORDERS: Part = [0.300, 0.0060, 0.040, 0.0180];
+/// Gold to buy one of these, read off his pictures (48,480 for 404; 6,240 for 39; 9,600 for 12). Others are learnt.
+const FEES: [(&str, f64); 3] = [("Exalted Orb", 120.0), ("Chaos Orb", 160.0), ("Divine Orb", 800.0)];
+
+/// What the window says.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Seen { want: Option<String>, have: Option<String>, ratio: Option<f64>, want_n: Option<f64>, have_n: Option<f64>, fee: Option<f64>, orders: u32 }
+
+/// Part of the picture as dark letters on white, three times the size: the game's thin italic digits on wood read badly
+/// as they are ("404-3 1"), and a lone "1" or a red "7" not at all.
+fn clean(px: &[u8], pw: i32, ph: i32, x: i32, y: i32, w: i32, h: i32, copies: i32) -> (Vec<u8>, i32, i32) {
+    const K: i32 = 3;
+    const PAD: i32 = 24;
+    let lum = |xx: i32, yy: i32| -> f32 {
+        let i = ((yy.clamp(0, ph - 1) * pw + xx.clamp(0, pw - 1)) * 4) as usize;
+        px[i].max(px[i + 1]).max(px[i + 2]) as f32
+    };
+    let (cw, ch) = (w * K, h * K);
+    let (ow, oh) = ((cw + PAD) * copies + PAD, ch + 2 * PAD);
+    let mut out = vec![255u8; (ow * oh * 4) as usize];
+    for yy in 0..ch {
+        for xx in 0..cw {
+            let (fx, fy) = (x as f32 + (xx as f32 + 0.5) / K as f32 - 0.5, y as f32 + (yy as f32 + 0.5) / K as f32 - 0.5);
+            let (x0, y0) = (fx.floor(), fy.floor());
+            let (tx, ty) = (fx - x0, fy - y0);
+            let (x0, y0) = (x0 as i32, y0 as i32);
+            let v = (lum(x0, y0) * (1.0 - tx) + lum(x0 + 1, y0) * tx) * (1.0 - ty) + (lum(x0, y0 + 1) * (1.0 - tx) + lum(x0 + 1, y0 + 1) * tx) * ty;
+            let g = 255.0 - ((v - 110.0) / 90.0).clamp(0.0, 1.0) * 255.0;
+            for c in 0..copies {
+                let d = (((yy + PAD) * ow + PAD + c * (cw + PAD) + xx) * 4) as usize;
+                out[d..d + 3].fill(g as u8);
+            }
+        }
+    }
+    (out, ow, oh)
+}
+
+fn number(s: &str) -> Option<f64> {
+    let s: String = s.chars().filter(|c| c.is_ascii_digit()).collect();
+    (!s.is_empty() && s.len() <= 9).then(|| s.parse().ok()).flatten()
+}
+
+type Reader<'a> = &'a dyn Fn(Vec<u8>, i32, i32) -> Vec<(String, [f32; 4])>;
+
+/// Reads the window out of a picture of it: `cx`, `py` = the middle and top of "PLACE ORDER" in the picture.
+fn read_window(px: &[u8], pw: i32, ph: i32, cx: f32, py: f32, u: f32, names: &[String], read: Reader) -> Seen {
+    let text = |p: Part, copies: i32| -> String {
+        let (b, w, h) = clean(px, pw, ph, (cx + p[0] * u) as i32, (py + p[1] * u) as i32, (p[2] * u) as i32, (p[3] * u) as i32, copies);
+        let mut l = read(b, w, h);
+        l.sort_by(|a, b| a.1[0].total_cmp(&b.1[0]));
+        let t = l.into_iter().map(|x| x.0).collect::<Vec<_>>().join(" ");
+        #[cfg(test)]
+        println!("  {p:?}: {t:?}");
+        t
+    };
+    // An amount is read three times side by side (one digit alone isn't seen as text): two that agree are it.
+    let amount = |p: Part| -> Option<f64> {
+        let t = text(p, 3);
+        let n: Vec<f64> = t.split_whitespace().filter_map(number).collect();
+        n.iter().find(|a| n.iter().filter(|b| b == a).count() >= 2).copied()
+    };
+    let name = |p: Part| -> Option<String> {
+        let t = text(p, 1);
+        if t.trim().len() < 4 { return None; }
+        filter_core::runeshape::closest(names, &t).cloned()
+    };
+    // Coins sit left of the fee: only its last word is the number.
+    let fee = text(FEE, 1).split_whitespace().last().and_then(number);
+    let orders = text(ORDERS, 1).split('/').next().and_then(number).unwrap_or(0.0) as u32;
+    let want_n = amount(WANT_N);
+    // A lone "1" or "7" often isn't seen as text at all: then the wanted amount and the order's ratio say it.
+    let have_n = amount(HAVE_N).or_else(|| {
+        let h = want_n? / exchange::read_ratio(&text(ORDER_RATIO, 1))?;
+        (h >= 0.98 && (h / h.round() - 1.0).abs() < 0.02).then(|| h.round())
+    });
+    Seen { want: name(WANT_NAME), have: name(HAVE_NAME), ratio: exchange::read_ratio(&text(RATIO, 1)), want_n, have_n, fee, orders: orders.min(10) }
+}
+
+/// The market's rate from what was read: only when it's believable next to the prices (a misread digit isn't).
+fn live_rate(s: &Seen, value: &dyn Fn(&str) -> Option<f64>) -> Option<f64> {
+    let r = exchange::exact_ratio(s.ratio?, s.want_n, s.have_n);
+    if let (Some(h), Some(w)) = (s.have.as_deref().and_then(value), s.want.as_deref().and_then(value)) {
+        if h > 0.0 && w > 0.0 && !(0.1..=10.0).contains(&(r / (h / w))) { return None; }
+    }
+    Some(r)
+}
+
+#[derive(Serialize, Clone, PartialEq)]
+struct HelpRow { name: String, icon: Option<String>, n: f64, worth: f64, live: bool, gold: Option<f64>, least: bool }
+#[derive(Serialize, Clone, PartialEq)]
+struct HelpStep { name: String, icon: Option<String>, n: f64 }
+#[derive(Serialize, Clone, PartialEq)]
+struct HelpNote { steps: Vec<HelpStep>, worth: f64, more: f64 }
+/// `small`: he has orders listed where the panel goes, so only the best sale shows.
+#[derive(Serialize, Clone, PartialEq)]
+struct HelpView { have: String, qty: f64, rows: Vec<HelpRow>, note: Option<HelpNote>, gold: Option<f64>, small: bool, u: f32 }
+
+fn help_view(markets: &[Market], have: &str, qty: f64, live: &[(String, f64)], fees: &std::collections::HashMap<String, f64>, gold: Option<f64>, orders: u32, u: f32,
+    value: &dyn Fn(&str) -> Option<f64>, icon: &dyn Fn(&str) -> Option<String>) -> HelpView {
+    let (rows, note) = exchange::sell(markets, have, qty, live, value);
+    let costs: Vec<Option<f64>> = rows.iter().map(|r| fees.get(&r.name).map(|f| f * r.n)).collect();
+    // Worth pointing out only when all are known and the best sale isn't the cheapest one anyway.
+    let least = costs.iter().copied().collect::<Option<Vec<f64>>>().and_then(|c| (0..c.len()).min_by(|a, b| c[*a].total_cmp(&c[*b]))).filter(|i| *i > 0);
+    HelpView {
+        have: have.into(), qty, gold, small: orders >= 3, u,
+        rows: rows.into_iter().zip(costs).enumerate().map(|(i, (r, gold))| HelpRow { icon: icon(&r.name), n: r.n, worth: r.worth, live: r.live, gold, least: least == Some(i), name: r.name }).collect(),
+        note: note.map(|n| HelpNote { worth: n.worth, more: n.more, steps: n.steps.into_iter().map(|(name, n)| HelpStep { icon: icon(&name), name, n }).collect() }),
+    }
+}
+
+/// The figures got lately, however old (a new look is started in the background when they're over 10 minutes old, so the
+/// panel never waits for the internet).
+fn latest(app: &AppHandle) -> Option<Vec<Market>> {
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    static NEXT: Mutex<i64> = Mutex::new(0);
+    let (poe2, league) = trade_league(app);
+    let (m, old) = match CACHE.lock().unwrap().as_ref() {
+        Some((g, l, _, _, m, at)) if *g == poe2 && *l == league => (Some(m.clone()), unix() - at >= 600),
+        _ => (None, true),
+    };
+    if old && unix() >= *NEXT.lock().unwrap() && !BUSY.swap(true, Ordering::Relaxed) {
+        let app = app.clone();
+        thread::spawn(move || {
+            let ok = recent(&app).is_ok();
+            *NEXT.lock().unwrap() = unix() + if ok { 0 } else { 120 };
+            BUSY.store(false, Ordering::Relaxed);
+        });
+    }
+    m
+}
+
+fn is_place_order(t: &str) -> bool {
+    let t: String = t.to_lowercase().chars().filter(|c| c.is_alphabetic()).collect();
+    t.contains("placeorder") || (t.starts_with("place") && t.contains("rder"))
+}
+
+/// Rates read off the window count for this long.
+const LIVE_FOR: Duration = Duration::from_secs(15 * 60);
+
+pub fn start_helper(app: AppHandle) {
+    thread::spawn(move || {
+        let (mut shown, mut misses) = (false, 0u32);
+        let mut sent: Option<(HelpView, (i32, i32))> = None;
+        let mut rates: std::collections::HashMap<(String, String), (f64, std::time::Instant)> = Default::default();
+        let mut fees: std::collections::HashMap<String, f64> = FEES.iter().map(|(n, f)| (n.to_string(), *f)).collect();
+        let mut fee_seen: Option<(String, f64)> = None;
+        let mut gold: Option<f64> = None;
+        let mut last_seen: Option<Seen> = None;
+        loop {
+            thread::sleep(Duration::from_millis(if shown { 700 } else { 900 }));
+            let Some(w) = app.get_webview_window("exchange") else { continue };
+            if !IN_POE2.load(Ordering::Relaxed) || !keys_zone(&app) || !play_app::runeshape_on(&app) { if shown { play_app::quiet_hide(&w); shown = false; } continue; }
+            if !game_in_front() { continue; }
+            let Some((x, y, cw, ch)) = game_client_rect() else { continue };
+            let u = ch as f32;
+            // The window sits in the middle, or in the middle of what the inventory leaves (0.617 heights on the right).
+            let bx = x + cw / 2 - (0.40 * u) as i32;
+            let found = screen::grab_and_read(bx, y + (0.27 * u) as i32, (0.55 * u) as i32, (0.05 * u) as i32).ok()
+                .and_then(|g| g.lines.iter().find(|(t, _)| is_place_order(t)).map(|(_, b)| (g.x as f32 + b[0] + b[2] / 2.0, g.y as f32 + b[1])));
+            let Some((cx, py)) = found else {
+                misses += 1;
+                if misses >= 2 { if shown { play_app::quiet_hide(&w); shown = false; } last_seen = None; }
+                continue;
+            };
+            misses = 0;
+            let markets = latest(&app).unwrap_or_default();
+            let v = values(&app);
+            let value = |n: &str| v.get(n).copied();
+            let mut names: Vec<String> = v.keys().cloned().collect();
+            for m in &markets { for n in [&m.a, &m.b] { if !v.contains_key(n) { names.push(n.clone()); } } }
+            names.sort(); names.dedup();
+            let (l, t) = ((cx - 0.31 * u) as i32, (py - 0.13 * u) as i32);
+            let Ok(g) = screen::grab(l, t, (0.66 * u) as i32, (0.16 * u) as i32) else { continue };
+            let seen = read_window(&g.px, g.w, g.h, cx - g.x as f32, py - g.y as f32, u, &names, &|b, w, h| screen::read_bgra(b, w, h).unwrap_or_default());
+            // The same twice running, so a half-typed or misread number never sets a price.
+            let steady = last_seen.as_ref() == Some(&seen);
+            last_seen = Some(seen.clone());
+            if !steady { continue; }
+            // Nothing to sell yet, or he is buying with the big three themselves: nothing to rank.
+            let Some(have) = seen.have.clone().filter(|h| !exchange::SELL_FOR.contains(&h.as_str())) else {
+                if shown { play_app::quiet_hide(&w); shown = false; }
+                continue;
+            };
+            if let (Some(want), Some(r)) = (seen.want.clone().filter(|w| *w != have), live_rate(&seen, &value)) {
+                rates.insert((have.clone(), want), (r, std::time::Instant::now()));
+            }
+            rates.retain(|_, r| r.1.elapsed() < LIVE_FOR);
+            // What one of a currency costs in gold, once two different readings agree on it.
+            if let (Some(want), Some(n), Some(f)) = (&seen.want, seen.want_n, seen.fee) {
+                let each = f / n.max(1.0);
+                if each >= 1.0 && each.fract() == 0.0 {
+                    if fee_seen.as_ref() == Some(&(want.clone(), each)) { fees.insert(want.clone(), each); }
+                    fee_seen = Some((want.clone(), each));
+                }
+            }
+            // His own gold, while the inventory is open on the right.
+            gold = screen::grab_and_read(x + cw - (0.575 * u) as i32, y + (0.803 * u) as i32, (0.085 * u) as i32, (0.026 * u) as i32).ok()
+                .and_then(|g| g.lines.iter().find_map(|(t, _)| number(t))).or(gold);
+            let live: Vec<(String, f64)> = rates.iter().filter(|(k, _)| k.0 == have).map(|(k, r)| (k.1.clone(), r.0)).collect();
+            let icons = app.state::<AppState>().icons.lock().unwrap().get(&Game::Poe2).cloned().unwrap_or_default();
+            let view = help_view(&markets, &have, seen.have_n.unwrap_or(1.0).max(1.0), &live, &fees, gold, seen.orders, u, &value, &|n| icons.get(n).cloned());
+            if view.rows.is_empty() { if shown { play_app::quiet_hide(&w); shown = false; } continue; }
+            let at = ((cx - 0.338 * u) as i32, (py + 0.215 * u) as i32);
+            // "PLACE ORDER" reads a few pixels higher or lower from look to look: that doesn't move the panel.
+            let at = sent.as_ref().map(|s| s.1).filter(|o| shown && ((o.0 - at.0).abs().max((o.1 - at.1).abs()) as f32) < 0.008 * u).unwrap_or(at);
+            if shown && sent.as_ref().is_some_and(|s| s.0 == view && s.1 == at) { continue; }
+            win_place::placing();
+            let _ = w.set_size(tauri::PhysicalSize::new((0.676 * u) as u32, (0.365 * u) as u32));
+            let _ = w.set_position(PhysicalPosition::new(at.0, at.1));
+            let _ = w.set_ignore_cursor_events(true);
+            let _ = w.emit("exchange-help", view.clone());
+            sent = Some((view, at));
+            if !w.is_visible().unwrap_or(false) { play_app::quiet_show(&w); play_app::keep_out_of_pictures(&w); }
+            shown = true;
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// His three Alt+R pictures, read the way the helper reads the screen, and what it would show for them.
+    /// `EXCH_BMPS=<a;b;c> EXCH_DIGESTS=<a;b;c> EXCH_PRICES=<poe2.json> cargo test -p poe-filter-editor exchange_shots -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    #[cfg(windows)]
+    fn exchange_shots() {
+        let var = |k: &str| std::env::var(k).unwrap_or_default();
+        let hours: Vec<Vec<Market>> = var("EXCH_DIGESTS").split(';').map(|p| exchange::markets(&serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap(), "Conquerors of Wraeclast", true)).collect();
+        let markets = exchange::combine(&hours);
+        let p: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(var("EXCH_PRICES")).unwrap()).unwrap();
+        let items = p["items"].as_array().unwrap();
+        let chaos = items.iter().find(|i| i["name"] == "Chaos Orb").unwrap()["value"].as_f64().unwrap();
+        let v: std::collections::HashMap<String, f64> = items.iter().filter(|i| !i["cat"].as_str().unwrap().starts_with("Unique") && i["cat"] != "SkillGem")
+            .map(|i| (i["name"].as_str().unwrap().to_string(), i["value"].as_f64().unwrap() / chaos)).collect();
+        let value = |n: &str| v.get(n).copied();
+        let names: Vec<String> = v.keys().cloned().collect();
+        let mut live = vec![];
+        let mut last = Seen::default();
+        for path in var("EXCH_BMPS").split(';') {
+            let b = std::fs::read(path).unwrap();
+            let le = |i: usize| i32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
+            let (off, w, h) = (le(10) as usize, le(18), le(22));
+            let (hh, flip) = (h.abs(), h > 0);
+            let crop = |x: i32, y: i32, cw: i32, ch: i32| -> Vec<u8> {
+                (y..y + ch).flat_map(|row| { let r = if flip { hh - 1 - row } else { row }; let s = off + ((r * w + x) * 4) as usize; b[s..s + (cw * 4) as usize].to_vec() }).collect()
+            };
+            let u = hh as f32;
+            let (bx, sy) = (w / 2 - (0.40 * u) as i32, (0.27 * u) as i32);
+            let (bw, sh) = ((0.55 * u) as i32, (0.05 * u) as i32);
+            let strip = screen::read_bgra(crop(bx, sy, bw, sh), bw, sh).unwrap();
+            let (_, t) = strip.iter().find(|l| is_place_order(&l.0)).expect("PLACE ORDER");
+            let (cx, py) = (bx as f32 + t[0] + t[2] / 2.0, sy as f32 + t[1]);
+            let (l, tp) = ((cx - 0.31 * u) as i32, (py - 0.13 * u) as i32);
+            let (gw, gh) = ((0.66 * u) as i32, (0.16 * u) as i32);
+            let s = read_window(&crop(l, tp, gw, gh), gw, gh, cx - l as f32, py - tp as f32, u, &names, &|b, w, h| screen::read_bgra(b, w, h).unwrap());
+            println!("order at {cx:.0},{py:.0}: {s:?} -> {:?}", live_rate(&s, &value));
+            if let Some(r) = live_rate(&s, &value) { live.push((s.want.clone().unwrap(), r)); }
+            last = s;
+        }
+        assert_eq!(live, [("Exalted Orb".to_string(), 404.0), ("Chaos Orb".to_string(), 39.0), ("Divine Orb".to_string(), 12.0 / 7.0)]);
+        assert_eq!((last.have.as_deref(), last.have_n, last.want_n, last.fee), (Some("Auric Gold"), Some(7.0), Some(12.0), Some(9600.0)));
+        let fees = FEES.iter().map(|(n, f)| (n.to_string(), *f)).collect();
+        for (q, l) in [(1.0, &live[..]), (7.0, &live[..]), (7.0, &live[..1]), (7.0, &[][..])] {
+            let view = help_view(&markets, "Auric Gold", q, l, &fees, Some(119_540.0), 0, 2160.0, &value, &|_| None);
+            println!("{}", serde_json::to_string(&view).unwrap());
+        }
+        // Does the side note stay quiet for ordinary items? Every item on the exchange, a sale worth a few divines.
+        let mut notes = 0;
+        let mut all: Vec<&String> = markets.iter().flat_map(|m| [&m.a, &m.b]).filter(|n| v.contains_key(*n)).collect();
+        all.sort(); all.dedup();
+        for n in &all {
+            let q = (3.0 * v["Divine Orb"] / v[*n]).ceil().clamp(1.0, 5000.0);
+            if let (rows, Some(r)) = exchange::sell(&markets, n, q, &[], &value) {
+                notes += 1;
+                println!("note: {q} {n}: {:?} vs {:?}", r, rows.first());
+            }
+        }
+        println!("{notes} notes for {} items", all.len());
+    }
+}

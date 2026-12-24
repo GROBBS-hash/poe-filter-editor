@@ -442,6 +442,12 @@ pub fn drops_on_ground(name: &str) -> bool {
     !name.starts_with("Replica ") && !name.starts_with("Foulborn ")
 }
 
+/// PoE 2's upgraded bases ("Runemastered Torment Jacket"): poe.ninja and the trade site list uniques on them, but the
+/// game's filter doesn't know them all, and one it doesn't know stops the whole filter loading (24 Dec 2026, "No base
+/// types found exactly matching"). NeverSink names none of them, so no rule of ours does either: such a unique keeps
+/// NeverSink's own look for uniques.
+fn filter_knows(base: &str) -> bool { !base.starts_with("Runemastered ") && !base.starts_with("Runeforged ") }
+
 /// Every unique that drops on this base, with its price, most valuable first (for "what could this be?").
 pub fn uniques_on_base(file: &PriceFile, base: &str) -> Vec<(String, f64)> {
     let mut out: Vec<(String, f64)> = Vec::new();
@@ -458,7 +464,7 @@ pub fn uniques_on_base(file: &PriceFile, base: &str) -> Vec<(String, f64)> {
 /// The cheapest ground-drop unique on each base that has more than one unique.
 fn cheapest_unique_by_base(file: &PriceFile) -> BTreeMap<String, f64> {
     let mut by: BTreeMap<String, Vec<(&str, f64)>> = BTreeMap::new();
-    for it in file.items.iter().filter(|i| i.cat.starts_with("Unique") && drops_on_ground(&i.name)) {
+    for it in file.items.iter().filter(|i| i.cat.starts_with("Unique") && drops_on_ground(&i.name) && filter_knows(&i.base)) {
         by.entry(it.base.clone()).or_default().push((&it.name, it.value));
     }
     // Versions of one unique count too (Voices).
@@ -472,7 +478,7 @@ pub fn values_by_base(file: &PriceFile, group: Group) -> BTreeMap<String, f64> {
 pub fn values_by_base_at(file: &PriceFile, group: Group, min_sold: f64) -> BTreeMap<String, f64> {
     let mut m: BTreeMap<String, f64> = BTreeMap::new();
     let unit = unit_item(&file.unit);
-    for it in file.items.iter().filter(|i| Group::of(&i.cat) == Some(group) && (group != Group::Uniques || drops_on_ground(&i.name))) {
+    for it in file.items.iter().filter(|i| Group::of(&i.cat) == Some(group) && (group != Group::Uniques || drops_on_ground(&i.name) && filter_knows(&i.base))) {
         let key = if group == Group::Uniques { it.base.clone() } else { it.name.clone() };
         // A card hardly anyone trades counts as worth nothing (see thin_card). The unit's own orb is worth exactly 1.
         let value = if thin_card_at(it, min_sold) { 0.0 } else if group != Group::Uniques && it.name == unit { 1.0 } else { it.value };
@@ -657,7 +663,7 @@ pub fn price_of(file: &PriceFile, name: Option<&str>, base: &str, rarity: &str) 
         if let Some(n) = name {
             if let Some(u) = unique_price(file, n, base, None) { return Some(u.value); }
         }
-        return values_by_base(file, Group::Uniques).get(base).copied();
+        return uniques_on_base(file, base).first().map(|u| u.1);
     }
     if base == unit_item(&file.unit) { return Some(1.0); }
     // Gems are kept at their cheapest version (for stash totals), which would undersell a 20/20 gem here.
@@ -952,6 +958,26 @@ mod tests {
         assert_eq!(stack_needed(1.0, 0.1), Some(10));
         assert_eq!(stack_needed(1.0, 0.3), Some(4));
         assert_eq!(stack_needed(1.0, 0.001), None);
+    }
+
+    /// 24 Dec: "Failed to load Item Filter... No base types found exactly matching "Runemastered Torment J..."".
+    #[test]
+    fn upgraded_bases_never_go_in_the_filter() {
+        let mut f = file();
+        let mut up = |name: &str, base: &str| {
+            let mut i = f.items.iter().find(|i| i.cat.starts_with("Unique")).unwrap().clone();
+            (i.name, i.base, i.value) = (name.into(), base.into(), 5000.0);
+            f.items.push(i);
+        };
+        up("Zerphi's Serape", "Runemastered Torment Jacket");
+        up("A Coat", "Runeforged Garment");
+        up("A Plain One", "Torment Jacket");
+        let mut s = default_settings("chaos");
+        s.enabled = true;
+        s.groups.iter_mut().find(|g| g.group == Group::Uniques).unwrap().hide_below = Some(5.0);
+        let blocks = price_blocks(&s, &f, "\n");
+        assert!(blocks.contains("\"Torment Jacket\""));
+        assert!(!blocks.contains("Runemastered") && !blocks.contains("Runeforged"), "{blocks}");
     }
 
     #[test]

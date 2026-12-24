@@ -920,6 +920,7 @@ pub fn start_watchers(app: AppHandle) {
     start_pause_watch(app.clone());
     start_altar_watch(app.clone());
     crate::runeshape_app::start(app.clone());
+    crate::exchange_app::start_helper(app.clone());
     start_loot_worker(app);
 }
 

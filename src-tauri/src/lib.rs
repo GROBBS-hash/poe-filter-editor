@@ -1341,6 +1341,30 @@ fn buy_build_item(app: AppHandle, text: String, stage: Option<String>) -> Result
     Ok(BuyResult { total, of, need, level, any_level, base_level, swapped })
 }
 
+/// The unique price steps leave out bases the game's filter doesn't know (24 Dec): livePrices.ts asks before switching
+/// them back on, as an older app would write a filter that won't load.
+#[tauri::command]
+fn unique_steps_safe() -> bool { true }
+
+/// A click on a guide's rare in My build: its plain base with the mods the guide lists (four of them, then fewer while
+/// nothing is for sale), opened on the trade site. False when there's nothing to ask for or the site didn't answer, so
+/// the page opens a plain search instead.
+#[tauri::command(async)]
+fn buy_guide_gear(app: AppHandle, slot: String, base: String, mods: Vec<String>, icon: Option<String>, poe2: bool) -> Result<bool, String> {
+    let (now2, league) = trade_league(&app);
+    if now2 != poe2 { return Ok(false); }
+    let index = trade_api::stats(&app.state::<AppState>().data_dir, poe2).unwrap_or_default();
+    let mut found = None;
+    for (q, _, _) in filter_core::trade::guide_queries(&slot, &base, &mods, &index) {
+        let Ok((id, _, total)) = trade_api::search(poe2, &league, &q) else { break };
+        found = Some(id);
+        if total > 0 { break; }
+    }
+    let Some(id) = found else { return Ok(false) };
+    open_url(trade_api::site_url(poe2, &league, &id), Some(base), icon)?;
+    Ok(true)
+}
+
 #[derive(Serialize)]
 struct MercBuyResult {
     total: u64, need: usize, greater: bool, skill: String, supports: Vec<String>,
@@ -5308,7 +5332,7 @@ pub fn run() {
             .with_state_flags(tauri_plugin_window_state::StateFlags::SIZE | tauri_plugin_window_state::StateFlags::POSITION
                 | tauri_plugin_window_state::StateFlags::MAXIMIZED)
             // "main" too since 10 Dec: win_place keeps it with Windows' own placement (the plugin lost its screen).
-            .with_denylist(&["main", "voice", "overlay", "build", "trade", "trades", "earnings", "atlas", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next", "shoptab", "poechallenges", "merc", "stashbox", "choice", "altar", "runeshape", "warspoils", "pricesearch", "tradepin", "gamenote"]).build())
+            .with_denylist(&["main", "voice", "overlay", "build", "trade", "trades", "earnings", "atlas", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next", "shoptab", "poechallenges", "merc", "stashbox", "choice", "altar", "runeshape", "warspoils", "exchange", "pricesearch", "tradepin", "gamenote"]).build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, sc, ev| {
@@ -5437,7 +5461,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             voice_app::voice_view, voice_app::voice_key, voice_app::voice_say, voice_app::voice_answer, voice_app::voice_undo, voice_app::voice_put_back, voice_app::voice_close,
             agents_app::agents_view, agents_app::agent_may, agents_app::agent_ran, agents_app::agent_pause, agents_app::agents_with_game, flip_app::flip_view,
-            price_build_item, buy_build_item, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_close_enough, poe2_waystone_trade, live_feed::trade_travel, exchange_app::exchange_items, exchange_app::exchange_convert, craft2_bases, craft2_start, craft2_pool, craft2_ways, trade_dear_count, trade_hidden, overview,
+            price_build_item, buy_build_item, buy_guide_gear, unique_steps_safe, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_close_enough, poe2_waystone_trade, live_feed::trade_travel, exchange_app::exchange_items, exchange_app::exchange_convert, craft2_bases, craft2_start, craft2_pool, craft2_ways, trade_dear_count, trade_hidden, overview,
             craft_bases, craft_start, craft_pool, craft_ways, craft_plan, craft_routes, craft_now, craft_buy, craft_search, craft_buy_plan, jewel_mods,
             create_profile,
             list_filters,

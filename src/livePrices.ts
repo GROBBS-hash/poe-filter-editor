@@ -6,7 +6,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { ProfileInfo } from "./types";
 
-const DONE = "livePrices.done.uniques2";
+// "uniques3": switched off for an evening (they named bases the game's filter doesn't know, so no filter loaded), then on
+// again once per filter, but only by an app that leaves those bases out.
+const DONE = "livePrices.done.uniques3";
 type Settings = { enabled: boolean; groups: { group: string; enabled: boolean; tiers: { min: number; style: Record<string, unknown> }[] }[] };
 
 // The second step's own look (yellow, smaller) was quieter than what NeverSink gives his top bases, and a base with one
@@ -22,6 +24,7 @@ export async function livePricesOn(profiles: ProfileInfo[]): Promise<string[]> {
   busy = true;
   const on: string[] = [];
   try {
+    if (!(await invoke<boolean>("unique_steps_safe").catch(() => false))) return [];
     let done: string[] = [];
     try { done = JSON.parse(localStorage.getItem(DONE) ?? "[]"); } catch { /* start again */ }
     for (const p of profiles) {

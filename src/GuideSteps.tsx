@@ -11,12 +11,14 @@ import { type Guide, type GuideGear, rarityClass } from "./mobaGuide";
 import { tradeUrl } from "./wishlistGuides";
 
 /** A guide's item on the trade site (19 Dec 2026, he asked: "mouse over and see what the item is and then click to buy
- *  that and it goes to the trade"): a unique by its name, anything else by its base, not unique; the mods to look for
- *  are in the hover, for him to add on the site. Opens as a tab of Lodestone's trade page (or the browser, by his
+ *  that and it goes to the trade"): a unique by its name, anything else by its plain base with the mods the guide lists
+ *  (24 Dec: base alone "just shows bases with none of the mods that we want"). Opens as a tab of Lodestone's trade page (or the browser, by his
  *  switch there). */
 export async function buyGear(x: GuideGear, game: "Poe1" | "Poe2") {
+  if (!x.unique && x.mods.length > 0 &&
+    await invoke<boolean>("buy_guide_gear", { slot: x.slot, base: x.name, mods: x.mods, icon: x.icon || null, poe2: game === "Poe2" }).catch(() => false)) return;
   const league = await invoke<string>("current_trade_league").catch(() => "Standard");
-  const q: Record<string, unknown> = { term: x.name };
+  const q: Record<string, unknown> = { term: x.unique ? x.name : x.name.replace(/^(Runeforged|Runemastered) /, "") };
   if (!x.unique) q.filters = { type_filters: { filters: { rarity: { option: "nonunique" } } } };
   const url = await tradeUrl(league, { label: x.name, q }, game === "Poe2");
   await invoke("open_url", { url, title: x.name, icon: x.icon }).catch(() => {});

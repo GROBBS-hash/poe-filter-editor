@@ -331,6 +331,20 @@
         "focus": false
       },
       {
+        "label": "exchange",
+        "title": "Currency Exchange helper",
+        "width": 300,
+        "height": 300,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "visible": false,
+        "shadow": false,
+        "focus": false
+      },
+      {
         "label": "runeshape",
         "title": "Runeshape prices",
         "width": 300,
