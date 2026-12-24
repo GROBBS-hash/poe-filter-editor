@@ -784,4 +784,23 @@ mod guide_tests {
             }
         }
     }
+
+    /// Rings up to 3 chaos, highest total elemental resistance first, with that total not among the filters (two calls):
+    /// `SORT_OUT=<file.json> cargo test -p poe-filter-editor sort_by_a_total_live -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn sort_by_a_total_live() {
+        let q = serde_json::json!({ "query": { "status": { "option": "securable" },
+            "stats": [{ "type": "and", "filters": [{ "id": "pseudo.pseudo_total_life", "value": { "min": 60 } }] }],
+            "filters": { "type_filters": { "filters": { "category": { "option": "accessory.ring" } } }, "trade_filters": { "filters": { "price": { "max": 3, "option": "chaos" } } } } },
+            "sort": { "stat.pseudo.pseudo_total_elemental_resistance": "desc" } });
+        let (id, ids, n) = super::search(true, "Conquerors of Wraeclast", &q).unwrap();
+        let v = super::fetch(true, &ids[..ids.len().min(10)], &id).unwrap();
+        println!("{n} found");
+        for r in v["result"].as_array().into_iter().flatten() {
+            let lines = |k: &str| r["item"][k].as_array().into_iter().flatten().map(|m| m["description"].as_str().or(m.as_str()).unwrap_or("?").to_string()).collect::<Vec<_>>();
+            println!("{} {}: {:?} {:?} {:?}", r["listing"]["price"]["amount"], r["listing"]["price"]["currency"], lines("implicitMods"), lines("explicitMods"), lines("pseudoMods"));
+        }
+        if let Ok(f) = std::env::var("SORT_OUT") { std::fs::write(f, serde_json::to_string(&v).unwrap()).unwrap(); }
+    }
 }

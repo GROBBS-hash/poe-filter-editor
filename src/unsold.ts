@@ -4,7 +4,7 @@ import { CURS, chaosOf, type Cur, type Paid, type Rates } from "./resellStore";
 import { reloadPersisted } from "./usePersist";
 import { rollPrice, type RollAnswer } from "./wishPrices";
 
-/** Listings that sit in your shop for two days or more, with a price that should sell (PoE 2, 23 Dec 2026, he asked by voice).
+/** Listings that sit in your shop for six hours or more (24 Dec, he asked: two days was too long; dear ones still get that), with a price that should sell (PoE 2, 23 Dec 2026, he asked by voice).
  *  The shop is read twice a day; then two of them a go are held to what others ask for one with rolls like it. */
 
 export type Listed = { id: string; name: string; tab: string; icon: string; kind: string; stack: number; market: number | null; amount: number; currency: string; indexed: string; text?: string;
@@ -14,14 +14,23 @@ export type Shop = { listed: { time: number; items: Listed[] } | null; divine: n
 /** What others ask, in chaos; null when nobody sells one like it. `was`: the price it had then. */
 export type Worth = { chaos: number | null; sellers: number; loose: number; at: number };
 export const WORTH_KEY = "unsold.worth.poe2";
-export const OLD = 48 * 3600_000;
-const READ_EVERY = 12 * 3600_000, WORTH_FOR = 2 * 86400_000;
+export const OLD = 6 * 3600_000, OLD_DEAR = 48 * 3600_000;
+const READ_EVERY = 4 * 3600_000, WORTH_FOR = 86400_000;
 
 const kept = (): Record<string, Worth> => { try { return JSON.parse(localStorage.getItem(WORTH_KEY) || "{}"); } catch { return {}; } };
 /** Only what is in the shop (23 Dec, his "~price 55 exalted" tab: "just a public tab that I dump stuff into"). */
 export const inShop = <T extends { instant?: boolean }>(items: T[] | undefined): T[] => (items ?? []).filter((i) => i.instant !== false);
 export const ageOf = (i: Listed, now = Date.now()) => now - Date.parse(i.indexed);
-export const sitting = (items: Listed[], now = Date.now()) => inShop(items).filter((i) => ageOf(i, now) >= OLD).sort((a, b) => ageOf(b, now) - ageOf(a, now));
+/** My shop's "Ask me about items over": what counts as dear. */
+const dearLimit = (): Paid | null => { try { const o = JSON.parse(localStorage.getItem("shop.reprice") || "{}"); return o.dear === undefined ? { n: 1, cur: "divine" } : o.dear; } catch { return { n: 1, cur: "divine" }; } };
+/** Asks more than that limit: it takes longer to find its buyer. */
+export function isDear(i: Listed, r: Rates, limit = dearLimit()): boolean {
+  if (!limit) return false;
+  const top = chaosOf(limit, r), ask = CURS.includes(i.currency as Cur) ? chaosOf({ n: i.amount, cur: i.currency as Cur }, r) : null;
+  return top != null && ask != null && ask > top * 1.001;
+}
+export const ratesOf = (s: Pick<Shop, "divine" | "exalted"> | null | undefined): Rates => ({ divine: s?.divine ?? undefined, exalted: s?.exalted ?? undefined });
+export const sitting = (items: Listed[], r: Rates, now = Date.now()) => inShop(items).filter((i) => ageOf(i, now) >= (isDear(i, r) ? OLD_DEAR : OLD)).sort((a, b) => ageOf(b, now) - ageOf(a, now));
 
 export type Advice = { to: Paid | null; why: string; others: number | null; by: string };
 /** What to ask instead: a little under the others; when it's already at or under them, or nobody can be compared, 10% less. */
@@ -41,9 +50,9 @@ export function advise(i: Listed, w: Worth | undefined, r: Rates): Advice {
   return { to: ten, why: ten ? "Your price is fair, but nobody took it, so a bit less" : "Already as low as it goes", others, by };
 }
 
-/** Which to ask about next: rolls count on uniques and rares, oldest first, not asked in the last two days. */
-export const toAsk = (items: Listed[], had: Record<string, Worth>, now = Date.now()) =>
-  sitting(items, now).filter((i) => i.text && (i.kind === "Unique" || i.kind === "Rare") && !(had[i.id] && now - had[i.id].at < WORTH_FOR));
+/** Which to ask about next: rolls count on uniques and rares, oldest first, not asked in the last day. */
+export const toAsk = (items: Listed[], had: Record<string, Worth>, r: Rates, now = Date.now()) =>
+  sitting(items, r, now).filter((i) => i.text && (i.kind === "Unique" || i.kind === "Rare") && !(had[i.id] && now - had[i.id].at < WORTH_FOR));
 
 /** One go. Null: nothing was done. */
 export async function lookUnsold(league: string, rest = 15_000): Promise<string | null> {
@@ -53,7 +62,7 @@ export async function lookUnsold(league: string, rest = 15_000): Promise<string 
   if (!shop.listed || Date.now() - shop.listed.time * 1000 > READ_EVERY) { await invoke("poe2_listed_read"); shop = await invoke<Shop>("shop_view"); read = true; }
   const items = shop.listed?.items ?? [], now = Date.now();
   const had = Object.fromEntries(Object.entries(kept()).filter(([id]) => items.some((i) => i.id === id)));
-  const todo = toAsk(items, had, now);
+  const todo = toAsk(items, had, ratesOf(shop), now);
   let done = 0;
   for (const [n, i] of todo.slice(0, 2).entries()) {
     if (n || read) await new Promise((r) => setTimeout(r, rest));
@@ -69,6 +78,6 @@ export async function lookUnsold(league: string, rest = 15_000): Promise<string 
     reloadPersisted(WORTH_KEY);
   }
   if (!read && !done) return null;
-  const n = sitting(items, now).length;
-  return n ? `${n} unsold for two days or more${todo.length > done ? `, ${todo.length - done} still to compare` : ""}` : "Nothing has been sitting for two days";
+  const n = sitting(items, ratesOf(shop), now).length;
+  return n ? `${n} not selling${todo.length > done ? `, ${todo.length - done} still to compare` : ""}` : "Nothing is stuck";
 }

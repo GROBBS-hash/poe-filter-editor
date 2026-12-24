@@ -302,11 +302,10 @@
 .ls-eq{display:block;color:#a38d6d;font-size:.92em;margin-top:2px}
 /* Better PathOfExile Trading's own price line says the same: one is enough while both are on. */
 .ls-has-eq .bt-equivalent-pricings{display:none!important}
-.ls-eq img{height:20px;width:auto;vertical-align:middle;margin:0 2px}
+.ls-eq img{height:20px!important;width:auto!important;vertical-align:middle;margin:0 1px!important;padding:0!important;position:static!important}
 .ls-tag{display:table;font-size:13px;line-height:18px;padding:1px 6px;margin-top:4px;border:1px solid;font-family:Verdana,sans-serif}
 .ls-cheap{color:#8fd18f;border-color:#3f6b3f;background:#14240f}
 .ls-fair{color:#a38d6d;border-color:#4d4230;background:#14110c}
-.ls-pricey{color:#e09a8a;border-color:#6b3f35;background:#241310}
 .ls-host{position:relative;padding-left:88px!important;padding-right:52px!important}
 .ls-hl{background:#8a560959!important;color:#fff8e1!important}
 .ls-tier,.ls-roll{position:absolute;top:50%;transform:translateY(-50%);font-family:Verdana,sans-serif;font-size:12px;line-height:17px;pointer-events:auto}
@@ -382,103 +381,42 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
 .ls-tchip{min-width:24px;text-align:center;border-radius:2px;padding:0 3px;font-size:12px;line-height:17px}
 .ls-tiers-v{flex:1;color:#fff8e1}
 .ls-tiers-l{color:#b3aca0;font-size:12px}
-/* ---- look B (23 Dec 2026, he picked it: mockups/trade-tidy-b.png): each listing side by side, the totals and your gear in
-   their own column, each total in its colour. Only on the site's newer listings (.item-popup), and only when there's room. */
-.resultset>div.row.ls-b{display:grid!important;grid-template-columns:104px minmax(0,1fr) 250px 250px;column-gap:22px;align-items:start!important;padding:16px 18px!important;margin:0 0 10px!important;
-  background:#151b23!important;border:1px solid #28313c;border-radius:9px;box-shadow:none;font-family:FontinSmallCaps,"Fontin SmallCaps",Verdana,sans-serif;font-variant-ligatures:none}
-.resultset>div.row.ls-b.ls-wish{outline:0;border-color:#8a6a2a;box-shadow:none}
-.resultset>div.row.ls-b.ls-focus{outline:2px solid #ebbf79}
-.ls-b>.left,.ls-b>.middle,.ls-b>.right{width:auto!important;max-width:none!important;margin:0!important;padding:0!important;float:none!important;flex:none!important}
-/* The site's grid leaves an empty ::before and ::after in each row: they'd take a column each. */
-.resultset>div.row.ls-b::before,.resultset>div.row.ls-b::after{display:none!important}
-.ls-b>.left{grid-column:1;min-height:110px}.ls-b>.middle{grid-column:2}.ls-b>.ls-facts{grid-column:3}.ls-b>.right{grid-column:4}
-.ls-b>.left,.ls-b>.middle,.ls-b>.right,.ls-b>.ls-facts{grid-row:1;min-width:0}
-.ls-b>.middle{background:none!important}
-.ls-b .item-popup{width:100%!important;max-width:none!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important;text-align:left!important;font-size:15px}
-.ls-b .item-popup__header{background:none!important;height:auto!important;min-width:0!important;padding:0!important;margin:0 0 2px!important;text-align:left!important;font-size:20px!important;line-height:1.25!important}
-.ls-b .item-popup__header::before,.ls-b .item-popup__header::after,.ls-b .item-popup__symbol,.ls-b .item-popup__separator{display:none!important}
-.ls-b .item-popup__header-line{display:inline-block;padding:0 .35em 0 0!important}
-.ls-b .item-popup__content{padding:0!important;text-align:left!important;background:none!important}
-.ls-b .item-popup .lc{padding-left:0!important;padding-right:0!important}
-.ls-b .item-popup__property{display:inline-block;margin:0 14px 0 0;text-align:left!important}
-.ls-b .item-mod{text-align:left!important;line-height:1.35;background:none!important}
-.ls-b .item-mod--implicit,.ls-b .item-mod--enchant,.ls-b .item-mod--rune{margin-top:3px}
-.ls-b .ls-host{display:grid!important;grid-template-columns:30px minmax(0,1fr) auto;column-gap:10px;align-items:baseline;width:100%;max-width:none!important;padding:0!important;margin-top:4px}
-.ls-b .ls-host>*{grid-column:2}
-.ls-b .ls-host>.ls-tier,.ls-b .ls-host>.ls-roll{position:static;transform:none;font-family:inherit;font-size:13px;line-height:19px}
-.ls-b .ls-host>.ls-tier{grid-column:1;grid-row:2;border-radius:4px}
-.ls-b .ls-host>.lc.s{grid-row:2;justify-self:start}
-/* The site's own "P4" and its range sit on the same spot as ours: the T chip, the heading and the roll say it already. */
-.ls-b .item-mod>.lc.l,.ls-b .item-mod>.lc.r{display:none!important}
-.ls-b .ls-bo,.ls-b .bt-item-links{display:none!important}
-.ls-b .ls-host>.ls-roll{grid-column:3;grid-row:2;color:#9aa7b8}
-.ls-b .ls-tn,.ls-b .ls-t3{background:#262c35;color:#c9d0da}
-.ls-b .ls-side{display:none}
-.ls-b.ls-mixed .ls-host{grid-template-columns:30px 44px minmax(0,1fr) auto}
-.ls-b.ls-mixed .ls-host>*{grid-column:3}.ls-b.ls-mixed .ls-host>.ls-tier{grid-column:1}.ls-b.ls-mixed .ls-host>.ls-roll{grid-column:4}
-.ls-b.ls-mixed .ls-host>.ls-side{display:block;position:static;transform:none;grid-column:2;grid-row:2;font:inherit;font-size:13px}
-.ls-b .ls-gh{margin-top:12px}
-.ls-b .ls-gh::before{margin-bottom:3px}
-.ls-b .ls-gh::before{content:attr(data-ls-head);grid-column:1/-1;grid-row:1;font-size:14px}
-.ls-b .ls-gp::before{color:#8fb8e8}.ls-b .ls-gs::before{color:#e0b070}
-.ls-b .ls-gl{margin-top:12px!important}
-.ls-b .ls-gl::before{content:attr(data-ls-head);display:block;grid-column:1/-1;grid-row:1;margin-bottom:3px;font-size:14px;color:#9aa7b8}
-.ls-b .ls-gl.ls-gu::before{color:#e08a4a}
-/* A unique has no prefixes or suffixes: no empty tier column, and its parts are set apart by a line instead. */
-.ls-b.ls-plain .ls-host{grid-template-columns:minmax(0,1fr) auto}
-.ls-b.ls-plain .ls-host>*{grid-column:1}.ls-b.ls-plain .ls-host>.ls-roll{grid-column:2}
-.ls-b .item-mod{font-size:16px}
-.ls-b .item-mod~.item-popup__separator:not(:last-child){display:block!important;height:1px!important;margin:10px 0!important;background:#28313c!important;border:0!important}
-.ls-b .item-popup__flavour-text{margin:0!important;text-align:left!important;font-size:14px;opacity:.75}
-.ls-b .ls-new{margin:0 7px 0 0;font:inherit;font-size:13px;line-height:18px;border-radius:4px}
-.ls-b .ls-tag{font:inherit;font-size:14px;line-height:20px;border-radius:4px}
-.ls-b .ls-hl{background:none!important}
-.ls-b .ls-hl .lc,.ls-b .ls-hl .lc *{color:#ffe9a8!important}
-.ls-b .ls-modbtns{top:auto;bottom:0;right:44px;transform:none;background:#151b23;padding-left:6px}
-.ls-facts{min-width:0}
-.ls-b>.ls-facts{border-left:1px solid #28313c;padding-left:22px;align-self:stretch}
-.ls-facts .ls-sum{max-width:none;margin:0;border:0;padding:0;text-align:left;font:inherit;font-size:15px;line-height:1.3;color:#c9d0da}
-.ls-facts .ls-sum>.ls-t{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 5px;color:var(--c,#c9d0da)}
-.ls-facts .ls-t b{font-weight:400;font-size:18px;color:inherit;white-space:nowrap}
-.ls-facts .ls-sum .ls-t span,.ls-facts .ls-sum .ls-t b{margin:0}
-.ls-facts .ls-parts{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:0 12px;margin:-5px 0 6px;font-size:13px}
-.ls-facts .ls-parts span{margin:0;color:var(--c)}
-.ls-facts .ls-sum .ls-t.ls-asked{color:var(--c)!important}
-.ls-facts .ls-t.ls-asked b{color:inherit;border-bottom:1px solid currentColor}
-.ls-facts .ls-openings{margin:0 0 6px;font-size:13px;color:#9aa7b8}
-.ls-facts .ls-vs{max-width:none;margin:14px 0 0;border:0;background:none;padding:0;font:inherit;font-size:14px;line-height:1.5;color:#9aa7b8}
-.ls-facts .ls-vs-h{flex-wrap:wrap;gap:0 8px}
-.ls-facts .ls-verdict{margin:0;flex-basis:100%}
-.ls-facts .ls-vs-c{display:flex;flex-wrap:wrap;gap:0 14px}
-.ls-facts .ls-vs-c span{margin:0}
-.ls-facts .ls-vs-note{font-size:13px;color:#9aa7b8}
-.ls-facts .up{color:#83d7ae}.ls-facts .down{color:#ff9786}
-.ls-b .details{display:flex;flex-direction:column;align-items:stretch;height:auto!important;margin:0!important;text-align:left!important;font-family:inherit!important}
-.ls-b .details>*{order:2}
-.ls-b .details .price{order:0;background:none!important;padding:0!important;font-size:18px!important;text-align:left!important}
-.ls-b .details .price>span{padding:0!important}
-.ls-b .details .price .price-label,.ls-b .details .price br{display:none!important}
-.ls-b .details .price .s.sorted{background:none!important}.ls-b .details .price .s.sorted::after{display:none!important}
-.ls-b .details .price .currency-text{display:inline-flex!important;align-items:center;gap:7px;margin-left:5px;vertical-align:middle}
-.ls-b .details .price .currency-text img{position:static!important;margin:0!important;height:26px!important;width:auto!important;flex:none}
-.ls-b .details .price>span:not(.ls-eq):not(.s){display:inline-block}
-.ls-b .details .info{background:none!important;padding:4px 0!important;margin:0!important;text-align:left!important;font-size:14px;color:#9aa7b8}
-.ls-b .details .btns{order:1;margin:10px 0 6px!important;padding:0!important;justify-content:flex-start!important;gap:4px 14px!important}
-.ls-b .details .btns>:has(.direct-btn){flex:1 0 100%;display:flex;margin:0!important}
-.ls-b .details .direct-btn{flex:1 0 100%;padding:7px 12px!important;font:inherit;font-size:15px!important;color:#14181e!important;background:#ebbf79!important;border:1px solid #ebbf79!important;border-radius:7px!important;text-align:center}
-.ls-b .details .direct-btn:hover{background:#f6d394!important}
-.ls-b .details .btns .btn:not(.direct-btn){font:inherit;font-size:13px;color:#9aa7b8!important;background:none!important;border-color:transparent!important;padding:2px 0!important;margin:0}
-.ls-b .details .btns .btn:not(.direct-btn):hover{color:#f1f1ef;text-decoration:underline}
-.ls-b .ls-wishtag{order:2;font:inherit;font-size:14px;margin:4px 0}
-.ls-b .ls-eq{color:#9aa7b8;font-size:14px}
-.ls-b .ls-fold{font:inherit;font-size:14px;color:#9aa7b8}
-.ls-b .ls-acts{gap:2px;margin:6px 0 0 -7px}
-.ls-b .ls-acts .ls-stag{font:inherit;font-size:13px;margin:0 0 4px 7px;flex-basis:auto}
+/* ---- the site's own look, with a few touches (24 Dec 2026, he picked it: mockups/trade-original-look.html, "the darker
+   tone" of the official site and the game's hideout button). Nothing here changes how the site lays out a listing. */
+.ls-host{padding-left:42px!important;padding-right:42px!important}
+.ls-host>.ls-tier{left:4px;min-width:24px;background:none;color:#8d8d8d;font-size:13px}
+.ls-host>.ls-tier[data-ls-p^="P"]{color:#c58f88}.ls-host>.ls-tier[data-ls-p^="S"]{color:#7fb0c6}
+html:not(.ls-no-top) .ls-host>.ls-tier.ls-t1{background:#d9a53a;color:#17130a}
+.ls-host>.ls-roll,.ls-host>.ls-side{display:none}
+/* The site's own "P4" and range (an option on the site) would say it twice: they're in the line's tooltip. */
+.ls-host>.lc.l,.ls-host>.lc.r{display:none!important}
+.ls-hl{background:linear-gradient(90deg,#0000,#b8862b4d 18%,#b8862b4d 82%,#0000)!important;color:inherit!important}
+.ls-hl .lc,.ls-hl .lc *{color:#ffe9a8!important}
+.ls-no-search .ls-hl{background:none!important}.ls-no-search .ls-hl .lc,.ls-no-search .ls-hl .lc *{color:inherit!important}
+.ls-bo{display:none!important}
+.ls-sum{margin:6px 0 0;max-width:none;padding:6px 0 0;border:0;background:linear-gradient(90deg,#0000,#c98a35,#0000) top center/200px 1px no-repeat;font:inherit;line-height:1.35;color:#b9b2a4;text-align:center}
+.ls-sum .ls-t{display:block;box-sizing:border-box;width:100%;margin:0;padding:1px 24px;border:0;background:none;font:inherit;color:#b9b2a4;text-align:center;cursor:pointer;position:relative}
+.ls-sum .ls-t:hover{background:#ffffff1a;color:#fff}
+.ls-sum .ls-t:focus-visible{outline:1px solid #ebbf79}
+.ls-sum .ls-t.ls-asked{color:#ffe9a8}
+.ls-sum .ls-t.ls-by{background:#ffffff1a;color:#ffe9a8}
+.ls-sum .ls-t.ls-by::after{content:" ▼";font-size:.8em}.ls-sum .ls-t.ls-by.ls-asc::after{content:" ▲"}
+.ls-sum .ls-open{margin:4px 0 2px;color:#83d7ae}
+.ls-no-open .ls-sum .ls-open{display:none}
+html:not(.ls-mine) .ls-vs{display:none}
+/* The game's own button instead of the words "Travel to Hideout". Its other words ("In demand. Teleport anyway?") show. */
+.row[data-ls-hideout] .direct-btn{box-sizing:border-box;width:46px;height:46px;min-width:46px!important;padding:0!important;border:0!important;font-size:0!important;background:url(data:image/png;base64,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) center/44px 44px no-repeat!important}
+.row[data-ls-hideout] .direct-btn:hover{filter:brightness(1.3)}
+.row[data-ls-hideout] .direct-btn:focus-visible{outline:2px solid #ebbf79}
+.row[data-ls-hideout] .direct-btn.expired,.row[data-ls-hideout] .direct-btn.active{width:auto;padding:0 8px 0 50px!important;background-position:left center!important;font-size:12px!important;color:#e9cf9f}
+.row[data-ls-hideout] .direct-btn.expired::before{content:none!important}
+.row[data-ls-hideout] .direct-btn:disabled{opacity:.75}
 .ls-ic{display:inline-flex;align-items:center;justify-content:center;gap:5px}
 .ls-ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.ls-b .ls-btn.ls-ic{min-width:32px;height:32px;padding:0 7px;background:none;border-color:transparent;color:#9aa7b8;border-radius:6px;font:inherit;font-size:13px}
-.ls-b .ls-btn.ls-ic:hover{background:#202832;color:#f1f1ef}
-.ls-b .ls-btn.ls-ic.on{color:#ebbf79}
+.row .ls-btn.ls-ic{min-width:30px;height:28px;padding:0 6px;background:none;border-color:transparent;color:#8f8f8f;font-size:12px}
+.row .ls-btn.ls-ic:hover{background:#222;color:#f1f1ef}
+.row .ls-btn.ls-ic.on{color:#ebbf79}
+.ls-sort{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:7px 8px}
 /* The bars above the results, in the same look: a filter in use is a gold box, the rest are small buttons. */
 .ls-money,.ls-top{border:0;background:#151b23;color:#c9d0da;font-family:FontinSmallCaps,"Fontin SmallCaps",Verdana,sans-serif;font-variant-ligatures:none;font-size:15px;padding:10px 14px}
 .ls-money{margin:8px 0 0;border-radius:9px 9px 0 0;gap:8px}.ls-money.ls-common{margin:0;border-radius:0 0 9px 9px;padding-top:0;gap:7px 8px}
@@ -516,10 +454,12 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
     const worth = p.amount * rate; // in the file's unit
     const line = el('span', 'ls-eq');
     const inDivine = d.divine > 0 ? worth / d.divine : 0;
-    if (p.currency === 'divine') { line.append('≈ ' + num(worth) + ' '); if (d.icons.unit) line.append(img(d.icons.unit)); line.append(' ' + d.unitShort); }
-    else if (inDivine >= 0.1) { line.append('≈ ' + num(inDivine) + ' '); if (d.icons.divine) line.append(img(d.icons.divine)); line.append(' div'); if (p.currency !== d.unit) line.append(' (' + num(worth) + ' ' + d.unitShort + ')'); }
-    else if (p.currency !== d.unit) { line.append('≈ ' + num(worth) + ' '); if (d.icons.unit) line.append(img(d.icons.unit)); line.append(' ' + d.unitShort); }
-    else return;
+    // What it's worth in the others, side by side: something can be cheaper to pay in one of them (24 Dec, by voice).
+    const also = [];
+    if (p.currency !== 'divine' && inDivine >= 0.01) also.push([inDivine, d.icons.divine, 'div']);
+    if (p.currency !== d.unit) also.push([worth, d.icons.unit, d.unitShort]);
+    if (!also.length) return;
+    also.forEach(([n, pic, words], i) => { line.append((i ? ' or ' : '≈ ') + num(n) + ' '); if (pic) line.append(img(pic)); line.append(' ' + words); });
     // Uniques poe.ninja prices: the market price, and whether this one is cheap.
     const it = r.item || {};
     if (it.rarity === 'Unique' || it.frameType === 3) {
@@ -528,7 +468,8 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
         const [v, high] = m;
         const ratio = worth / v;
         const words = high ? 'market ' + num(v) + '–' + num(high) + ' ' + d.unitShort : 'market ≈ ' + num(v) + ' ' + d.unitShort;
-        const kind = high ? 'fair' : ratio < 0.6 ? 'cheap' : ratio > 1.6 ? 'pricey' : 'fair';
+        // Dear isn't said: a unique's price depends on its rolls (24 Dec, by voice).
+        const kind = !high && ratio < 0.6 ? 'cheap' : 'fair';
         const t = el('span', 'ls-tag ls-' + kind, kind === 'fair' ? words : kind + ' · ' + words);
         t.title = 'poe.ninja, this hour (Lodestone)';
         line.append(t);
@@ -597,59 +538,42 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
   // "[Resistances|Fire Resistance]" reads as "Fire Resistance".
   function plain(t) { return String(t || '').replace(/\[(?:[^|\]]*\|)?([^\]]*)\]/g, '$1'); }
 
-  // "Prefixes, 2 of 3" over the first of each side (look B). Drawn by the style sheet from the line's own attribute, so
-  // nothing is put between the site's lines.
-  function headings(row, r) {
-    const n = affixes(r.item), seen = new Set(), all = [...row.querySelectorAll('.ls-side')], kind = (s) => s.classList.contains('ls-pre');
-    // Not in two tidy groups (a fractured mod first): each line says its own side instead.
-    const mixed = all.filter((s, i) => i && kind(s) !== kind(all[i - 1])).length > 1;
-    row.classList.toggle('ls-mixed', mixed);
-    for (const side of all) {
-      const line = side.parentElement, p = kind(side), first = !mixed && !seen.has(p);
-      seen.add(p);
-      const k = n && (p ? n.p : n.s), free = n && !n.fixed && !n.other ? Math.max(0, n.max - k) : 0;
-      const text = !first ? '' : (p ? 'Prefixes' : 'Suffixes') + (n ? ', ' + k + ' of ' + n.max + (free ? ' (' + free + ' open)' : '') : '');
-      line.classList.toggle('ls-gh', first); line.classList.toggle('ls-gp', first && p); line.classList.toggle('ls-gs', first && !p);
-      if (line.getAttribute('data-ls-head') !== text) line.setAttribute('data-ls-head', text);
-    }
-    // What has no side gets a heading of its own: implicits, and a unique's mods (23 Dec, he saw them as "one blurb").
-    const lines = modLines(row), unique = (r.item || {}).rarity === 'Unique' || !!row.querySelector('.item-popup--unique, .item-popup__header--unique');
-    row.classList.toggle('ls-plain', !all.length);
-    const imp = row.querySelector('.item-mod--implicit'), exp = !all.length && unique && (lines.find((l) => l.kind === 'explicit') || {}).line;
-    for (const [l, words, u] of [[imp, 'Implicit', false], [exp, 'Unique mods', true]]) {
-      if (!l || l.classList.contains('ls-gl')) continue;
-      l.classList.add('ls-gl'); l.classList.toggle('ls-gu', u); l.setAttribute('data-ls-head', words);
-    }
-    return seen;
-  }
-
-  // Look B's third column, or (no room, the site's compact list, PoE 1's older listings) the same things under the mods.
+  // Your own gear against it, under the listing (off until he turns "Compare with my gear" on).
   function facts(row) {
     let f = row.querySelector('.ls-facts');
-    if (!f) f = el('div', 'ls-facts');
-    const mid = row.querySelector(':scope > .middle'), wide = row.classList.contains('ls-b');
-    const home = wide ? row : mid || row;
-    if (f.parentElement !== home) { if (wide) row.insertBefore(f, row.querySelector(':scope > .right')); else home.appendChild(f); }
+    if (!f) { f = el('div', 'ls-facts'); (row.querySelector(':scope > .middle') || row).appendChild(f); }
     return f;
   }
-  function side(row) {
-    const parts = ['.left', '.middle', '.right'].every((c) => row.querySelector(':scope > ' + c));
-    const on = parts && row.clientWidth >= 900 && !row.closest('.compact') && !!row.querySelector('.item-popup:not(.divination-card)');
-    row.classList.toggle('ls-b', on);
+  function side(row, r) {
+    // An attribute, not a class: the site writes its rows' and buttons' classes itself.
+    const trip = !!(r.listing && r.listing.hideout_token) && !r.listing.whisper_token;
+    if (trip !== row.hasAttribute('data-ls-hideout')) row.toggleAttribute('data-ls-hideout', trip);
+    const g = trip && row.querySelector('.direct-btn');
+    if (g && g.parentElement && !g.parentElement.title) g.parentElement.title = 'Travel to hideout';
     // The seller's "~b/o 1 exalted" note only repeats the price beside it. Any other note stays.
-    if (on && !row.querySelector('.ls-bo')) for (const x of row.querySelectorAll('.item-popup__content *'))
-      if (!x.firstElementChild && /^~(b\/o|price)\s+[\d./]+\s+[a-z-]+$/i.test(x.textContent.trim())) x.classList.add('ls-bo');
+    if (!row.querySelector('.ls-bo')) for (const x of row.querySelectorAll('.item-popup__content *'))
+      if (!x.firstElementChild && /^~(b\/o|price)\s+[\d./]+\s+[a-z-]+$/i.test(x.textContent.trim())) {
+        x.classList.add('ls-bo');
+        // And the line the site draws above it.
+        let top = x; while (top.parentElement && !top.parentElement.matches('.item-popup__content')) top = top.parentElement;
+        const line = top.previousElementSibling; if (line && line.matches('.item-popup__separator') && !top.nextElementSibling) line.classList.add('ls-bo');
+      }
   }
 
+  // What a total is made of, to light up when that total is searched for or sorted by.
+  const PARTS = [['pseudo.pseudo_total_life', /to maximum Life$/i], ['pseudo.pseudo_total_elemental_resistance', /(Fire|Cold|Lightning|Elemental)\b.*Resistances?$/i],
+    ['pseudo.pseudo_total_chaos_resistance', /Chaos\b.*Resistances?$/i], ['pseudo.pseudo_total_energy_shield', /to maximum Energy Shield$/i], ['pseudo.pseudo_increased_movement_speed', /increased Movement Speed$/i]];
+  function feeds(text) { const by = sortNow()[0]; return PARTS.some(([id, re]) => (L.searched.has(id) || by === 'stat.' + id) && re.test(text.trim())); }
+
   function mods(row, r) {
-    // The site shows a mod's range over its words when the mouse is on it: look B hides that, so it's in the tooltip.
+    // The site can show a mod's tier and range over its line: ours is there, so its own go in the tooltip.
     for (const line of row.querySelectorAll('.item-mod')) {
       const bits = [...line.querySelectorAll(':scope > .lc.l, :scope > .lc.r')].map((x) => x.textContent.trim()).filter(Boolean);
       if (bits.length && !line.title) line.title = 'Range and level: ' + bits.join(' ');
     }
     for (const { kind, line, id, text } of modLines(row)) {
       if (!id) continue;
-      if (L.searched.has(id) || L.searched.has(id.replace(/^(fractured|desecrated)\./, 'explicit.'))) line.classList.add('ls-hl');
+      line.classList.toggle('ls-hl', L.searched.has(id) || L.searched.has(id.replace(/^(fractured|desecrated)\./, 'explicit.')) || feeds(text));
       if (line.querySelector('.ls-tier, .ls-roll')) continue;
       const mod = modInfo(r, kind, id);
       if (!mod) continue;
@@ -657,8 +581,9 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
       const tier = /(\d+)/.exec(mod.tier || '');
       if (tier) {
         const n = +tier[1];
-        const b = el('span', 'ls-tier ' + (n === 1 ? 'ls-t1' : n === 2 ? 'ls-t2' : n === 3 ? 'ls-t3' : 'ls-tn'), 'T' + n);
-        b.title = (mod.tier[0] === 'P' ? 'Prefix' : mod.tier[0] === 'S' ? 'Suffix' : 'Mod') + ' "' + (mod.name || '') + '", tier ' + n + ' (1 is the best)' + (mod.level ? ', item level ' + mod.level + '+' : '');
+        const b = el('span', 'ls-tier ' + (n === 1 ? 'ls-t1' : n === 2 ? 'ls-t2' : n === 3 ? 'ls-t3' : 'ls-tn'), /^[PS]/.test(mod.tier) ? mod.tier : 'T' + n);
+        b.setAttribute('data-ls-p', mod.tier);
+        b.title = (mod.tier[0] === 'P' ? 'Prefix' : mod.tier[0] === 'S' ? 'Suffix' : 'Mod') + ' "' + (mod.name || '') + '", tier ' + n + ' (1 is the best)' + (mod.level ? ', item level ' + mod.level + '+' : '') + (mod.ranges.length ? '. Range ' + mod.ranges.map((x) => x[0] === x[1] ? x[0] : x[0] + '–' + x[1]).join(' to ') : '');
         line.appendChild(b);
         const side = mod.tier[0];
         if (side === 'P' || side === 'S') {
@@ -722,60 +647,70 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
   }
   // same:end
 
-  // Each total in the colour the game gives it (23 Dec, he asked: "could be coloured to make them easier to read").
-  const COLOURS = [[/life/i, '#ff8f8f'], [/mana/i, '#82b4ff'], [/energy shield/i, '#8fdcf0'], [/chaos res/i, '#dc94e6'], [/elemental/i, '#ffc074'], [/^fire/i, '#ff9a6b'], [/^cold/i, '#82c8ff'], [/^lightning/i, '#ffe26b'],
-    [/^strength/i, '#ff9f95'], [/^dexterity/i, '#9be28c'], [/^intelligence/i, '#95b8ff'], [/attributes/i, '#c8d99a'], [/evasion/i, '#a5dd84'], [/armour/i, '#d9bd94'], [/dps/i, '#ffd77a'], [/spirit/i, '#b9b2ff'], [/speed/i, '#84e3cd'], [/rarity/i, '#e9d27a']];
-  function colourOf(name) { const c = COLOURS.find((x) => x[0].test(name)); return c ? c[1] : '#c9d0da'; }
+  // Sorting (24 Dec, he asked by voice: cap the price, then "click the button for highest total elemental resistance"). The
+  // site sorts by any line with its field on it, highest first (price: lowest first), whether or not you searched for it
+  // (checked live 24 Dec with 10,000 rings). [our total, the site's field, its words on the listing, the button's words]
+  const TOTALS = [['total life', 'stat.pseudo.pseudo_total_life', 'total maximum Life', 'Total life'],
+    ['total elemental resistance', 'stat.pseudo.pseudo_total_elemental_resistance', 'total Elemental Resistance', 'Total elemental res'],
+    ['total chaos resistance', 'stat.pseudo.pseudo_total_chaos_resistance', 'total Chaos Resistance', 'Total chaos res'],
+    ['total energy shield', 'stat.pseudo.pseudo_total_energy_shield', 'total maximum Energy Shield', 'Total energy shield'],
+    ['movement speed', 'stat.pseudo.pseudo_increased_movement_speed', '', 'Movement speed'],
+    ['DPS', 'dps', '', 'DPS'], ['physical DPS', 'pdps', '', 'Physical DPS'],
+    ['Armour', 'ar', '', 'Armour'], ['Evasion', 'ev', '', 'Evasion'], ['Energy Shield', 'es', '', 'Energy shield']];
+  function sortNow() { const e = Object.entries((L.query && L.query.sort) || {})[0]; return e ? [e[0], e[1]] : ['price', 'asc']; }
+  async function sortBy(field, dir) {
+    const s = site(), now = s && s.$store.state.transient && s.$store.state.transient.search && s.$store.state.transient.search.active;
+    if (now && now.live) { flash('A live search can\'t be sorted: stop it first'); return; }
+    if (now && now.localId && typeof s.updateSort === 'function') { s.updateSort(now.localId, { [field]: dir }); return; }
+    // Without the site's app: its own click on a line with that field.
+    const home = document.querySelector('.resultset > div.row .item-popup, .resultset > div.row .itemPopupContainer');
+    if (!home) { flash('Search first, then sort'); return; }
+    const x = el('span', 's'); x.setAttribute('data-field', field); x.style.display = 'none';
+    home.appendChild(x); x.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); x.remove();
+  }
+  // The site counts Strength's life in total life (2 for each in PoE 2, a half in PoE 1): the same here, or its order looks wrong.
+  function siteTotals(v) {
+    const attr = v.find((x) => x[0] === 'total attributes'), str = attr ? parseFloat((/Strength (-?[\d.]+)/.exec(attr[2]) || [])[1]) || 0 : 0;
+    return v.map(([name, n, tip]) => {
+      if (name !== 'total life' || !str) return [name, n, tip];
+      const own = parseFloat(n), more = Math.floor(str * (POE2 ? 2 : 0.5));
+      return [name, '+' + (own + more), own + ' from its mods, ' + more + ' from Strength'];
+    });
+  }
 
+  // Last on the item, like the site's own totals: what it adds up to (click one to sort by it) and any free slots.
   function totals(row, a, r) {
-    const mid = row.querySelector('.middle') || row, home = facts(row);
-    let box = home.querySelector(':scope > .ls-sum');
-    const v = (a && a.sum) || [], n = r && affixes(r.item), asked = [];
-    const pseudo = [...mid.querySelectorAll('.item-mod--pseudo, .pseudoMod, [data-field^="stat.pseudo."]')].map((x) => x.closest('.item-mod, .pseudoMod') || x);
+    const home = row.querySelector('.item-popup__content') || row.querySelector('.itemPopupContainer .content') || row.querySelector('.middle') || row;
+    let box = row.querySelector('.ls-sum');
+    const v = siteTotals((a && a.sum) || []), n = r && affixes(r.item), asked = [];
+    const pseudo = [...row.querySelectorAll('.item-mod--pseudo, .pseudoMod, [data-field^="stat.pseudo."]')].filter((x) => !x.closest('.ls-sum')).map((x) => x.closest('.item-mod, .pseudoMod') || x);
     for (const l of new Set(pseudo)) {
       const own = l.cloneNode(true); own.querySelectorAll('[class^="ls-"]').forEach((x) => x.remove());
       const s = sameTotal(own.textContent, v);
       l.classList.toggle('ls-twice', !!s);
       if (s) asked.push(s);
     }
-    // Look B says the counts over the mods; here only a side with nothing on it, or what the site doesn't tell apart.
-    const heads = row.classList.contains('ls-b') ? [!!row.querySelector('.ls-gp'), !!row.querySelector('.ls-gs')] : null;
-    const sig = JSON.stringify([n, v, asked, heads]);
-    if (box && box.dataset.sig === sig) return;
+    const [by, dir] = sortNow(), sig = JSON.stringify([n, v, asked, by, dir]);
+    if (box && box.dataset.sig === sig && box.parentElement === home) return;
     if (box) box.remove();
-    if (!v.length && !n) return;
     box = el('div', 'ls-sum'); box.dataset.sig = sig;
-    if (n && heads && (heads[0] || heads[1])) {
-      const none = [['prefixes', n.p], ['suffixes', n.s]].filter((x, i) => !heads[i] && !x[1]).map((x) => 'No ' + x[0] + (n.fixed || n.other ? '' : ', ' + n.max + ' open'));
-      if (n.other) none.push(n.other + ' crafted');
-      if (none.length) box.append(el('div', 'ls-openings', none.join('. ')));
-    } else if (n) {
-      const c = el('div');
-      const part = (k, word, cls) => {
-        const free = n.fixed || n.other ? 0 : Math.max(0, n.max - k), s = el('span', cls);
-        s.append(el('b', null, k), ' ' + word + (k === 1 ? '' : 'es') + (free ? ' (' + free + ' open)' : ''));
-        s.title = 'Up to ' + n.max + ' on this item' + (n.fixed ? '. It can\'t be changed any more' : '');
-        c.append(s);
-      };
-      part(n.p, 'prefix', 'ls-pre'); part(n.s, 'suffix', 'ls-suf');
-      if (n.other) { const s = el('span'); s.append(el('b', null, n.other), ' crafted'); s.title = 'The site doesn\'t say whether a crafted mod is a prefix or a suffix'; c.append(s); }
-      box.append(c);
-    }
-    for (const [name, n, tip] of v) {
-      const t = el('div', 'ls-t' + (asked.includes(name) ? ' ls-asked' : ''));
-      t.style.setProperty('--c', colourOf(name));
-      t.append(el('span', null, (name[0].toUpperCase() + name.slice(1)).replace('resistance', 'res')), el('b', null, n));
-      t.title = (tip || 'Added up by Lodestone') + (asked.includes(name) ? '. You searched for this' : '');
+    for (const [name, field, words] of TOTALS) {
+      const x = words && v.find((y) => y[0] === name);
+      if (!x) continue;
+      const t = el('button', 'ls-t' + (asked.includes(name) || L.searched.has(field.slice(5)) ? ' ls-asked' : '') + (by === field ? ' ls-by' + (dir === 'asc' ? ' ls-asc' : '') : ''), x[1] + ' ' + words);
+      t.type = 'button'; t.title = (x[2] ? x[2] + '. ' : '') + 'Click: highest first';
+      t.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); sortBy(field, by === field && dir === 'desc' ? 'asc' : 'desc'); });
       box.append(t);
-      // "fire 31%, cold 16%": each in its own colour under the total, when there's more than one.
-      const parts = String(tip || '').split(', ').filter((x) => /^(fire|cold|lightning|strength|dexterity|intelligence) /i.test(x));
-      if (parts.length < 2) continue;
-      const p = el('div', 'ls-parts');
-      for (const x of parts) { const s = el('span', null, x.replace(/^(\w+) (.*)$/, '$2 $1')); s.style.setProperty('--c', colourOf(x)); p.append(s); }
-      box.append(p);
     }
-    home.insertBefore(box, home.firstChild);
+    const free = (k) => (n && !n.fixed && !n.other ? Math.max(0, n.max - k) : 0), p = n ? free(n.p) : 0, s = n ? free(n.s) : 0;
+    if (p || s) box.append(el('div', 'ls-open', [p && p + ' open prefix' + (p > 1 ? 'es' : ''), s && s + ' open suffix' + (s > 1 ? 'es' : '')].filter(Boolean).join(', ') + ': room to craft'));
+    if (box.childNodes.length) home.appendChild(box);
   }
+
+  // ---- the small touches, each with its own switch (under More) ----
+  const TOUCHES = [['ls-no-search', 'Light up what I searched', true], ['ls-no-top', 'Mark tier 1 mods', true], ['ls-no-open', 'Say when a slot is open', true], ['ls-mine', 'Compare with my gear', false]];
+  function touchOn([cls, , def]) { let v = null; try { v = localStorage.getItem('lodestone-' + cls); } catch (e) { /* private */ } return v == null ? def : v === 'on'; }
+  function setTouches() { for (const x of TOUCHES) document.documentElement.classList.toggle(x[0], x[0] === 'ls-mine' ? touchOn(x) : !touchOn(x)); }
 
   function wish(row, a) {
     const w = a && a.wish;
@@ -1059,11 +994,21 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
     let bar = rs.parentNode.querySelector(':scope > .ls-top');
     const pins = L.marks.pins || [];
     const qs = L.query && L.query.query ? JSON.stringify(L.query.query) : '';
-    const sig = pins.map((p) => p.id).join(',') + '|' + hidden + '|' + L.showIgnored + '|' + L.marks.ignored.length + '|' + qs + '|' + L.savedNow + '|' + L.fuzzy + '|' + L.quickMore + '|' + sets().map((s) => s.name).join(',');
+    // Buttons for what these listings have (life and resistances always, on anything with mods to add up).
+    const [by, dir] = sortNow(), seen = new Set();
+    for (const row of document.querySelectorAll('.resultset > div.row[data-id]')) for (const x of (L.answers.get(row.getAttribute('data-id')) || {}).sum || []) seen.add(x[0]);
+    const can = !seen.size ? [] : TOTALS.filter(([name, field], i) => i < 3 || seen.has(name) || field === by);
+    const sig = by + dir + can.map((x) => x[0]) + '|' + TOUCHES.map(touchOn) + '|' + pins.map((p) => p.id).join(',') + '|' + hidden + '|' + L.showIgnored + '|' + L.marks.ignored.length + '|' + qs + '|' + L.savedNow + '|' + L.fuzzy + '|' + L.quickMore + '|' + sets().map((s) => s.name).join(',');
     if (bar && bar.dataset.sig === sig && bar.nextSibling === rs) return;
     if (bar) bar.remove();
     if (!pins.length && !hidden && !L.showIgnored && !qs) return;
     bar = el('div', 'ls-top'); bar.dataset.sig = sig;
+    if (can.length) {
+      const s = el('div', 'ls-sort'); s.append(el('span', null, 'Highest first'));
+      for (const [, field, , words] of can) s.append(btn(words, 'Sort: the most ' + words.toLowerCase() + ' first', () => sortBy(field, 'desc'), by === field && dir === 'desc' ? 'on' : ''));
+      s.append(el('span', null, 'or'), btn('Cheapest', 'Sort: the lowest price first', () => sortBy('price', 'asc'), by === 'price' && dir === 'asc' ? 'on' : ''));
+      bar.append(s);
+    }
     if (qs) {
       const saved = L.savedNow === qs;
       bar.append(quickRow(), ibtn('star', saved ? "It's in Favourites in Lodestone's side list" : "Keep this search in Favourites in Lodestone's side list", () => {
@@ -1353,6 +1298,10 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
       L.quickMore = !L.quickMore; try { localStorage.setItem('lodestone-more', L.quickMore ? 'on' : ''); } catch (e) { /* private */ } soon();
     }, 'ls-ic'));
     if (!L.quickMore) return row;
+    for (const x of TOUCHES) row.append(ibtn(touchOn(x) ? 'check' : 'plus', x[1] + ' on each listing' + (touchOn(x) ? ' (on: click to turn it off)' : ''), () => {
+      try { localStorage.setItem('lodestone-' + x[0], touchOn(x) ? 'off' : 'on'); } catch (e) { /* private */ }
+      setTouches(); soon();
+    }, 'ls-chip' + (touchOn(x) ? ' on' : ''), x[1]));
     row.append(btn('Save these filters', "Keep this search's filters (not its stats or item kind) as a set you can put on any search with one click", () => {
       const s = filtersOf(q), name = describe(s);
       if (!name) { flash('This search has no filters to keep, only stats'); return; }
@@ -1647,7 +1596,7 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
   for (const n of ['input', 'click']) document.addEventListener(n, (e) => { if (e.target && e.target.closest && e.target.closest('.search-panel')) soon(); }, true);
 
   function draw() {
-    addStyle();
+    addStyle(); setTouches();
     try { moneyRow(); } catch (e) { L.stats.errors++; L.stats.last = String(e && e.message || e); }
     try { commonRow(); } catch (e) { L.stats.errors++; L.stats.last = String(e && e.message || e); }
     const rows = document.querySelectorAll('.resultset > div.row[data-id]');
@@ -1665,7 +1614,7 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
         row.classList.toggle('ls-ignored-shown', off && L.showIgnored);
         if (off && !L.showIgnored) hidden++;
         if (!off) shown.push({ row, r });
-        side(row); priceLine(row, r); mods(row, r); headings(row, r); modButtons(row); actions(row, r); newBadge(row, r);
+        side(row, r); priceLine(row, r); mods(row, r); modButtons(row); actions(row, r); newBadge(row, r);
         const id = row.getAttribute('data-id'), a = L.answers.get(id);
         if (a) { versus(row, a); totals(row, a, r); wish(row, a); }
         else {
