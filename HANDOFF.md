@@ -1557,7 +1557,8 @@ He asked whether repricing looks like a bot: it isn't disguised as a person, on 
 
 ## Still to check in game (keep this list current)
 - [ ] (23 Dec) My shop, Speed slider: slower and faster both list correctly.
-- [ ] (23 Dec) Alt+P, Price everything, Look in my bag: every item gets its own price, then Try the first one.
+- [x] (24 Dec) Alt+P, Price everything: three jewels priced and listed at 1 divine, 1 and 1 exalted. Alt+S on a rare jewel ("for 2 of its 3 mods") and stopping when the mouse moves also worked.
+- [ ] (24 Dec) Price everything is quicker: our own "wait a bit" is looked at every 2 s, not 20.
 - [ ] (23 Dec) Ctrl+D a rare jewel, "Try mod combinations": the prices per set look right, and clicking one shows its sellers.
 - [ ] (23 Dec) Alt+S on a rare jewel: the note says "for 3 of its 4 mods" when one is dead, and the price looks right.
 - [ ] (23 Dec) Not selling: open it after repricing, and the repriced ones are gone.

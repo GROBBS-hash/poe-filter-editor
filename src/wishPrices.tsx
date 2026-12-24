@@ -83,11 +83,14 @@ export async function runPriceQueue(jobs: { key: string; b?: Buy; item?: string 
         break;
       } catch (e) {
         const msg = String(e);
-        if (msg === "busy" || /slow down|Waiting on the trade site/.test(msg)) { if (tries > 20) return; await sleep(20_000); continue; }
+        // "busy" is our own count saying wait: nothing was sent, so look again soon (24 Dec: three jewels took him 45 s,
+        // mostly in 20 s naps). The site itself saying wait is left alone for longer.
+        if (msg === "busy") { if (tries > 200) return; await sleep(2000); continue; }
+        if (/slow down|Waiting on the trade site/.test(msg)) { if (tries > 20) return; await sleep(20_000); continue; }
         got(key, { at: Date.now(), err: msg });
         break;
       }
     }
-    await sleep(3500);
+    if (i < jobs.length - 1) await sleep(3500);
   }
 }
