@@ -3304,3 +3304,20 @@ button.tw-seller-name:hover { background: none; text-decoration: underline; }
 .tw-mix-what { min-width: 0; line-height: 1.3; }
 .tw-mix-what b { margin-left: 8px; font-size: 12px; color: #ebbf79; white-space: nowrap; }
 .tw-mix-price { text-align: right; white-space: nowrap; font-size: 16px; }
+
+/* PoE 2 Currency Exchange helper over the game's window (ExchangeHelper.tsx, 24 Dec 2026) */
+.xh-wrap { position: fixed; inset: 0; display: flex; align-items: flex-end; pointer-events: none; font-family: "Fontin SmallCaps", "Palatino Linotype", serif; line-height: 1.3;
+  color: #f1f1ef; font-variant-numeric: tabular-nums; }
+.xh { box-sizing: border-box; width: 100%; background: #0f151df5; border: 1px solid #394655; border-radius: .6em; padding: .75em .9em; }
+.xh-top { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; margin-bottom: .45em; }
+.xh-top b { font-weight: 400; font-size: 1.3em; color: #ebbf79; white-space: nowrap; }
+.xh-top span { color: #9aa7b8; font-size: .82em; text-align: right; }
+.xh-row { display: grid; grid-template-columns: 2.1em minmax(0, 1.35fr) minmax(0, 1.1fr) 7em 6.6em; gap: .7em; align-items: center; padding: .35em .6em; border-radius: .4em; border: 1px solid transparent; }
+.xh-row img { width: 2.1em; height: 2.1em; object-fit: contain; }
+.xh-row.best { border-color: #ebbf79; background: #e6b2621f; }
+.xh-row small { font-size: .8em; }
+.xh-n { font-size: 1.15em; white-space: nowrap; } .best .xh-n { font-size: 1.4em; } .xh-n small { color: #9aa7b8; font-size: .7em; }
+.xh-w { color: #c9d0da; white-space: nowrap; } .xh-less { color: #ff9786; }
+.xh-tag { background: #ebbf79; color: #14181e; border-radius: .3em; padding: .1em .5em; white-space: nowrap; }
+.xh-g { text-align: right; color: #e4d08a; font-size: .9em; white-space: nowrap; } .xh-g small { display: block; } .xh-g.over { color: #ff9786; } .xh-g .least { color: #83d7ae; }
+.xh-note { border-top: 1px solid #28313c; margin-top: .45em; padding-top: .5em; color: #c9d0da; font-size: .92em; } .xh-note b { font-weight: 400; color: #83d7ae; }

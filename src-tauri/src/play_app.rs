@@ -213,6 +213,10 @@ struct Live {
     /// You logged in again (character select, or after a disconnect): the character may have changed, and the log
     /// won't say (it only names it on a level-up). The next bag read asks the site first.
     char_unsure: bool,
+    /// Logged in: the filter for that character is due (see `filter_for_character`).
+    char_login: bool,
+    /// A filter was picked while the character wasn't known yet: it's that character's.
+    filter_picked: bool,
     /// The menu check: smoothing, and a note for the Play tools page.
     steady: Steady,
     pause_note: String,
@@ -354,7 +358,7 @@ pub fn on_line(app: &AppHandle, line: &str) {
     if line.contains("] : ") && line.contains("remain") {
         if let Some(m) = journey::monsters_left(line) { set_left(app, Some(m)); return; }
     }
-    if journey::is_login_line(line) { with_live(|l| l.char_unsure = true); }
+    if journey::is_login_line(line) { with_live(|l| { l.char_unsure = true; l.char_login = true; l.filter_picked = false; }); }
     let Some(mut ev) = journey::parse_line(line) else { return };
     // The log's clock is your PC's local time; lines arrive as they're written, so stamp them with the real time
     // (the timers compare against it).
@@ -440,6 +444,7 @@ pub fn on_line(app: &AppHandle, line: &str) {
         PlayEvent::Area { id, level, time, .. } => {
             with_live(|l| { l.zone = Some((id.clone(), *level, *time)); l.zone_name.clear(); l.left = None; });
             follow_route(app, id);
+            filter_for_character(app);
         }
         PlayEvent::Entered { name, .. } => { with_live(|l| l.zone_name = name.clone()); save = true; }
         PlayEvent::Level { name, class, level, .. } => {
@@ -915,6 +920,7 @@ pub fn start_watchers(app: AppHandle) {
     start_pause_watch(app.clone());
     start_altar_watch(app.clone());
     crate::runeshape_app::start(app.clone());
+    crate::exchange_app::start_helper(app.clone());
     start_loot_worker(app);
 }
 
@@ -1543,6 +1549,113 @@ fn check_character(app: &AppHandle, acc: &str, sess: &str, poe2: bool, at: i64, 
     with_store(app, |s| s.maps.character = Some(now.clone()));
     save_store(app);
     Some(now)
+}
+
+/// The first zone after logging in (or after a pick while the character wasn't known): asks the site which character it is
+/// and makes that character's filter the active one, with a note to press F4 (the game takes one chat command per key
+/// press, so the app doesn't load it by itself). The site can be a few seconds behind; if it can't tell, the next zone asks again.
+fn filter_for_character(app: &AppHandle) {
+    static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if !with_live(|l| l.char_login || l.filter_picked) { return; }
+    if app.state::<AppState>().store.lock().unwrap().char_filters_off { return; }
+    let Some((acc, sess, poe2)) = account(app) else { return };
+    if BUSY.swap(true, Ordering::Relaxed) { return; }
+    let (app, at) = (app.clone(), unix());
+    thread::spawn(move || {
+        for _ in 0..3 {
+            thread::sleep(Duration::from_secs(5));
+            // The loot reader may have asked already.
+            if !with_live(|l| l.char_unsure) { break; }
+            let name = playing(&app).unwrap_or_default();
+            check_character(&app, &acc, &sess, poe2, at, &name);
+        }
+        let name = playing(&app).unwrap_or_default();
+        let game = if poe2 { Game::Poe2 } else { Game::Poe1 };
+        let known = !with_live(|l| l.char_unsure) && !name.is_empty() && active_game(&app.state::<AppState>()) == game;
+        if known {
+            let (login, picked) = with_live(|l| (std::mem::take(&mut l.char_login), std::mem::take(&mut l.filter_picked)));
+            let state = app.state::<AppState>();
+            let (to, key) = {
+                let mut store = state.store.lock().unwrap();
+                // Only a login switches the filter; a pick is only remembered.
+                let to = if login || picked { store.char_login(game, &name, picked) } else { None };
+                let _ = store.save(&state.store_path);
+                let to = to.and_then(|id| store.profiles.get(&id).map(|p| (id, p.name.clone())));
+                (to, store.settings.key_reload.clone())
+            };
+            let _ = app.emit("char-filters", ());
+            if let Some((id, filter)) = to {
+                let _ = app.emit("active-changed", id);
+                crate::game_note(&app, format!("{name}: your filter is {filter}. Press {key} to load it."), 12);
+            }
+        }
+        BUSY.store(false, Ordering::Relaxed);
+    });
+}
+
+/// The character you're playing, as far as is known.
+fn playing(app: &AppHandle) -> Option<String> {
+    with_live(|l| l.character.as_ref().map(|c| c.0.clone())).or_else(|| with_store(app, |s| s.maps.character.clone()))
+}
+
+/// You picked or loaded a filter: it's the one for the character you're on. Not known yet: kept for when it is.
+pub fn filter_picked(app: &AppHandle) {
+    let name = if with_live(|l| l.char_unsure) { None } else { playing(app) };
+    let Some(name) = name else { with_live(|l| l.filter_picked = true); return };
+    let state = app.state::<AppState>();
+    let game = active_game(&state);
+    let changed = {
+        let mut store = state.store.lock().unwrap();
+        let changed = store.remember_char(game, &name);
+        if changed { let _ = store.save(&state.store_path); }
+        changed
+    };
+    if changed { let _ = app.emit("char-filters", ()); }
+}
+
+#[derive(Serialize)]
+pub struct CharFilter { name: String, filter: String, playing: bool }
+#[derive(Serialize)]
+pub struct CharFilters { on: bool, login: bool, list: Vec<CharFilter> }
+
+/// Filters page: this game's characters and the filter each one uses.
+#[tauri::command]
+pub fn char_filters(app: AppHandle) -> CharFilters {
+    let login = account(&app).is_some();
+    let now = if with_live(|l| l.char_unsure) { None } else { playing(&app) };
+    let state = app.state::<AppState>();
+    let pre = filter_core::profiles::char_key(active_game(&state), "");
+    let store = state.store.lock().unwrap();
+    CharFilters {
+        on: !store.char_filters_off, login,
+        list: store.char_filters.iter().filter_map(|(k, id)| {
+            let name = k.strip_prefix(&pre)?;
+            store.profiles.contains_key(id).then(|| CharFilter { name: name.into(), filter: id.clone(), playing: now.as_deref() == Some(name) })
+        }).collect(),
+    }
+}
+
+/// Another filter for a character (None = forget the character).
+#[tauri::command]
+pub fn char_filter_set(app: AppHandle, name: String, filter: Option<String>) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    let game = active_game(&state);
+    let mut store = state.store.lock().unwrap();
+    let key = filter_core::profiles::char_key(game, &name);
+    match filter {
+        Some(id) if store.profiles.get(&id).is_some_and(|p| p.game == game) => { store.char_filters.insert(key, id); }
+        Some(_) => return Err("That filter is gone".into()),
+        None => { store.char_filters.remove(&key); }
+    }
+    store.save(&state.store_path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn char_filters_on(app: AppHandle, on: bool) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    let mut store = state.store.lock().unwrap();
+    store.char_filters_off = !on;
+    store.save(&state.store_path).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

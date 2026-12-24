@@ -139,6 +139,107 @@ pub fn routes(markets: &[Market], from: &str, to: &str, amount: f64, value: &dyn
     (direct, found)
 }
 
+/// What selling `qty` of an item brings in one currency (24 Dec 2026, the helper over the game's exchange window):
+/// whole orbs only, `worth` in Divine Orbs. `live`: the rate was read off the game's window, not the hourly figures.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Sell { pub name: String, pub n: f64, pub worth: f64, pub live: bool }
+
+/// A way round that brings a lot more than the best straight sale: what you'd hold after each trade.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Roundabout { pub steps: Vec<(String, f64)>, pub worth: f64, pub more: f64 }
+
+pub const SELL_FOR: [&str; 3] = ["Divine Orb", "Exalted Orb", "Chaos Orb"];
+/// He only wants to hear about a way round when it's "a massive outlier" (24 Dec): this much more than the best sale.
+const OUTLIER: f64 = 1.3;
+
+/// Whole pieces for a count; a hair of rounding doesn't cost one.
+fn whole(n: f64) -> f64 { (n + 1e-6).floor() }
+
+/// Which currency to sell `qty` of `have` for, best first, and a way round when one beats them all by far. `live`:
+/// rates read off the game's window (currency, how many for one `have`); a currency only seen there gets a row too.
+/// `value`: poe.ninja's chaos prices. Hourly rates count only from markets with real trade in them, near those prices.
+pub fn sell(markets: &[Market], have: &str, qty: f64, live: &[(String, f64)], value: &dyn Fn(&str) -> Option<f64>) -> (Vec<Sell>, Option<Roundabout>) {
+    const DIV: &str = "Divine Orb";
+    let Some(div) = value(DIV).filter(|d| *d > 0.0) else { return (vec![], None) };
+    // `from` → `to` by the hourly figures: at least `min` chaos traded on both sides, at most `off` times from the prices.
+    let rate = |from: &str, to: &str, min: f64, off: f64| -> Option<f64> {
+        let (va, vb) = markets.iter().find_map(|m| if m.a == from && m.b == to { Some((m.va, m.vb)) } else if m.a == to && m.b == from { Some((m.vb, m.va)) } else { None })?;
+        let (ca, cb) = (value(from).filter(|c| *c > 0.0)?, value(to).filter(|c| *c > 0.0)?);
+        if va <= 0.0 || va * ca < min || vb * cb < min { return None; }
+        let r = vb / va;
+        let o = r / (ca / cb);
+        (o <= off && o >= 1.0 / off).then_some(r)
+    };
+    let sale = qty * value(have).unwrap_or(0.0);
+    // A currency in divines: by its own market with Divine, else by poe.ninja.
+    let in_div = |c: &str| if c == DIV { Some(1.0) } else { rate(c, DIV, div, 2.5).or_else(|| value(c).map(|v| v / div)) };
+    let seen = |c: &str| live.iter().find(|(n, _)| n == c).map(|(_, r)| *r);
+
+    let mut names: Vec<&str> = SELL_FOR.to_vec();
+    names.extend(live.iter().map(|(n, _)| n.as_str()).filter(|n| !SELL_FOR.contains(n)));
+    let mut rows: Vec<Sell> = names.iter().filter(|c| **c != have).filter_map(|c| {
+        let r = seen(c);
+        let n = whole(qty * r.or_else(|| rate(have, c, div * 0.5, 2.5))?);
+        Some(Sell { name: c.to_string(), n, worth: n * in_div(c)?, live: r.is_some() })
+    }).collect();
+    rows.sort_by(|a, b| b.worth.total_cmp(&a.worth));
+    let Some(best) = rows.first().map(|r| r.worth) else { return (rows, None) };
+
+    // The ways round: any currency first, then one or two of the big three. Only through markets he could really use: five
+    // divines' worth, 15 times what he sells and 20 pieces a side. (24 Dec, all 684 items on the exchange: with 3, 5 and no
+    // count, eight notes, most from an odd trade or two: 1 Auric Gold once went for 8 Annulments.)
+    let busy = (5.0 * div).max(15.0 * sale);
+    let deep = |a: &str, b: &str| markets.iter().any(|m| (m.a == a && m.b == b || m.a == b && m.b == a) && m.va.min(m.vb) >= 20.0);
+    let usable = |from: &str, to: &str, off: f64| rate(from, to, busy, off).filter(|_| deep(from, to));
+    let mut top: Option<(f64, Vec<(String, f64)>)> = None;
+    let firsts: Vec<&str> = markets.iter().filter_map(|m| if m.a == have { Some(m.b.as_str()) } else if m.b == have { Some(m.a.as_str()) } else { None }).collect();
+    for y in firsts {
+        // One of the big three that isn't believed above isn't believed here either.
+        if SELL_FOR.contains(&y) && !rows.iter().any(|r| r.name == y) { continue; }
+        let Some(n) = seen(y).or_else(|| usable(have, y, 5.0)).map(|r| whole(qty * r)).filter(|n| *n >= 1.0) else { continue };
+        let mut paths = vec![vec![(y.to_string(), n)]];
+        for _ in 0..2 {
+            let mut next = Vec::new();
+            for p in &paths {
+                let (at, n) = p.last().unwrap();
+                for z in SELL_FOR.iter().filter(|z| **z != have && p.iter().all(|s| s.0 != **z)) {
+                    let Some(m) = usable(at, z, 2.5).map(|r| whole(n * r)).filter(|m| *m >= 1.0) else { continue };
+                    let worth = m * in_div(z).unwrap_or(0.0);
+                    let mut q = p.clone();
+                    q.push((z.to_string(), m));
+                    // A longer way has to earn its extra trade.
+                    if top.as_ref().is_none_or(|t| worth > t.0 * if q.len() > t.1.len() { 1.05 } else { 1.0 }) { top = Some((worth, q.clone())); }
+                    next.push(q);
+                }
+            }
+            paths = next;
+        }
+    }
+    let note = top.filter(|t| t.0 > 0.0 && t.0 >= best * OUTLIER).map(|(worth, steps)| Roundabout { more: if best > 0.0 { worth / best - 1.0 } else { 0.0 }, steps, worth });
+    (rows, note)
+}
+
+/// The "Market ratio" line of the exchange window: how many wanted for one had ("404 : 1", "1.71 : 1", "1 : 23.5").
+pub fn read_ratio(text: &str) -> Option<f64> {
+    let (a, b) = text.split_once(':')?;
+    let n = |s: &str| -> Option<f64> {
+        let s: String = s.chars().filter(|c| !c.is_whitespace() && *c != ',')
+            // The reader's favourite slips: "39 : I".
+            .map(|c| match c { 'I' | 'l' | '|' => '1', 'O' | 'o' => '0', c => c }).collect();
+        s.parse::<f64>().ok().filter(|v| *v > 0.0 && v.is_finite())
+    };
+    Some(n(a)? / n(b)?)
+}
+
+/// How many for one, exactly: the ratio is rounded ("1.71 : 1" for 12 for 7), so when the order's own amounts say the same
+/// they are used. His own asking price typed below doesn't count: it isn't what the market pays.
+pub fn exact_ratio(ratio: f64, want: Option<f64>, have: Option<f64>) -> f64 {
+    match (want, have) {
+        (Some(w), Some(h)) if h > 0.0 && w > 0.0 && ((w / h) / ratio - 1.0).abs() < 0.006 => w / h,
+        _ => ratio,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -177,6 +278,64 @@ mod tests {
         let flipped = vec![m("Exalted Orb", "Chaos Orb", 75.0, 10.0)];
         assert_eq!(combine(&[h, flipped]), vec![m("Chaos Orb", "Exalted Orb", 20.0, 145.0)]);
         assert_eq!(name_of(true, "Metadata/Items/Currency/CurrencyBrandNewOrb"), "Brand New Orb");
+    }
+
+    /// His Auric Gold (24 Dec): 404 exalted, 39 chaos or 12 divine for 7.
+    fn auric() -> (Vec<Market>, Vec<(String, f64)>) {
+        (vec![m("Divine Orb", "Exalted Orb", 1000.0, 293_400.0), m("Chaos Orb", "Divine Orb", 23_600.0, 1000.0), m("Chaos Orb", "Exalted Orb", 10_000.0, 124_000.0)],
+            vec![("Exalted Orb".into(), 404.0), ("Chaos Orb".into(), 39.0), ("Divine Orb".into(), 12.0 / 7.0)])
+    }
+    fn auric_value(n: &str) -> Option<f64> {
+        match n { "Chaos Orb" => Some(1.0), "Exalted Orb" => Some(0.0805), "Divine Orb" => Some(23.6), "Auric Gold" => Some(39.0), "Orb of Alchemy" => Some(0.01), _ => None }
+    }
+
+    #[test]
+    fn sells_for_the_best_currency_in_whole_orbs() {
+        let (ms, live) = auric();
+        let (one, note) = sell(&ms, "Auric Gold", 1.0, &live, &auric_value);
+        assert_eq!(one.iter().map(|r| (r.name.as_str(), r.n)).collect::<Vec<_>>(), [("Chaos Orb", 39.0), ("Exalted Orb", 404.0), ("Divine Orb", 1.0)]);
+        assert!(note.is_none(), "nothing is far better: {note:?}");
+        let (seven, _) = sell(&ms, "Auric Gold", 7.0, &live, &auric_value);
+        assert_eq!((seven[0].name.as_str(), seven[0].n), ("Divine Orb", 12.0));
+    }
+
+    #[test]
+    fn a_way_round_shows_only_when_it_is_far_better() {
+        let (mut ms, live) = auric();
+        // Alchemy: 39 chaos' worth is 3,900 of them. At 4,200 for one it isn't worth a word; at 9,000 it is.
+        ms.push(m("Divine Orb", "Orb of Alchemy", 5000.0, 11_800_000.0));
+        ms.push(m("Auric Gold", "Orb of Alchemy", 1000.0, 4_200_000.0));
+        assert!(sell(&ms, "Auric Gold", 7.0, &live, &auric_value).1.is_none());
+        ms.last_mut().unwrap().vb = 9_000_000.0;
+        let note = sell(&ms, "Auric Gold", 7.0, &live, &auric_value).1.expect("a massive outlier");
+        assert_eq!(note.steps, [("Orb of Alchemy".to_string(), 63_000.0), ("Divine Orb".to_string(), 26.0)]);
+        assert!((note.more - (26.0 / 12.0 - 1.0)).abs() < 1e-9);
+        // The same rate from a single odd trade is not believed.
+        *ms.last_mut().unwrap() = m("Auric Gold", "Orb of Alchemy", 1.0, 9000.0);
+        assert!(sell(&ms, "Auric Gold", 7.0, &live, &auric_value).1.is_none());
+    }
+
+    #[test]
+    fn two_swaps_count_when_still_far_better() {
+        // Alchemy only trades for Exalted, which is worth far more swapped on to Chaos than straight into Divine.
+        let (mut ms, _) = auric();
+        ms[0] = m("Divine Orb", "Exalted Orb", 1000.0, 600_000.0);
+        ms.push(m("Orb of Alchemy", "Exalted Orb", 1_000_000.0, 124_000.0));
+        ms.push(m("Auric Gold", "Orb of Alchemy", 1000.0, 7_000_000.0));
+        let live = vec![("Chaos Orb".to_string(), 20.0), ("Divine Orb".to_string(), 1.0)];
+        let note = sell(&ms, "Auric Gold", 10.0, &live, &auric_value).1.unwrap();
+        assert_eq!(note.steps.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), ["Orb of Alchemy", "Exalted Orb", "Chaos Orb"]);
+    }
+
+    #[test]
+    fn reads_the_market_ratio() {
+        assert_eq!(read_ratio("404 : 1"), Some(404.0));
+        assert_eq!(read_ratio("1 : 4"), Some(0.25));
+        assert_eq!(read_ratio("39 : I"), Some(39.0));
+        assert_eq!(read_ratio("1,204.5:1"), Some(1204.5));
+        assert_eq!(read_ratio("404-3 1"), None);
+        assert_eq!(exact_ratio(1.71, Some(12.0), Some(7.0)), 12.0 / 7.0);
+        assert_eq!(exact_ratio(1.71, Some(20.0), Some(7.0)), 1.71, "his own asking price");
     }
 
     /// A real hour: `EXCHANGE_DIGEST=path EXCHANGE_LEAGUE="Conquerors of Wraeclast" cargo test -p filter-core --lib

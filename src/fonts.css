@@ -9,6 +9,9 @@
 @font-face { font-family: "Fontin"; src: url(/fonts/Fontin-Regular.ttf) format("truetype"); font-weight: 400; font-display: block; }
 @font-face { font-family: "Fontin"; src: url(/fonts/Fontin-Italic.ttf) format("truetype"); font-weight: 400; font-style: italic; font-display: block; }
 @font-face { font-family: "Fontin"; src: url(/fonts/Fontin-Bold.ttf) format("truetype"); font-weight: 700; font-display: block; }
+/* Fontin's joined-up "ffi" is an empty character in the small caps, bold and italic files: "suffix" showed as "su  x"
+   (24 Dec). So letters are never joined. */
+:root, input, textarea, select, button { font-variant-ligatures: none; }
 /* The same files for running text, drawn a little bigger: our text is 12-14px, and small caps that size read small
    (the trade site sets its mod lines at about 15px). Headings and item names keep the plain faces above. */
 @font-face { font-family: "Fontin SmallCaps UI"; src: url(/fonts/Fontin-SmallCaps.ttf) format("truetype"); size-adjust: 112%; font-display: block; }

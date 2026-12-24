@@ -1628,9 +1628,65 @@ pub fn buy_loosen(q: &Value, drop: usize) -> Option<(Value, usize, usize)> {
 }
 
 
+/// A guide's item (My build) as searches, strictest first: its plain base with four of the mods the guide lists, then
+/// three, two and one. 24 Dec 2026, his Ky build: clicking the boots showed "bases with none of the mods that we want", and
+/// the "Runeforged Sleek Jacket" nothing at all, as hardly anyone sells that base by its runeforged name. The mod that
+/// makes the piece (movement speed on boots, Spirit on a body armour) is asked for in all but the last. Empty when the
+/// site knows none of the mods. Each: the search, how many mods it lists and how many it asks for.
+pub fn guide_queries(slot: &str, base: &str, mods: &[String], index: &StatIndex) -> Vec<(Value, usize, usize)> {
+    let s = slot.to_lowercase();
+    let class = if s.contains("body") { "Body Armours" } else if s.contains("boot") { "Boots" } else if s.contains("glove") { "Gloves" }
+        else if s.contains("helm") { "Helmets" } else if s.contains("weapon") { "Daggers" } else if s.contains("ring") { "Rings" }
+        else if s.contains("amulet") { "Amulets" } else if s.contains("belt") { "Belts" } else { "Jewels" };
+    let base = ["Runeforged ", "Runemastered "].iter().find_map(|p| base.strip_prefix(p)).unwrap_or(base);
+    let text = format!("Item Class: {class}\r\nRarity: Rare\r\nGuide Item\r\n{base}\r\n--------\r\nItem Level: 80\r\n--------\r\n{}\r\n", mods.join("\r\n"));
+    let Some((mut q, _)) = buy_query(&text, index) else { return vec![] };
+    q["query"]["type"] = json!(base);
+    q["query"]["filters"] = json!({ "type_filters": { "filters": { "rarity": { "option": "nonunique" } } } });
+    let all: Vec<Value> = q["query"]["stats"][0]["filters"].as_array().into_iter().flatten().filter(|v| v.get("disabled").is_none()).cloned().collect();
+    let must = |v: &Value| {
+        let id = v["id"].as_str().unwrap_or("");
+        class == "Boots" && id == "pseudo.pseudo_increased_movement_speed" || class == "Body Armours" && id.ends_with("stat_3981240776")
+    };
+    let (keep, vary): (Vec<Value>, Vec<Value>) = all.iter().cloned().partition(must);
+    let mut out: Vec<(Value, usize, usize)> = vec![];
+    for want in [4usize, 3, 2, 1] {
+        let need = want.min(all.len());
+        if need == 0 || out.last().is_some_and(|o| o.2 == need) { continue; }
+        let mut groups = vec![];
+        if want > 1 && !keep.is_empty() {
+            groups.push(json!({ "type": "and", "filters": keep }));
+            let more = need.saturating_sub(keep.len());
+            if more > 0 { groups.push(json!({ "type": "count", "value": { "min": more }, "filters": vary })); }
+        } else { groups.push(json!({ "type": "count", "value": { "min": need }, "filters": all })); }
+        let mut one = q.clone();
+        one["query"]["stats"] = json!(groups);
+        out.push((one, all.len(), need));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_guides_boots_ask_for_its_mods_on_the_plain_base() {
+        let e = |id: &str, t: &str| json!({ "id": id, "text": t, "type": "explicit" });
+        let idx = StatIndex::from_json(&json!({ "result": [ { "label": "Explicit", "entries": [
+            e("explicit.stat_3981240776", "# to Spirit"), e("explicit.stat_830161081", "#% increased Runic Ward"), e("explicit.stat_3945050822", "Grants Skill: Decompose") ] } ] }));
+        let mods: Vec<String> = ["+120 to maximum Life", "+26% to Cold Resistance", "+36% to Lightning Resistance", "35% increased Movement Speed", "24% increased Runic Ward", "Grants Skill: Decompose"].map(String::from).to_vec();
+        let q = guide_queries("Boots", "Daggerfoot Shoes", &mods, &idx);
+        // Life, resistances and speed as totals, and the ward. (The desecrated "Grants Skill" line isn't asked for.)
+        assert_eq!(q.iter().map(|x| (x.1, x.2)).collect::<Vec<_>>(), [(4, 4), (4, 3), (4, 2), (4, 1)]);
+        assert_eq!(q[0].0["query"]["stats"][0]["filters"], json!([{ "id": "pseudo.pseudo_increased_movement_speed" }]));
+        assert_eq!((&q[0].0["query"]["stats"][1]["type"], &q[0].0["query"]["stats"][1]["value"]["min"]), (&json!("count"), &json!(3)));
+        assert_eq!(q[3].0["query"]["stats"].as_array().unwrap().len(), 1);
+        let body = guide_queries("Body armour", "Runeforged Sleek Jacket", &["+198 to maximum Life".into(), "+55 to Spirit".into(), "28% increased Runic Ward".into()], &idx);
+        assert_eq!(body[0].0["query"]["type"], "Sleek Jacket");
+        assert_eq!(body[0].0["query"]["stats"][0]["filters"], json!([{ "id": "explicit.stat_3981240776" }]));
+        assert!(guide_queries("Charm", "Stone Charm", &["does a thing".into()], &idx).is_empty());
+    }
 
     #[test]
     fn close_enough_lowers_rolls_then_drops_minimums_but_never_exact_ones() {

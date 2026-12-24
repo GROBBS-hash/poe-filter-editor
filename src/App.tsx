@@ -44,11 +44,13 @@ import Challenges from "./Challenges";
 import WebToolPage from "./WebToolPage";
 import { startGuideWatch } from "./guideWatch";
 import { WEB_TOOLS, type WebToolId } from "./webTools";
-import { HOTKEYS, keyOf, pressed } from "./hotkeys";
+import { backToGame, typingIn } from "./backKey";
+import { HOTKEYS, keyOf } from "./hotkeys";
 import { recordBought, type BoughtEvent } from "./tradeBought";
 import { answerShop, type ShopAsk } from "./shopPrice";
 import { SALES_EVERY } from "./sales";
 import { runHelpers } from "./agents";
+import { livePricesOn } from "./livePrices";
 import Agents from "./AgentsPage";
 import Flip from "./Flip";
 import Unsold from "./UnsoldPage";
@@ -365,15 +367,6 @@ function LoginBar() {
   );
 }
 
-/** A box you type in: the "Open the editor" key and Escape leave those alone. Tick boxes, sliders, buttons and dropdowns
- *  aren't (they keep the focus after a click). */
-function typingIn(t: EventTarget | null) {
-  const el = t as HTMLElement | null;
-  if (!el) return false;
-  if (el.isContentEditable || el.tagName === "TEXTAREA") return true;
-  return el.tagName === "INPUT" && !["checkbox", "radio", "range", "button", "submit", "reset", "color", "file", "image"].includes((el as HTMLInputElement).type);
-}
-
 export default function App() {
   const [ov, setOv] = useState<Overview | null>(null);
   // The guide he follows on Mobalytics, kept up to date in the background (guideWatch.ts).
@@ -485,6 +478,9 @@ export default function App() {
     try { setOv(await invoke<Overview>("overview")); } catch (e) { setError(String(e)); }
   }, []);
 
+  // Live prices on every PoE 2 filter, new ones too (24 Dec).
+  useEffect(() => { if (ov) livePricesOn(ov.profiles).then((on) => { if (on.length) refresh(); }).catch(() => {}); }, [ov, refresh]);
+
   // Trade helper step 6: "Bought it?" said yes over the game: tick the wishlist item, put it on Resell.
   useEffect(() => {
     const un = listen<BoughtEvent>("trade-bought", (e) => { recordBought(e.payload); pruneLive(e.payload.poe2); });
@@ -556,13 +552,6 @@ export default function App() {
       } else if (e.altKey && e.key === "ArrowRight" && forward) {
         e.preventDefault();
         forward();
-      } else if (pressed(e, keyOf(keys, "key_editor"))) {
-        // The "Open the editor" key again: back to the game (26 Nov, he asked). Not while typing in a box.
-        // 19 Dec: only boxes you type in count. Tick boxes, sliders and dropdowns keep the focus after a click, and the
-        // key used to do nothing then ("every now and again Tilde doesn't instantly close our app").
-        if (typingIn(e.target)) return;
-        e.preventDefault();
-        invoke("editor_to_game").catch(() => {});
       } else if (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
         // 19 Dec, he asked: Escape goes back to the game too. Only when nothing on the page uses it: a dialog or the
         // search is open (checked above), or a menu, an edit box or a list calls preventDefault. That's decided once
@@ -578,6 +567,18 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+
+  // The "Open the editor" key again: back to the game (26 Nov, he asked). Heard before anything on the page (capture), so
+  // no menu or search box can keep it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!backToGame(e, keyOf(keys, "key_editor"))) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      invoke("editor_to_game").catch(() => {});
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [keys]);
 
   // Each page comes back scrolled where you left it (also after a restart).
   useEffect(() => {

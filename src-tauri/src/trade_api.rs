@@ -760,3 +760,28 @@ fn stash_error(e: &str) -> String {
         "pathofexile.com couldn't find that account or league: check your account name (with its #1234) and league.".into()
     } else { e.replace("trade site", "pathofexile.com") }
 }
+
+#[cfg(test)]
+mod guide_tests {
+    /// The clicks on his guide's body armour and boots, asked live (two searches, or a few more when nothing is for sale):
+    /// `GUIDE_STATS=<trade_stats_poe2.json> GUIDE_LIVE=1 cargo test -p poe-filter-editor guide_gear_live -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn guide_gear_live() {
+        let index = filter_core::trade::StatIndex::from_json(&serde_json::from_str(&std::fs::read_to_string(std::env::var("GUIDE_STATS").unwrap()).unwrap()).unwrap());
+        let m = |l: &[&str]| l.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        for (slot, base, mods) in [
+            ("Body armour", "Runeforged Sleek Jacket", m(&["+198 to maximum Life", "+55 to Spirit", "+25% to Lightning Resistance", "54% reduced Duration of Bleeding on You", "+16% to Cold and Chaos Resistances", "28% increased Runic Ward"])),
+            ("Boots", "Daggerfoot Shoes", m(&["+120 to maximum Life", "+26% to Cold Resistance", "+36% to Lightning Resistance", "+31 to Dexterity", "35% increased Movement Speed", "24% increased Runic Ward", "Grants Skill: Decompose"])),
+        ] {
+            for (q, of, need) in filter_core::trade::guide_queries(slot, base, &mods, &index) {
+                println!("{base}: {need} of {of}: {}", q["query"]["stats"]);
+                if std::env::var("GUIDE_LIVE").is_err() { continue; }
+                let r = super::search(true, "Conquerors of Wraeclast", &q);
+                println!("  -> {:?}", r.as_ref().map(|x| x.2));
+                if r.map(|x| x.2 > 0).unwrap_or(true) { break; }
+                std::thread::sleep(std::time::Duration::from_secs(8));
+            }
+        }
+    }
+}

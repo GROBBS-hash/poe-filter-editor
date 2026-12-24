@@ -125,6 +125,8 @@ fn main_in_front(app: &AppHandle) -> bool {
     app.get_webview_window("main").and_then(|w| w.hwnd().ok()).is_some_and(|h| h.0 as isize == front)
 }
 #[cfg(not(windows))]
+fn main_in_front(_app: &AppHandle) -> bool { false }
+#[cfg(not(windows))]
 fn keys_zone(_app: &AppHandle) -> bool { true }
 
 /// Registers the keys from the saved settings when the game comes in front, and lets them go when it doesn't.
@@ -1339,6 +1341,30 @@ fn buy_build_item(app: AppHandle, text: String, stage: Option<String>) -> Result
     Ok(BuyResult { total, of, need, level, any_level, base_level, swapped })
 }
 
+/// The unique price steps leave out bases the game's filter doesn't know (24 Dec): livePrices.ts asks before switching
+/// them back on, as an older app would write a filter that won't load.
+#[tauri::command]
+fn unique_steps_safe() -> bool { true }
+
+/// A click on a guide's rare in My build: its plain base with the mods the guide lists (four of them, then fewer while
+/// nothing is for sale), opened on the trade site. False when there's nothing to ask for or the site didn't answer, so
+/// the page opens a plain search instead.
+#[tauri::command(async)]
+fn buy_guide_gear(app: AppHandle, slot: String, base: String, mods: Vec<String>, icon: Option<String>, poe2: bool) -> Result<bool, String> {
+    let (now2, league) = trade_league(&app);
+    if now2 != poe2 { return Ok(false); }
+    let index = trade_api::stats(&app.state::<AppState>().data_dir, poe2).unwrap_or_default();
+    let mut found = None;
+    for (q, _, _) in filter_core::trade::guide_queries(&slot, &base, &mods, &index) {
+        let Ok((id, _, total)) = trade_api::search(poe2, &league, &q) else { break };
+        found = Some(id);
+        if total > 0 { break; }
+    }
+    let Some(id) = found else { return Ok(false) };
+    open_url(trade_api::site_url(poe2, &league, &id), Some(base), icon)?;
+    Ok(true)
+}
+
 #[derive(Serialize)]
 struct MercBuyResult {
     total: u64, need: usize, greater: bool, skill: String, supports: Vec<String>,
@@ -2404,7 +2430,15 @@ fn editor_to_game(app: AppHandle) {
 /// still in front and Windows lets us, then the editor minimises without handing the focus to anything. It used to
 /// minimise first, which let Windows bring up whatever window was next, and then the game wasn't always let in front.
 fn to_game(app: &AppHandle) {
-    let game = focus_game();
+    // 24 Dec: Windows can say no the first time (or say yes and not do it), so it's checked and tried again.
+    let mut game = focus_game();
+    for _ in 0..3 {
+        if game_in_front() { game = true; break; }
+        thread::sleep(Duration::from_millis(30));
+        if game_in_front() { game = true; break; }
+        game = focus_game();
+    }
+    if !game { key_log(app, "back to the game: Windows didn't bring the game forward, only minimised"); }
     let Some(w) = app.get_webview_window("main") else { return };
     #[cfg(windows)]
     if game {
@@ -2426,7 +2460,7 @@ fn to_game(app: &AppHandle) {
 fn editor_key(app: &AppHandle) {
     let main = app.get_webview_window("main");
     let up = main.as_ref().is_some_and(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(true));
-    let in_editor = main.as_ref().is_some_and(|w| w.is_focused().unwrap_or(false))
+    let in_editor = main.as_ref().is_some_and(|w| w.is_focused().unwrap_or(false)) || main_in_front(app)
         || app.webview_windows().iter().any(|(l, w)| l.starts_with("webtool-") && !l.starts_with("webtool-pop-") && w.is_focused().unwrap_or(false));
     if up && in_editor {
         let app = app.clone();
@@ -2511,6 +2545,7 @@ fn reload_in_game(app: &AppHandle, wait_for_focus_ms: u64) -> Result<(), String>
     }
     type_in_chat(&format!("/itemfilter {name}"), wait_for_focus_ms)?;
     *LAST_SWITCH.lock().unwrap() = Some((name, std::time::SystemTime::now()));
+    play_app::filter_picked(app);
     Ok(())
 }
 
@@ -3689,7 +3724,9 @@ fn set_active(app: AppHandle, state: State<AppState>, id: String) -> Result<(), 
     store.active = Some(id);
     store.save(&state.store_path).map_err(err)?;
     drop(store);
+    let same_game = g == Some(active_game(&state));
     if let Some(g) = g { switch_game(&app, g); }
+    if same_game { play_app::filter_picked(&app); }
     Ok(())
 }
 
@@ -5295,7 +5332,7 @@ pub fn run() {
             .with_state_flags(tauri_plugin_window_state::StateFlags::SIZE | tauri_plugin_window_state::StateFlags::POSITION
                 | tauri_plugin_window_state::StateFlags::MAXIMIZED)
             // "main" too since 10 Dec: win_place keeps it with Windows' own placement (the plugin lost its screen).
-            .with_denylist(&["main", "voice", "overlay", "build", "trade", "trades", "earnings", "atlas", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next", "shoptab", "poechallenges", "merc", "stashbox", "choice", "altar", "runeshape", "warspoils", "pricesearch", "tradepin", "gamenote"]).build())
+            .with_denylist(&["main", "voice", "overlay", "build", "trade", "trades", "earnings", "atlas", "batch", "level", "tracker", "searches", "sheet", "notes", "splits", "challenges", "next", "shoptab", "poechallenges", "merc", "stashbox", "choice", "altar", "runeshape", "warspoils", "exchange", "pricesearch", "tradepin", "gamenote"]).build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, sc, ev| {
@@ -5424,7 +5461,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             voice_app::voice_view, voice_app::voice_key, voice_app::voice_say, voice_app::voice_answer, voice_app::voice_undo, voice_app::voice_put_back, voice_app::voice_close,
             agents_app::agents_view, agents_app::agent_may, agents_app::agent_ran, agents_app::agent_pause, agents_app::agents_with_game, flip_app::flip_view,
-            price_build_item, buy_build_item, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_close_enough, poe2_waystone_trade, live_feed::trade_travel, exchange_app::exchange_items, exchange_app::exchange_convert, craft2_bases, craft2_start, craft2_pool, craft2_ways, trade_dear_count, trade_hidden, overview,
+            price_build_item, buy_build_item, buy_guide_gear, unique_steps_safe, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_close_enough, poe2_waystone_trade, live_feed::trade_travel, exchange_app::exchange_items, exchange_app::exchange_convert, craft2_bases, craft2_start, craft2_pool, craft2_ways, trade_dear_count, trade_hidden, overview,
             craft_bases, craft_start, craft_pool, craft_ways, craft_plan, craft_routes, craft_now, craft_buy, craft_search, craft_buy_plan, jewel_mods,
             create_profile,
             list_filters,
@@ -5504,7 +5541,7 @@ pub fn run() {
             play_app::searches_save, play_app::search_type, stash_price_list, guides_app::guides_get, guides_app::guides_save, guides_app::guide_tree_window, play_app::stash_highlight, play_app::sheets_list, play_app::sheets_add, play_app::lab_layout, play_app::show_lab,
             play_app::sheets_remove, play_app::notes_get, play_app::notes_save, play_app::play_toggle, play_app::play_windows_state, play_app::play_hide,
             play_app::trade_price_check, play_app::show_stash_spot, play_app::hide_stash_spot, play_app::alerts_get, play_app::alerts_save, play_app::play_prefs, play_app::play_prefs_get, play_app::altar_auto_get, play_app::altar_auto_set, play_app::runeshape_auto_get, play_app::runeshape_auto_set, play_app::price_names,
-            play_app::chat_prefs, play_app::chat_get, splits_app::splits_view, splits_app::play_hours, splits_app::splits_hide, challenges_app::challenges_view, data_feed::game_data_text, challenges_app::challenges_tick, challenges_app::challenges_clear_ticks, challenges_app::challenges_read, webtools::webtool_show, webtools::webtool_tabs, webtools::webtool_tab_select, webtools::webtool_tab_new, webtools::webtool_tab_open, webtools::webtool_tab_close, trade_helper::trade_helper_wishes, trade_helper::trade_gear, trade_helper::trade_gear_paste, trade_helper::trade_lists, trade_helper::trade_lists_edit, trade_helper::trade_search_url, trade_helper::trade_live_open, trade_helper::trade_room, trade_helper::search_room, trade_helper::known_sellers, trade_helper::mark_seller, pin_app::trade_pin, pin_app::trade_pinned, pin_app::trade_unpin, pin_app::trade_pin_done, pin_app::trade_pin_clicked, keys_check::hotkey_states, keys_check::admin_blocked, keys_check::admin_not_now, keys_check::restart_as_admin,
+            play_app::chat_prefs, play_app::char_filters, play_app::char_filter_set, play_app::char_filters_on, play_app::chat_get, splits_app::splits_view, splits_app::play_hours, splits_app::splits_hide, challenges_app::challenges_view, data_feed::game_data_text, challenges_app::challenges_tick, challenges_app::challenges_clear_ticks, challenges_app::challenges_read, webtools::webtool_show, webtools::webtool_tabs, webtools::webtool_tab_select, webtools::webtool_tab_new, webtools::webtool_tab_open, webtools::webtool_tab_close, trade_helper::trade_helper_wishes, trade_helper::trade_gear, trade_helper::trade_gear_paste, trade_helper::trade_lists, trade_helper::trade_lists_edit, trade_helper::trade_search_url, trade_helper::trade_live_open, trade_helper::trade_room, trade_helper::search_room, trade_helper::known_sellers, trade_helper::mark_seller, pin_app::trade_pin, pin_app::trade_pinned, pin_app::trade_unpin, pin_app::trade_pin_done, pin_app::trade_pin_clicked, keys_check::hotkey_states, keys_check::admin_blocked, keys_check::admin_not_now, keys_check::restart_as_admin,
             trade_buy::trade_buys, trade_buy::trade_buy_answer, trade_buy::trade_buy_dismiss, trade_buy::trade_buy_next, trade_buy::trade_buy_travel, webtools::webtool_hide, webtools::webtool_nav, webtools::webtool_url, webtools::webtool_relogin, webtools::webtool_go, webtools::webtool_read_guide, webtools::webtool_fetch_guide, webtools::webtool_ext_list, webtools::webtool_ext_add_folder, webtools::webtool_ext_add_file, webtools::webtool_ext_add_store, webtools::webtool_ext_set, webtools::webtool_ext_remove, merc_app::merc_view, merc_app::merc_remove, merc_app::merc_details, merc_app::merc_recruit_details, merc_app::merc_hide, phone_app::phone_get, phone_app::phone_save, phone_app::phone_test, phone_app::phone_check_shop, phone_app::phone_new_key, play_app::pause_setup, play_app::pause_prefs, play_app::tracker_over_panels, play_app::tracker_use_atlas, play_app::tracker_set_tracking, play_app::maps_set_atlas, play_app::loot_prefs_save, wealth_app::poe_login,
             open_rule,
             gear_picks,

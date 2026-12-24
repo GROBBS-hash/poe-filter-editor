@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import SharePacks from "./Share";
 import { Tip } from "./Help";
@@ -39,6 +40,48 @@ function BaseChooser({ p, dir, onChange, onMsg }: { p: ProfileInfo; dir: string;
         <option value="choose">Choose a file (e.g. from FilterBlade)…</option>
       </optgroup>
     </select>
+  );
+}
+
+type CharFilters = { on: boolean; login: boolean; list: { name: string; filter: string; playing: boolean }[] };
+
+/** The filter each character uses: Lodestone goes back to it when you log in on that character. */
+function CharacterFilters({ filters, game, activeId }: { filters: ProfileInfo[]; game?: string | null; activeId: string }) {
+  const [v, setV] = useState<CharFilters | null>(null);
+  const [msg, setMsg] = useState("");
+  const load = useCallback(() => { invoke<CharFilters>("char_filters").then(setV).catch(() => setV(null)); }, []);
+  useEffect(load, [load, game, activeId]);
+  useEffect(() => { const un = listen("char-filters", load); return () => { un.then((f) => f()); }; }, [load]);
+  if (!v) return null;
+  const run = (cmd: string, args: Record<string, unknown>) => invoke(cmd, args).then(() => { setMsg(""); load(); }).catch((e) => setMsg(String(e)));
+  return (
+    <div className="card">
+      <h2>A filter for each character</h2>
+      <p className="muted small">Log in on a character and Lodestone goes back to the filter you last used on it. A short note in game tells you to press F4 to load it.</p>
+      <label className="check">
+        <input type="checkbox" checked={v.on} onChange={(e) => run("char_filters_on", { on: e.target.checked })} />
+        Switch filter when I change character
+      </label>
+      {v.on && !v.login && <div className="note">Lodestone needs your pathofexile.com login to see which character you're on. Add it on the Stash worth page.</div>}
+      {v.on && v.login && !v.list.length && <p className="muted small">Characters show up here after you log in on them.</p>}
+      {v.on && v.list.length > 0 && (
+        <ul className="rules profiles-list ec-profiles">
+          {v.list.map((c) => (
+            <li key={c.name} data-active={c.playing}>
+              <span><b>{c.name}</b> {c.playing && <span className="ec-active">Playing</span>}</span>
+              <span className="row">
+                <select className="base-pick" aria-label={"Filter for " + c.name} value={c.filter}
+                  onChange={(e) => run("char_filter_set", { name: c.name, filter: e.target.value })}>
+                  {filters.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+                <button className="link" title="Forget this character (it comes back the next time you log in on it)" onClick={() => run("char_filter_set", { name: c.name, filter: null })}>Forget</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {msg && <div className="note">{msg}</div>}
+    </div>
   );
 }
 
@@ -96,6 +139,7 @@ export default function Profiles({ ov, active, game, onChange, onNew }: { ov: Ov
         </ul>
         {msg && <div className="note">{msg}</div>}
       </div>
+      <CharacterFilters filters={ov.profiles.filter((p) => p.game === (game ?? active.game))} game={game} activeId={active.id} />
       <SharePacks active={active} names={ov.profiles.map((p) => p.name)} onChange={onChange} />
       <div className="card">
         <h2>Make a copy of “{active.name}”</h2>

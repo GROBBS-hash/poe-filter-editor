@@ -29,6 +29,7 @@ import { emit } from "@tauri-apps/api/event";
 import powerSample from "./preview-power.json";
 import poe2Bases from "../core/data/poe2_bases.json";
 import goldTable from "../core/data/poe2_gold_rares.json";
+import { ExchangeHelper, type HelpView } from "./ExchangeHelper";
 import { RuneshapeWindow, WarSpoilsWindow, type RunePanel, type SpoilsView } from "./Runeshape";
 import { useEffect as useEffectWs, useState as useStateWs } from "react";
 
@@ -855,4 +856,20 @@ function RuneGemsPreview() {
     <div style={{ position: "absolute", left: 1073 + 0.025 * u, top, width: 0.17 * u, height: 1060 - top, transform: "translateZ(0)" }}><RuneshapeWindow start={panel} /></div>
   </div>;
 }
-createRoot(document.getElementById("root")!).render(location.search.includes("favours") ? <FavoursPreview /> : location.search.includes("warspoils") ? <SpoilsPreview /> : location.search.includes("runeshape") ? <RunePreview /> : location.search.includes("guidetree") ? <GuideTreeWindow /> : playWin ? <PlayPreview /> : atlasWindow ? <AtlasOverlay /> : buildWin ? <BuildOverlay /> : <App />);
+// ?exchangehelp=one|seven|note|small: the Currency Exchange helper over his 24 Dec picture (mockups/exchange-shot.jpg, kept out
+// of git), with the numbers the app's test (exchange_shots) got from his pictures.
+function ExchangePreview() {
+  const kind = new URLSearchParams(location.search).get("exchangehelp");
+  const [icons, setIcons] = useStateWs<Record<string, string> | null>(null);
+  useEffectWs(() => { fetch("https://raw.githubusercontent.com/GROBBS-hash/poe-filter-editor/prices/poe2_icons.json").then((r) => r.json()).then(setIcons); }, []);
+  if (!icons) return null;
+  const row = (name: string, n: number, worth: number, each: number, live = true, least = false) => ({ name, n, worth, live, least, gold: n * each, icon: icons[name] ?? null });
+  const one = kind === "one";
+  const view: HelpView = { have: "Auric Gold", qty: one ? 1 : 7, gold: 119540, small: kind === "small", u: 1080 * (window.devicePixelRatio || 1),
+    rows: one ? [row("Chaos Orb", 39, 1.65, 160), row("Exalted Orb", 404, 1.38, 120, false), row("Divine Orb", 1, 1, 800, true, true)]
+      : [row("Divine Orb", 12, 12, 800), row("Chaos Orb", 273, 11.57, 160, false), row("Exalted Orb", 2828, 9.64, 120, false)],
+    note: kind === "note" ? { more: 1.17, worth: 26, steps: [{ name: "Orb of Alchemy", n: 63000, icon: null }, { name: "Divine Orb", n: 26, icon: null }] } : null };
+  return <div style={{ position: "fixed", inset: 0, background: "url(/mockups/exchange-shot.jpg) 0 0 / 1920px 1080px no-repeat" }}>
+    <div style={{ position: "absolute", left: 263, top: 548, width: 730, height: 394, transform: "translateZ(0)" }}><ExchangeHelper start={view} /></div></div>;
+}
+createRoot(document.getElementById("root")!).render(location.search.includes("exchangehelp") ? <ExchangePreview /> : location.search.includes("favours") ? <FavoursPreview /> : location.search.includes("warspoils") ? <SpoilsPreview /> : location.search.includes("runeshape") ? <RunePreview /> : location.search.includes("guidetree") ? <GuideTreeWindow /> : playWin ? <PlayPreview /> : atlasWindow ? <AtlasOverlay /> : buildWin ? <BuildOverlay /> : <App />);
