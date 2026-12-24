@@ -15,8 +15,8 @@
     font-family:"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
   .wrap{display:flex;gap:18px;padding:18px;align-items:flex-start;flex-wrap:wrap}
   .stage{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;
-    box-shadow:0 10px 30px rgba(0,0,0,.4)}
-  canvas{display:block;border-radius:10px;background:
+    box-shadow:0 10px 30px rgba(0,0,0,.4);overflow:auto;max-width:calc(100vw - 30px)}
+  canvas{display:block;border-radius:10px;max-width:none;background:
     radial-gradient(120% 120% at 30% 0%, #141924 0%, #0d1016 70%)}
   .panel{width:320px;background:var(--panel);border:1px solid var(--line);border-radius:14px;
     padding:16px 16px 18px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
@@ -74,6 +74,13 @@
     <p class="sub">A fake shop and bag — nothing touches your game. The cursor moves the way our tool does so you can tune the feel, then I put the numbers you pick into the real thing.</p>
 
     <div class="grp">
+      <label class="row">Bag square size <b id="bagV">70 px</b></label>
+      <input id="bagSize" type="range" min="34" max="110" value="70">
+      <div class="ends"><span>Smaller</span><span>Real size</span></div>
+      <p class="sub" style="margin:8px 0 0">Set to match your real bag on screen (12&times;5). Assuming the game at 3840&times;2160 full screen — drag until the squares look the same size as yours.</p>
+    </div>
+
+    <div class="grp">
       <label class="row">Speed <b id="speedV">1.0&times;</b></label>
       <input id="speed" type="range" min="5" max="20" value="10">
       <div class="ends"><span>Gentle</span><span>Fast</span></div>
@@ -110,6 +117,19 @@
       <button id="run">▶ Play a sell run</button>
       <button id="loop" class="ghost">Loop</button>
     </div>
+    <div class="play" style="margin-top:8px">
+      <button id="rec" class="ghost">● Record my move</button>
+      <button id="replayMine" class="ghost" disabled>Replay mine</button>
+    </div>
+    <p class="sub" style="margin:8px 0 0">Press <b style="color:var(--gold-soft)">Record</b>, then move your mouse across the fake bag the way you would in game, then press Stop. I'll read your exact path and speed and match it.</p>
+
+    <div class="readout" id="recOut" style="display:none">
+      <div class="t">Your recorded move</div>
+      <div>Time: <b id="recTime">–</b></div>
+      <div>Distance: <b id="recDist">–</b></div>
+      <div>Average speed: <b id="recSpeed">–</b></div>
+      <div>Pauses on the way: <b id="recPause">–</b></div>
+    </div>
 
     <div class="readout">
       <div class="t">If you like a setting, read me this</div>
@@ -125,15 +145,27 @@
 
 <script>
 const c = document.getElementById('c'), x = c.getContext('2d');
-const W = c.width, H = c.height;
+let W = c.width, H = c.height;
 
-// ---- fake layout (canvas coords) ----
-const SHOP = {x:40, y:52,  cols:12, rows:6, cell:28};
-const BAG  = {x:40, y:356, cols:12, rows:6, cell:28};
-const PARK = {x:W/2, y:332};
+// ---- fake layout (canvas coords), rebuilt to scale by layout() ----
+let SHOP = {x:40, y:52,  cols:12, rows:4, cell:28};
+let BAG  = {x:40, y:356, cols:12, rows:5, cell:28};
+let PARK = {x:280, y:320};
 
-// which bag cells hold an item (col,row)
-const BAGITEMS = [[1,0],[2,0],[4,1],[6,0],[7,2],[9,1],[10,3],[3,3],[5,4]];
+function layout(){
+  const cell = +document.getElementById('bagSize').value;
+  const pad = 40, gap = 54;
+  SHOP = {x:pad, y:52, cols:12, rows:4, cell};
+  const shopBottom = SHOP.y + SHOP.rows*cell;
+  BAG  = {x:pad, y:shopBottom + gap, cols:12, rows:5, cell};
+  W = pad*2 + 12*cell;
+  H = BAG.y + BAG.rows*cell + 40;
+  c.width = W; c.height = H;
+  PARK = { x:W/2, y:(shopBottom + BAG.y)/2 };
+}
+
+// which bag cells hold an item (col,row) — whole bag full, for a full-dump recording
+const BAGITEMS = (()=>{ const a=[]; for(let r=0;r<5;r++) for(let col=0;col<12;col++) a.push([col,r]); return a; })();
 // a few shop cells already filled, for looks
 const SHOPITEMS = [[0,0],[1,0],[3,1],[5,0],[8,2]];
 
@@ -164,6 +196,7 @@ function wobR(){ return +el('wob').value; }
 function perPointMs(){ return Math.max(9, 70/speed()); } // viewing delay, faster speed = shorter
 
 function syncLabels(){
+  el('bagV').textContent = el('bagSize').value+' px';
   el('speedV').innerHTML = speed().toFixed(1)+'&times;';
   el('wobV').textContent = wobR()+' px';
   const sm = mode()==='smooth';
@@ -178,6 +211,7 @@ function syncLabels(){
   el('roSweep').textContent = sweepStyle()==='glide' ? 'Glide across, spamming (no pausing)' : 'Stop on each item';
 }
 ['speed','detail','wob'].forEach(id=>el(id).addEventListener('input',syncLabels));
+el('bagSize').addEventListener('input',()=>{ layout(); syncLabels(); });
 document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('#modeSeg button').forEach(o=>o.classList.remove('on'));
   b.classList.add('on'); syncLabels();
@@ -303,6 +337,70 @@ el('loop').addEventListener('click', ()=>{
   if(looping){ cancel.stop=true; setTimeout(()=>sellRun(),60); }
 });
 
+// ---- record the user's own cursor move over the canvas ----
+let recArmed=false, recData=[], mouseDown=false;
+function toCanvas(e){ const r=c.getBoundingClientRect();
+  return { x:(e.clientX-r.left)*(c.width/r.width), y:(e.clientY-r.top)*(c.height/r.height) }; }
+c.addEventListener('mousemove', e=>{
+  if(!recArmed) return;
+  const p=toCanvas(e);
+  recData.push({x:p.x, y:p.y, t:performance.now(), down:mouseDown});
+  cur={...p}; trail.push({...cur, a:1});
+  if(mouseDown) flash(cur);
+});
+c.addEventListener('mousedown', ()=>{ mouseDown=true; });
+window.addEventListener('mouseup', ()=>{ mouseDown=false; });
+el('rec').addEventListener('click', ()=>{
+  if(!recArmed){
+    recArmed=true; recData=[]; trail=[]; flashes=[]; looping=false; cancel.stop=true;
+    el('rec').textContent='■ Stop recording'; el('rec').classList.remove('ghost');
+  } else {
+    recArmed=false; el('rec').textContent='● Record my move'; el('rec').classList.add('ghost');
+    finishRec();
+  }
+});
+function finishRec(){
+  if(recData.length<2){ el('recOut').style.display='block'; el('recTime').textContent='too short — try again'; return; }
+  window.recorded = recData;
+  let distTot=0, pauses=0, pausing=false, peak=0;
+  for(let i=1;i<recData.length;i++){
+    const d=Math.hypot(recData[i].x-recData[i-1].x, recData[i].y-recData[i-1].y);
+    const dt=recData[i].t-recData[i-1].t;
+    distTot+=d;
+    const sp = dt>0 ? d/dt : 0;              // px per ms
+    if(sp>peak) peak=sp;
+    if(sp<0.04 && dt>25){ if(!pausing){ pauses++; pausing=true; } } else pausing=false;
+  }
+  const dur=recData[recData.length-1].t-recData[0].t;
+  const avg=distTot/dur;
+  window.recStats={ durMs:Math.round(dur), distPx:Math.round(distTot),
+    avgPxPerSec:Math.round(avg*1000), peakPxPerSec:Math.round(peak*1000),
+    samples:recData.length, pauses };
+  el('recOut').style.display='block';
+  el('recTime').textContent=(dur/1000).toFixed(1)+' s';
+  el('recDist').textContent=Math.round(distTot)+' px';
+  el('recSpeed').textContent=Math.round(avg*1000)+' px/s (peak '+Math.round(peak*1000)+')';
+  el('recPause').textContent=pauses;
+  el('replayMine').disabled=false; el('replayMine').classList.remove('ghost');
+}
+el('replayMine').addEventListener('click', ()=>{ cancel.stop=true; setTimeout(replayMine,60); });
+async function replayMine(){
+  cancel={stop:false}; trail=[]; flashes=[];
+  const d=window.recorded; if(!d||d.length<2) return;
+  ctrlHeld=true;
+  let spamming=true;
+  (async()=>{ while(spamming && !cancel.stop){ flash(cur); await sleep(spamMs()); } })();
+  const t0=d[0].t, start=performance.now();
+  for(let i=0;i<d.length;i++){
+    if(cancel.stop) break;
+    const target=d[i].t-t0;
+    let now=performance.now()-start;
+    while(now<target && !cancel.stop){ await sleep(4); now=performance.now()-start; }
+    cur={x:d[i].x, y:d[i].y}; trail.push({...cur, a:1});
+  }
+  spamming=false; ctrlHeld=false;
+}
+
 // ---- draw loop ----
 function grid(g, items, fill){
   for(let r=0;r<g.rows;r++) for(let col=0;col<g.cols;col++){
@@ -376,7 +474,10 @@ function frame(){
   }
   requestAnimationFrame(frame);
 }
-syncLabels(); frame();
+// default the bag square to real size for this screen (105 game-px / device pixel ratio)
+(function(){ const def=Math.round(105/(window.devicePixelRatio||1));
+  el('bagSize').value=Math.max(34,Math.min(110,def)); })();
+layout(); syncLabels(); frame();
 </script>
 </body>
 </html>
