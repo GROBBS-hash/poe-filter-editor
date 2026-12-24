@@ -1559,11 +1559,11 @@ He asked whether repricing looks like a bot: it isn't disguised as a person, on 
 - [ ] (23 Dec) My shop, Speed slider: slower and faster both list correctly.
 - [x] (24 Dec) Alt+P, Price everything: three jewels priced and listed at 1 divine, 1 and 1 exalted. Alt+S on a rare jewel ("for 2 of its 3 mods") and stopping when the mouse moves also worked.
 - [ ] (24 Dec) Price everything is quicker: our own "wait a bit" is looked at every 2 s, not 20.
-- [ ] (23 Dec) Ctrl+D a rare jewel, "Try mod combinations": the prices per set look right, and clicking one shows its sellers.
-- [ ] (23 Dec) Alt+S on a rare jewel: the note says "for 3 of its 4 mods" when one is dead, and the price looks right.
+- [x] (23 Dec; worked 24 Dec) Ctrl+D a rare jewel, "Try mod combinations": the prices per set look right, and clicking one shows its sellers.
+- [x] (23 Dec; worked 24 Dec) Alt+S on a rare jewel: the note says "for 3 of its 4 mods" when one is dead, and the price looks right.
 - [ ] (23 Dec) Not selling: open it after repricing, and the repriced ones are gone.
-- [ ] (23 Dec) Trade page: search Fireflower with "Skill levels" 4: it finds them, the x takes it off, and nothing overlaps when the mouse is on a mod.
-- [ ] (23 Dec) Alt+S on a rare jewel few people sell: not 23 chaos every time.
+- [x] (23 Dec; worked 24 Dec) Trade page: search Fireflower with "Skill levels" 4: it finds them, the x takes it off, and nothing overlaps when the mouse is on a mod.
+- [x] (23 Dec; worked 24 Dec) Alt+S on a rare jewel few people sell: not 23 chaos every time.
 - [ ] (23 Dec) **Live on a wishlist item:** trade page, side list, +, type Headhunter, a price, Add: a green "Live at" line. Easiest real test: a cheap common unique at a price above what they go for; the box should pop up over the game with a sound within minutes.
 - [ ] (23 Dec) **One wishlist:** the Wishlist tab is gone from the menu; ⋯ makes, renames and deletes lists; ▸ opens craft steps and notes.
 - [ ] (23 Dec) **Not selling reminder:** a gold number beside Not selling in the menu; the page lists them by shop tab.
