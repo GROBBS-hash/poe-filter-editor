@@ -1,26 +1,26 @@
 {
   "note": "Game data that updates itself in the app: each file's version and checksum. Kept by tools/game_data.mjs (see core/src/datafeed.rs); don't edit by hand.",
-  "source": "573c55524d5b12c7fd249c1b3e2e3bec9621e296a6f26039c37e1b831e5d26d7",
+  "source": "d8295cc1c13fb5ece97a73f9ac5bb9f6642f5dbc279e649514c10a6a7526dd25",
   "files": {
     "poe2_craft.json": {
-      "version": 202612211623,
-      "sha256": "45b68341d4a4b9053419e73b8c173b502d68a2111a13d5f6170a895ada9be473"
+      "version": 202612241429,
+      "sha256": "2f43432a43066d16cab0aeacdcab15d7726f67fae9556e582d0b417250472b14"
     },
     "poe2_bases.json": {
-      "version": 202612191012,
-      "sha256": "10f42caf65ba3c1ba9427d6bf597270f04266c890d06f93521f3cdc4c3886a51"
+      "version": 202612241429,
+      "sha256": "d6997b57eace4e386adfa83098640cb04c68397285f785627d0c674b31665069"
     },
     "poe2_stash_mods.json": {
-      "version": 202612191022,
-      "sha256": "062b733220925675eb815dbe30464a5a401ff006d1e4800bb5c8a0479b9378b7"
+      "version": 202612241429,
+      "sha256": "388d8bbe5a07e959f67e332deda27913eb4d5c457340b58bac9e48406a322620"
     },
     "poe2_gold_rares.json": {
-      "version": 202612211623,
-      "sha256": "0caa438512090e548a55935eb5e2d8c16642001f16e2ce815259552b6c910aaf"
+      "version": 202612241429,
+      "sha256": "70ed04e5885cb40dab527a767461c64a461e25987d9eba01d9dc9d3dcc47a707"
     },
     "exchange_names.json": {
-      "version": 202612211623,
-      "sha256": "15064275ac4f60ef3341a593b27ec4e57b0788222ff81ad39aa3b8244ed5bfd4"
+      "version": 202612241429,
+      "sha256": "1bb58178d68ad6942e79c9f610274dc44eb11d1bc734371edc28b41f032e3958"
     }
   }
 }
