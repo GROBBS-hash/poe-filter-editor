@@ -25,6 +25,8 @@ export type Bought = {
   list?: string;
   listName?: string;
   tick?: string;
+  /** Boxes on other wishlists ticked for this same copy (25 Dec 2026): it stays one item on Resell. */
+  also?: { list: string; tick: string }[];
   /** The wishlist's trade search: to price it now and open the trade site when you sell. */
   buy?: Buy;
   league?: string;
@@ -78,6 +80,18 @@ export function claimBought(bs: Bought[], name: string, tie: { list: string; lis
   const b = mine.find((x) => !x.tick && x.name.toLowerCase() === n) ?? mine.find((x) => x.via === "trade" && x.name.toLowerCase() !== n && uniqueIn(x.item)?.toLowerCase() === n);
   return b ? bs.map((x) => (x === b ? { ...x, ...tie, name } : x)) : null;
 }
+/** Is this purchase the one behind that box? */
+export const isFor = (b: Bought, list: string, tick: string) => !b.sold && ((b.list === list && b.tick === tick) || !!b.also?.some((a) => a.list === list && a.tick === tick));
+/** Ticking a unique you still have from an earlier build (25 Dec 2026, he asked: "it asks me what I paid for it, even
+ *  though it's already in our resell tab"): that copy, still unsold on Resell, is this box's too. A copy already behind a
+ *  box on this list isn't used twice (two Redbeaks need two). Uniques only: another rare with the same words is another item. */
+export function claimOwned(bs: Bought[], name: string, kind: Kind, tie: { list: string; tick: string }): Bought[] | null {
+  if (kind !== "unique") return null;
+  const n = name.toLowerCase();
+  const b = [...bs].reverse().find((x) => !x.sold && x.list !== tie.list && !x.also?.some((a) => a.list === tie.list)
+    && (plainName(x.name, "unique").toLowerCase() === n || uniqueIn(x.item)?.toLowerCase() === n));
+  return b ? bs.map((x) => (x === b ? { ...x, also: [...(x.also ?? []), { list: tie.list, tick: tie.tick }] } : x)) : null;
+}
 /** The unique's name in a copied item, null for anything else. */
 export const uniqueIn = (text?: string): string | null => /^Rarity: Unique\r?\n(.+?)\r?$/m.exec(text ?? "")?.[1] ?? null;
 /** The other way round (22 Dec 2026: his Greymake, ticked and priced at 10:48, then answered in the Trades box at 10:50,
@@ -86,10 +100,14 @@ export const samePurchase = (bs: Bought[], name: string, now = Date.now()): Boug
   const n = name.toLowerCase();
   return [...bs].reverse().find((b) => !!b.tick && !b.via && !b.sold && b.name.toLowerCase() === n && now - b.at < 30 * 60_000);
 };
-/** Unticking takes the box's purchase off Resell; one that came from the Trades box stays there, only untied. */
+/** Unticking takes the box's purchase off Resell; one that came from the Trades box, or that another wishlist has too, stays there, only untied. */
 export const untickBought = (bs: Bought[], list: string, tick: string): Bought[] => bs.flatMap((b) => {
+  if (!b.sold && b.also?.some((a) => a.list === list && a.tick === tick)) {
+    const also = b.also.filter((a) => a.list !== list || a.tick !== tick);
+    return [{ ...b, also: also.length ? also : undefined }];
+  }
   if (b.list !== list || b.tick !== tick || b.sold) return [b];
-  return b.via === "trade" || b.id.startsWith("trade-") ? [{ ...b, list: undefined, listName: undefined, tick: undefined }] : [];
+  return b.via === "trade" || b.also?.length || b.id.startsWith("trade-") ? [{ ...b, list: undefined, listName: undefined, tick: undefined }] : [];
 });
 
 /** Ctrl+D on something still to sell (23 Dec 2026): that copy is kept, so Resell prices it by its rolls. One bought on
@@ -139,10 +157,20 @@ export function putBack(b: Bought): Bought {
   return { ...b, sold: undefined, notSales: found ? [...(b.notSales ?? []), found] : b.notSales };
 }
 
+/** Words before the item itself: "Optional: The Wanderer (body armour)", "To try: Thunderstep (boots), from 28". */
+const LEAD = /^(Optional|To try): /;
+/** A row's name in two: the item, and the words after it. Those lead words go to the second part. */
+export function splitName(name: string): [string, string] {
+  const lead = LEAD.exec(name)?.[1], s = name.replace(LEAD, "");
+  const i = s.indexOf(": ");
+  const [a, b] = i > 0 ? [s.slice(0, i), s.slice(i + 2)] : [s, ""];
+  return [a, [lead, b].filter(Boolean).join(" · ")];
+}
+
 /** A wishlist row's item name: a unique's name alone ("Goldrim (helmet): +25-35%…" → "Goldrim"); other rows keep what
  *  they are ("Speed jewel (Emerald)"), and the explanation too when the name alone says little ("Amulet: +2 to Level…"). */
 export function plainName(name: string, kind: Kind): string {
-  const s = name.replace(/\*\*/g, "").trim();
+  const s = name.replace(/\*\*/g, "").trim().replace(LEAD, "");
   if (kind === "unique") return s.split(/\s\(|:\s/)[0].trim();
   const head = s.split(/:\s/)[0].trim();
   return head.includes(" ") ? head : s;

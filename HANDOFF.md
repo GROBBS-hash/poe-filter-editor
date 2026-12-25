@@ -1577,6 +1577,7 @@ No ranges in the sales history, so a sold unique is searched by every number on 
 He asked whether repricing looks like a bot: it isn't disguised as a person, on purpose, and nothing here should claim it is.
 
 ## Still to check in game (keep this list current)
+- [ ] (25 Dec) **Wishlist, something you already own:** ticking a unique that's still unsold on Resell from an earlier wishlist (The Wanderer) doesn't ask what you paid: it says "The one you already have: paid …", with "I bought another" beside it. Resell still has it once (`claimOwned`, `also` in resellStore.ts). Rows called "Optional" or "To try" now show the item's name.
 - [ ] (25 Dec) **Squire guide stages:** no ticks and no "you're here" until you have a Duelist or Knight; then both follow that character.
 - [ ] (25 Dec) **Your route: what to take next:** clicking a name flies the tree to it, hovering says what it does, only the box ticks.
 - [ ] (25 Dec) **Price check, Search again:** on a search that's already shown it asks the trade site again (it only repeated the kept answer).

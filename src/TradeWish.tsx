@@ -11,7 +11,7 @@ import { friendly } from "./errors";
 import WishGems from "./WishGems";
 import { GUIDES, tradeQuery, tradeUrl, type Buy, type Guide, type WishItem, type WishPhase } from "./wishlistGuides";
 import { fmt, priceKeyOf, pricesKey, runPriceQueue, type LivePrice } from "./wishPrices";
-import { bestCur, chaosOf, claimBought, plainName, untickBought, ratesOf, resellKey, tidy, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
+import { bestCur, chaosOf, claimBought, claimOwned, isFor, plainName, splitName, untickBought, ratesOf, resellKey, tidy, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
 import type { WealthView } from "./Wealth";
 import { levelLine, tickLevelRow, type LogChar } from "./forLevel";
 import { HOW, liveBuys, liveKey, pruneLive, type useWishLive, type WishLive } from "./wishLive";
@@ -60,10 +60,7 @@ export function addToWishlist(poe2: boolean, item: WishItem) {
 }
 
 /** "Seven-League Step (boots): 40% movement speed from level 1" → the name, and the words after it for the second line. */
-function split(name: string): [string, string] {
-  const i = name.indexOf(": ");
-  return i > 0 ? [name.slice(0, i), name.slice(i + 2)] : [name, ""];
-}
+const split = splitName;
 
 /** Group names can carry guide links and bold: the side list shows the words only. */
 const plain = (md: string) => md.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "").trim();
@@ -195,13 +192,14 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
   const update = (f: (l: SavedList) => SavedList) => setLists((ls) => ls.map((l) => (l.id === list.id ? f(l) : l)));
   const isOn = (it: WishItem, i: number) => !!list.ticks[keys(it)[i]] || (found[it.id] ?? 0) > i;
   const fromStash = (it: WishItem, i: number) => !list.ticks[keys(it)[i]] && (found[it.id] ?? 0) > i;
-  const boughtFor = (k: string) => bought.find((b) => b.list === list.id && b.tick === k && !b.sold);
+  const boughtFor = (k: string) => bought.find((b) => isFor(b, list.id, k));
   // Ticking something you bought asks what you paid, for the Resell page.
   const tick = (it: WishItem, i: number) => {
     const k = keys(it)[i], on = !list.ticks[k];
     setSetting(null);
     if (on && resellable(it) && !fromStash(it, i) && !boughtFor(k)) {
-      const had = claimBought(bought, plainName(it.name, it.kind), { list: list.id, listName: list.name, tick: k });
+      const had = claimBought(bought, plainName(it.name, it.kind), { list: list.id, listName: list.name, tick: k })
+        ?? claimOwned(bought, plainName(it.name, it.kind), it.kind, { list: list.id, tick: k });
       if (had) setBought(had); else setAsking(k);
     }
     if (!on) {
@@ -305,6 +303,8 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
       </div>);
     const tip = [it.name, it.what, buys.length ? (t ? "Its trade tab is open: click to go to it." : "Click to search the trade site for it in a new tab.") : ""].filter(Boolean).join("\n\n");
     const paid = keys(it).map(boughtFor).filter((b): b is Bought => !!b);
+    // One you had from another list: said on the row, so a second one you did buy can still be written down.
+    const had = keys(it).map((k) => ({ k, b: bought.find((b) => !b.sold && b.also?.some((a) => a.list === list.id && a.tick === k)) })).find((x): x is { k: string; b: Bought } => !!x.b);
     return (
       <div key={it.id} className={`twish-item ${got === n ? "done" : ""} ${t && t.key === tabs?.active ? "on" : ""}`}>
         <div className={`twish-row ${buys.length || extra ? "can" : ""}`} onClick={(e) => { if ((e.target as HTMLElement).closest("button")) return; if (buys.length) go(it); else if (extra) flip(); }} title={tip}>
@@ -340,6 +340,8 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
         </div>}
         {paid.length > 0 && open && <div className="twish-more"><button className="link small" title="Kept on the Resell page (Money), with what it sells for now" onClick={() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "resell" }))}>
           Paid {paid.slice(0, 3).map((b, i) => <span key={b.id}>{i > 0 && ", "}{tidy(b.paid.n)}<CurrencyIcon id={b.paid.cur} /></span>)}{paid.length > 3 && " …"} · in Resell</button></div>}
+        {ask < 0 && had && <div className="twish-more"><span className="muted small">The one you already have: paid {tidy(had.b.paid.n)}<CurrencyIcon id={had.b.paid.cur} />{" "}
+          <button className="link small" title="Leaves that one as it is, and asks what you paid for this one" onClick={() => { setBought((bs) => untickBought(bs, list.id, had.k)); setAsking(had.k); }}>I bought another</button></span></div>}
         {ask >= 0 && <PaidAsk live={liveOf(it)} poe2={p2} rates={rates} guideDiv={it.div} onSave={(pd) => record(it, keys(it)[ask], pd)} onSkip={() => setAsking(null)} />}
       </div>
     );

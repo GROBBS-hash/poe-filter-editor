@@ -1,7 +1,7 @@
 // node --test tools/resellSales.test.ts (Resell marks what sold, src/resellStore.ts matchSales)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { claimBought, keepCopy, matchSales, putBack, type Bought, type Sale } from "../src/resellStore.ts";
+import { claimBought, claimOwned, isFor, keepCopy, matchSales, plainName, putBack, splitName, untickBought, type Bought, type Sale } from "../src/resellStore.ts";
 
 const T = (h: number) => Date.parse("2026-12-23T00:00:00Z") + h * 3_600_000;
 const b = (id: string, name: string, h: number, more: Partial<Bought> = {}): Bought => ({ id, name, kind: "unique", paid: { n: 5, cur: "exalted" }, at: T(h), ...more });
@@ -62,4 +62,23 @@ test("a purchase the Trades box put on another row is the one you tick, not aske
   assert.equal(claimBought([on], "Goldrim", tie, T(1)), null);
   assert.equal(claimBought([{ ...on, name: "Solerai's Radiance", tick: "rg-belt" }], "Solerai's Radiance", { ...tie, tick: "other" }, T(1)), null, "its own row has it: that's a second one");
   assert.equal(claimBought([on], "Solerai's Radiance", tie, T(30)), null);
+});
+
+test("one you still have from an earlier build isn't asked about again", () => {
+  const old = b("w", "The Wanderer", -200, { list: "ky", listName: "Ky", tick: "ky-w", paid: { n: 8, cur: "divine" } });
+  const name = plainName("Optional: The Wanderer (body armour)", "unique"), tie = { list: "sq", tick: "sq-w" };
+  assert.equal(name, "The Wanderer");
+  const has = claimOwned([old], name, "unique", tie)!;
+  assert.equal(has.length, 1, "still one item on Resell");
+  assert.ok(isFor(has[0], "sq", "sq-w") && isFor(has[0], "ky", "ky-w"), "ticked on both lists");
+  assert.deepEqual(untickBought(has, "sq", "sq-w"), [{ ...old, also: undefined }], "unticking here leaves it on the old list");
+  assert.equal(untickBought(has, "ky", "ky-w").length, 1, "nor does unticking there lose it");
+  assert.equal(claimOwned(has, name, "unique", { list: "sq", tick: "sq-w#2" }), null, "one copy, one box");
+  assert.equal(claimOwned([{ ...old, sold: { n: 7, cur: "divine", at: T(0) } }], name, "unique", tie), null, "sold: gone");
+  assert.equal(claimOwned([{ ...old, name: "Ruby ring", kind: "rare" }], "Ruby ring", "rare", tie), null, "rares are asked");
+});
+test("row names: the item first, not Optional", () => {
+  assert.deepEqual(splitName("Optional: The Wanderer (body armour)"), ["The Wanderer (body armour)", "Optional"]);
+  assert.deepEqual(splitName("Goldrim (helmet): +25% to resistances"), ["Goldrim (helmet)", "+25% to resistances"]);
+  assert.deepEqual(splitName("Tabula Rasa"), ["Tabula Rasa", ""]);
 });
