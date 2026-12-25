@@ -3011,6 +3011,8 @@ const GLOOMSWARM: Guide = {
  *  character (poe.ninja, slayk0r-2714 / Slay_nerfed), the levelling comment under the video, and Ruetoo's and Jorgen's Squire
  *  guides (Mobalytics stages). Prices: poe.ninja 25 Dec 2026 (1 div = 311 ex = 24.7 chaos). Not checked in Path of Building. */
 export const SQ_ART = {
+  bluetongue: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9PbmVIYW5kU3dvcmRzL1VuaXF1ZXMvQmx1ZXRvbmd1ZSIsInciOjIsImgiOjMsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/3fdac0787b/Bluetongue.png",
+  saitha: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9PbmVIYW5kU3BlYXJzL1VuaXF1ZXMvU2FpdGhhc1NwZWFyIiwidyI6MSwiaCI6NCwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/6f2b36d0bc/SaithasSpear.png",
   agnar: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Ud29IYW5kU3dvcmRzL1VuaXF1ZS9BZ25hciIsInciOjIsImgiOjQsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/3fc3ec385a/Agnar.png",
   brutus: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9PbmVIYW5kTWFjZXMvVW5pcXVlcy9CcnV0dXNMZWFkU3ByaW5rbGVyIiwidyI6MiwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/ed0bbac0eb/BrutusLeadSprinkler.png",
   greentusk: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9PbmVIYW5kU3dvcmRzL1VuaXF1ZXMvR3JlZW50dXNrIiwidyI6MiwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/05c75a3f37/Greentusk.png",
@@ -3060,7 +3062,7 @@ const SQUIRE_KNIGHT: Guide = {
     "divines, the Squire can be slow to pick targets, and until about 46 you do most of the fighting yourself.",
   source: "BigWingz, 'The Immortal Squire Knight, 0 Button Rarity stacking Build in 1.0' (24 Dec 2026, youtu.be/VR8RbBdIR9c), his live character " +
     "Slay_nerfed (poe.ninja, 25 Dec), and the levelling comment under the video. Levelling gems and passives: Jorgen's Strength Stacking Squire Knight and " +
-    "Ruetoo's Whirling Assault Squire (Mobalytics). Prices are poe.ninja's on 25 Dec 2026 (1 div = 311 ex = 24.7 chaos). Not checked in Path of Building.",
+    "Ruetoo's Whirling Assault Squire (Mobalytics). The lazy way: UncleJay, mobalytics.gg/poe-2/profile/unclejay/builds/best-twink-leveling-build-to-beat-campaign-in-patch-1-0-0-button-facebreaker-into-radiant-grief-duelist. Prices are poe.ninja's on 25 Dec 2026 (1 div = 311 ex = 24.7 chaos). Not checked in Path of Building.",
   phases: [
     { id: "sq-plan", title: "The plan", sub: "Read this first, then buy the twink gear in one go",
       groups: [{ items: [
@@ -3079,6 +3081,8 @@ const SQUIRE_KNIGHT: Guide = {
           what: "40% movement speed. Titanrot takes the Tabula's place at 20." },
         { id: "sq-e-red", icon: "", art: SQ_ART.redbeak, name: "Redbeak (sword): one in each hand from level 1", kind: "unique", n: 2, cost: "~1 ex each", div: 0.0034,
           what: "No level needed, and it adds 13-24 damage to a sword you wear at level 1.", find: "Redbeak", buy: [{ label: "Redbeak", q: uq("Redbeak", "Shortsword") }] },
+        { id: "sq-e-blue", icon: "", art: SQ_ART.bluetongue, name: "Or Bluetongue (sword): one in each hand from level 1", kind: "unique", n: 2, cost: "~1 ex each", div: 0.0032,
+          what: "UncleJay's pick for 1 to 15. Running out of mana doesn't stop your sword skills, and you do double damage while low.", find: "Bluetongue", buy: [{ label: "Bluetongue", q: uq("Bluetongue", "Shortsword") }] },
         { id: "sq-e-green", icon: "", art: SQ_ART.greentusk, name: "Greentusk (sword): one in each hand from level 10", kind: "unique", n: 2, cost: "~13 ex each", div: 0.042,
           what: "Use Engage first, then everything you hit takes extra damage. Keep both: Ruetoo and Cutedog still use them on bosses in the endgame.", find: "Greentusk",
           buy: [{ label: "Greentusk", q: uq("Greentusk", "Sanctuary Sword") }] },
@@ -3102,6 +3106,23 @@ const SQUIRE_KNIGHT: Guide = {
             { skill: "Engage", sups: ["Rapid Attacks II", "Ancestral Call II"], note: "with Greentusk, from level 10" }, { skill: "Herald of Thunder", sups: ["Lightning Attunement", "Elemental Armament II"], note: "first Spirit" }] },
         { id: "sq-e-tree", icon: "", name: "**Passives: Guts and Glory, Armed to the Teeth, Saqawal's Talon, Blade Flurry**", kind: "normal", md: true, cost: "", div: 0,
           what: "Jorgen's Act 1 tree. Strong Chin, Tolerant Equipment and Presence Present come next in Act 2." },
+      ] }, { name: "The lazy way, from 16 to the Brutus switch: your Radiant Grief gear", items: [
+        { id: "sq-z-how", icon: "", name: "**Zero buttons: walk past things and they burn**", kind: "normal", md: true, cost: "you may own most of it", div: 0,
+          what: "The same gear as your Radiant Grief Ritualist, worn by the Knight. Use it instead of the swords from 16 until the switch at 46 or 47. UncleJay's Duelist version; a commenter finished the campaign on a Knight in about 9 hours.",
+          rolls: ["For his passive tree: My build > + Add a guide, and search or paste his guide (link in this list's source)", "Costs you two respecs in gold: into fire at 16, then into the Squire tree at the switch"],
+          warn: "Bosses are its weak spot. Don't be under-levelled, and upgrade your life flask before each act boss. Two commenters got stuck: one on Viper in Act 3, one in Act 5." },
+        { id: "sq-z-helm", icon: "", art: RG_ART.helm, name: "Radiant Grief (helmet) with level 18 Radiance, from 16", kind: "unique", cost: "~4 ex", div: 0.013,
+          what: "This does the killing. It grows with you, so one lasts the campaign.", find: "Radiant Grief", buy: [{ label: "level 18+", q: uq("Radiant Grief", "Lace Hood", st("skill.radiance", { min: 18 })) }],
+          gems: [{ skill: "Radiance", sups: ["Ignite III", "Searing Flame III", "Swift Affliction II", "Fire Attunement"] }, { skill: "Frost Bomb", sups: ["Potent Exposure", "Prolonged Duration II", "Magnified Area II"] }, { skill: "Elemental Weakness", sups: ["Cursed Ground", "Heightened Curse", "Magnified Area II"] }] },
+        { id: "sq-z-staff", icon: "", art: RG_ART.searing, name: "The Searing Touch (staff)", kind: "unique", cost: "~57 ex", div: 0.19,
+          what: "Stronger burns that spread.", find: "The Searing Touch", buy: [{ label: "The Searing Touch", q: uq("The Searing Touch", "Pyrophyte Staff") }] },
+        { id: "sq-z-candle", icon: "", art: RG_ART.candle, name: "Candlemaker (gloves), from 12: your boss button", kind: "unique", cost: "~8 ex", div: 0.026,
+          what: "Hold its Incinerate on bosses until you have Flameblast.", find: "Candlemaker", buy: [{ label: "Candlemaker", q: uq("Candlemaker", "Sombre Gloves") }] },
+        { id: "sq-z-spear", icon: "", art: SQ_ART.saitha, name: "Saitha's Spear, for the Squire: when you're 34", kind: "unique", cost: "~4 ex", div: 0.013,
+          what: "His hits aggravate your burns, for 100% extra burn damage. Give him Rake to use with it.", find: "Saitha's Spear", buy: [{ label: "Saitha's Spear", q: uq("Saitha's Spear", "Barbed Spear") }],
+          gems: [{ skill: "Summon Squire", sups: ["Rake"] }] },
+        { id: "sq-z-belt", icon: "", art: RG_ART.solerai, name: "Solerai's Radiance (belt), from 45: only if you stay on fire past 46", kind: "unique", cost: "~13 ex", div: 0.041,
+          what: "UncleJay says it nearly doubles the damage. You switch to Brutus at about the same time, so skip it if that's the plan.", find: "Solerai's Radiance", buy: [{ label: "Solerai's Radiance", q: uq("Solerai's Radiance", "Plate Belt") }] },
       ] }, { name: "If you'd rather spend for speed", items: [
         { id: "sq-e-agnar", icon: "", art: SQ_ART.agnar, name: "Optional: Agnar (two-handed sword), from 9", kind: "unique", cost: "~3 div", div: 3,
           what: "Ruetoo's levelling sword. Its cold damage grows with your level, so it carries you to 46. You can sell it afterwards.", find: "Agnar",
