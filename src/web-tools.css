@@ -3,60 +3,60 @@
 .webtool-bar > button:not(.link) { padding: 5px 10px; min-width: 34px; }
 .webtool-fan { flex: 1; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .webtool-area { display: grid; place-items: center; flex: 1; min-height: 0; border: 1px solid var(--line);
-  border-radius: 8px; background: var(--panel); }
+  border-radius: var(--r-md); background: var(--panel); }
 /* 19 Dec 2026: the side list, the tabs and the site fill the window below the bar (the page measures the height). */
 .webtool-split { display: flex; gap: 10px; min-height: 220px; }
 .webtool-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.webtool-bar .ec-pin { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); padding: 5px 9px; }
+.webtool-bar .ec-pin { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--text-2); padding: 5px 9px; }
 
 /* The wishlist beside the trade site (19 Dec 2026, design A of mockups/wishlist-trade.html). */
 .twish { flex: 0 0 300px; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border: 1px solid var(--line);
-  border-radius: 8px; overflow: hidden; }
+  border-radius: var(--r-md); overflow: hidden; }
 /* Trade helper step 4: the side list's tabs (TradeSide.tsx). */
 .twish-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .tside-tabs { display: grid; grid-template-columns: repeat(6, 1fr); border-bottom: 1px solid var(--line); flex: none; }
 .tside-tab { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 0; padding: 7px 0 5px;
-  border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-size: 9.5px; line-height: 1.1; letter-spacing: 0; }
-.tside-tab .ic { font-size: 14px; line-height: 1; }
+  border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-size: var(--fs-xs); line-height: 1.1; letter-spacing: 0; }
+.tside-tab .ic { font-size: var(--fs-md); line-height: 1; }
 .tside-tab:hover { color: var(--text); background: transparent; }
 .tside-tab.on { color: var(--gold); border-bottom-color: var(--gold); }
-.tside-badge { position: absolute; top: 3px; right: calc(50% - 22px); min-width: 15px; padding: 0 4px; border-radius: 8px; background: var(--gold);
-  color: #1a1408; font-size: 10px; line-height: 15px; font-weight: 700; }
+.tside-badge { position: absolute; top: 3px; right: calc(50% - 22px); min-width: 15px; padding: 0 4px; border-radius: var(--r-md); background: var(--gold);
+  color: #1a1408; font-size: var(--fs-xs); line-height: 15px; font-weight: 600; }
 .tside-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); flex: none; }
 .tside-grow { flex: 1; min-width: 0; }
 .tside-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 6px 8px; scrollbar-width: thin; }
-.tside-row { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 7px; cursor: pointer; }
+.tside-row { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: var(--r-md); cursor: pointer; }
 .tside-row.plain { cursor: default; }
 .tside-row:hover { background: var(--raised); }
 .tside-row.on { background: var(--gold-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 55%, transparent); }
 .tside-row > img { flex: none; width: 32px; height: 32px; object-fit: contain; }
 .tside-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.tside-nm { font-size: 13px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.tside-sub { font-size: 11.5px; color: var(--muted); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tside-nm { font-size: var(--fs-sm); line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tside-sub { font-size: var(--fs-xs); color: var(--muted); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tside-acts { display: none; gap: 2px; flex: none; }
 .tside-row:hover .tside-acts { display: flex; }
-.tside-acts button { min-height: 0; height: 22px; padding: 0 6px; font-size: 12px; line-height: 1; }
+.tside-acts button { min-height: 0; height: 22px; padding: 0 6px; font-size: var(--fs-xs); line-height: 1; }
 .tside-acts button.on { color: var(--gold); border-color: var(--gold); }
 .tside-group.static { cursor: default; color: var(--muted); }
 .tside-group { display: flex; justify-content: space-between; width: 100%; margin: 6px 0 0; padding: 6px 6px 4px; border: 0; border-radius: 0;
-  background: transparent; color: var(--muted); font-size: 11.5px; min-height: 0; }
+  background: transparent; color: var(--muted); font-size: var(--fs-xs); min-height: 0; }
 .tside-group:hover { color: var(--text); background: transparent; }
 .tside-edit { display: flex; gap: 4px; padding: 0 6px 6px; }
 .tside-edit input { flex: 1; min-width: 0; }
-.tside-empty { margin: 0; padding: 14px 8px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.tside-empty { margin: 0; padding: 14px 8px; color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; }
 /* Trade helper step 5: live searches' switches and the requests-left meter. */
 .tside-running { padding: 6px 8px 8px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; flex: none; }
 .tside-run { display: flex; align-items: center; gap: 6px; }
 .tside-run-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); }
-.tside-run-nm { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tside-run-nm { flex: 1; min-width: 0; font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tside-run-sw { display: flex; gap: 2px; flex: none; }
-.tside-run-sw button { min-height: 0; height: 22px; padding: 0 4px; font-size: 12px; line-height: 1; opacity: .55; }
+.tside-run-sw button { min-height: 0; height: 22px; padding: 0 4px; font-size: var(--fs-xs); line-height: 1; opacity: .55; }
 .tside-run-sw button.on { opacity: 1; border-color: var(--gold); }
 .tside-run-sound { display: flex; align-items: center; gap: 6px; }
-.tside-room { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 7px 10px 8px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); }
+.tside-room { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 7px 10px 8px; border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--muted); }
 .tside-room b { color: var(--text); font-weight: 600; }
 .tside-room.low b { color: var(--gold); }
-.tside-room-bar { height: 3px; border-radius: 2px; background: var(--raised); overflow: hidden; }
+.tside-room-bar { height: 3px; border-radius: var(--r-sm); background: var(--raised); overflow: hidden; }
 .tside-room-bar > span { display: block; height: 100%; background: var(--green); }
 .tside-room.low .tside-room-bar > span { background: var(--gold); }
 .twish-head { padding: 10px 10px 8px; border-bottom: 1px solid var(--line); display: grid; gap: 5px; }
@@ -65,54 +65,54 @@
 .twish-phase + .twish-phase { border-top: 1px solid var(--line); }
 /* Stage by stage (25 Dec 2026, pick A of mockups/my-build-looks-2): one stage open, the rest a line each, and quiet group
    names that say which levels they're for. */
-.twish-ph { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-radius: 7px; background: transparent; padding: 9px 8px; color: var(--text); text-align: left; font-size: 14.5px; line-height: 1.25; }
+.twish-ph { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-radius: var(--r-md); background: transparent; padding: 9px 8px; color: var(--text); text-align: left; font-size: var(--fs-md); line-height: 1.25; }
 .twish-ph:hover:not(:disabled) { color: var(--text); background: var(--raised); border: 0; }
 .twish-ph.on { background: var(--raised); }
-.twish-ph i { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 1.5px solid var(--line-2); border-radius: 50%; color: var(--muted); font-style: normal; font-size: 13px; }
+.twish-ph i { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 1.5px solid var(--line-2); border-radius: 50%; color: var(--muted); font-style: normal; font-size: var(--fs-sm); }
 .twish-ph.on i { background: var(--gold); border-color: var(--gold); color: #1a0f0c; }
 .twish-ph.done i { background: none; border-color: var(--green); color: var(--green); }
 .twish-ph-name { flex: 1; min-width: 0; }
-.twish-ph-name small { display: block; margin-top: 1px; font-size: 12px; color: var(--muted); }
-.twish-ph-n { flex: none; font-size: 12px; color: var(--muted); }
-.twish-group { display: flex; align-items: baseline; gap: 7px; width: 100%; padding: 12px 8px 4px; border: 0; background: none; color: var(--text); font-size: 14px; font-weight: 500; line-height: 1.3; text-align: left; white-space: normal; }
-.twish-group .fold-n { font-size: 12px; font-weight: 400; color: var(--muted); }
+.twish-ph-name small { display: block; margin-top: 1px; font-size: var(--fs-xs); color: var(--muted); }
+.twish-ph-n { flex: none; font-size: var(--fs-xs); color: var(--muted); }
+.twish-group { display: flex; align-items: baseline; gap: 7px; width: 100%; padding: 12px 8px 4px; border: 0; background: none; color: var(--text); font-size: var(--fs-md); font-weight: 400; line-height: 1.3; text-align: left; white-space: normal; }
+.twish-group .fold-n { font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
 .twish-group:hover:not(:disabled) { color: var(--gold); background: none; border: 0; }
 .item-pic { flex: none; position: relative; display: block; }
 .item-pic img.item-icon { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .item-pic.long img.item-icon { inset: auto; left: 50%; top: 50%; width: auto; height: 135%; max-width: none; transform: translate(-50%, -50%) rotate(26deg); }
-.twish-item { border-radius: 7px; }
+.twish-item { border-radius: var(--r-md); }
 .twish-item.on { background: var(--gold-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 55%, transparent); }
 /* What you have is one slim line with a green tick, no price, no Buy (25 Dec 2026: "it still kind of doesn't distinguish
    itself from the stuff I don't have"). */
 .twish-item.done .twish-row { padding: 2px 6px; }
 .twish-item.done .twish-boxes { flex-direction: row; }
 .twish-item.done .twish-boxes.many { grid-template-columns: repeat(3, 1fr); }
-.twish-item.done .twish-nm, .twish-item.done .twish-step .wish-md, .twish-item.done .twish-step .wish-md b { color: var(--muted); font-size: 13px; font-weight: 400; }
+.twish-item.done .twish-nm, .twish-item.done .twish-step .wish-md, .twish-item.done .twish-step .wish-md b { color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
 .twish-item.done .twish-nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .twish-item.done .item-pic { opacity: .5; }
 .twish-item.done .twish-step .wish-md { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .twish-boxes .wish-box.on, .twish-boxes .wish-box.on:hover:not(:disabled) { background: var(--green); border-color: var(--green); }
-.twish-row { display: flex; align-items: center; gap: 8px; padding: 6px 6px; border-radius: 7px; }
+.twish-row { display: flex; align-items: center; gap: 8px; padding: 6px 6px; border-radius: var(--r-md); }
 .twish-row.can { cursor: pointer; }
 .twish-row.can:hover { background: var(--raised); }
 .twish-boxes { display: flex; flex-direction: column; gap: 3px; flex: none; }
 .twish-boxes.many { display: grid; grid-template-columns: 1fr 1fr; }
-.twish-boxes .wish-box { width: 18px; height: 18px; min-height: 0; font-size: 11px; line-height: 1; border-width: 1.5px; }
+.twish-boxes .wish-box { width: 18px; height: 18px; min-height: 0; font-size: var(--fs-xs); line-height: 1; border-width: 1.5px; }
 .twish-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.twish-nm { font-size: 14.5px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.twish-what { font-size: 12px; color: var(--muted); line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.twish-nm { font-size: var(--fs-md); line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.twish-what { font-size: var(--fs-xs); color: var(--muted); line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .twish-buys { display: flex; flex-wrap: wrap; gap: 2px 8px; }
 .twish-buys .link { text-align: left; }
-.twish-buys .link { font-size: 11.5px; padding: 0; }
+.twish-buys .link { font-size: var(--fs-xs); padding: 0; }
 .twish-end { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-.twish-end .wish-price { min-width: 0; max-width: 86px; font-size: 12px; white-space: normal; text-align: right; line-height: 1.25; }
+.twish-end .wish-price { min-width: 0; max-width: 86px; font-size: var(--fs-xs); white-space: normal; text-align: right; line-height: 1.25; }
 .twish-end .wish-price .cur-icon { width: 16px; height: 16px; vertical-align: -4px; }
 .twish-end .wish-price-sub { display: none; }
-.twish-state { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.twish-state { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
 .twish-state.open { color: var(--green); }
-.twish-ex { font-size: 12px; color: var(--text-2); }
-.twish-state.buy { color: var(--gold); border: 1px solid var(--gold); border-radius: 6px; padding: 0 7px; }
-.twish .wish-paid { margin: 2px 0 6px; padding: 8px 10px; gap: 6px 8px; font-size: 12.5px; }
+.twish-ex { font-size: var(--fs-xs); color: var(--text-2); }
+.twish-state.buy { color: var(--gold); border: 1px solid var(--gold); border-radius: var(--r-md); padding: 0 7px; }
+.twish .wish-paid { margin: 2px 0 6px; padding: 8px 10px; gap: 6px 8px; font-size: var(--fs-sm); }
 .webtool-bar > button.on { border-color: var(--gold); color: var(--gold); }
 .webtool-exts { display: grid; gap: 12px; max-width: 760px; }
 .webtool-exts h3 { margin: 0 0 6px; }
@@ -125,37 +125,37 @@
 
 /* Trade page tabs (19 Dec 2026, design A of mockups/buy-tabs.html). */
 .webtool-links { display: inline-flex; align-items: center; gap: 6px; }
-.webtool-links .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 7px; overflow: hidden; }
-.webtool-links .seg button { border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 4px 9px; font-size: 12.5px; }
+.webtool-links .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: var(--r-md); overflow: hidden; }
+.webtool-links .seg button { border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 4px 9px; font-size: var(--fs-sm); }
 .webtool-links .seg button.on { background: var(--gold-bg); color: var(--gold); }
 .webtool-gear-none { color: var(--gold); }
 .webtool-gear-paste { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .webtool-gear-paste input { flex: 1 1 260px; min-width: 200px; }
 .webtool-tabs { display: flex; align-items: flex-end; gap: 4px; padding-left: 2px; overflow-x: auto; scrollbar-width: thin; }
 .webtool-tab { display: flex; align-items: center; gap: 7px; flex: 0 1 220px; min-width: 110px; padding: 5px 6px 6px 9px;
-  border: 1px solid var(--line); border-bottom: none; border-radius: 8px 8px 0 0; background: var(--panel);
-  color: var(--text-2); font-size: 13px; cursor: pointer; user-select: none; }
+  border: 1px solid var(--line); border-bottom: none; border-radius: var(--r-md) var(--r-md) 0 0; background: var(--panel);
+  color: var(--text-2); font-size: var(--fs-sm); cursor: pointer; user-select: none; }
 .webtool-tab:hover { color: var(--text); }
 .webtool-tab.on { background: var(--raised); color: var(--text); border-color: var(--line-2); box-shadow: inset 0 2px 0 var(--gold); }
 .webtool-tab-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.webtool-tab-x { flex: none; border: 0; background: transparent; color: var(--muted); padding: 0 5px; font-size: 15px; line-height: 1; border-radius: 4px; }
+.webtool-tab-x { flex: none; border: 0; background: transparent; color: var(--muted); padding: 0 5px; font-size: var(--fs-md); line-height: 1; border-radius: var(--r-sm); }
 .webtool-tab-x:hover { color: var(--text); background: var(--line); }
-.webtool-tab-new { flex: none; border: 0; background: transparent; color: var(--muted); font-size: 17px; padding: 3px 10px 6px; }
+.webtool-tab-new { flex: none; border: 0; background: transparent; color: var(--muted); font-size: var(--fs-lg); padding: 3px 10px 6px; }
 .webtool-tab-new:hover { color: var(--gold); }
 .webtool-bar .webtool-tabs { flex: 1; min-width: 0; align-self: stretch; margin: 0 6px; gap: 6px; align-items: center; }
 /* Bigger pictures and the item's own colour (25 Dec 2026, pick A of mockups/my-build-looks-3). */
-.webtool-bar .webtool-tab { border-bottom: 1px solid var(--line); border-radius: 9px; padding: 2px 4px 2px 6px; min-height: 42px; min-width: 124px; font-size: 14.5px; }
+.webtool-bar .webtool-tab { border-bottom: 1px solid var(--line); border-radius: var(--r-lg); padding: 2px 4px 2px 6px; min-height: 42px; min-width: 124px; font-size: var(--fs-md); }
 .webtool-bar .webtool-tab.site { flex: 0 0 auto; min-width: 0; padding-left: 11px; }
 .webtool-bar .webtool-tab-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; line-height: 1.12; }
 .webtool-bar .webtool-tabs { overflow-y: hidden; }
 .webtool-bar .webtool-tab.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 .webtool-bar > .webtool-opt { margin-left: auto; }
-.webtool-opts { flex-wrap: wrap; gap: 8px 18px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.webtool-opts { flex-wrap: wrap; gap: 8px 18px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); }
 
 /* Recommended trade extensions (19 Dec 2026). */
 .webtool-pick { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
 .webtool-pick:first-of-type { border-top: none; }
-.webtool-pick img { flex: none; border-radius: 8px; }
+.webtool-pick img { flex: none; border-radius: var(--r-md); }
 .webtool-pick .webtool-ext-text { flex: 1; min-width: 0; }
 .webtool-pick-have { color: var(--green); white-space: nowrap; }
 /* Step 7: the Build tab, one search per gear slot. */
@@ -167,47 +167,47 @@
 /* One wishlist, beside the trade site (23 Dec 2026): its tools, notes, Live and adding an item. */
 .twish-top { display: flex; gap: 5px; }
 .twish-top .twish-pick { flex: 1; min-width: 0; }
-.twish-top > button { min-height: 0; padding: 0; width: 32px; font-size: 16px; line-height: 1; flex: none; }
+.twish-top > button { min-height: 0; padding: 0; width: 32px; font-size: var(--fs-lg); line-height: 1; flex: none; }
 .twish-top > button.on { border-color: var(--gold); color: var(--gold); }
 .twish-head .cur-icon { vertical-align: -3px; margin-left: 2px; }
 .twish-head b { color: var(--text); }
-.twish-bar { height: 5px; border-radius: 3px; background: var(--raised); overflow: hidden; }
-.twish-bar i { display: block; height: 100%; background: var(--gold); border-radius: 3px; transition: width .3s; }
-.twish-manage, .twish-add, .twish-live { display: grid; gap: 7px; padding: 9px 10px; border: 1px solid var(--line-2); border-radius: 7px; background: var(--raised); }
+.twish-bar { height: 5px; border-radius: var(--r-sm); background: var(--raised); overflow: hidden; }
+.twish-bar i { display: block; height: 100%; background: var(--gold); border-radius: var(--r-sm); transition: width .3s; }
+.twish-manage, .twish-add, .twish-live { display: grid; gap: 7px; padding: 9px 10px; border: 1px solid var(--line-2); border-radius: var(--r-md); background: var(--raised); }
 .twish-manage label, .twish-manage .text { display: block; width: 100%; margin: 0; }
 .twish-manage select { width: 100%; }
 .twish-manage-links { display: flex; gap: 12px; }
 .twish-manage .link, .twish-add .link { justify-self: start; text-align: left; padding: 0; }
 .twish-manage .danger { border-color: var(--red); color: var(--red); }
 .twish-add { margin: 6px 0; }
-.twish-live { margin: 2px 6px 8px; font-size: 12.5px; }
+.twish-live { margin: 2px 6px 8px; font-size: var(--fs-sm); }
 .twish-live-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .twish-live-row > .text { flex: 1 1 64px; min-width: 0; width: 64px; margin: 0; }
-.twish .orb-pick button { padding: 3px 6px; font-size: 11.5px; }
+.twish .orb-pick button { padding: 3px 6px; font-size: var(--fs-xs); }
 .twish-watch { display: flex; gap: 6px; align-items: flex-start; }
 .twish-watch input { margin: 2px 0 0; }
-.twish-on { font-size: 11.5px; line-height: 1.3; color: var(--green); }
+.twish-on { font-size: var(--fs-xs); line-height: 1.3; color: var(--green); }
 .twish-on .cur-icon, .tside-run-nm .cur-icon { width: 13px; height: 13px; vertical-align: -2px; margin-left: 2px; }
 .tside-run-dot.slow { box-shadow: none; opacity: .6; }
 .twish-btns { display: flex; align-items: center; gap: 3px; }
-.twish-b { min-height: 0; padding: 0 5px; font-size: 11px; line-height: 17px; border-radius: 6px; color: var(--muted); background: transparent; border: 1px solid var(--line-2); }
+.twish-b { min-height: 0; padding: 0 5px; font-size: var(--fs-xs); line-height: 17px; border-radius: var(--r-md); color: var(--muted); background: transparent; border: 1px solid var(--line-2); }
 .twish-b:hover { color: var(--text); border-color: var(--gold); }
 .twish-b.live { color: var(--green); border-color: var(--green); }
-.twish-more { margin: 0 8px 8px 34px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.twish-more { margin: 0 8px 8px 34px; font-size: var(--fs-sm); line-height: 1.45; color: var(--text-2); }
 .twish-more p { margin: 3px 0; }
 .twish-more ol { margin: 2px 0 6px; padding-left: 18px; }
 .twish-more li { margin: 3px 0; }
 .twish-more ol .item-icon { vertical-align: middle; width: 20px; height: 20px; }
 .twish-more .wish-warn { padding: 6px 8px; }
 .twish-step { align-items: flex-start; }
-.twish-step .wish-md { font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
-.twish-step .wish-md b { color: var(--text); font-weight: 500; }
-.twish-watch-b { min-height: 0; margin: 2px 0 5px; padding: 2px 10px; font-size: 12px; border-radius: 6px; }
+.twish-step .wish-md { font-size: var(--fs-sm); line-height: 1.4; overflow-wrap: anywhere; }
+.twish-step .wish-md b { color: var(--text); font-weight: 400; }
+.twish-watch-b { min-height: 0; margin: 2px 0 5px; padding: 2px 10px; font-size: var(--fs-xs); border-radius: var(--r-md); }
 .twish-watch-b.live { color: var(--green); border-color: var(--green); }
 .twish-step .item-icon, .twish-step .wish-noicon { width: 24px; height: 24px; }
 .twish-notes { padding: 0 8px 4px; }
 .twish-notes > .link { padding: 3px 0; color: var(--muted); }
-.twish-notes .wish-notes { margin: 2px 0 6px; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.twish-notes .wish-notes { margin: 2px 0 6px; font-size: var(--fs-sm); line-height: 1.45; overflow-wrap: anywhere; }
 .twish-notes .wish-notes p { margin: 3px 0; }
 .twish-level { display: flex; align-items: center; gap: 6px; margin: 2px 6px 6px; }
 .twish-none { padding: 14px 8px; }
@@ -216,3 +216,11 @@
 .twish-many { display: flex; align-items: center; gap: 8px; }
 .twish-many .wish-n { width: 62px; margin: 0 !important; }
 .twish .wg-note { white-space: normal; min-width: 0; flex: 1 1 100%; }
+
+/* Design pass (25 Dec 2026, DESIGN.md): room for whole names, a line between rows, gold kept for the Buy button. */
+.twish { flex-basis: 350px; }
+.twish-item { border-top: 1px solid var(--line); border-radius: 0; }
+.twish-row { gap: 10px; padding: var(--s-2) 6px; }
+.twish-group { padding: 20px 8px var(--s-2); font-size: var(--fs-lg); }
+.twish-end .wish-price { max-width: 110px; color: var(--text); }
+.twish-state.buy { padding: 1px 10px; }

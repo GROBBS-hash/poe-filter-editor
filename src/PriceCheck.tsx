@@ -65,7 +65,7 @@ export default function PriceCheck({ keys }: { keys: Record<string, string> }) {
             {saved.map((x) => (
               <li key={x.id}>
                 <span className="pc-name" title={x.setup.filters.filter((f) => f.enabled).map((f) => f.label).join("\n")}>{x.name}</span>
-                <button className={x.live ? "primary" : ""} onClick={() => call("saved_live", { id: x.id, on: !x.live })}
+                <button className={x.live ? "picked" : ""} onClick={() => call("saved_live", { id: x.id, on: !x.live })}
                   title={x.live ? "Live is on: new listings pop up over the game. Click to stop." : "Pop up new listings over the game while you play"}>
                   {x.live ? "Live: on" : "Go live"}</button>
                 <button className="link" title="Delete this search" aria-label={`Delete ${x.name}`} onClick={() => call("saved_delete", { id: x.id })}>✕</button>

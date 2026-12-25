@@ -1,57 +1,57 @@
 /* League challenges (10 Dec 2026): the Challenges page, the Ctrl+D map lines and the in-game window. */
 .chl { display: flex; flex-direction: column; gap: 12px; }
 .chl-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.chl-stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; }
-.chl-stat span { font-size: 12px; color: var(--muted); }
-.chl-stat b { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.chl-stat b.sm { font-size: 14px; font-weight: 600; margin-top: 4px; }
+.chl-stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; }
+.chl-stat span { font-size: var(--fs-xs); color: var(--muted); }
+.chl-stat b { font-size: var(--fs-xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.chl-stat b.sm { font-size: var(--fs-md); font-weight: 600; margin-top: 4px; }
 .chl .good, .chl-map .good { color: var(--green); }
 
 .chl-plan { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
-.chl-rank { flex: 0 0 22px; height: 22px; border-radius: 50%; background: var(--gold-bg); color: var(--gold); font-weight: 650; font-size: 12.5px; display: grid; place-items: center; }
+.chl-rank { flex: 0 0 22px; height: 22px; border-radius: 50%; background: var(--gold-bg); color: var(--gold); font-weight: 600; font-size: var(--fs-sm); display: grid; place-items: center; }
 .chl-plan-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .chl-setup { color: var(--text-2); }
-.chl-score { font-weight: 650; color: var(--gold); white-space: nowrap; }
+.chl-score { font-weight: 600; color: var(--gold); white-space: nowrap; }
 .chl-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.chl-chip { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; background: rgba(167,139,250,.14); color: #c9b8ff; border: 1px solid rgba(167,139,250,.3); white-space: nowrap; }
+.chl-chip { font-size: var(--fs-xs); padding: 1px 8px; border-radius: var(--r-pill); background: rgba(167,139,250,.14); color: #c9b8ff; border: 1px solid rgba(167,139,250,.3); white-space: nowrap; }
 .chl-chip.more { background: var(--input); color: var(--text-2); border-color: var(--line); }
 
 .chl-row { border-top: 1px solid var(--line); }
 .chl-row.done .chl-name { color: var(--muted); }
-.chl-row-head { display: flex; align-items: center; gap: 10px; padding: 7px 2px; cursor: pointer; font-size: 13.5px; }
+.chl-row-head { display: flex; align-items: center; gap: 10px; padding: 7px 2px; cursor: pointer; font-size: var(--fs-md); }
 .chl-row-head:hover { background: var(--raised); }
 .chl-name { flex: 0 0 auto; font-weight: 600; }
 .chl-hint { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chl-bar { flex: 0 0 90px; height: 6px; border-radius: 3px; background: var(--input); overflow: hidden; }
+.chl-bar { flex: 0 0 90px; height: 6px; border-radius: var(--r-sm); background: var(--input); overflow: hidden; }
 .chl-bar i { display: block; height: 100%; background: var(--green); }
-.chl-num { flex: 0 0 150px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--text-2); }
+.chl-num { flex: 0 0 150px; text-align: right; font-variant-numeric: tabular-nums; font-size: var(--fs-sm); color: var(--text-2); }
 .chl-detail { padding: 2px 4px 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .chl-steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 14px; }
 .chl-steps.many { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.chl-step { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.chl-step { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); cursor: pointer; }
 .chl-step.done > span { color: var(--muted); text-decoration: line-through; }
 
-.chl-map { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: rgba(95,211,138,.07); border: 1px solid rgba(95,211,138,.25); display: flex; flex-direction: column; gap: 5px; }
+.chl-map { margin-top: 8px; padding: 8px 10px; border-radius: var(--r-md); background: rgba(95,211,138,.07); border: 1px solid rgba(95,211,138,.25); display: flex; flex-direction: column; gap: 5px; }
 .chl-map .good { color: var(--green); }
 
 .chl-win .chl-chips { margin-top: 5px; }
 .chl-could { margin-top: 5px; color: #ffcf8a; }
-.chl-check { margin: 5px 0 0; padding-left: 16px; font-size: 12.5px; line-height: 1.5; }
-.chl-mini { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; margin-top: 3px; }
+.chl-check { margin: 5px 0 0; padding-left: 16px; font-size: var(--fs-sm); line-height: 1.5; }
+.chl-mini { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-sm); margin-top: 3px; }
 
 /* Best runs: each challenge with its progress and what the run needs (10 Dec, he asked to see what each one needs). */
-.chl-hits { display: flex; flex-direction: column; margin-top: 2px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.chl-hits { display: flex; flex-direction: column; margin-top: 2px; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
 .chl-hit { border-top: 1px solid var(--line); }
 .chl-hit:first-child { border-top: 0; }
-.chl-hit-head { display: flex; align-items: baseline; gap: 10px; padding: 6px 10px 3px; font-size: 13px; }
+.chl-hit-head { display: flex; align-items: baseline; gap: 10px; padding: 6px 10px 3px; font-size: var(--fs-sm); }
 .chl-hit-name { font-weight: 600; flex: 0 0 auto; }
 .chl-hit-what { flex: 1; min-width: 0; color: #c9b8ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chl-hit-prog { flex: 0 0 auto; font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--text-2); }
+.chl-hit-prog { flex: 0 0 auto; font-variant-numeric: tabular-nums; font-size: var(--fs-sm); color: var(--text-2); }
 .chl-hit-prog b { color: var(--green); font-weight: 600; }
 .chl-needs { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 0 10px 6px 10px; }
-.chl-need { font-size: 11.5px; padding: 1px 8px; border-radius: 6px; background: rgba(95,211,138,.08); border: 1px solid rgba(95,211,138,.25); color: var(--text); }
+.chl-need { font-size: var(--fs-xs); padding: 1px 8px; border-radius: var(--r-md); background: rgba(95,211,138,.08); border: 1px solid rgba(95,211,138,.25); color: var(--text); }
 .chl-need::before { content: "✓ "; color: var(--green); }
-.chl-said { padding: 0 10px 7px 10px; font-size: 12px; color: var(--muted); }
+.chl-said { padding: 0 10px 7px 10px; font-size: var(--fs-xs); color: var(--muted); }
 .chl-said summary { cursor: pointer; width: fit-content; }
 .chl-said[open] { font-style: italic; }
 .chl-more { align-self: flex-start; }
@@ -60,82 +60,82 @@
 .chl-auto { margin-top: -4px; }
 .chl-moves { display: flex; flex-direction: column; gap: 4px; }
 .chl-moves-head { display: flex; gap: 8px; align-items: baseline; }
-.chl-move { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; padding: 6px 0; border-top: 1px solid var(--line); }
+.chl-move { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-md); padding: 6px 0; border-top: 1px solid var(--line); }
 .chl-move:first-of-type { border-top: 0; }
-.chl-moves.compact .chl-move { font-size: 12.5px; padding: 3px 0; gap: 3px; }
+.chl-moves.compact .chl-move { font-size: var(--fs-sm); padding: 3px 0; gap: 3px; }
 .chl-move-top { display: flex; align-items: baseline; gap: 8px; }
 .chl-move-name { font-weight: 600; }
-.chl-gain { font-size: 11.5px; font-weight: 700; color: #0f2417; background: var(--green); border-radius: 999px; padding: 0 7px; font-variant-numeric: tabular-nums; }
+.chl-gain { font-size: var(--fs-xs); font-weight: 600; color: #0f2417; background: var(--green); border-radius: var(--r-pill); padding: 0 7px; font-variant-numeric: tabular-nums; }
 .chl-move-num { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; display: flex; align-items: baseline; gap: 5px; }
 .chl-was { color: var(--text-2); }
-.chl-move-num b { color: var(--green); font-weight: 700; font-size: 1.08em; }
-.chl-goal { margin-left: 8px; padding: 0 7px; border-radius: 6px; border: 1px solid var(--line); color: var(--text); font-weight: 600; background: var(--input); }
+.chl-move-num b { color: var(--green); font-weight: 600; font-size: 1.08em; }
+.chl-goal { margin-left: 8px; padding: 0 7px; border-radius: var(--r-md); border: 1px solid var(--line); color: var(--text); font-weight: 600; background: var(--input); }
 .chl-moves.compact .chl-goal { margin-left: 4px; padding: 0 4px; }
-.chl-track { display: flex; height: 8px; border-radius: 4px; background: var(--input); overflow: hidden; }
+.chl-track { display: flex; height: 8px; border-radius: var(--r-sm); background: var(--input); overflow: hidden; }
 .chl-moves.compact .chl-track { height: 5px; }
 .chl-track i { display: block; height: 100%; }
 .chl-track .was { background: rgba(255,255,255,.28); }
 .chl-track .gain { background: var(--green); box-shadow: 0 0 8px rgba(95,211,138,.6); }
 .chl-move.fin .chl-move-name, .chl-move.fin .chl-move-num b { color: var(--gold); }
 .chl-move.fin .chl-track .was, .chl-move.fin .chl-track .gain { background: var(--gold); box-shadow: none; }
-.chl-missed { color: #ffcf8a; font-size: 12.5px; margin-top: 2px; }
+.chl-missed { color: #ffcf8a; font-size: var(--fs-sm); margin-top: 2px; }
 
 /* Your map setup now: keep / drop (10 Dec: "you no longer have to run Threads because you've done all these"). */
 .chl-setup-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.chl-setup-h { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+.chl-setup-h { font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
 .chl-setup-h.keep { color: var(--green); }
 .chl-setup-h.drop { color: #ffcf8a; }
-.chl-part { display: flex; flex-direction: column; padding: 5px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.chl-part { display: flex; flex-direction: column; padding: 5px 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
 .chl-part.dropped b { text-decoration: line-through; text-decoration-color: rgba(255,207,138,.7); }
-.chl-new { display: inline-block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: #1a1306; background: var(--gold); border-radius: 4px; padding: 0 5px; margin-right: 6px; text-decoration: none; vertical-align: 1px; }
-.chl-drop-mini { font-size: 12.5px; color: #ffcf8a; text-decoration: line-through; text-decoration-color: rgba(255,207,138,.5); }
+.chl-new { display: inline-block; font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; color: #1a1306; background: var(--gold); border-radius: var(--r-sm); padding: 0 5px; margin-right: 6px; text-decoration: none; vertical-align: 1px; }
+.chl-drop-mini { font-size: var(--fs-sm); color: #ffcf8a; text-decoration: line-through; text-decoration-color: rgba(255,207,138,.5); }
 .chl-drop-mini .chl-new { text-decoration: none; }
 .chl-only { color: #ffcf8a; }
 
 /* Viron's guide tips (10 Dec: he links his Google Doc guide every league). */
-.chl-guide { font-size: 12.5px; }
+.chl-guide { font-size: var(--fs-sm); }
 .chl-guide summary { cursor: pointer; width: fit-content; color: #9ecbff; }
 .chl-guide ul { margin: 4px 0 2px; padding-left: 18px; line-height: 1.45; }
 .chl-hit-more { display: flex; flex-direction: column; gap: 2px; padding: 0 10px 7px 10px; }
 .chl-hit-more .chl-said { padding: 0; }
-.chl-steptip { font-size: 12px; color: #ffe2a8; padding: 0 10px 4px 10px; }
+.chl-steptip { font-size: var(--fs-xs); color: #ffe2a8; padding: 0 10px 4px 10px; }
 .chl-steptip.block { display: block; padding: 0; }
 .chl-easy { color: var(--gold); }
-.chl-skip { margin-left: 8px; font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 4px; background: var(--input); color: var(--text-2); vertical-align: 1px; }
+.chl-skip { margin-left: 8px; font-size: var(--fs-xs); font-weight: 600; padding: 0 6px; border-radius: var(--r-sm); background: var(--input); color: var(--text-2); vertical-align: 1px; }
 .chl-moves.compact .chl-move-top { gap: 5px; }
-.chl-moves.compact .chl-move-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.chl-moves.compact .chl-gain { font-size: 10.5px; padding: 0 5px; }
+.chl-moves.compact .chl-move-name { font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.chl-moves.compact .chl-gain { font-size: var(--fs-xs); padding: 0 5px; }
 
 /* Which Thread types to run (10 Dec: "which threads we still need to run"). */
-.chl-threads { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; padding: 8px 10px; border-radius: 8px; background: rgba(167,139,250,.07); border: 1px solid rgba(167,139,250,.22); }
-.chl-thread { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.chl-threads { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; padding: 8px 10px; border-radius: var(--r-md); background: var(--raised); }
+.chl-thread { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-sm); }
 .chl-thread b { color: #c9b8ff; min-width: 80px; }
-.chl-thread-why { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--text-2); }
+.chl-thread-why { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--fs-sm); color: var(--text-2); }
 .chl-thread { align-items: center; }
-.chl-thread-n { flex: 0 0 18px; height: 18px; border-radius: 50%; background: rgba(167,139,250,.25); color: #e3d9ff; font-size: 11px; font-weight: 700; display: grid; place-items: center; align-self: center; }
+.chl-thread-n { flex: 0 0 18px; height: 18px; border-radius: 50%; background: rgba(167,139,250,.25); color: #e3d9ff; font-size: var(--fs-xs); font-weight: 600; display: grid; place-items: center; align-self: center; }
 .chl-threads-mini b { color: #c9b8ff; }
 .chl-soon p { margin: 4px 0; }
 
 /* "What's a tier 3 Fate?" */
-.chl-fate { margin: 4px 10px 6px; font-size: 12.5px; }
+.chl-fate { margin: 4px 10px 6px; font-size: var(--fs-sm); }
 .chl-fate summary { cursor: pointer; width: fit-content; color: #c9a2ff; }
 .chl-fate p { margin: 6px 0; }
 .chl-fate-eg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
-.chl-fate-card { padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(180, 140, 255, 0.45); background: rgba(120, 80, 200, 0.18); }
+.chl-fate-card { padding: 2px 8px; border-radius: var(--r-sm); border: 1px solid rgba(180, 140, 255, 0.45); background: rgba(120, 80, 200, 0.18); }
 .chl-fate-card.t3 { border-color: #c9a2ff; background: rgba(150, 100, 240, 0.35); font-weight: 600; }
 .chl-fate-yes { color: #6fd08c; font-weight: 600; }
 .chl-fate-no { color: #e07070; font-weight: 600; }
 /* Just the Threads, or do the mechanic too (10 Dec, he asked) */
 .chl-thread { flex-wrap: wrap; }
-.chl-thread-do { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px; background: rgba(255,255,255,.07); color: var(--text-2); white-space: nowrap; }
+.chl-thread-do { font-size: var(--fs-xs); font-weight: 600; padding: 1px 7px; border-radius: var(--r-lg); background: rgba(255,255,255,.07); color: var(--text-2); white-space: nowrap; }
 .chl-thread-do.yes { background: rgba(240,170,60,.18); color: #f0b45a; }
-.chl-thread-todo { flex: 1 0 100%; padding-left: 26px; font-size: 12.5px; color: var(--text-2); }
+.chl-thread-todo { flex: 1 0 100%; padding-left: 26px; font-size: var(--fs-sm); color: var(--text-2); }
 
 /* Last map for … (10 Dec) */
-.chl-last { margin: 0 0 12px; padding: 9px 12px; border-radius: 8px; border: 1px solid rgba(240,180,90,.55); background: rgba(240,170,60,.1); display: flex; flex-direction: column; gap: 4px; }
-.chl-last-head { color: #f0b45a; font-weight: 700; font-size: 14px; }
-.chl-last-row { font-size: 13px; }
-.chl-last-drop { font-size: 12.5px; color: #e7d3ad; }
+.chl-last { margin: 0 0 12px; padding: 9px 12px; border-radius: var(--r-md); border: 1px solid rgba(240,180,90,.55); background: rgba(240,170,60,.1); display: flex; flex-direction: column; gap: 4px; }
+.chl-last-head { color: #f0b45a; font-weight: 600; font-size: var(--fs-md); }
+.chl-last-row { font-size: var(--fs-sm); }
+.chl-last-drop { font-size: var(--fs-sm); color: #e7d3ad; }
 .chl-last.compact { margin: 0 0 6px; padding: 6px 8px; }
-.chl-last.compact .chl-last-head { font-size: 13px; }
-.chl-last.compact .chl-last-row, .chl-last.compact .chl-last-drop { font-size: 12px; }
+.chl-last.compact .chl-last-head { font-size: var(--fs-sm); }
+.chl-last.compact .chl-last-row, .chl-last.compact .chl-last-drop { font-size: var(--fs-xs); }

@@ -161,7 +161,7 @@ export function CostsCard({ poe2, session, divine }: { poe2: boolean; session: S
         It's taken off the loot the tracker counts, so you see what you really make. Prices: poe.ninja, and the trade site for {poe2 ? "waystones and tablets" : "maps"} (cheapest instant buyouts).</p>
       <div className="row mc-presets">
         {mine.list.map((p) => (
-          <button key={p.id} className={`small ${p.id === preset.id ? "primary" : ""}`} onClick={() => setMine({ ...mine, use: p.id })}>{p.name} · {moneyShortText(perMap(p), divine)}</button>
+          <button key={p.id} className={`small ${p.id === preset.id ? "picked" : ""}`} onClick={() => setMine({ ...mine, use: p.id })}>{p.name} · {moneyShortText(perMap(p), divine)}</button>
         ))}
         <button className="small link" onClick={newPreset}>+ Another strategy</button>
       </div>

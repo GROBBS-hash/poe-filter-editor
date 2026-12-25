@@ -89,7 +89,7 @@ export default function SharePacks({ active, names, onChange }: { active: Profil
           <p className="muted small">{mine ? what(mine) : `${active.rules.length} edits, plus the saved looks they use, your theme and price settings`}.
             Not NeverSink's file: your friend's own is used.</p>
           <div className="row">
-            <button className="primary" onClick={copy}>Copy share code</button>
+            <button onClick={copy}>Copy share code</button>
             <button onClick={saveFile}>Save as a file…</button>
           </div>
           {code && <textarea className="text share-code" readOnly rows={3} value={code} onFocus={(e) => e.target.select()} />}

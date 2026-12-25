@@ -8,7 +8,7 @@
 @font-face { font-family: "Fontin SmallCaps"; src: url(/fonts/Fontin-SmallCaps.ttf) format("truetype"); font-display: block; }
 @font-face { font-family: "Fontin"; src: url(/fonts/Fontin-Regular.ttf) format("truetype"); font-weight: 400; font-display: block; }
 @font-face { font-family: "Fontin"; src: url(/fonts/Fontin-Italic.ttf) format("truetype"); font-weight: 400; font-style: italic; font-display: block; }
-@font-face { font-family: "Fontin"; src: url(/fonts/Fontin-Bold.ttf) format("truetype"); font-weight: 700; font-display: block; }
+@font-face { font-family: "Fontin"; src: url(/fonts/Fontin-Bold.ttf) format("truetype"); font-weight: 600; font-display: block; }
 /* Fontin's joined-up "ffi" is an empty character in the small caps, bold and italic files: "suffix" showed as "su  x"
    (24 Dec). So letters are never joined. */
 :root, input, textarea, select, button { font-variant-ligatures: none; }
@@ -17,7 +17,7 @@
 @font-face { font-family: "Fontin SmallCaps UI"; src: url(/fonts/Fontin-SmallCaps.ttf) format("truetype"); size-adjust: 112%; font-display: block; }
 @font-face { font-family: "Fontin UI"; src: url(/fonts/Fontin-Regular.ttf) format("truetype"); font-weight: 400; size-adjust: 108%; font-display: block; }
 @font-face { font-family: "Fontin UI"; src: url(/fonts/Fontin-Italic.ttf) format("truetype"); font-weight: 400; font-style: italic; size-adjust: 108%; font-display: block; }
-@font-face { font-family: "Fontin UI"; src: url(/fonts/Fontin-Bold.ttf) format("truetype"); font-weight: 700; size-adjust: 108%; font-display: block; }
+@font-face { font-family: "Fontin UI"; src: url(/fonts/Fontin-Bold.ttf) format("truetype"); font-weight: 600; size-adjust: 108%; font-display: block; }
 
 /* Inter's headings are drawn a little tight; the game lettering needs its normal spacing. */
 :root:not([data-font="eclipse"]) :is(.ec-section h2, .home .tn-head h3, .home .gpn-bar h2, .ec-hero h1, .ec-landscape h1, .content-head h1) { letter-spacing: .01em; }
@@ -28,13 +28,13 @@
 /* The picker: each choice drawn in its own font. */
 .font-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 10px; }
 .font-opt { display: flex; flex-direction: column; align-items: stretch; gap: 5px; text-align: left; padding: 12px 14px;
-  border-radius: 9px; border: 1px solid var(--line); background: var(--raised); cursor: pointer; }
+  border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--raised); cursor: pointer; }
 .font-opt:hover:not(:disabled) { border-color: var(--line-2); background: var(--raised); }
 .font-opt.sel, .font-opt.sel:hover { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
-.font-opt-name { font-size: 18px; line-height: 1.2; color: var(--text); display: flex; align-items: center; gap: 8px; }
-.font-opt-name em { margin-left: auto; font: 600 10.5px/1 var(--ui-font); font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
-.font-opt-item { font-size: 15px; color: #af6025; line-height: 1.25; }
-.font-opt-mod { font-size: 13.5px; color: #8888ff; line-height: 1.35; }
-.font-opt-num { font-size: 13.5px; color: var(--text-2); }
-.font-opt-what { font-size: 12px; color: var(--muted); line-height: 1.4; margin-top: 2px; }
+.font-opt-name { font-size: var(--fs-xl); line-height: 1.2; color: var(--text); display: flex; align-items: center; gap: 8px; }
+.font-opt-name em { margin-left: auto; font: 600 var(--fs-xs)/1 var(--ui-font); font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
+.font-opt-item { font-size: var(--fs-md); color: #af6025; line-height: 1.25; }
+.font-opt-mod { font-size: var(--fs-md); color: #8888ff; line-height: 1.35; }
+.font-opt-num { font-size: var(--fs-md); color: var(--text-2); }
+.font-opt-what { font-size: var(--fs-xs); color: var(--muted); line-height: 1.4; margin-top: 2px; }
 .font-credit { margin: 10px 0 0; }

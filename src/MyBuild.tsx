@@ -233,7 +233,7 @@ export default function MyBuild() {
                   </div>
                 </span>
                 <span className="row">
-                  {!b.active && <button className="primary" disabled={!!busy} onClick={() => show(b.id)}>{busy === b.id ? "Switching…" : "Show this one"}</button>}
+                  {!b.active && <button disabled={!!busy} onClick={() => show(b.id)}>{busy === b.id ? "Switching…" : "Show this one"}</button>}
                   {isLink(b.link) && <button disabled={!!busy} onClick={() => add(b.link, b.id)}>{busy === b.id ? "Updating…" : "Update"}</button>}
                   <button className="link" title="Copy its Path of Building code, to paste into PoB (Import/Export Build) or share" onClick={() => copyCode(b)}>Copy code</button>
                   <button className="link" title="Paste in a newer code from Path of Building (after you changed the build there)" onClick={() => editing?.id === b.id ? setEditing(null) : editCode(b)}>Edit code</button>
