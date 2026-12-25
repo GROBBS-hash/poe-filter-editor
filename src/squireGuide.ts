@@ -3,7 +3,7 @@
  *  two Agnar stages, Jorgen's Act 6 and Day 3 stages, Ruetoo's Stage 0, BigWingz's live character on poe.ninja, 25 Dec). The full list of
  *  what to buy, with prices, is the wishlist SQUIRE_KNIGHT; the gear here is what to wear at each stage. */
 import { GUIDE_READ, type Guide, type GuideGear, type GuideGem, type GuideStage, type GuideTree, type Line } from "./mobaGuide";
-import { SQ_ART, RG_ART } from "./wishlistGuides";
+import { CHAYULA_ART, SQ_ART, RG_ART } from "./wishlistGuides";
 import TREES from "./data/squireTrees.json";
 
 export const SQUIRE_URL = "own:immortal-squire-knight";
@@ -84,7 +84,7 @@ export function makeSquireGuide(): Guide {
       stage("Levels 20 to 40", 20, 40, tree("agnar"),
         [gem("Bloodied Blade", "Elemental Armament II", "Rapid Attacks II", "Cadence", "Rage III"), gem("Charged Slash", "Rapid Attacks II", "Elemental Armament II", "Cadence", "Concentrated Area"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II")],
         [uni("Weapon", "Agnar", A.agnar), uni("Helmet", "Greymake", R.greymake, "Until 27"), uni("Helmet", "Thrillsteel", A.thrill, "From 27"), TABULA, uni("Gloves", "Lochtonial Caress", A.loch), STEP, uni("Belt", "Midnight Braid", R.braid), SIGIL, uni("Ring", "Blackheart", R.blackheart), uni("Ring", "Polcirkeln", A.polcirkeln)],
-        [uni("Weapon", "Trephina", A.trephina, "Until you're 29"), uni("Weapon", "Shyaba", A.shyaba, "When you're 29"), uni("Weapon", "Quecholli", A.quecholli, "When you're 39"), uni("Boots", "Trampletoe", A.trample, "When you're 28")], [
+        [uni("Weapon", "Trephina", A.trephina, "Until you're 29"), uni("Weapon", "Shyaba", A.shyaba, "When you're 29"), uni("Weapon", "Quecholli", A.quecholli, "When you're 39"), uni("Helmet", "Wings of Caelyn", A.caelyn, "Your old one"), uni("Gloves", "Jarngreipr", A.jarn, "Your old ones"), uni("Body armour", "Foxshade", CHAYULA_ART.foxshade, "20% faster while his life is full"), uni("Boots", "Trampletoe", A.trample, "When you're 28")], [
           head("Get the Squire"),
           said("Level 20", "buy a fourth trial carry: all 8 points at once. Take Esteemed Mentor first, it gives you Summon Squire."),
           said("Squire", "he's only a helper for now. Give him the biggest two-handed mace he can hold. He's always one level below you."),
@@ -170,7 +170,7 @@ export function makeSquireGuide(): Guide {
 }
 
 /** Raise this when the guide's stages change: a copy he already has is then swapped for the new one, once. */
-const SQUIRE_VERSION = "3";
+const SQUIRE_VERSION = "4";
 
 /** Puts the guide at the end of your guides once, by itself (you're not moved off the one you're on), and brings an older
  *  copy up to date. Null when there's nothing to do, or no guides read (never write over a store that didn't load). */

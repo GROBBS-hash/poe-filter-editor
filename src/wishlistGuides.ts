@@ -2361,7 +2361,7 @@ const KY_PF: Guide = {
  *  18 Dec. Not checked in Path of Building. */
 const DIV_EX = 249;
 const exd = (ex: number) => Math.round((ex / DIV_EX) * 1000) / 1000;
-const CHAYULA_ART = {
+export const CHAYULA_ART = {
   winters: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9EYWdnZXJzL1VuaXF1ZXMvTmV2ZXJtZWx0IiwidyI6MSwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/a5a4d70a8e/Nevermelt.png",
   belmund: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9EYWdnZXJzL1VuaXF1ZXMvQmVsbXVuZHNCYW5lIiwidyI6MSwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/80d83e8296/BelmundsBane.png",
   benevolence: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9PbmVIYW5kU3dvcmRzL1VuaXF1ZXMvQ2hheXVsYXNTd29yZCIsInciOjIsImgiOjMsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/ecf946f6a0/ChayulasSword.png",
@@ -3175,14 +3175,24 @@ const SQUIRE_KNIGHT: Guide = {
       ] }, { name: "The Squire's gear for levels 20 to 40", items: [
         { id: "sq-l-w1", icon: "", art: SQ_ART.trephina, name: "Trephina (two-handed mace): his first weapon", kind: "unique", cost: "~1 ex", div: 0.0033,
           what: "Big flat damage and faster attacks. Level 11.", find: "Trephina", buy: [{ label: "Trephina", q: uq("Trephina", "Forge Maul") }] },
+        { id: "sq-l-s-helm", icon: "", art: SQ_ART.caelyn, name: "Wings of Caelyn (his helmet): your old one", kind: "unique", cost: "~1 ex", div: 0.0033,
+          what: "Rage on every hit, so he does more damage. Only buy one if yours is gone.", find: "Wings of Caelyn", buy: [{ label: "Wings of Caelyn", q: uq("Wings of Caelyn", "Rusted Greathelm") }] },
+        { id: "sq-l-s-gl", icon: "", art: SQ_ART.jarn, name: "Jarngreipr (his gloves): your old ones", kind: "unique", cost: "~1 ex", div: 0.0032,
+          what: "Added damage and faster attacks. His Strength then covers the Dexterity a mace needs, which helps with Shyaba.", find: "Jarngreipr", buy: [{ label: "Jarngreipr", q: uq("Jarngreipr", "Ringmail Gauntlets") }] },
+        { id: "sq-l-s-body", icon: "", art: CHAYULA_ART.foxshade, name: "Foxshade (his body armour)", kind: "unique", cost: "~1 ex", div: 0.0033,
+          what: "He moves 20% faster while his life is full.", find: "Foxshade", buy: [{ label: "Foxshade", q: uq("Foxshade", "Quilted Vest") }] },
+        { id: "sq-l-s-boots", icon: "Trimmed Greaves", name: "Any boots with movement speed, until Trampletoe", kind: "rare", cost: "~1 ex", div: 0.0033,
+          what: "Your old pair or one off the ground will do.", buy: [{ label: "Movement speed, level 19 or lower", q: rgLow("armour.boots", 19, st("explicit.stat_2250533757", { min: 15 })) }] },
         { id: "sq-l-w2", icon: "", art: SQ_ART.shyaba, name: "Shyaba (two-handed mace): when you're 29", kind: "unique", cost: "~1 ex", div: 0.0034,
           what: "50% faster attacks and it never misses. It needs extra Dexterity, so check he can hold it.", find: "Shyaba", buy: [{ label: "Shyaba", q: uq("Shyaba", "Temple Maul") }] },
         { id: "sq-l-w3", icon: "", art: SQ_ART.quecholli, name: "Quecholli (two-handed mace): when you're 39", kind: "unique", cost: "~1 ex", div: 0.0034,
           what: "Every hit is a critical, and enemies it kills explode.", find: "Quecholli", buy: [{ label: "Quecholli", q: uq("Quecholli", "Crumbling Maul") }] },
         { id: "sq-l-tramp", icon: "", art: SQ_ART.trample, name: "Trampletoe (his boots): when you're 28", kind: "unique", cost: "~26 ex", div: 0.082,
           what: "His overkill damage hits everything nearby. He keeps these into maps.", find: "Trampletoe", buy: [{ label: "Trampletoe", q: uq("Trampletoe", "Trimmed Greaves") }] },
-        { id: "sq-l-rest", icon: "", name: "**His helmet, body and gloves: your hand-me-downs**", kind: "normal", md: true, cost: "", div: 0,
-          what: "Anything with Strength or attack damage. His real set starts at level 45, so don't spend here." },
+        { id: "sq-l-s-thrill", icon: "", art: SQ_ART.thrill, name: "A second Thrillsteel (his helmet), when you're 28: optional", kind: "unique", cost: "~39 ex", div: 0,
+          what: "Onslaught all the time: he attacks and moves faster. Wings of Caelyn is fine if you'd rather save.", find: "Thrillsteel", buy: [{ label: "Thrillsteel", q: uq("Thrillsteel", "Spired Greathelm") }] },
+        { id: "sq-l-rest", icon: "", name: "**That's all his slots: don't spend much here**", kind: "normal", md: true, cost: "", div: 0,
+          what: "He takes 80% less damage as it is, and his real set starts when you're 46. The helmet, gloves and body armour are our own picks: BigWingz only shows his endgame gear." },
       ] }, { name: "Gems", items: [
         { id: "sq-l-mark", icon: "", name: "**Freezing Mark, from 22**", kind: "gem", md: true, cost: "uncut gem", div: 0,
           what: "Your other gems stay the same.",
