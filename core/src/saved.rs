@@ -67,6 +67,12 @@ impl Saved {
         if first { vec![] } else { new }
     }
 
+    /// What's up already when a feed opens the first time, so it isn't new later. A feed coming back leaves it alone: what
+    /// was listed in between hasn't been shown.
+    pub fn already_up(&mut self, id: u64, ids: &[String]) {
+        self.seen.entry(id).or_insert_with(|| ids.iter().cloned().collect());
+    }
+
     /// The live feed's listings not seen before (17 Dec): the feed only sends new ones, so nothing is held back the
     /// first time; this just keeps a reconnect, or the 90-second check taking over, from showing one twice.
     pub fn unseen(&mut self, id: u64, ids: &[String]) -> Vec<String> {
@@ -97,6 +103,10 @@ mod tests {
         assert!(s.fresh(a, &["x".into(), "y".into()]).is_empty(), "first look only remembers");
         assert_eq!(s.fresh(a, &["x".into(), "z".into()]), ["z"]);
         assert_eq!(s.unseen(a, &["z".into(), "w".into()]), ["w"], "the feed shows only what wasn't seen");
+        s.already_up(a, &["gap".into()]);
+        assert_eq!(s.fresh(a, &["gap".into()]), ["gap"], "listed while the feed was down: still new");
+        s.already_up(b, &["old".into()]);
+        assert_eq!(s.fresh(b, &["old".into(), "new".into()]), ["new"]);
         for i in 0..MAX_LIVE { let id = s.add("", setup()); if i < MAX_LIVE - 1 { s.set_live(id, true).unwrap(); } }
         assert!(s.set_live(b, true).is_err());
         s.remove(a);

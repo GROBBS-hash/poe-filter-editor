@@ -30,7 +30,7 @@ fn set_open(id: u64, key: &str, on: bool) {
 fn resting(id: u64) -> bool { RESTING.lock().unwrap().as_ref().and_then(|m| m.get(&id)).is_some_and(|t| *t > Instant::now()) }
 fn rest(id: u64, secs: u64) { RESTING.lock().unwrap().get_or_insert_with(HashMap::new).insert(id, Instant::now() + Duration::from_secs(secs)); }
 
-fn sessid(app: &AppHandle) -> String { app.state::<AppState>().store.lock().unwrap().settings.poesessid.trim().to_string() }
+pub fn sessid(app: &AppHandle) -> String { app.state::<AppState>().store.lock().unwrap().settings.poesessid.trim().to_string() }
 
 /// Starts a feed for each live search that has none (called every few seconds by the live-search loop). A feed is
 /// "for" a search's setup in a league: if either changes, the old one stops and a new one starts.
@@ -96,7 +96,7 @@ fn feed_once(app: &AppHandle, l: &wish_live::Live, key: &str) -> Result<(), Stop
     let q = l.query(app, poe2);
     let (sid, ids, _) = trade_api::search_logged_in(poe2, &league, &q, &sess).map_err(|_| Stop::Retry)?;
     // What's up already isn't new: remembered, for the now-and-then check while the feed is open (`look_live`).
-    app.state::<AppState>().saved.lock().unwrap().unseen(id, &ids);
+    app.state::<AppState>().saved.lock().unwrap().already_up(id, &ids);
     let mut req = trade_api::live_url(poe2, &league, &sid).into_client_request().map_err(|_| Stop::Rest(3600))?;
     let h = req.headers_mut();
     let put = |h: &mut tungstenite::http::HeaderMap, k: &'static str, v: String| { if let Ok(v) = v.parse() { h.insert(k, v); } };
@@ -158,6 +158,16 @@ fn announced(v: &serde_json::Value) -> Vec<String> {
     }).collect()
 }
 
+/// Our own look only shows what was listed since `began` (when the search went live, or Lodestone started) and in the last
+/// half hour. "Not seen before" isn't enough: the site hands out the first hundred or so, and with many at the same price
+/// that's another set each time (25 Dec: emeralds at 1 divine, 23 of 50 different seconds apart; old ones came up as new).
+pub fn only_new(got: &mut serde_json::Value, began: i64, now: i64) {
+    let since = (began - 60).max(now - 1800);
+    if let Some(r) = got["result"].as_array_mut() {
+        r.retain(|r| r["listing"]["indexed"].as_str().and_then(trade_helper::iso_secs).is_none_or(|t| t >= since));
+    }
+}
+
 /// New listings from the feed: fetched logged in (so instant buyouts carry their Travel to Hideout token), then the
 /// same pop-up as the 90-second check. Since PoE 2 1.0 one entry can stand for several listings (a long token):
 /// those are fetched on their own, plain ids ten at a time.
@@ -214,5 +224,19 @@ mod tests {
         assert_eq!(announced(&json!({ "new": ["x", "y"] })), ["x", "y"], "before");
         assert_eq!(announced(&json!({ "result": ["x"], "count": 1 })), ["x"]);
         assert!(announced(&json!({ "auth": true })).is_empty());
+    }
+
+    #[test]
+    fn old_listings_are_not_new() {
+        let at = |s: &str| trade_helper::iso_secs(s).unwrap();
+        let left = |began: &str, now: &str| {
+            let mut g = json!({ "result": [
+                { "id": "yesterday", "listing": { "indexed": "2026-12-24T11:08:49Z" } }, { "id": "before", "listing": { "indexed": "2026-12-25T12:51:19Z" } },
+                { "id": "new", "listing": { "indexed": "2026-12-25T13:30:52Z" } }, null] });
+            only_new(&mut g, at(began), at(now));
+            g["result"].as_array().unwrap().iter().filter_map(|r| r["id"].as_str().map(String::from)).collect::<Vec<_>>()
+        };
+        assert_eq!(left("2026-12-25T13:26:58Z", "2026-12-25T13:36:58Z"), ["new"]);
+        assert_eq!(left("2026-12-23T00:00:00Z", "2026-12-25T13:36:58Z"), ["new"], "live for days: the last half hour");
     }
 }

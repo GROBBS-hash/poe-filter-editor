@@ -62,7 +62,8 @@ export default function TradesWindow() {
     return () => { un.then((f) => f()).catch(() => {}); };
   }, []);
   // A shop you went to from the game's own trade browser only shows once it's asking what you bought there.
-  const contacts = (buys?.contacts ?? []).filter((c) => c.how !== "visit" || !!c.name || !!buys?.ask?.keys.includes(c.key));
+  // Bought and priced: it's on Resell, so it's done here (25 Dec 2026: "we don't need it in that list at all anymore").
+  const contacts = (buys?.contacts ?? []).filter((c) => c.state !== "bought" && c.state !== "not").filter((c) => c.how !== "visit" || !!c.name || !!buys?.ask?.keys.includes(c.key));
   const asking = buys?.ask ? buys.ask.keys.map((k) => contacts.find((c) => c.key === k)).filter((c): c is Contact => !!c) : [];
   // The timer ticks each second while a whisper waits for an answer.
   const ticking = contacts.some((c) => c.state === "waiting");
@@ -103,7 +104,8 @@ export default function TradesWindow() {
   useEffect(() => {
     if (empty) { invoke("hide_trades_window"); return; }
     if (!box.current) return;
-    const h = Math.ceil(box.current.getBoundingClientRect().height) + 4;
+    // All of the list, not only what fits: the box itself is no taller than its window, and scrolls.
+    const h = Math.ceil(box.current.scrollHeight) + 6;
     getCurrentWindow().setSize(new LogicalSize(340, Math.max(80, Math.min(700, h)))).then(() => invoke("keep_on_screen")).catch(() => {});
   });
 
@@ -152,9 +154,6 @@ export default function TradesWindow() {
       </WinBar>
       {asking.some((c) => c.name) && <BoughtAsk why={buys!.ask!.why} items={asking.filter((c) => c.name)} />}
       {asking.filter((c) => !c.name).map((c) => <WhatBought key={`v${c.key}`} c={c} />)}
-      {contacts.filter((c) => c.state !== "not" && c.name).slice(0, 6).map((c) => (
-        <BuyRow key={c.key} c={c} clock={clock} wait={buys?.wait ?? 120} onErr={setErr} mine={mine === c.key} setMine={(on) => setMine(on ? c.key : null)} />
-      ))}
       {alerts.map((a) => (
         <div key={a.id} className="th-row th-live">
           <div className="th-top"><b className="th-item">● Price alert</b>
@@ -162,6 +161,7 @@ export default function TradesWindow() {
           <div className="small">{a.text}</div>
         </div>
       ))}
+      {/* Above what you're buying: a new listing goes to whoever is there first. */}
       {hits.map((h) => (
         <div key={h.id} className="th-row th-live">
           <div className="th-top">
@@ -185,6 +185,9 @@ export default function TradesWindow() {
             ? <div className="muted small">{since(h.at, now)} · <button className="link small" onClick={() => openHere(h)} title="Lodestone's trade page, scrolled to it">Open in Lodestone{liveKey ? ` (${liveKey})` : ""}</button></div>
             : <div className="muted small">{since(h.at, now)} · <button className="link small" onClick={() => invoke("open_url", { url: h.url })}>Open on the trade site</button></div>}
         </div>
+      ))}
+      {contacts.filter((c) => c.name).slice(0, 6).map((c) => (
+        <BuyRow key={c.key} c={c} clock={clock} wait={buys?.wait ?? 120} onErr={setErr} mine={mine === c.key} setMine={(on) => setMine(on ? c.key : null)} />
       ))}
       {list.map((x) => (
         <div key={x.id} className={`th-row ${x.here ? "here" : ""}`}>
@@ -243,14 +246,14 @@ function BuyRow({ c, clock, wait, onErr, mine, setMine }: { c: Contact; clock: n
     answered: `${c.char || "The seller"} answered`, afk: `${c.char || "The seller"} is AFK (the game's auto-reply)`,
     offline: `${c.char || "The seller"} isn't online`, met: `${c.char || "The seller"} is in your area`, visiting: "You went to their hideout",
     silent: `No answer from ${c.char || c.account} in ${Math.round(wait / 60)} minutes`, going: "Travelling to their shop…",
-    there: `At their shop${c.reply ? ` (${c.reply})` : ""}`, back: "Back from their shop", bought: `Bought${c.price ? ` for ${c.price}` : ""}`,
+    there: `At their shop${c.reply ? ` (${c.reply})` : ""}`, back: "Back from their shop",
   };
   const bad = c.state === "silent" || c.state === "offline" || c.state === "afk";
   // "I bought it" by hand (22 Dec 2026: "ive left their shop, and it hasnt let me put in that i bought it").
-  if (mine && c.state !== "bought") return <BoughtAsk why="mine" items={[c]} onClose={() => setMine(false)} />;
+  if (mine) return <BoughtAsk why="mine" items={[c]} onClose={() => setMine(false)} />;
   const nextCheapest = () => invoke("trade_buy_next", { key: c.key }).catch((e) => onErr(friendly(e)));
   return (
-    <div className={`th-row th-buy ${c.state === "bought" ? "done" : ""}`}>
+    <div className="th-row th-buy">
       <div className="th-top">
         <b className="th-item">{c.how === "travel" ? "→ Buying" : "✉ Buying"}</b>
         <button className="th-x" onClick={() => invoke("trade_buy_dismiss", { key: c.key }).catch(() => {})} title="Forget this one">×</button>
@@ -263,13 +266,13 @@ function BuyRow({ c, clock, wait, onErr, mine, setMine }: { c: Contact; clock: n
           {c.wish && <div className="th-hit-wish small">★ On your wishlist: {c.wish.name}</div>}
         </div>
       </div>
-      <div className={`small th-buy-state ${bad ? "bad" : c.state === "bought" ? "good" : ""}`}>{words[c.state] ?? c.state}</div>
+      <div className={`small th-buy-state ${bad ? "bad" : ""}`}>{words[c.state] ?? c.state}</div>
       {c.state === "waiting" && <div className="th-timer"><span style={{ width: `${Math.round((100 * left) / wait)}%` }} /></div>}
       {c.reply && c.how === "whisper" && c.state !== "afk" && <div className="small th-reply">“{c.reply}”</div>}
-      {c.state !== "bought" && <div className="th-btns">
+      <div className="th-btns">
         <button onClick={() => setMine(true)} title="Say what you paid: ticks it on your wishlist and puts it on Resell">I bought it</button>
         {bad && c.url && <button onClick={nextCheapest} title="Lodestone's trade page, scrolled to the next listing worth whispering (not this seller, not one you ignore or who doesn't answer)">Next cheapest</button>}
-      </div>}
+      </div>
     </div>
   );
 }

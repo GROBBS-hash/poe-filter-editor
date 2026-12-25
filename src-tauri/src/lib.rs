@@ -2067,48 +2067,69 @@ fn start_live_searches(app: AppHandle) {
         let mut turn = std::time::Instant::now();
         let mut looked: std::collections::HashMap<u64, std::time::Instant> = Default::default();
         let mut fed: std::collections::HashSet<u64> = Default::default();
+        let mut fed_before: std::collections::HashSet<u64> = Default::default();
+        // When each went live here: nothing older is "new" (`live_feed::only_new`).
+        let mut began: std::collections::HashMap<u64, i64> = Default::default();
         loop {
             thread::sleep(Duration::from_secs(5));
             let live = wish_live::all(&app.state::<AppState>());
             due.retain(|id, _| live.iter().any(|l| l.id == *id));
             looked.retain(|id, _| live.iter().any(|l| l.id == *id));
             fed.retain(|id| live.iter().any(|l| l.id == *id));
+            fed_before.retain(|id| live.iter().any(|l| l.id == *id));
+            began.retain(|id, _| live.iter().any(|l| l.id == *id));
+            for l in &live { began.entry(l.id).or_insert_with(trade_helper::unix_now); }
             let (first, rest) = live.split_at(live.len().min(wish_live::FIRST));
             // Logged in: each of the first gets the trade site's live feed (instant); the check below covers the rest.
             live_feed::drop_others(&first.iter().map(|l| l.id).collect::<Vec<_>>());
             live_feed::keep_feeds(&app, first);
             let now = std::time::Instant::now();
             let mut room = true;
+            let login = !live_feed::sessid(&app).is_empty();
             for l in first {
                 let open = live_feed::is_open(l.id);
-                // Just opened: its own search has looked already. Just dropped: a while to come back first.
+                // With the login a feed is on its way, and does the first look itself.
+                if login { due.entry(l.id).or_insert(now + Duration::from_secs(30)); }
+                // Just opened: its own search has looked already (back after a drop: look at what it missed). Just dropped: a
+                // while to come back first.
                 if open != fed.contains(&l.id) {
                     if open { fed.insert(l.id); } else { fed.remove(&l.id); }
-                    due.insert(l.id, now + if open { anyway } else { every });
+                    let again = open && !fed_before.insert(l.id);
+                    due.insert(l.id, if again { now } else { now + if open { anyway } else { every } });
                 }
                 if due.get(&l.id).is_some_and(|t| *t > now) { continue; }
-                match look_live(&app, l) {
+                match look_live(&app, l, began[&l.id]) {
                     None => { room = false; break; }
                     Some(ok) => { due.insert(l.id, now + if open { anyway } else if ok { every } else { every * 2 }); }
                 }
             }
             if !room || now < turn { continue; }
             let Some(l) = rest.iter().min_by_key(|l| looked.get(&l.id).copied()) else { continue };
-            if look_live(&app, l).is_some() { looked.insert(l.id, now); turn = now + every; }
+            if look_live(&app, l, began[&l.id]).is_some() { looked.insert(l.id, now); turn = now + every; }
         }
     });
 }
 
 /// Searches for one live search and shows what's new. None: not now (no room under the site's limits, or you just
-/// price checked something). Some(false): the site refused.
-fn look_live(app: &AppHandle, l: &wish_live::Live) -> Option<bool> {
+/// price checked something). Some(false): the site refused. Asks for the newest first, logged in when it can (so the box has
+/// Travel, not just "Instant").
+fn look_live(app: &AppHandle, l: &wish_live::Live, began: i64) -> Option<bool> {
     if LAST_MANUAL.lock().unwrap().map(|t| t.elapsed() < Duration::from_secs(20)).unwrap_or(false) { return None; }
     if !trade_api::has_room("search", 3) || !trade_api::has_room("fetch", 3) { return None; }
     let (poe2, league) = trade_league(app);
-    let Ok((sid, ids, _)) = trade_api::search(poe2, &league, &l.query(app, poe2)) else { return Some(false) };
+    let mut q = l.query(app, poe2);
+    q["sort"] = serde_json::json!({ "indexed": "desc" });
+    let sess = live_feed::sessid(app);
+    let mine = if sess.is_empty() { None } else { trade_api::search_logged_in(poe2, &league, &q, &sess).ok() };
+    let logged_in = mine.is_some();
+    let Some((sid, ids, _)) = mine.or_else(|| trade_api::search(poe2, &league, &q).ok()) else { return Some(false) };
     let fresh = app.state::<AppState>().saved.lock().unwrap().fresh(l.id, &ids);
     if fresh.is_empty() { return Some(true); }
-    if let Ok(got) = trade_api::fetch(poe2, &fresh, &sid) { l.show(app, poe2, &trade_api::site_url(poe2, &league, &sid), &[got]); }
+    let got = if logged_in { trade_api::fetch_logged_in(poe2, &fresh, &sid, &sess) } else { trade_api::fetch(poe2, &fresh, &sid) };
+    if let Ok(mut got) = got {
+        live_feed::only_new(&mut got, began, trade_helper::unix_now());
+        l.show(app, poe2, &trade_api::site_url(poe2, &league, &sid), &[got]);
+    }
     Some(true)
 }
 

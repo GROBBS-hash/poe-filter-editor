@@ -736,12 +736,10 @@ input[type=range] { accent-color: var(--gold); }
 .tw-save input { flex: 1; }
 .th-live .th-item { color: #ff9b9b; }
 /* Trade helper step 6: buying (a whisper's timer, what the seller did, "Bought it?"). */
-.th-buy.done { opacity: 0.75; }
 .th-buy .th-btns, .th-ask .th-btns { display: flex; gap: 6px; }
 .th-buy .th-btns button, .th-ask .th-btns button { padding: 3px 10px; white-space: nowrap; }
 .th-buy-state { margin-top: 3px; color: var(--gold); }
 .th-buy-state.bad { color: #e09a8a; }
-.th-buy-state.good { color: #8fd18f; }
 .th-reply { margin-top: 2px; color: #d8d0c0; font-style: italic; overflow-wrap: anywhere; }
 .th-timer { height: 3px; margin-top: 4px; border-radius: var(--r-sm); background: rgba(255,255,255,0.08); overflow: hidden; }
 .th-timer > span { display: block; height: 100%; background: var(--gold); transition: width 1s linear; }

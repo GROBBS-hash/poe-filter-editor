@@ -326,7 +326,7 @@ fn modified(p: &std::path::Path) -> u128 {
     std::fs::metadata(p).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis())
 }
 
-fn unix_now() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) }
+pub(crate) fn unix_now() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) }
 
 /// "2026-12-15T10:20:30.000Z" -> unix seconds.
 pub(crate) fn iso_secs(s: &str) -> Option<i64> {
