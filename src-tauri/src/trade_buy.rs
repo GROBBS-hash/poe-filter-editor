@@ -159,6 +159,11 @@ pub fn from_page(app: &AppHandle, poe2: bool, how: &str, raw: &Value, url: &str,
     let amount = ls["price"]["amount"].as_f64().unwrap_or(0.0);
     let currency = text(&ls["price"]["currency"], 40);
     let wish = crate::trade_helper::answer(app, poe2, &[json!({ "id": id, "item": it })])[&id]["wish"].clone();
+    // Not every mod the row asks for, but bought in the tab its Buy opened: still that row's.
+    let wish = match tab.and_then(crate::webtools::tab_title) {
+        Some(t) if wish.is_null() => crate::trade_helper::wish_of_tab(poe2, &t, it),
+        _ => wish,
+    };
     let kind = match (it["rarity"].as_str(), it["frameType"].as_u64()) {
         (Some("Unique"), _) | (_, Some(3)) => "unique", (Some("Magic"), _) | (_, Some(1)) => "magic", (Some("Normal"), _) | (_, Some(0)) => "normal",
         (_, Some(4)) => "gem", (_, Some(5)) => "currency", _ => "rare",

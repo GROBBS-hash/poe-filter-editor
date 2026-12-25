@@ -79,6 +79,9 @@ pub(crate) fn tab_label(key: u32) -> String { if key == 0 { label("trade") } els
 /// Is this trade tab still open? (A live hit's tab may have been closed since.)
 pub(crate) fn has_tab(key: u32) -> bool { edit_tabs(|t| t.tabs.iter().any(|x| x.key == key)) }
 
+/// A trade tab's name: a Buy button's tab is called after its wishlist row.
+pub(crate) fn tab_title(key: u32) -> Option<String> { edit_tabs(|t| t.tabs.iter().find(|x| x.key == key).map(|x| x.title.clone())) }
+
 /// The window a site shows in: the trade site's chosen tab, or the site's only window.
 fn win_label(id: &str) -> String { if id == "trade" { tab_label(edit_tabs(|t| t.active)) } else { label(id) } }
 

@@ -1578,6 +1578,7 @@ No ranges in the sales history, so a sold unique is searched by every number on 
 He asked whether repricing looks like a bot: it isn't disguised as a person, on purpose, and nothing here should claim it is.
 
 ## Still to check in game (keep this list current)
+- [ ] (25 Dec) **A jewel bought in its row's tab ticks that row** ("Bought it?" → next box, no price asked again), also when it lacks one of the mods the search asks for (`wish_of_tab` in trade_helper.rs).
 - [ ] (25 Dec) **Wishlist ticks what you have:** a unique unsold on Resell or ticked on another list is ticked by itself, no price asked, as many boxes as you have copies (`haveBoxes.ts`, `ownedCopies` in ownedItems.ts). Unticking one says this list still needs it (`not` on the list). "I bought another" is behind the row's arrow.
 - [ ] (25 Dec) **Things you have look different:** one slim grey line with a green tick, no price or Buy.
 - [ ] (25 Dec) **Two of the same from two shops in a row:** "Bought it?" asks about each; yes to one used to throw the other away (`said_yes` in trade_buy.rs).

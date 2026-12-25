@@ -171,6 +171,25 @@ pub(crate) fn wish_named(poe2: bool, item: &str) -> Value {
         .map(|x| json!({ "name": x.name, "id": x.id, "list": x.list, "art": x.art })).unwrap_or(Value::Null)
 }
 
+/// The wishlist row a listing was bought for when it meets no row's search in full: the row whose Buy button opened the
+/// tab, if it's the same sort of item (25 Dec 2026: his Emeralds, attack speed but no movement speed, bought in the
+/// Tabula jewels' tab, weren't ticked and asked for a price). `tab` is the tab's title, the row's name.
+pub(crate) fn wish_of_tab(poe2: bool, tab: &str, item: &Value) -> Value {
+    let w = WISHES.lock().unwrap();
+    let Some((_, list)) = w.1.iter().find(|(g, _)| *g == poe2) else { return Value::Null };
+    for_tab(list, tab, item)
+}
+
+fn for_tab(list: &[Wish], tab: &str, item: &Value) -> Value {
+    let (_, cat) = kind_of(item, &filter_core::wealth::item_text(item));
+    let sort = |q: &Value| match same_sort(q, item, cat.as_deref()) {
+        Some(named) => named || q["filters"]["type_filters"]["filters"]["category"]["option"].is_string(),
+        None => false,
+    };
+    list.iter().find(|x| x.name == tab && x.q.iter().any(sort))
+        .map(|x| json!({ "name": x.name, "id": x.id, "list": x.list, "art": x.art })).unwrap_or(Value::Null)
+}
+
 /// The trade page's wishlist column sends the items still to get, so listings that meet one get a gold edge.
 #[tauri::command(async)]
 pub fn trade_helper_wishes(poe2: bool, wishes: Vec<Wish>) {
@@ -227,26 +246,33 @@ fn stat_on(it: &Value, id: &str, totals: &HashMap<&'static str, f64>) -> Stat {
     if known { Stat::Absent } else { Stat::Unknown }
 }
 
-/// Whether a listing meets one wishlist search: the same name / base / category / rarity, and every stat it asks for
-/// at its minimum (or one of a "count" group's). Searches we can't check (weights, stats picked from a list) never match.
-fn meets(q: &Value, it: &Value, cat: Option<&str>, totals: &HashMap<&'static str, f64>) -> bool {
+/// Whether a listing is the sort of item a search is for: the same name / base / category / rarity, whatever its mods.
+/// None when it isn't; else whether the search named it (a name or a base, not only a category).
+fn same_sort(q: &Value, it: &Value, cat: Option<&str>) -> Option<bool> {
     let eq = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
     let name = unlink(it["name"].as_str().unwrap_or(""));
     let base = it["baseType"].as_str().or(it["typeLine"].as_str()).unwrap_or("").to_string();
     let type_line = it["typeLine"].as_str().unwrap_or("").to_string();
     let unique = it["frameType"].as_u64() == Some(3) || it["rarity"].as_str() == Some("Unique");
     let mut sure = false;
-    if let Some(n) = q["name"].as_str() { if !eq(n, &name) { return false; } sure = true; }
-    if let Some(t) = q["type"].as_str() { if !eq(t, &base) && !eq(t, &type_line) { return false; } sure = true; }
-    if let Some(t) = q["term"].as_str() { if !eq(t, &name) && !eq(t, &base) && !eq(t, &type_line) { return false; } sure = true; }
+    if let Some(n) = q["name"].as_str() { if !eq(n, &name) { return None; } sure = true; }
+    if let Some(t) = q["type"].as_str() { if !eq(t, &base) && !eq(t, &type_line) { return None; } sure = true; }
+    if let Some(t) = q["term"].as_str() { if !eq(t, &name) && !eq(t, &base) && !eq(t, &type_line) { return None; } sure = true; }
     let tf = &q["filters"]["type_filters"]["filters"];
-    if let Some(o) = tf["category"]["option"].as_str() { if !cat.is_some_and(|c| in_category(c, o)) { return false; } }
+    if let Some(o) = tf["category"]["option"].as_str() { if !cat.is_some_and(|c| in_category(c, o)) { return None; } }
     match tf["rarity"]["option"].as_str() {
-        Some("nonunique") if unique => return false,
-        Some("unique") if !unique => return false,
-        Some(r @ ("rare" | "magic" | "normal")) if !eq(r, it["rarity"].as_str().unwrap_or("")) => return false,
+        Some("nonunique") if unique => return None,
+        Some("unique") if !unique => return None,
+        Some(r @ ("rare" | "magic" | "normal")) if !eq(r, it["rarity"].as_str().unwrap_or("")) => return None,
         _ => {}
     }
+    Some(sure)
+}
+
+/// Whether a listing meets one wishlist search: the same sort of item, and every stat it asks for at its minimum (or
+/// one of a "count" group's). Searches we can't check (weights, stats picked from a list) never match.
+fn meets(q: &Value, it: &Value, cat: Option<&str>, totals: &HashMap<&'static str, f64>) -> bool {
+    let Some(mut sure) = same_sort(q, it, cat) else { return false };
     for k in ["ar", "ev", "es"] {
         let Some(min) = q["filters"]["armour_filters"]["filters"][k]["min"].as_f64() else { continue };
         match it["extended"][k].as_f64() { Some(v) if v >= min => {}, _ => return false }
@@ -1234,6 +1260,25 @@ mod tests {
         assert!(!meets(&q(json!({ "name": "Seven-League Step", "type": "Dragonscale Boots" })), &it, cat, &t));
         assert!(!meets(&q(json!({ "type": "Dragonscale Boots", "filters": { "armour_filters": { "filters": { "ev": { "min": 500 } } } } })), &it, cat, &t));
         assert!(in_category("armour.buckler", "armour.shield") && in_category("weapon.spear", "weapon.onemelee") && !in_category("armour.boots", "armour.shield"));
+    }
+
+    #[test]
+    fn a_jewel_bought_in_its_rows_tab_is_that_rows() {
+        // His Rapture Pause (25 Dec): attack speed, no movement speed.
+        let gem = json!({ "name": "Rapture Pause", "typeLine": "Emerald", "baseType": "Emerald", "rarity": "Rare", "frameType": 2,
+            "explicitMods": [{ "description": "4% increased Attack Speed", "hash": "stat.explicit.stat_681332047" }] });
+        let wish = |name: &str, id: &str, q: Value| Wish { name: name.into(), id: id.into(), list: "squire".into(), art: None, icon: None, q: vec![q] };
+        let both = json!([{ "type": "and", "filters": [{ "id": "explicit.stat_681332047" }, { "id": "explicit.stat_2250533757" }] }]);
+        let list = vec![wish("Emeralds for the Tabula", "jewel", q(json!({ "type": "Emerald", "stats": both }))),
+            wish("Boots", "boots", q(json!({ "filters": { "type_filters": { "filters": { "category": { "option": "armour.boots" } } } } }))),
+            wish("Anything", "any", q(json!({})))];
+        assert!(!meets(&list[0].q[0], &gem, None, &HashMap::new()), "the whole search isn't met");
+        assert_eq!(for_tab(&list, "Emeralds for the Tabula", &gem)["id"], "jewel");
+        assert!(for_tab(&list, "Trade site", &gem).is_null(), "another tab");
+        assert!(for_tab(&list, "Boots", &gem).is_null() && for_tab(&list, "Anything", &gem).is_null(), "another sort of item");
+        let ruby = json!({ "name": "X", "typeLine": "Ruby", "baseType": "Ruby", "rarity": "Rare", "frameType": 2 });
+        assert!(for_tab(&list, "Emeralds for the Tabula", &ruby).is_null(), "the search was changed in that tab");
+        assert_eq!(for_tab(&list, "Boots", &wrath_tread())["id"], "boots");
     }
 
     #[test]
