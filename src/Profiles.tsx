@@ -154,7 +154,7 @@ export default function Profiles({ ov, active, game, onChange, onNew }: { ov: Ov
             : <>Separate: the copy is on its own. Later changes to “{active.name}” don't reach it.</>}
         </label>
         {name.trim() && <div className="muted small">In game it shows as “{name.trim()}”</div>}
-        <button className="primary" disabled={!name.trim()} onClick={fork}>Make the copy</button>
+        <button disabled={!name.trim()} onClick={fork}>Make the copy</button>
         <p className="muted small">
           The copy becomes the filter you're editing (switch back with the filter picker at the top). In game, pick it once
           under Options → Game → Item filter, then F4 reloads it as usual.

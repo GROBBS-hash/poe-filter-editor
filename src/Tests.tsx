@@ -44,7 +44,7 @@ export default function Tests() {
             <b>{t.title}</b>
             <div className="muted small">{t.why}</div>
           </div>
-          <span className="muted small">{own ? "yours" : `added ${t.added}`}{s.at ? ` · changed ${new Date(s.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}</span>
+          <span className="muted small nowrap">{own ? "yours" : `added ${t.added}`}{s.at ? ` · changed ${new Date(s.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}</span>
         </div>
         {t.steps.length > 0 && <ol className="ts-steps">{t.steps.map((x, i) => <li key={i}>{x}</li>)}</ol>}
         {t.fields && t.fields.length > 0 && (

@@ -13,29 +13,29 @@
 .ag-all { display: flex; justify-content: space-between; }
 .ag-n { display: grid; gap: 2px; }
 .ag-n b { font-weight: 600; overflow-wrap: anywhere; } .ag-n b:not([class*="k-"]) { color: var(--text); }
-.ag-n > span { color: var(--muted); font-size: 12.5px; }
-.ag-n > .ag-strong { color: var(--text-2); font-size: 13.5px; }
+.ag-n > span { color: var(--muted); font-size: var(--fs-sm); }
+.ag-n > .ag-strong { color: var(--text-2); font-size: var(--fs-md); }
 .ag-n > .link { text-align: left; padding: 0; justify-self: start; white-space: normal; }
 .ag-n .cur-icon { vertical-align: -4px; margin-left: 3px; }
 .ag-ic { width: 42px; height: 42px; display: grid; place-items: center; }
 .ag-ic img { max-width: 100%; max-height: 42px; object-fit: contain; }
 .ag-acts { display: flex; gap: 6px; }
-.ag-acts button, .ag-row > button { white-space: nowrap; font-size: 12.5px; padding: 5px 10px; }
+.ag-acts button, .ag-row > button { white-space: nowrap; font-size: var(--fs-sm); padding: 5px 10px; }
 .ag button.ag-main { border-color: var(--gold); color: var(--gold); background: var(--gold-bg); }
 .ag button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 .ag-up { color: var(--green); } .ag-down { color: var(--red); } .ag-n b.ag-gold.ag-gold { color: var(--gold); }
 .ag-tag { font-style: normal; margin-left: 6px; color: var(--gold); }
 .ag-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.ag-tabs button { border-radius: 20px; padding: 4px 13px; background: none; color: var(--text-2); }
+.ag-tabs button { border-radius: var(--r-pill); padding: 4px 13px; background: none; color: var(--text-2); }
 .ag-tabs button[aria-selected="true"] { border-color: var(--gold); color: var(--gold); background: var(--gold-bg); }
 .ag-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .ag-said { margin: 0; color: var(--text-2); }
 .ag-pay { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 0 14px 12px 74px; }
 .ag-pay input { width: 90px; }
 .ag-score { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .ag-score .card { margin: 0; } .ag-score p { margin: 4px 0; }
-.ag-dot { display: inline-block; width: 8px; height: 8px; border-radius: 8px; margin-right: 8px; background: var(--green); }
+.ag-dot { display: inline-block; width: 8px; height: 8px; border-radius: var(--r-md); margin-right: 8px; background: var(--green); }
 .ag-dot.off { background: var(--muted); } .ag-dot.wait { background: var(--gold); }
-.ag-bad { margin: 0; padding: 0 16px 12px 34px; color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
+.ag-bad { margin: 0; padding: 0 16px 12px 34px; color: var(--text-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 @media (max-width: 1350px) { .ag-row.fl { grid-template-columns: 46px minmax(110px, 1fr) 70px minmax(130px, 1.3fr) 80px 84px; } .ag-row.fl > :nth-child(4) { display: none; } .ag-acts { flex-direction: column; } }
 /* Not selling: one part per shop tab. */
 .ag-tip { margin: 0; }

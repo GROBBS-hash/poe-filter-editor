@@ -421,7 +421,7 @@ export default function Tiers({ profile, onChange, focus }: { profile: ProfileIn
               window.setTimeout(() => { if (tier) document.querySelector(`[data-tier="${CSS.escape(tier)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); }, 80); };
           })()} />
         ) : !section ? <div className="empty">No tier lists found in this filter.</div> : (
-          <div className="card">
+          <div className={`card ${isGold ? "is-gold" : ""}`}>
             {isExtra && (
               <div className="note">This is one of NeverSink's own rules (not a tier list). <b>Untick</b> a row to hide what it
                 catches, <b>click its look</b> to restyle it, <b>Reset</b> to undo your change. Your change survives NeverSink updates.</div>
@@ -638,8 +638,8 @@ function CorruptedJewels({ onDone, poe2 }: { onDone: (p: Promise<unknown>, msg: 
       <span className="with-icon"><ItemIcon base={jewel} size={22} /><b>Corrupted rare jewels</b></span>
       <span className="muted small">{poe2 ? "Ruby, Emerald, Sapphire, Diamond and Time-Lost jewels." : "Cobalt, Crimson and Viridian."} Corrupted ones can be worth a lot.</span>
       <span className="cj-btns">
-        <button className={state === "shown" ? "primary" : ""} onClick={() => act("show")}>{state === "shown" ? "✓ Shown" : "Show them"}</button>
-        <button className={state === "hidden" ? "primary" : ""} onClick={() => act("hide")}>{state === "hidden" ? "✓ Hidden" : "Hide them"}</button>
+        <button className={state === "shown" ? "picked" : ""} onClick={() => act("show")}>{state === "shown" ? "✓ Shown" : "Show them"}</button>
+        <button className={state === "hidden" ? "picked" : ""} onClick={() => act("hide")}>{state === "hidden" ? "✓ Hidden" : "Hide them"}</button>
         {state !== "none" && <button className="link small" onClick={() => act("reset")}>Back to NeverSink's</button>}
       </span>
       {state === "shown" && look && (
@@ -696,7 +696,7 @@ function JewelModsCard({ onDone }: { onDone: (p: Promise<unknown>, msg: string) 
         <span className="jm-min">
           <span className="muted small">Highlight a jewel with</span>
           {[1, 2, 3].filter((n) => n <= mods.length).map((n) => (
-            <button key={n} className={(min || 1) === n ? "primary" : ""} onClick={() => save(mods, n, n === 1 ? "Any one of the mods is enough." : `Needs ${n} of the mods.`)}>
+            <button key={n} className={(min || 1) === n ? "picked" : ""} onClick={() => save(mods, n, n === 1 ? "Any one of the mods is enough." : `Needs ${n} of the mods.`)}>
               {n === 1 ? "any 1" : `${n}+`}
             </button>
           ))}

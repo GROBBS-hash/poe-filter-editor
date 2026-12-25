@@ -1,8 +1,8 @@
 /* "Worth picking up": bases to craft on */
-.bs-worth { display: flex; gap: 10px; align-items: center; margin: 6px 0; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.04); font-size: 13px; }
+.bs-worth { display: flex; gap: 10px; align-items: center; margin: 6px 0; padding: 6px 10px; border-radius: var(--r-md); background: rgba(255,255,255,0.04); font-size: var(--fs-sm); }
 .bs-worth.big { background: rgba(240,200,90,0.12); outline: 1px solid rgba(240,200,90,0.35); }
 .bs-text { min-width: 0; }
-.bs-money { font-weight: 700; color: var(--gold); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bs-money { font-weight: 600; color: var(--gold); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bs-money .cur-icon { width: 18px; height: 18px; vertical-align: -4px; margin-left: 2px; }
 .bs-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
 .bs-row input[type="number"] { width: 84px; }

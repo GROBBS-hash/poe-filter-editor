@@ -1,6 +1,6 @@
 /* Wishlist pieces shared by the list beside the trade site (web-tools.css has its column), Resell and the notes. */
 
-.wish-pill { border-radius: 999px; padding: 5px 14px; font-size: 13px; border-color: var(--line-2); }
+.wish-pill { border-radius: var(--r-pill); padding: 5px 14px; font-size: var(--fs-sm); border-color: var(--line-2); }
 .wish-pill.on { border-color: var(--gold); background: var(--gold-bg); color: var(--gold); }
 
 .wish-ok { color: var(--green); }
@@ -9,47 +9,47 @@
 
 .wish-nm { font-weight: 600; }
 .wish-boxes { display: flex; gap: 4px; flex: none; flex-wrap: wrap; max-width: 130px; }
-.wish-box { width: 22px; height: 22px; padding: 0; border: 2px solid var(--line-2); border-radius: 5px; background: var(--input);
-  display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #111; }
+.wish-box { width: 22px; height: 22px; padding: 0; border: 2px solid var(--line-2); border-radius: var(--r-sm); background: var(--input);
+  display: grid; place-items: center; font-size: var(--fs-sm); font-weight: 600; color: #111; }
 .wish-box:hover:not(:disabled) { border-color: var(--gold); background: var(--input); }
 .wish-box.on, .wish-box.on:hover:not(:disabled) { background: var(--gold); border-color: var(--gold); }
 .wish-box.stash, .wish-box.stash:hover:not(:disabled) { background: var(--green); border-color: var(--green); }
-.wish-tag { font-size: 11.5px; border: 1px solid var(--line-2); border-radius: 999px; padding: 2px 9px; white-space: nowrap; color: var(--text-2); }
+.wish-tag { font-size: var(--fs-xs); border: 1px solid var(--line-2); border-radius: var(--r-pill); padding: 2px 9px; white-space: nowrap; color: var(--text-2); }
 .wish-tag.green { color: var(--green); border-color: var(--green); }
 .wish-tag.blue { color: var(--blue); border-color: var(--blue); }
 .wish-tag.gold { color: var(--gold); border-color: var(--gold); }
 
-.wish-price { color: var(--gold); white-space: nowrap; min-width: 96px; text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+.wish-price { color: var(--gold); white-space: nowrap; min-width: 96px; text-align: right; font-variant-numeric: tabular-nums; font-size: var(--fs-sm); }
 
-.wish-warn { background: rgba(240, 133, 124, .1); border: 1px solid rgba(240, 133, 124, .5); color: var(--text-2); font-size: 12.5px; padding: 6px 10px; border-radius: 6px; }
+.wish-warn { background: rgba(240, 133, 124, .1); border: 1px solid rgba(240, 133, 124, .5); color: var(--text-2); font-size: var(--fs-sm); padding: 6px 10px; border-radius: var(--r-md); }
 
-.wish-rolls { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--text-2); }
+.wish-rolls { margin: 4px 0 0; padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--text-2); }
 .wish-rolls li { margin: 2px 0; padding-left: 14px; position: relative; }
 .wish-rolls li::before { content: "▸"; position: absolute; left: 0; color: var(--gold); }
 .wish-after { margin-top: 10px; background: rgba(98, 207, 128, .08); border: 1px solid rgba(98, 207, 128, .45); color: var(--text-2);
-  border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+  border-radius: var(--r-md); padding: 10px 12px; font-size: var(--fs-sm); }
 
 .wish-n { width: 62px; margin-left: 4px !important; }
 
-.wish-md { color: var(--text); font-size: 13.5px; }
+.wish-md { color: var(--text); font-size: var(--fs-md); }
 .wish-md b, .wish-notes b { color: var(--gold); }
-.wish-notes { color: var(--text-2); font-size: 13px; margin: 6px 0; }
+.wish-notes { color: var(--text-2); font-size: var(--fs-sm); margin: 6px 0; }
 .wish-li { display: flex; gap: 6px; margin: 2px 0; } .wish-p { margin: 4px 0; }
 .wish-mark { color: var(--muted); min-width: 14px; }
 .wish-link { color: var(--blue); padding: 0 2px; font-size: inherit; text-decoration: underline; }
 .wish-noicon { width: 30px; flex: none; }
 
 /* Tests page (15 Dec 2026). */
-.ts-card { border: 1px solid var(--line-2, #2a2f3a); border-radius: 8px; padding: 10px 12px; margin: 8px 0; display: flex; flex-direction: column; gap: 8px; }
+.ts-card { border: 1px solid var(--line-2, #2a2f3a); border-radius: var(--r-md); padding: 10px 12px; margin: 8px 0; display: flex; flex-direction: column; gap: 8px; }
 .ts-card.done { opacity: 0.65; }
 .ts-head { display: flex; align-items: flex-start; gap: 10px; }
 .ts-head input[type="checkbox"] { margin-top: 4px; transform: scale(1.3); }
-.ts-pic { width: 36px; height: 36px; border-radius: 6px; object-fit: contain; background: #222833; flex: none; }
-.ts-pic-none { display: inline-flex; align-items: center; justify-content: center; color: var(--text-2, #9a978f); font-weight: 700; }
+.ts-pic { width: 36px; height: 36px; border-radius: var(--r-md); object-fit: contain; background: #222833; flex: none; }
+.ts-pic-none { display: inline-flex; align-items: center; justify-content: center; color: var(--text-2, #9a978f); font-weight: 600; }
 .ts-steps { margin: 0 0 0 24px; padding-left: 16px; }
 .ts-steps li { margin: 2px 0; }
 .ts-runs table { border-collapse: collapse; width: 100%; margin-bottom: 6px; }
-.ts-runs th { text-align: left; font-size: 12px; color: var(--text-2, #9a978f); font-weight: 600; padding: 2px 6px; }
+.ts-runs th { text-align: left; font-size: var(--fs-xs); color: var(--text-2, #9a978f); font-weight: 600; padding: 2px 6px; }
 .ts-runs td { padding: 2px 4px; }
 .ts-runs td input { width: 100%; }
 .ts-notes { width: 100%; resize: vertical; }
@@ -58,7 +58,7 @@
 /* Live trade prices (17 Dec 2026). */
 .wish-live { margin: 8px 0 0; }
 .wish-live-price { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; color: var(--text); font-weight: 600; }
-.wish-price-sub { color: var(--muted); font-size: 11.5px; font-weight: 400; }
+.wish-price-sub { color: var(--muted); font-size: var(--fs-xs); font-weight: 400; }
 .wish-live-none { color: var(--muted); font-style: italic; }
 /* Orb pictures in place of "chaos" / "ex" / "div" (17 Dec 2026): a little bigger on the main price, smaller on the line under it. */
 .wish-price .cur-icon { width: 20px; height: 20px; vertical-align: -5px; margin-left: 3px; }
@@ -67,10 +67,10 @@
 /* Bought to resell (17 Dec 2026, mock-up A): "What did you pay?" under a row you just ticked, then a green "Paid" tag. */
 
 .wish-paid { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px -10px -7px; padding: 10px 14px 11px 46px;
-  border-top: 1px solid var(--gold); background: color-mix(in srgb, var(--gold) 7%, var(--panel)); border-radius: 0 0 8px 8px; }
+  border-top: 1px solid var(--gold); background: color-mix(in srgb, var(--gold) 7%, var(--panel)); border-radius: 0 0 var(--r-md) var(--r-md); }
 .wish-paid > b { color: var(--gold); font-family: var(--game-font); font-weight: 600; }
-.wish .wish-paid-n { width: 76px; margin: 0; text-align: right; font-size: 15px; border-color: var(--gold); }
-.wish-paid-chip { border: 1px dashed var(--line-2); background: none; border-radius: 6px; padding: 3px 9px; font-size: 12.5px; color: var(--text-2); }
+.wish .wish-paid-n { width: 76px; margin: 0; text-align: right; font-size: var(--fs-md); border-color: var(--gold); }
+.wish-paid-chip { border: 1px dashed var(--line-2); background: none; border-radius: var(--r-md); padding: 3px 9px; font-size: var(--fs-sm); color: var(--text-2); }
 .wish-paid-chip:hover:not(:disabled) { border-color: var(--gold); color: var(--text); background: none; }
 .wish-paid-chip .cur-icon { width: 15px; height: 15px; vertical-align: -3px; margin-left: 2px; }
 
@@ -79,4 +79,4 @@
 .fold-caret { flex: none; width: 14px; }
 
 .fold-name { flex: 1; min-width: 0; }
-.fold-n { flex: none; font-size: 13px; font-weight: 600; opacity: .85; }
+.fold-n { flex: none; font-size: var(--fs-sm); font-weight: 600; opacity: .85; }

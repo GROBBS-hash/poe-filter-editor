@@ -86,8 +86,8 @@ function MustHave({ wants, set }: { wants: Wants; set: (p: Partial<Wants>) => vo
           ))}
           {list.length > 1 && (
             <div className="mm-any">
-              <button className={!wants.extras_any ? "primary" : ""} onClick={() => set({ extras_any: false })}>All of these</button>
-              <button className={wants.extras_any ? "primary" : ""} onClick={() => set({ extras_any: true })}>Any one of them</button>
+              <button className={!wants.extras_any ? "picked" : ""} onClick={() => set({ extras_any: false })}>All of these</button>
+              <button className={wants.extras_any ? "picked" : ""} onClick={() => set({ extras_any: true })}>Any one of them</button>
             </div>
           )}
         </div>
@@ -215,8 +215,8 @@ export default function Maps() {
           </div>
         )}
         <div className="mm-any">
-          <button className={!pasted ? "primary" : ""} onClick={() => setPasted({ use_pasted: false })}>Made here</button>
-          <button className={pasted ? "primary" : ""} onClick={() => setPasted({ use_pasted: true })}>Paste your own</button>
+          <button className={!pasted ? "picked" : ""} onClick={() => setPasted({ use_pasted: false })}>Made here</button>
+          <button className={pasted ? "picked" : ""} onClick={() => setPasted({ use_pasted: true })}>Paste your own</button>
         </div>
         {pasted ? <>
           <p className="muted small">Paste any map search here: your own, or one from a guide. This one is used instead of the one made here (Ctrl+D's “Copy map regex” gives it too), and the mods it hides are ticked below so Ctrl+D warns about them.</p>
@@ -230,7 +230,7 @@ export default function Maps() {
           <textarea className="map-regex" readOnly value={regex || "Tick a mod or set a minimum below."} rows={3} />
         </>}
         <div className="row">
-          <button className="primary" disabled={!text} onClick={copy}>{copied ? "Copied" : "Copy"}</button>
+          <button disabled={!text} onClick={copy}>{copied ? "Copied" : "Copy"}</button>
           <RoomBar used={text.length} />
           {text.length > LIMIT && <span className="small warn-text">{pasted ? "Too long for the game's search box." : "Too long for the game's search box. Untick some of the milder mods."}</span>}
         </div>

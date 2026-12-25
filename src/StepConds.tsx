@@ -121,7 +121,7 @@ function Editor({ cond, changed, onSave, onRemove, onUndo, onClose }: {
         <div className="cond-edit-row">
           {(YES_WORDS[cond.key] ?? ["yes", "no"]).map((w, i) => {
             const v = i === 0 ? "True" : "False";
-            return <button key={v} className={cond.value.trim() === v ? "primary" : ""} onClick={() => onSave(v)}>{w[0].toUpperCase() + w.slice(1)}</button>;
+            return <button key={v} className={cond.value.trim() === v ? "picked" : ""} onClick={() => onSave(v)}>{w[0].toUpperCase() + w.slice(1)}</button>;
           })}
         </div>
       )}

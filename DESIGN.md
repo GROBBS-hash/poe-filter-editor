@@ -37,8 +37,9 @@ the date and his words.
 
 A line marked *(his)* is something he asked for or picked. The rest is the agreed direction, drawn from the app as it is.
 
-**Old pages don't meet all of this yet.** New screens follow it. Old pages are tidied one at a time, with a before and after
-picture for him first, never in one big sweep. `node tools/design_check.mjs` shows how far along that is.
+**Every page and window went over to this on 25 Dec 2026** ("a full pass done of all the UI UX stuff"). Keep it that way: after any
+change to shared styles, run `tools/shoot_pages.cjs`, which photographs all of them and lists text that is cut off or overlaps, and look
+at the pictures. `node tools/design_check.mjs` counts what strays from the scales, `tools/design_snap.py` moves it back.
 
 ## Overview
 
@@ -139,15 +140,19 @@ From Emil Kowalski's skills (`.claude/skills`). The question is never "could thi
 
 ## Components
 
+- **A choice that's switched on** (`button.picked`): gold outline, never solid gold.
 - **Main button** (`button.primary`): gold, and **one per screen**. *(his)* Everything else is a plain button or a link.
 - **Buttons say what happens:** "Buy on trade site", not "Go". The result is said in the same words.
-- **Card** (`.card`): a heading and one job. **No boxes in boxes:** inside a card use `.card.plain`, a line or a gap. *(his)*
+- **Card** (`.card`): a heading and one job. **No boxes in boxes, and no text in the rounded corner** *(his, 25 Dec: "gold is too far, like in the top of the corner of the rounding, and
+  there's like rounding within rounding")*: inside a card use `.card.plain`, a line or a gap. *(his)*
 - **Item row:** picture, name in its rarity colour, what it's for, price, and one action, in that order.
 - **Gems are pictures with their names,** not "a wall of text". *(his)*
 - **League mechanics use their own icons** (`MechArt`). *(his)*
 - **Rolls on trade listings always show their range.** *(his, 25 Dec)*
 - **Trade links use Instant Buyout.** *(his)*
 - **Docked websites look exactly like the real website.** *(his)*
+- **A name never shares one narrow line with everything else.** In a list with columns: small slot or kind on top, name under it, facts
+  on the right. *(his, 25 Dec: the gear list ran into the next column)*
 - **Every list has four states:** loading, empty (says what to do next), error (says what went wrong and what still works), full.
 - **Every control has hover, pressed, keyboard focus and switched-off looks.** The focus ring stays.
 

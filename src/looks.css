@@ -3,17 +3,17 @@
 /* Label buttons: a small copy of the label with the look's name under it. */
 .lk-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
 .lk-chip { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 6px 4px; max-width: 132px;
-  background: var(--raised); border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
+  background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer; }
 .lk-chip:hover:not(:disabled) { border-color: var(--gold); background: var(--raised); }
 .lk-chip.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; background: var(--gold-bg); }
-.lk-chip .se-preview { max-width: 118px; font-size: 13px !important; font-family: var(--game-font); }
-.lk-chip small { font-size: 11px; color: var(--text-2); max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lk-chip.lk-add { justify-content: center; border-style: dashed; color: var(--text-2); font-size: 12px; line-height: 1.25; min-height: 50px; }
+.lk-chip .se-preview { max-width: 118px; font-size: var(--fs-sm) !important; font-family: var(--game-font); }
+.lk-chip small { font-size: var(--fs-xs); color: var(--text-2); max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lk-chip.lk-add { justify-content: center; border-style: dashed; color: var(--text-2); font-size: var(--fs-xs); line-height: 1.25; min-height: 50px; }
 .lk-chips.small .lk-chip { padding: 4px 5px 3px; }
-.lk-chips.small .lk-chip .se-preview { font-size: 11.5px !important; padding: 1px 6px; }
+.lk-chips.small .lk-chip .se-preview { font-size: var(--fs-xs) !important; padding: 1px 6px; }
 .lk-name { display: flex; gap: 6px; align-items: center; margin: 0 0 8px; }
 .lk-name .text { margin: 0; flex: 1; min-width: 0; }
-.lk-err { color: var(--red); font-size: 12px; margin: -4px 0 8px; }
+.lk-err { color: var(--red); font-size: var(--fs-xs); margin: -4px 0 8px; }
 
 /* My edits: the saved looks card. */
 .lk-list { list-style: none; margin: 4px 0 0; padding: 0; }
@@ -22,18 +22,18 @@
 .lk-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .lk-prev { background: none; border: none; padding: 0; }
 .lk-prev:hover:not(:disabled) { background: none; outline: 1px solid var(--gold); outline-offset: 2px; }
-.lk-prev .se-preview { font-family: var(--game-font); font-size: 15px !important; }
+.lk-prev .se-preview { font-family: var(--game-font); font-size: var(--fs-md) !important; }
 .lk-what { flex: 1; min-width: 80px; }
 .lk-rename { flex: 1; display: flex; gap: 6px; align-items: center; min-width: 200px; }
 .lk-rename .text { margin: 0; }
-.lk-used { font-size: 12px; color: var(--text-2); white-space: nowrap; }
+.lk-used { font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; }
 .lk-btns { display: flex; white-space: nowrap; }
 .lk-sure { color: var(--red) !important; }
-.lk-edit { margin: 8px 0 4px; padding: 10px; background: var(--raised); border-radius: 8px; max-width: 420px; }
+.lk-edit { margin: 8px 0 4px; padding: 10px; background: var(--raised); border-radius: var(--r-md); max-width: 420px; }
 .lk-edit .text { margin: 0 0 8px; }
 
 /* On/off switch per edit; an edit that's off stays listed, greyed out. */
-.onoff { flex: none; width: 28px; height: 16px; min-height: 0; min-width: 0; padding: 0; border-radius: 8px; position: relative;
+.onoff { flex: none; width: 28px; height: 16px; min-height: 0; min-width: 0; padding: 0; border-radius: var(--r-md); position: relative;
   background: #3a404c; border: 1px solid var(--line-2); cursor: pointer; }
 .onoff::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--muted);
   transition: transform var(--t-open) var(--spring), background var(--t-hover); }
@@ -44,7 +44,7 @@
 .rule-line .onoff { margin-right: 2px; }
 .rules li.is-off .rule-main { opacity: .45; filter: grayscale(1); }
 .rules li.is-off .rule-scope { font-style: italic; }
-.look-tag { font-size: 11px; color: var(--gold); background: var(--gold-bg); border-radius: 10px; padding: 1px 8px; white-space: nowrap; }
+.look-tag { font-size: var(--fs-xs); color: var(--gold); background: var(--gold-bg); border-radius: var(--r-lg); padding: 1px 8px; white-space: nowrap; }
 
 /* Batch mode: saved looks under an item. */
 .batch-looks { flex-basis: 100%; }
@@ -52,9 +52,9 @@
 
 /* Share packs (Filters page). */
 .share-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-.share-cols h3 { font-size: 15px; margin: 0 0 4px; }
-.share-code { font-family: Consolas, monospace; font-size: 12px; color: var(--gold); word-break: break-all; resize: vertical; }
-.share-sum { margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: var(--gold-bg); border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); }
+.share-cols h3 { font-size: var(--fs-md); margin: 0 0 4px; }
+.share-code { font-family: Consolas, monospace; font-size: var(--fs-xs); color: var(--gold); word-break: break-all; resize: vertical; }
+.share-sum { margin: 8px 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--gold-bg); border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); }
 .share-name { display: block; margin-top: 8px; }
 .share-name .text { margin: 4px 0 8px; }
 @media (max-width: 900px) { .share-cols { grid-template-columns: 1fr; } }

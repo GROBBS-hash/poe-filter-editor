@@ -63,7 +63,7 @@ export default function MoversStrip() {
             <input value={q} placeholder="Search: omen, essence, splinter…" onChange={(e) => setQ(e.target.value)} />
             <span className="muted small">Sort:</span>
             {(["up", "down", "worth"] as const).map((s) => (
-              <button key={s} className={`small ${sort === s ? "primary" : ""}`} onClick={() => setSort(s)}>{s === "up" ? "Rising first" : s === "down" ? "Falling first" : "Dearest first"}</button>
+              <button key={s} className={`small ${sort === s ? "picked" : ""}`} onClick={() => setSort(s)}>{s === "up" ? "Rising first" : s === "down" ? "Falling first" : "Dearest first"}</button>
             ))}
           </div>
           <table className="w-table mv-table"><tbody>
