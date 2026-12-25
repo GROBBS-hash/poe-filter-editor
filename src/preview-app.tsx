@@ -481,6 +481,11 @@ mockIPC((cmd, args) => {
     return { divine: 28, league: "L", rows: [{ ...v, name: "Greymake", base: "Steel Plate", why: "fewer", was: 240, left: 90, at: Date.now() / 1000 - 7200, after: [null, null, null], each: 40, listings: 90, points: [0, 2, 1, 0, 3, 2, 4], since: 3, mine: true },
       { ...v, name: "Pale Sovereign's Demand", base: "Heavy Belt", after: [24, 30, 45], each: 530, listings: 10000, points: [0, -3.4, 6.4, 32.3, 38.6, 54.5, 72.7], since: 62, mine: false },
       { ...v, name: "Cradle of Blood", base: "Life Flask", after: [-27, -25, -63], each: 56, listings: 2537, points: [0, 16.7, -8.2, -34.7, -32.8, -65.9, -66.6], since: -64, mine: false }] }; }
+  // 25 Dec 2026's real answer.
+  if (cmd === "swap_view") return { newest: Date.now() / 1000 - 5400, gold: [["Exalted Orb", 120], ["Chaos Orb", 160], ["Divine Orb", 800]], rows: [
+    { have: "Chaos Orb", to: "Divine Orb", rate: 0.04085, day: -3.34, week: [0.0486, 0.0525, 0.0454, 0.0414, 0.0363, 0.0378, 0.0423, 0.0409], call: "swap", right: 5, of: 7, shaky: false },
+    { have: "Exalted Orb", to: "Divine Orb", rate: 0.003206, day: -6.9, week: [0.00403, 0.00375, 0.00343, 0.0033, 0.00332, 0.0033, 0.00344, 0.00321], call: "swap", right: 9, of: 11, shaky: false },
+    { have: "Divine Orb", to: "Chaos Orb", rate: 24.48, day: 3.46, week: [20.57, 19.04, 22.02, 24.18, 27.52, 26.43, 23.66, 24.48], call: "hold", right: 4, of: 6, shaky: false }] };
   if (cmd === "price_movers") {
     const r = (name: string, cat: string, each: number, change: number) => ({ name, cat, each, change,
       points: [0, change * 0.2, change * 0.35, change * 0.5, change * 0.8, change] });

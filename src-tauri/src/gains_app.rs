@@ -91,7 +91,9 @@ pub(crate) fn rates_for(app: &AppHandle, poe2: bool) -> std::collections::HashMa
 /// search), only when the trade site's limits have room to spare for your own price checks (Ctrl+D); otherwise "busy"
 /// and the page asks again later.
 #[tauri::command(async)]
-pub fn wish_price(app: AppHandle, query: Option<Value>, ex: Option<String>, league: String, poe2: bool) -> Result<WishPrice, String> {
+pub fn wish_price(app: AppHandle, query: Option<Value>, ex: Option<String>, name: Option<String>, league: String, poe2: bool) -> Result<WishPrice, String> {
+    // PoE 2: bought on the game's own Currency Exchange, whose price poe.ninja has (no trade search used).
+    if let Some(p) = name.filter(|_| poe2 && ex.is_some()).and_then(|n| in_game_price(&app, &n)) { return Ok(p); }
     if let Some(want) = ex { return wish_bulk_price(&app, &want, &league, poe2); }
     if !trade_api::has_half("search") || !trade_api::has_half("fetch") { return Err("busy".into()); }
     let mut q = query.ok_or("Nothing to search for")?;
@@ -109,6 +111,17 @@ pub fn wish_price(app: AppHandle, query: Option<Value>, ex: Option<String>, leag
 /// Currency, soul cores and other things sold in bulk (17 Dec 2026, "do the soul cores and currency prices too"): the
 /// same bulk exchange search as the Buy button (people online selling it for exalted, chaos or divines; chaos or divines in
 /// PoE 1), each seller counted once at their cheapest, and the 3rd cheapest seller is what it sells for.
+fn in_game_price(app: &AppHandle, name: &str) -> Option<WishPrice> {
+    let each = {
+        let st = app.state::<AppState>();
+        let prices = st.prices.lock().unwrap();
+        let f = prices.get(&Game::Poe2)?;
+        price_of(f, None, name, "Currency")? * chaos_per_unit(f)
+    };
+    let rates = rates_for(app, true);
+    Some(WishPrice { total: 1, low: Some(each), typical: Some(each), divine: rates.get("divine").copied(), exalted: rates.get("exalted").copied() })
+}
+
 fn wish_bulk_price(app: &AppHandle, want: &str, league: &str, poe2: bool) -> Result<WishPrice, String> {
     if !trade_api::has_half("exchange") { return Err("busy".into()); }
     let have: &[&str] = if poe2 { &["exalted", "chaos", "divine"] } else { &["chaos", "divine"] };

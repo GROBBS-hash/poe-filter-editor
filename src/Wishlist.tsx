@@ -190,9 +190,12 @@ export function buysOf(it: WishItem): Buy[] {
   return [{ label: it.icon, q }];
 }
 
+/** Bought on the game's own Currency Exchange (uncut gems, orbs, runes: cheaper there than on the trade site), so there's
+ *  nothing to open. */
+export const onExchange = (it: WishItem) => { const b = buysOf(it); return b.length > 0 && b.every((x) => !!x.ex); };
 /** Ticking it means you bought it, so it's asked what you paid: gear with a price or a Buy search. Guide steps,
- *  currency and runes (used up, not sold on) aren't asked. */
-export const resellable = (it: WishItem) => !it.md && it.kind !== "currency" && (buysOf(it).length > 0 || it.div > 0);
+ *  currency, runes and uncut gems (used up, not sold on) aren't asked. */
+export const resellable = (it: WishItem) => !it.md && it.kind !== "currency" && !onExchange(it) && (buysOf(it).length > 0 || it.div > 0);
 
 /** "Bought it? What did you pay?" under a row you just ticked (mock-up A, 17 Dec 2026): filled in with what most sellers
  *  ask (the cheapest seller one click away), the orb to pick, Save to Resell or "I didn't buy it". */
@@ -226,7 +229,7 @@ export function PaidAsk({ live, poe2, rates, guideDiv, onSave, onSkip }: { live?
 
 /** The trade site's price now, or the guide's while it isn't known. */
 export function Price({ it, live, poe2, pending, bulk }: { it: WishItem; live?: LivePrice; poe2: boolean; pending: boolean; bulk?: boolean }) {
-  const where = bulk ? "Bulk exchange, sellers online" : "Trade site, instant buyout";
+  const where = bulk ? (poe2 ? "Currency Exchange" : "Bulk exchange, sellers online") : "Trade site, instant buyout";
   const when = live ? new Date(live.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
   const guide = it.cost && it.cost !== "-" ? ` The guide said ${it.cost}.` : "";
   if (!live || live.err) return <span className="wish-price" title={live?.err ? `Couldn't check the trade site: ${live.err}` : pending ? "The guide's price: the trade site's comes in a moment" : "The guide's price"}><WithOrbs text={it.cost} /></span>;
@@ -234,7 +237,7 @@ export function Price({ it, live, poe2, pending, bulk }: { it: WishItem; live?: 
   const m = money(live.typical, live, poe2);
   const low = live.low != null && live.low < live.typical * 0.9 ? ` The cheapest seller asks ${money(live.low, live, poe2).main} (could be a price fixer).` : "";
   return (
-    <span className="wish-price wish-live-price" title={`${where}, ${when}: most sellers ask about ${m.main}${m.sub ? ` (${m.sub})` : ""}. ${live.total} ${bulk ? "sellers" : "listed"}.${low}${guide}`}>
+    <span className="wish-price wish-live-price" title={`${where}, ${when}: ${bulk && poe2 ? "about" : "most sellers ask about"} ${m.main}${m.sub ? ` (${m.sub})` : ""}. ${bulk && poe2 ? "" : `${live.total} ${bulk ? "sellers" : "listed"}.`}${low}${guide}`}>
       <span className="wish-price-main"><WithOrbs text={m.main} /></span>{m.sub && <span className="wish-price-sub"><WithOrbs text={m.sub} /></span>}
     </span>
   );

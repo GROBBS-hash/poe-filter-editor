@@ -233,12 +233,14 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
   const rates = ratesOf(prices);
   const divOf = (it: WishItem) => { const lp = liveOf(it); return lp?.typical != null && lp.divine ? lp.typical / lp.divine : it.div; };
 
+  /** What the trade site is for: PoE 2's uncut gems, orbs and runes are bought on the Currency Exchange in game. */
+  const siteBuys = (it: WishItem) => buysOf(it).filter((b) => !p2 || !b.ex);
   const tabOf = (it: WishItem) => tabs?.tabs.find((t) => t.key !== 0 && t.title === plainName(it.name, it.kind));
   /** The item's tab forward, or a new tab with its search (always here: this is the trade page). */
   const go = (it: WishItem, b?: Buy) => {
     const t = b ? undefined : tabOf(it);
     if (t) { invoke("webtool_tab_select", { key: t.key }).catch(() => {}); return; }
-    const buy = b ?? buysOf(it)[0];
+    const buy = b ?? siteBuys(it)[0];
     if (!buy) return;
     if (it.gear) { buyGear(it.gear, game); return; }
     tradeUrl(league, buy, p2).then((url) => invoke("webtool_tab_open", { url, title: plainName(it.name, it.kind), icon: it.art ?? null })).catch(() => {});
@@ -302,7 +304,7 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
   const row = (it: WishItem) => {
     const n = keys(it).length;
     const got = keys(it).filter((_, i) => isOn(it, i)).length;
-    const buys = buysOf(it), can = it.gear ? [] : liveBuys(buys);
+    const buys = siteBuys(it), exs = p2 ? buysOf(it).filter((b) => b.ex) : [], can = it.gear ? [] : liveBuys(buys);
     const t = tabOf(it);
     const done = got === n;
     /** Had already: the box, and the copy behind it when it's on Resell. */
@@ -338,7 +340,7 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
           {can && more[it.id] && notesOf(it, "")}
         </div>);
     }
-    const tip = [it.name, it.what, buys.length ? (t ? "Its trade tab is open: click to go to it." : "Click to search the trade site for it in a new tab.") : ""].filter(Boolean).join("\n\n");
+    const tip = [it.name, it.what, buys.length ? (t ? "Its trade tab is open: click to go to it." : "Click to search the trade site for it in a new tab.") : exs.length ? "Cheaper on the Currency Exchange in game than on the trade site." : ""].filter(Boolean).join("\n\n");
     const paid = keys(it).map(boughtFor).filter((b): b is Bought => !!b);
     const hadPaid = have ? had?.b ?? bought.find((b) => !b.sold && b.kind === "unique" && plainName(b.name, "unique").toLowerCase() === plainName(it.name, "unique").toLowerCase()) : undefined;
     const another = () => {
@@ -354,15 +356,16 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
           <span className="twish-text">
             <span className={`twish-nm ${KIND_CLASS[it.kind]}`}>{nm}{n > 1 && ` × ${n}`}</span>
             {!done && (rest || it.what) && <span className="twish-what"><LevelTag {...lv} dot />{rest || it.what}</span>}
-            {!done && buys.length > 1 && <span className="twish-buys">{buys.map((b, i) => (
+            {!done && buys.length > (exs.length ? 0 : 1) && <span className="twish-buys">{buys.map((b, i) => (
               <button key={i} className="link small" title={`A new tab: ${b.label}`} onClick={() => go(it, b)}>{b.label}</button>))}</span>}
+            {!done && exs.length > 0 && <span className="twish-ex">Buy on the Currency Exchange in game{exs.length > 1 || buys.length ? `: ${exs.map((b) => b.label).join(", ")}` : ""}</span>}
             {on && <span className="twish-on" title={HOW[on.how]}>● Live at {fmt(on.n)}<CurrencyIcon id={on.cur} /> or less</span>}
           </span>
           <span className="twish-end">
-            {!done && <Price it={it} live={liveOf(it)} poe2={p2} pending={false} bulk={!!buys[0]?.ex} />}
+            {!done && <Price it={it} live={liveOf(it)} poe2={p2} pending={false} bulk={!!buysOf(it)[0]?.ex} />}
             <span className="twish-btns">
               {extra && <button className="twish-b" aria-expanded={open} aria-label={open ? "Hide the notes" : "Show the notes"} title={it.how ? "How to craft it, and notes" : canLive ? "More about it, and watch for one at your price" : "More about it"} onClick={flip}>{open ? "▾" : "▸"}</button>}
-              {done ? <span className="twish-state open" title={autoKey ? "Ticked for you: it's unsold on Resell, or ticked on another wishlist" : undefined}>{autoKey ? "have it" : "got"}</span> : t ? <span className="twish-state open">● tab</span> : buys.length ? <span className="twish-state buy">Buy</span> : it.how ? <span className="twish-state">Craft</span> : null}
+              {done ? <span className="twish-state open" title={autoKey ? "Ticked for you: it's unsold on Resell, or ticked on another wishlist" : undefined}>{autoKey ? "have it" : "got"}</span> : t ? <span className="twish-state open">● tab</span> : buys.length ? <span className="twish-state buy">Buy</span> : exs.length ? <span className="twish-state" title="Buy it on the Currency Exchange in game">In game</span> : it.how ? <span className="twish-state">Craft</span> : null}
             </span>
           </span>
         </div>

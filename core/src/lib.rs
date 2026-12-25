@@ -62,6 +62,7 @@ pub mod tiers;
 pub mod tiers2;
 pub mod wealth;
 pub mod whispers;
+pub mod swap;
 pub mod trade;
 pub mod trade_link;
 pub mod trade_rules;

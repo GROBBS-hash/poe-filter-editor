@@ -3036,6 +3036,23 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .mv-tools input { flex: 1; }
 @media (max-width: 760px) { .mv-cols { grid-template-columns: 1fr; } }
 
+/* Home › Swap or hold? (25 Dec 2026) */
+.sw-row { display: grid; grid-template-columns: 150px 130px 120px minmax(0, 1fr); gap: 16px; align-items: center; padding: 9px 12px; border-radius: 8px; border-left: 3px solid var(--line-2); background: rgba(255,255,255,0.025); }
+.sw-row + .sw-row { margin-top: 6px; }
+.sw-row.swap { border-left-color: var(--gold); }
+.sw-row.hold { border-left-color: var(--green); }
+.sw-have { display: flex; align-items: center; gap: 10px; }
+.sw-have input { width: 92px; font-size: 16px; }
+.sw-gets { display: flex; align-items: center; gap: 8px; font-size: 18px; }
+.sw-week { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.sw-say { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; font-size: 13.5px; color: var(--text-2); }
+.sw-say small { flex-basis: 100%; }
+.sw-badge { padding: 2px 10px; border-radius: 6px; border: 1px solid var(--line-2); color: var(--text-2); }
+.sw-row.swap .sw-badge { color: var(--gold); border-color: var(--gold); }
+.sw-row.hold .sw-badge { color: var(--green); border-color: var(--green); }
+.sw-foot { margin: 8px 0 0; }
+@media (max-width: 900px) { .sw-row { grid-template-columns: 150px 1fr 120px; } .sw-say { grid-column: 1 / -1; } }
+
 /* Map tracker › Costs per map (17 Dec, from Arbiter) */
 .mc-presets, .mc-meta, .mc-add { gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
 .mc-meta .text { max-width: 240px; }

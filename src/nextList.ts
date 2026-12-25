@@ -52,9 +52,11 @@ async function nextWish(p2: boolean, chars: LogChar[], wealth: WealthView | null
     const live = lp?.typical != null ? money(lp.typical, lp, p2).main : null;
     const div = lp?.typical != null && lp.divine ? lp.typical / lp.divine : it.div;
     const name = plainName(it.name, it.kind);
+    // Uncut gems, orbs, runes: bought on the Currency Exchange in game, so nothing to open.
+    const inGame = p2 && !!buy.ex;
     return { id: `wish-${list.id}-${open[0]}`, slots: [], tone: "up", title: `Buy ${name}${live || it.cost ? `, ${live ? `~${live}` : it.cost}` : ""}`,
-      text: `Next on ${list.name}${have && div > 0 ? (have.now >= div ? ". Your stash covers it." : ". Your stash doesn't cover it yet.") : "."}`,
-      button: "Buy", art: it.icon, img: it.art, search: buy.q ?? null, ex: buy.ex ?? null, wish: { list: list.id, key: open[0] } };
+      text: `Next on ${list.name}${have && div > 0 ? (have.now >= div ? ". Your stash covers it." : ". Your stash doesn't cover it yet.") : "."}${inGame ? " Buy it on the Currency Exchange in game." : ""}`,
+      button: inGame ? "" : "Buy", art: it.icon, img: it.art, search: buy.q ?? null, ex: buy.ex ?? null, wish: { list: list.id, key: open[0] } };
   }
   return null;
 }

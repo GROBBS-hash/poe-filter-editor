@@ -78,7 +78,7 @@ export async function runPriceQueue(jobs: { key: string; b?: Buy; item?: string 
           await sleep(3500);
         }
         if (!b) break;
-        const r = await invoke<Omit<LivePrice, "at">>("wish_price", b.ex ? { ex: b.ex, league, poe2 } : { query: tradeQuery(b, poe2), league, poe2 });
+        const r = await invoke<Omit<LivePrice, "at">>("wish_price", b.ex ? { ex: b.ex, name: b.label, league, poe2 } : { query: tradeQuery(b, poe2), league, poe2 });
         got(key, { ...r, at: Date.now() });
         break;
       } catch (e) {

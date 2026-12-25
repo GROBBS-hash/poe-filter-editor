@@ -10,7 +10,17 @@ use std::time::Duration;
 /// This league's markets, the newest hour in them, how many hours, and when that was put together.
 static CACHE: Mutex<Option<(bool, String, i64, usize, Vec<Market>, i64)>> = Mutex::new(None);
 
-fn unix() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) }
+pub(crate) fn unix() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) }
+
+/// One hour's figures as published, every league. None while that hour isn't out.
+pub(crate) fn digest(poe2: bool, h: i64) -> Result<Option<serde_json::Value>, String> {
+    let url = if poe2 { format!("https://web.poecdn.com/api/currency-exchange/poe2/{h}") } else { format!("https://web.poecdn.com/api/currency-exchange/{h}") };
+    match ureq::get(&url).set("User-Agent", trade_api::UA).timeout(Duration::from_secs(30)).call() {
+        Ok(r) => r.into_json().map(Some).map_err(|e| format!("The exchange figures came back unreadable: {e}")),
+        Err(ureq::Error::Status(404, _)) => Ok(None),
+        Err(e) => Err(format!("Couldn't get the exchange figures: {e}")),
+    }
+}
 
 /// One hour's markets for this league: from disk, or downloaded (None when GGG hasn't published that hour yet).
 fn hour(app: &AppHandle, poe2: bool, league: &str, h: i64) -> Result<Option<Vec<Market>>, String> {
@@ -20,12 +30,7 @@ fn hour(app: &AppHandle, poe2: bool, league: &str, h: i64) -> Result<Option<Vec<
     if let Ok(s) = std::fs::read_to_string(&file) {
         if let Ok(m) = serde_json::from_str::<Vec<Market>>(&s) { return Ok(Some(m)); }
     }
-    let url = if poe2 { format!("https://web.poecdn.com/api/currency-exchange/poe2/{h}") } else { format!("https://web.poecdn.com/api/currency-exchange/{h}") };
-    let v: serde_json::Value = match ureq::get(&url).set("User-Agent", trade_api::UA).timeout(Duration::from_secs(30)).call() {
-        Ok(r) => r.into_json().map_err(|e| format!("The exchange figures came back unreadable: {e}"))?,
-        Err(ureq::Error::Status(404, _)) => return Ok(None),
-        Err(e) => return Err(format!("Couldn't get the exchange figures: {e}")),
-    };
+    let Some(v) = digest(poe2, h)? else { return Ok(None) };
     let m = exchange::markets(&v, league, poe2);
     let _ = std::fs::create_dir_all(&dir);
     let _ = std::fs::write(&file, serde_json::to_string(&m).unwrap_or_default());
@@ -124,7 +129,7 @@ const ORDER_RATIO: Part = [-0.056, -0.0800, 0.112, 0.0235];
 const FEE: Part = [-0.058, -0.0320, 0.116, 0.0195];
 const ORDERS: Part = [0.300, 0.0060, 0.040, 0.0180];
 /// Gold to buy one of these, read off his pictures (48,480 for 404; 6,240 for 39; 9,600 for 12). Others are learnt.
-const FEES: [(&str, f64); 3] = [("Exalted Orb", 120.0), ("Chaos Orb", 160.0), ("Divine Orb", 800.0)];
+pub(crate) const FEES: [(&str, f64); 3] = [("Exalted Orb", 120.0), ("Chaos Orb", 160.0), ("Divine Orb", 800.0)];
 
 /// What the window says.
 #[derive(Debug, Clone, Default, PartialEq)]

@@ -55,7 +55,7 @@ export type WishItem = {
 /** One skill gem and the supports linked to it. */
 export type GemLink = { skill: string; sups: string[]; note?: string };
 /** One Buy button: its words and the trade site search (the "query" part). */
-export type Buy = { label: string; q?: Record<string, unknown>; /** Bulk exchange id (currency is sold in bulk, not as single listings). */ ex?: string;
+export type Buy = { label: string; q?: Record<string, unknown>; /** Bulk exchange id (currency is sold in bulk, not as single listings). In PoE 2 the row says to buy it on the game's own Currency Exchange instead: no Buy, no price asked (his call, 25 Dec 2026). `label` is then the item's full name. */ ex?: string;
   /** Trade sort, when cheapest first isn't the point (18 Dec: levelling bows by damage, e.g. { dps: "desc" }). */ sort?: Record<string, string> };
 
 /** Pulls the `{buy: ...}` markers out of a guide line. Forms:
@@ -2000,7 +2000,7 @@ const RAGE_ASSASSIN: Guide = {
       groups: [{ items: [
         { id: "withering-presence", icon: "", art: gemArt("Withering Presence"), name: "Withering Presence (30 Spirit): take now", kind: "gem", cost: "~6-12 ex", div: 0.06,
           what: "Withers enemies near you about every 1.4 s, so bosses stay Withered (more damage over time taken, poison included), not only after an Ambush. Shadowonehit runs it.",
-          buy: [{ label: "Uncut Spirit Gem 16", ex: "uncut-spirit-gem-16" }, { label: "Withering Presence gem", q: { type: "Withering Presence" } }] },
+          buy: [{ label: "Uncut Spirit Gem (Level 16)", ex: "uncut-spirit-gem-16" }, { label: "Withering Presence gem", q: { type: "Withering Presence" } }] },
         { id: "despair", icon: "", art: gemArt("Despair"), name: "Blasphemy + Despair (60 Spirit): when you have 60 spare", kind: "gem", cost: "~10-20 ex", div: 0.1,
           what: "Despair as an aura: about -49% chaos resistance on everything near you (a bit weaker as an aura). Poison is chaos damage. Blakeu and poopygigas run it.",
           buy: [{ label: "Blasphemy", q: { type: "Blasphemy" } }, { label: "Despair", q: { type: "Despair" } }] },
@@ -2086,7 +2086,7 @@ const RAGE_ASSASSIN: Guide = {
           buy: [{ label: "12%+ faster coin", q: coinQ(P2R.faster, 12) }, { label: "Cheap faster coin", q: coinQ(P2R.faster, 5) }] },
         { id: "ferocity", icon: "", art: RAGE_ART.ferocity, name: "Tzamoto's Soul Core of Ferocity in your helmet: +4 Maximum Rage", kind: "currency", cost: "~0.8 div", div: 0.8,
           what: "Helmet only. Four more Rage is 8% faster poison.",
-          buy: [{ label: "Ferocity core", ex: "tzamotos-soul-core-of-ferocity" }] },
+          buy: [{ label: "Tzamoto's Soul Core of Ferocity", ex: "tzamotos-soul-core-of-ferocity" }] },
         { id: "grace", icon: "", name: "**Anoint: Grace of the Ancestors**", kind: "currency", md: true, cost: "delirium oils", div: 0.5,
           what: "10% attack speed and 1% increased evasion per Rage: at 60 Rage that's 60% more evasion. Anoint the amulet." },
       ] }] },
@@ -2291,7 +2291,7 @@ const KY_PF: Guide = {
           buy: [{ label: "Cinquedea 170+ pDPS", q: { type: "Cinquedea", ...daggerQ(170) } }] },
         { id: "life-on-hit", icon: "", name: "**Life gained on hit:** Rune of Accumulation in your gloves", kind: "currency", md: true, cost: "cheap", div: 0.01,
           what: "Gain 3 life and 1 mana per enemy hit with attacks. Blade Vortex hits so often that this alone fixes Ky's mana. Life per enemy hit on the gloves or daggers works too.",
-          buy: [{ label: "Rune of Accumulation", q: { type: "Rune of Accumulation" } }] },
+          buy: [{ label: "Rune of Accumulation", ex: "rune-of-accumulation" }] },
         { id: "repulsion", icon: "", art: gemArt("Repulsion"), name: "**Repulsion in Blasphemy, with Impale**", kind: "gem", md: true, cost: "trade only", div: 0.2,
           gems: [{ skill: "Blasphemy", sups: ["Repulsion", "Magnified Area II", "Cooldown Recovery II", "Impale"] }],
           what: "Repulsion can't be cut from an uncut gem: buy it on trade (a lower-level one is much cheaper; one player paid about 20 chaos for level 16). Hitting cursed enemies triggers physical explosions that impale everything for Blade Vortex.",
@@ -2596,6 +2596,8 @@ const CHAYULA_DECAY: Guide = {
 /** PoE 2: KallTorak's Radiant Grief Ritualist (Mobalytics, verified, updated 19 Dec 2026). Added 19 Dec as a build to
  *  maybe play next ("potential build"): read from the guide page, not checked in Path of Building. Prices from the app's poe.ninja file, 22 Dec. */
 const t = (name: string): Buy[] => [{ label: name, q: { term: name } }];
+/** Traded on the game's own Currency Exchange (each name checked in its hourly figures, 25 Dec). */
+const inGame = (...names: string[]): Buy[] => names.map((n) => ({ label: n, ex: n.toLowerCase().replace(/['()]/g, "").replace(/level /, "").replace(/ /g, "-") }));
 export const RG_ART = {
   blackbraid: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9VbmlxdWVzL0JsYWNrYnJhaWQiLCJ3IjoyLCJoIjozLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/1195c80b8d/Blackbraid.png",
   azis: P2ART + "WzI1LDE0LHsiZiI6IjJESXRlbXMvQW11bGV0cy9VbmlxdWVzL0JlYWNvbk9mQXppcyIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/2d0ad03930/BeaconOfAzis.png",
@@ -2699,11 +2701,11 @@ const RADIANT_GRIEF: Guide = {
           warn: "Don't buy a low Radiance level: it stops growing early and your damage stalls.", find: "Radiant Grief",
           buy: [{ label: "level 18+", q: uq("Radiant Grief", "Lace Hood", st("skill.radiance", { min: 18 })) }] },
         { id: "rg-jeweller", icon: "", art: RG_ART.jeweller, name: "Jeweller's Orbs: 5 supports on Radiance and Incinerate", kind: "currency", cost: "Greater ~2 ex, Perfect ~145 ex", div: 0.007,
-          what: "Greater gives 4 supports, Perfect gives 5 straight away. Use them on the helmet and on Candlemaker: their skills are in the item.", buy: [...t("Greater Jeweller's Orb"), ...t("Perfect Jeweller's Orb")] },
+          what: "Greater gives 4 supports, Perfect gives 5 straight away. Use them on the helmet and on Candlemaker: their skills are in the item.", buy: inGame("Greater Jeweller's Orb", "Perfect Jeweller's Orb") },
         { id: "rg-supports", icon: "", art: RG_ART.support, name: "Uncut support gems: top versions from level 16", kind: "currency", cost: "~4-6 ex each", div: 0.07,
           what: "Support gems have no level requirement, only 5 of an attribute each, so the endgame ones go in straight away. Five supports is the most a skill can have.",
           gems: [{ skill: "Radiance", sups: ["Searing Flame III", "Ignite III", "Swift Affliction II", "Fire Mastery", "Eternal Flame II"], note: "all five from level 16. Magnified Area II instead of Eternal Flame II for a bigger circle" }, { skill: "Incinerate", sups: ["Searing Flame III", "Ignite III", "Burgeon II", "Considered Casting", "Fire Attunement"], note: "the Candlemaker one now, the real gem from Act 3" }],
-          buy: [5, 4, 3].map((n) => ({ label: `level ${n}`, q: { term: `Uncut Support Gem (Level ${n})` } })) },
+          buy: inGame("Uncut Support Gem (Level 5)", "Uncut Support Gem (Level 4)", "Uncut Support Gem (Level 3)") },
         { id: "rg-blackbraid", icon: "", art: RG_ART.blackbraid, name: "Blackbraid (body armour): resistances and tougher against elements", kind: "unique", cost: "~22 ex", div: 0.073,
           what: "Wear it as soon as you have it. 10% to all elemental resistances, and your armour also works on elemental damage. KallTorak's levelling chest. It takes the Tabula's place.",
           rolls: ["The plain Fur Plate one: the Runeforged one needs level 38"],
@@ -2815,7 +2817,7 @@ const RADIANT_GRIEF: Guide = {
           find: "Ashcaller", buy: [{ label: "Ashcaller", q: uq("Ashcaller", "Searing Wand") }] },
         { id: "rg-runes", icon: "", art: RG_ART.desert, name: "2 Greater Desert Runes for Ashcaller", kind: "currency", cost: "~1 ex each", div: 0.007,
           what: "Each one gains 16% of your damage as extra fire, which feeds Radiance. One of the cheapest upgrades in the build.",
-          rolls: ["Passion of Aldur (~4 ex) is the other rune the top wands use"], buy: [...t("Greater Desert Rune"), ...t("Passion of Aldur")] },
+          rolls: ["Passion of Aldur (~4 ex) is the other rune the top wands use"], buy: inGame("Greater Desert Rune", "Passion of Aldur") },
         { id: "rg-s-body", icon: "", name: "Rare body armour: armour, life, resistances", kind: "rare", cost: "~20-60 ex", div: 0.13,
           what: "Blackbraid's place once you're in maps. KallTorak wears a high-armour one with armour that also works on elemental damage.",
           rolls: ["Armour base, so Fireflower hurts less"],
@@ -2853,10 +2855,10 @@ const RADIANT_GRIEF: Guide = {
           what: "Magnum Opus gives charms 100% more effect for each empty charm slot. Going straight for this one saves buying a plain +4 first.",
           buy: [{ label: "+4 with Magnum Opus", q: uq("Fireflower", "Solar Amulet", st("explicit.stat_599749213", { min: 4 }), st("enchant.stat_2954116742|39568")) }] },
         { id: "rg-idol", icon: "", art: RG_ART.maxarius, name: "Idol of Maxarius: +1 charm slot in your body armour", kind: "currency", cost: "~47 ex", div: 0.16,
-          what: "One of the 6 charm slots the Guard trick needs.", buy: t("Idol of Maxarius") },
+          what: "One of the 6 charm slots the Guard trick needs.", buy: inGame("Idol of Maxarius") },
       ] }, { name: "Damage and comfort", items: [
         { id: "rg-flux", icon: "", art: RG_ART.flux, name: "Perfect Flux: helmet to level 20 Radiance", kind: "currency", cost: "~19 div", div: 19.2,
-          what: "Use it on the level 18 helmet from level 78. The price has climbed fast this week.", buy: t("Perfect Flux") },
+          what: "Use it on the level 18 helmet from level 78. The price has climbed fast this week.", buy: inGame("Perfect Flux") },
         { id: "rg-sovereign", icon: "", art: RG_ART.sovereign, name: "Pale Sovereign's Demand (jewel) with Greater Molten Affinity", kind: "unique", cost: "~52 div", div: 52,
           what: "It's part of how he stops enemy ignites hurting him.", find: "Pale Sovereign's Demand", rolls: ["Any other roll is about 17 div, but doesn't do this job"], buy: [{ label: "Greater Molten", q: uq("Pale Sovereign's Demand", "Diamond", st("explicit.stat_2541588780|1")) }] },
         { id: "rg-axe", icon: "", art: RG_ART.axe, name: "The Fall of the Axe (charm): Onslaught when slowed", kind: "unique", cost: "~4 div", div: 4,
@@ -2876,15 +2878,15 @@ const RADIANT_GRIEF: Guide = {
           rolls: ["Must have: elemental resistances per socket, and Spirit per socket", "4 sockets", "The ~5 div ones have other lines"],
           buy: [{ label: "resistances + Spirit", q: uq("Morior Invictus", "Grand Regalia", st("explicit.stat_2593651571"), st("explicit.stat_4163415912")) }] },
         { id: "rg-k-runes", icon: "", art: RG_ART.body, name: "Perfect Body Runes: 2 in the chest, 1 in the boots", kind: "currency", n: 3, cost: "~375 ex each", div: 1.25,
-          what: "90 life each. Greater Body Runes give less but cost about 4 ex, so start with those.", buy: [{ label: "Perfect", q: { term: "Perfect Body Rune" } }, { label: "Greater", q: { term: "Greater Body Rune" } }] },
+          what: "90 life each. Greater Body Runes give less but cost about 4 ex, so start with those.", buy: inGame("Perfect Body Rune", "Greater Body Rune") },
         { id: "rg-k-ox", icon: "", art: RG_ART.ox, name: "Ox Idols for Chernobog's Pillar", kind: "currency", n: 2, cost: "~14 ex each", div: 0.05,
-          what: "30% increased block chance for the pair. Cheap defence.", buy: t("Ox Idol") },
+          what: "30% increased block chance for the pair. Cheap defence.", buy: inGame("Ox Idol") },
         { id: "rg-k-gloves", icon: "Massive Mitts", name: "Rare gloves: ignite magnitude and life", kind: "rare", cost: "~5-10 div", div: 5,
           what: "His have 48% ignite magnitude, 30% ailment magnitude and 141 life. The closest full match listed was 150 div, so buy ignite and life first.",
           rolls: ["40%+ ignite magnitude, 100+ life", "2 sockets"],
           buy: [{ label: "ignite + life", q: { stats: [{ type: "and", filters: [st("explicit.stat_3791899485", { min: 40 }), st("explicit.stat_3299347043", { min: 100 })] }], filters: { type_filters: { filters: { category: { option: "armour.gloves" } } } } } }] },
         { id: "rg-k-katla", icon: "", art: RG_ART.katla, name: "Katla's Gloom (glove rune)", kind: "currency", cost: "~95 ex", div: 0.31,
-          what: "Lets the gloves roll Decay modifiers, which is where his big ignite and ailment lines come from.", buy: t("Katla's Gloom") },
+          what: "Lets the gloves roll Decay modifiers, which is where his big ignite and ailment lines come from.", buy: inGame("Katla's Gloom") },
         { id: "rg-k-legacy", icon: "", art: RG_ART.candle, name: "Legacy of Candlemaker (glove rune)", kind: "currency", cost: "check trade", div: 0,
           what: "40% increased fire damage and doubled Flammability, so packs catch fire sooner.", warn: "It can't be taken out again once socketed.", buy: t("Legacy of Candlemaker") },
         { id: "rg-k-boots", icon: "", art: "https://cdn.poe2db.tw/image/Art/2DItems/Armours/Boots/Basetypes/BootsStr02.webp", name: "Rare boots: 30% speed, 115+ life, two resistances", kind: "rare", cost: "~2-5 chaos", div: 0.15,
@@ -2989,7 +2991,7 @@ const GLOOMSWARM: Guide = {
         { id: "gs-armour", icon: "", name: "Gathering Gloom (body), Nightscale (gloves), The Vertex (helmet)", kind: "unique", cost: "see trade", div: 0,
           what: "The rest of the guide's uniques.", buy: [...t("Gathering Gloom"), ...t("Nightscale"), ...t("The Vertex")] },
         { id: "gs-speed", icon: "", name: "**Speed: Carved Tenacity and Rune of the Hunt**", kind: "normal", md: true, cost: "see trade", div: 0,
-          what: "Listed in the guide for speed.", buy: [...t("Carved Tenacity"), ...t("Rune of the Hunt")] },
+          what: "Listed in the guide for speed.", buy: inGame("Carved Tenacity", "Rune of the Hunt") },
       ] }] },
     { id: "gs-gems", title: "Gems", sub: "Sprint does the work",
       groups: [{ items: [
@@ -3093,14 +3095,14 @@ const SQUIRE_KNIGHT: Guide = {
     { id: "sq-early", title: "Levels 1 to 19", sub: "You do the fighting, with Agnar",
       note: "Lazy Exile did the whole campaign this way on a Sorceress on 22 Dec, and has a Duelist version. Everything here is in the order you put it on. The tree for each step is in My build, on the Immortal Squire card.",
       groups: [{ name: "Buy before you make the character", items: [
-        { id: "sq-f-sup", icon: "Uncut Support Gem (Level 5)", name: "Uncut Support Gems, level 5: about 16", kind: "gem", cost: "check trade", div: 0,
-          what: "Support gems need no level, only attributes, so your skills have their best supports from Act 1. You need about 10 more at 41.", buy: [{ label: "level 5", q: { term: "Uncut Support Gem (Level 5)" } }, { label: "bulk", ex: "uncut-support-gem-5" }] },
+        { id: "sq-f-sup", icon: "Uncut Support Gem (Level 5)", name: "Uncut Support Gems, level 5: about 16", kind: "gem", cost: "~6 ex each", div: 0.28,
+          what: "Support gems need no level, only attributes, so your skills have their best supports from Act 1. You need about 10 more at 41.", buy: inGame("Uncut Support Gem (Level 5)") },
         { id: "sq-e-orb", icon: "Greater Jeweller's Orb", name: "Greater Jeweller's Orbs: four supports on a skill", kind: "currency", n: 2, cost: "~2 ex each", div: 0.007,
-          what: "One each for Bloodied Blade and Charged Slash. Two more at 41, for Engage and Eviscerate. He never needed Perfect ones.", buy: [{ label: "Greater Jeweller's Orb", q: { term: "Greater Jeweller's Orb" } }, { label: "bulk", ex: "greater-jewellers-orb" }] },
+          what: "One each for Bloodied Blade and Charged Slash. Two more at 41, for Engage and Eviscerate. He never needed Perfect ones.", buy: inGame("Greater Jeweller's Orb") },
         { id: "sq-e-honed", icon: "Surefooted Sigil", name: "Honed Blade on your Surefooted Sigil: 50% increased damage to rares and bosses", kind: "currency", cost: "check trade", div: 0,
           what: "Cheap, and three different guides use it. Put it on with emotions, or buy a Sigil that has it.", buy: [{ label: "Sigil with Honed Blade on it", q: uq("Surefooted Sigil", "Jade Amulet", st("enchant.stat_2954116742|53150")) }] },
-        { id: "sq-e-spirit", icon: "Uncut Spirit Gem (Level 4)", name: "Uncut Spirit Gem, level 4 or higher, for Herald of Ice", kind: "gem", cost: "check trade", div: 0,
-          what: "Goes in with your first 30 spirit, at about level 10.", buy: [{ label: "level 4", q: { term: "Uncut Spirit Gem (Level 4)" } }, { label: "bulk", ex: "uncut-spirit-gem-4" }] },
+        { id: "sq-e-spirit", icon: "Uncut Spirit Gem (Level 4)", name: "Uncut Spirit Gem, level 4 or higher, for Herald of Ice", kind: "gem", cost: "~30 ex", div: 0.1,
+          what: "Goes in with your first 30 spirit, at about level 10.", buy: inGame("Uncut Spirit Gem (Level 4)") },
       ] }, { name: "Your gear for levels 1 to 19, in the order you put it on", items: [
         { id: "sq-e-step", icon: "", art: CHAYULA_ART.seven, name: "Seven-League Step (boots): 40% movement speed", kind: "unique", cost: "~1 div", div: 0.97,
           what: "The biggest speed boost there is while you level.", find: "Seven-League Step", buy: [{ label: "Seven-League Step", q: uq("Seven-League Step", "Featherweight Boots") }] },
@@ -3200,8 +3202,8 @@ const SQUIRE_KNIGHT: Guide = {
         { id: "sq-e-green", icon: "", art: SQ_ART.greentusk, name: "Greentusk (sword): one in each hand of weapon set 2", kind: "unique", n: 2, cost: "~4 ex each", div: 0.013,
           what: "For Engage: they give you the frenzy charges Eviscerate spends. Keep both: Ruetoo and Cutedog still use them on bosses in the endgame.", find: "Greentusk",
           buy: [{ label: "Greentusk", q: uq("Greentusk", "Sanctuary Sword") }] },
-        { id: "sq-g-gem", icon: "Uncut Skill Gem (Level 11)", name: "An uncut skill gem, level 11 or higher, for 41", kind: "gem", cost: "", div: 0,
-          what: "For Eviscerate. You'll likely find one near the end of Act 3, or buy it now.", buy: [{ label: "level 11", q: { term: "Uncut Skill Gem (Level 11)" } }, { label: "bulk", ex: "uncut-skill-gem-11" }] },
+        { id: "sq-g-gem", icon: "Uncut Skill Gem (Level 11)", name: "An uncut skill gem, level 11 or higher, for 41", kind: "gem", cost: "~2 ex", div: 0.007,
+          what: "For Eviscerate. You'll likely find one near the end of Act 3.", buy: inGame("Uncut Skill Gem (Level 11)") },
         { id: "sq-g-ring", icon: "Sapphire Ring", name: "Rare ring with added damage, from 40", kind: "rare", cost: "a few chaos", div: 0.02,
           what: "In place of the last Blackheart. Fire, cold and lightning damage to attacks all count: his has about 27 in total, plus resistances.", buy: [{ label: "cold + lightning damage, level 41 or lower", q: rgLow("accessory.ring", 41, st("explicit.stat_4067062424", { min: 8 }), st("explicit.stat_1754445556", { min: 5 })) }, { label: "cold + fire damage", q: rgLow("accessory.ring", 41, st("explicit.stat_4067062424", { min: 8 }), st("explicit.stat_1573130764", { min: 5 })) }] },
       ] }, { name: "Gems", items: [
@@ -3239,7 +3241,7 @@ const SQUIRE_KNIGHT: Guide = {
         { id: "sq-b-gloves", icon: "Titan Mitts", name: "Rare gloves for him: +2 to melee skills", kind: "rare", cost: "~5-20 ex", div: 0.04,
           what: "Strength or attack speed on top if you can. Trampletoe stays on his feet.", buy: [{ label: "+2 melee skills", q: rareQ("armour.gloves", st("explicit.stat_9187492", { min: 2 })) }] },
         { id: "sq-b-rune", icon: "Greater Robust Rune", name: "Greater Robust Runes: Strength in every socket he has", kind: "currency", n: 3, cost: "~6 ex each", div: 0.021,
-          what: "In Irongrasp, Crown of Eyes and Trampletoe. Do your own gear too.", buy: t("Greater Robust Rune") },
+          what: "In Irongrasp, Crown of Eyes and Trampletoe. Do your own gear too.", buy: inGame("Greater Robust Rune") },
       ] }, { name: "Your gear for the switch: Strength on everything", items: [
         { id: "sq-b-scept", icon: "Shrine Sceptre", name: "Rare sceptre: allies in your Presence deal increased damage", kind: "rare", cost: "~5-30 ex", div: 0.05,
           what: "Your swords come off now. Your weapon's only job is to buff him.", rolls: ["Attack speed for allies, then Spirit, are the next best lines"],
@@ -3345,7 +3347,7 @@ const SQUIRE_KNIGHT: Guide = {
           what: "He crafted his own staff for fun and says a good Duality (he reckons about 10 div) does the job. As many sockets as you can get.", buy: [{ label: "Runemastered", q: uq("Duality", "Runemastered Warding Quarterstaff") }] },
         { id: "sq-x-flask", icon: "", name: "**Flasks and charms**", kind: "normal", md: true, cost: "", div: 0,
           what: "Ultimate Life Flask, Lavianga's Spirits, For Utopia, The Fall of the Axe (Onslaught when slowed, ~3 div) and Rite of Passage.", buy: [{ label: "The Fall of the Axe", q: uq("The Fall of the Axe", "Silver Charm") }] },
-        { id: "sq-x-runes", icon: "Perfect Robust Rune", name: "Perfect Robust Runes: Strength in the spare sockets", kind: "currency", n: 4, cost: "~1.5 div each", div: 1.55, what: "30 Strength each. Greater ones cost about 6 ex, so upgrade these last.", buy: t("Perfect Robust Rune") },
+        { id: "sq-x-runes", icon: "Perfect Robust Rune", name: "Perfect Robust Runes: Strength in the spare sockets", kind: "currency", n: 4, cost: "~1.5 div each", div: 1.55, what: "30 Strength each. Greater ones cost about 6 ex, so upgrade these last.", buy: inGame("Perfect Robust Rune") },
       ] }, { name: "Gems", items: [
         { id: "sq-x-gems", icon: "", name: "**His other gems**", kind: "gem", md: true, cost: "", div: 0, what: "All of these run by themselves except Resonating Shield, which he almost never presses.",
           gems: [{ skill: "Blasphemy", sups: ["Enfeeble", "Magnified Area II", "Ritualistic Curse", "Kalisa's Crescendo"] }, { skill: "Barkskin", sups: ["Prolonged Duration II"], note: "armour when you're hit" }, { skill: "Magma Barrier", sups: ["Charge Profusion II"], note: "block chance" },
