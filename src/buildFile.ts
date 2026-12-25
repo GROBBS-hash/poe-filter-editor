@@ -5,6 +5,7 @@
 import { cleanSets, type Guide, type GuideGear, type GuideStage } from "./mobaGuide";
 import { ascIdOf } from "./guidePob";
 import { routeOf } from "./ownTree";
+import { sameTree, within } from "./plannerPoints";
 import type { TreeData } from "./TreeView";
 
 /** The game's own ids (public/planner_poe2.json, tools/build_planner_ids.mjs). */
@@ -74,7 +75,7 @@ function skills(st: GuideStage, gems: PlannerIds["gems"], missing: Set<string>) 
 
 /** "Step 3 of 11: Guts and Glory" for each point this stage adds. A stage with the same tree as the one before it keeps
  *  that one's steps: you're still on them. */
-function steps(g: Guide, stage: number, tree: TreeData): { notes: Map<number, string>; back: string[] } {
+function steps(g: Guide, stage: number, tree: TreeData): { notes: Map<number, string>; order: number[]; back: string[] } {
   const notes = new Map<number, string>();
   for (let i = stage; i >= 0; i--) {
     const t = g.stages[i]?.tree;
@@ -88,9 +89,9 @@ function steps(g: Guide, stage: number, tree: TreeData): { notes: Map<number, st
       const text = `<gold>{Step ${k + 1} of ${r.steps.length}}\n${plain(s.name)}\n${s.points.length} point${s.points.length > 1 ? "s" : ""}, ${total} by the end of it`;
       s.points.forEach((p) => notes.set(p, text));
     });
-    return { notes, back: r.back.map((id) => tree.nodes[String(id)]?.[3] ?? "").filter(Boolean) };
+    return { notes, order: r.steps.flatMap((s) => s.points), back: r.back.map((id) => tree.nodes[String(id)]?.[3] ?? "").filter(Boolean) };
   }
-  return { notes, back: [] };
+  return { notes, order: [], back: [] };
 }
 
 /** One file per stage that has a tree, and the gems we have no game id for (left out of the files). */
@@ -99,7 +100,14 @@ export function buildFiles(g: Guide, tree: TreeData, ids: PlannerIds): { files: 
   const short = plain(g.title.replace(/\s*\(ours\)\s*/i, "").replace(/^\s*\[[^\]]*\]\s*/, "")).trim().slice(0, 40).trim();
   g.stages.forEach((st, i) => {
     if (!st.tree) return;
-    const t = cleanSets(st.tree), { notes, back } = steps(g, i, tree);
+    const full = cleanSets(st.tree), { notes, order: route, back } = steps(g, i, tree);
+    // The next stage has this same tree: this one only gets as far as its points go, and no ascendancy before a trial.
+    const next = g.stages.slice(i + 1).find((s) => s.tree)?.tree, taken = new Set(route);
+    const cut = st.to != null && next && sameTree(full, cleanSets(next))
+      ? within([...full.nodes, ...full.set1, ...full.set2].filter((x) => !taken.has(x)), route, st.to) : null;
+    const has = (x: number) => !cut || cut.has(x);
+    const t = cut ? { ...full, nodes: full.nodes.filter(has), set1: full.set1.filter(has), set2: full.set2.filter(has), asc: st.to! < 20 ? [] : full.asc } : full;
+    const partly = route.some((x) => !has(x));
     const attr = new Map(t.attrs.map((a) => [a.id, ATTR[a.attr]]));
     const pt = (id: number, set: number) => {
       const p = ids.passives[String(id)];
@@ -115,7 +123,7 @@ export function buildFiles(g: Guide, tree: TreeData, ids: PlannerIds): { files: 
     const name = `${short} ${files.length + 1} - ${plain(st.title)}`;
     files.push({ name, text: JSON.stringify({
       name, author: "Lodestone", ...(g.url.startsWith("http") ? { link: g.url } : {}),
-      description: back.length ? plain(`Take back first: ${back.join(", ")}. Then follow the step numbers.`) : "Follow the step numbers: hover a passive to see its step.",
+      description: (back.length ? plain(`Take back first: ${back.join(", ")}. Then follow the step numbers.`) : "Follow the step numbers: hover a passive to see its step.") + (partly ? ` This is as far as your points go at level ${st.to}: the next stage carries on.` : ""),
       ...(ascIdOf(g.cls, g.asc) ? { ascendancy: ascIdOf(g.cls, g.asc) } : {}),
       passives: [...t.nodes.flatMap((x) => pt(x, 0)), ...t.set1.flatMap((x) => pt(x, 1)), ...t.set2.flatMap((x) => pt(x, 2)), ...asc],
       skills: skills(st, ids.gems, missing), inventory_slots: slots(st.gear, uniques),
