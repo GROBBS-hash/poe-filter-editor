@@ -94,7 +94,9 @@ fn feed_once(app: &AppHandle, l: &wish_live::Live, key: &str) -> Result<(), Stop
     }
     let (poe2, league) = trade_league(app);
     let q = l.query(app, poe2);
-    let (sid, _, _) = trade_api::search_logged_in(poe2, &league, &q, &sess).map_err(|_| Stop::Retry)?;
+    let (sid, ids, _) = trade_api::search_logged_in(poe2, &league, &q, &sess).map_err(|_| Stop::Retry)?;
+    // What's up already isn't new: remembered, for the now-and-then check while the feed is open (`look_live`).
+    app.state::<AppState>().saved.lock().unwrap().unseen(id, &ids);
     let mut req = trade_api::live_url(poe2, &league, &sid).into_client_request().map_err(|_| Stop::Rest(3600))?;
     let h = req.headers_mut();
     let put = |h: &mut tungstenite::http::HeaderMap, k: &'static str, v: String| { if let Ok(v) = v.parse() { h.insert(k, v); } };
@@ -134,7 +136,7 @@ fn feed_once(app: &AppHandle, l: &wish_live::Live, key: &str) -> Result<(), Stop
                     authed = true;
                     set_open(id, key, true);
                 }
-                let new: Vec<String> = v["new"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
+                let new = announced(&v);
                 if !new.is_empty() { show_new(app, l, poe2, &sid, &url, &new, &sess); }
             }
             // Too many feeds open for this account (code 1013): leave it to the 90-second check for a while.
@@ -143,6 +145,17 @@ fn feed_once(app: &AppHandle, l: &wish_live::Live, key: &str) -> Result<(), Stop
             _ => {}
         }
     }
+}
+
+/// The listings a feed message announces. Until December 2026 `{"new": [ids]}`; since then `{"result": token, "count": n}`
+/// (25 Dec: seen live on pathofexile.com, and in pathofexile2.com's script): one token for n listings, good for ten seconds, looked up like an id. Reading only
+/// the old kind threw every new listing away while the feed looked fine (his: "there's been no live searches").
+fn announced(v: &serde_json::Value) -> Vec<String> {
+    ["new", "result"].iter().flat_map(|k| match &v[*k] {
+        serde_json::Value::String(s) => vec![s.clone()],
+        serde_json::Value::Array(a) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
+        _ => vec![],
+    }).collect()
 }
 
 /// New listings from the feed: fetched logged in (so instant buyouts carry their Travel to Hideout token), then the
@@ -157,7 +170,14 @@ fn show_new(app: &AppHandle, l: &wish_live::Live, poe2: bool, sid: &str, url: &s
     let mut got = Vec::new();
     for g in groups.into_iter().take(3) {
         if !trade_api::has_room("fetch", 3) { break; }
-        if let Ok(f) = trade_api::fetch_logged_in(poe2, &g, sid, sess) { got.push(f); }
+        let Ok(mut f) = trade_api::fetch_logged_in(poe2, &g, sid, sess) else { continue };
+        // A token's listings have ids of their own: not shown twice by the 90-second check, or by a reconnect.
+        if g[0].len() > 100 {
+            let ids: Vec<String> = f["result"].as_array().into_iter().flatten().filter_map(|r| r["id"].as_str().map(String::from)).collect();
+            let fresh = app.state::<AppState>().saved.lock().unwrap().unseen(l.id, &ids);
+            if let Some(r) = f["result"].as_array_mut() { r.retain(|r| r["id"].as_str().is_some_and(|i| fresh.iter().any(|x| x == i))); }
+        }
+        got.push(f);
     }
     l.show(app, poe2, url, &got);
 }
@@ -181,4 +201,18 @@ pub fn trade_travel(app: AppHandle, token: String, cont: Option<String>, url: St
     }
     focus_game();
     Ok(Travelled { ok: true, cont: None, note: None })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn both_kinds_of_announcement() {
+        assert_eq!(announced(&json!({ "result": "aaa.bbb.ccc", "count": 4 })), ["aaa.bbb.ccc"], "since December 2026");
+        assert_eq!(announced(&json!({ "new": ["x", "y"] })), ["x", "y"], "before");
+        assert_eq!(announced(&json!({ "result": ["x"], "count": 1 })), ["x"]);
+        assert!(announced(&json!({ "auth": true })).is_empty());
+    }
 }

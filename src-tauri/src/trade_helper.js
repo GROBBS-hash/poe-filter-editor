@@ -172,10 +172,10 @@
     }
     if (Array.isArray(j.result)) {
       let any = false;
-      const hits = [];
+      const hits = [], told = L.liveOpen && [...L.liveIds].some((t) => t.length > 100 && url.includes(t));
       for (const r of j.result) if (r && r.id && r.item) {
         // A live search's new listing: announced by its websocket, or simply not among what the search found.
-        if (L.liveOpen && (L.liveIds.has(r.id) || (L.searchIds && !L.searchIds.has(r.id)))) hits.push(liveHit(r));
+        if (L.liveOpen && (told || L.liveIds.has(r.id) || (L.searchIds && !L.searchIds.has(r.id)))) hits.push(liveHit(r));
         L.items.delete(r.id); L.items.set(r.id, r); any = true;
       }
       if (hits.length) L.events.push({ t: 'live', hits, body: L.query, url: location.href });
@@ -265,7 +265,8 @@
         ws.addEventListener('open', () => { L.liveOpen = true; L.events.push({ t: 'live_on', body: L.query, url: location.href }); });
         ws.addEventListener('close', () => { L.liveOpen = false; L.events.push({ t: 'live_off' }); });
         ws.addEventListener('message', (e) => {
-          try { const j = JSON.parse(e.data); for (const id of (j && j.new) || []) if (typeof id === 'string') L.liveIds.add(id); } catch (x) { /* another kind of message */ }
+          // Since December 2026 {result: token, count}: one token for all of them, looked up like an id. Before, {new: [ids]}.
+          try { const j = JSON.parse(e.data); for (const id of [].concat((j && j.new) || [], (j && j.result) || [])) if (typeof id === 'string') L.liveIds.add(id); } catch (x) { /* another kind of message */ }
           while (L.liveIds.size > 300) L.liveIds.delete(L.liveIds.values().next().value);
         });
       }

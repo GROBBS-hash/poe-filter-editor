@@ -2060,15 +2060,19 @@ struct LiveHit { search: String, listings: Vec<filter_core::trade::Listing>, url
 fn start_live_searches(app: AppHandle) {
     thread::spawn(move || {
         let every = Duration::from_secs(90);
+        // While a feed is open, a look of our own now and then: one that goes quiet can't hide new listings (25 Dec).
+        let anyway = Duration::from_secs(600);
         let mut due: std::collections::HashMap<u64, std::time::Instant> = Default::default();
         // Past the first three (wish_live.rs): one of them at a time, the one not looked at the longest.
         let mut turn = std::time::Instant::now();
         let mut looked: std::collections::HashMap<u64, std::time::Instant> = Default::default();
+        let mut fed: std::collections::HashSet<u64> = Default::default();
         loop {
             thread::sleep(Duration::from_secs(5));
             let live = wish_live::all(&app.state::<AppState>());
             due.retain(|id, _| live.iter().any(|l| l.id == *id));
             looked.retain(|id, _| live.iter().any(|l| l.id == *id));
+            fed.retain(|id| live.iter().any(|l| l.id == *id));
             let (first, rest) = live.split_at(live.len().min(wish_live::FIRST));
             // Logged in: each of the first gets the trade site's live feed (instant); the check below covers the rest.
             live_feed::drop_others(&first.iter().map(|l| l.id).collect::<Vec<_>>());
@@ -2076,11 +2080,16 @@ fn start_live_searches(app: AppHandle) {
             let now = std::time::Instant::now();
             let mut room = true;
             for l in first {
-                if live_feed::is_open(l.id) { due.insert(l.id, now + every); continue; }
-                if due.get(&l.id).map(|t| *t > now).unwrap_or(false) { continue; }
+                let open = live_feed::is_open(l.id);
+                // Just opened: its own search has looked already. Just dropped: a while to come back first.
+                if open != fed.contains(&l.id) {
+                    if open { fed.insert(l.id); } else { fed.remove(&l.id); }
+                    due.insert(l.id, now + if open { anyway } else { every });
+                }
+                if due.get(&l.id).is_some_and(|t| *t > now) { continue; }
                 match look_live(&app, l) {
                     None => { room = false; break; }
-                    Some(ok) => { due.insert(l.id, now + if ok { every } else { every * 2 }); }
+                    Some(ok) => { due.insert(l.id, now + if open { anyway } else if ok { every } else { every * 2 }); }
                 }
             }
             if !room || now < turn { continue; }
