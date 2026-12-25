@@ -35,8 +35,9 @@ document.body.classList.add(label === "overlay" || label === "build" || label ==
 if (label === "trade") document.body.classList.add("scroll");
 startFonts();
 
-// Windows over the game fade and settle in each time they appear, instead of popping in hard.
-if (label !== "main") {
+// Windows that come up by themselves over the game fade in, so they don't startle. The ones he opens with a key (F2, Ctrl+D,
+// F6...) are there at once: an opening animation on something pressed hundreds of times a day only feels slow (DESIGN.md, Motion).
+if (["trades", "gamenote", "merc", "choice", "warspoils", "exchange", "runeshape"].includes(label)) {
   const pop = () => {
     const r = document.getElementById("root");
     if (!r) return;

@@ -948,6 +948,11 @@ body.overlay.scroll::-webkit-scrollbar-thumb { background: #3a404c; border-radiu
   --bg: #0f1216; --side: #0b0d11; --panel: #151920; --raised: #1c212a; --input: #0e1115;
   --line: #222833; --line-2: #313a48; --text: #eef1f5; --text-2: #c4cbd6; --muted: #7e8796;
   --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.22, 1, .36, 1);
+  /* The scales of DESIGN.md. New CSS takes its sizes, corners, gaps and times from here. */
+  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 16px; --fs-xl: 20px; --fs-page: 25px;
+  --r-sm: 4px; --r-md: 6px; --r-lg: 10px; --r-pill: 999px;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
+  --t-press: .14s; --t-hover: .15s; --t-open: .18s;
 }
 body.main { background: radial-gradient(1100px 520px at 85% -10%, rgba(220,178,90,.055), transparent 60%), var(--bg); background-attachment: fixed; }
 body.main ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -976,12 +981,12 @@ body.main ::-webkit-scrollbar-track { background: transparent; }
 .side { background: linear-gradient(180deg, #0d1014, var(--side)); }
 .menu-item { position: relative; transition: background .16s var(--ease), color .16s var(--ease); }
 .menu-item svg { transition: color .16s, opacity .16s, transform .2s var(--spring); }
-.menu-item:hover:not(:disabled) svg { transform: translateX(1px); opacity: 1; }
+.menu-item:hover:not(:disabled) svg { opacity: 1; }
 .menu-item.on { background: rgba(255,255,255,.055); color: #fff; }
 .menu-item.on svg { color: var(--gold); opacity: 1; }
-.menu-item::before { content: ""; position: absolute; left: -12px; top: 50%; width: 3px; height: 0; border-radius: 0 3px 3px 0;
-  background: var(--gold); transform: translateY(-50%); transition: height .22s var(--spring); }
-.menu-item.on::before { height: 18px; }
+.menu-item::before { content: ""; position: absolute; left: -12px; top: 50%; width: 3px; height: 18px; border-radius: 0 3px 3px 0;
+  background: var(--gold); transform: translateY(-50%) scaleY(0); transition: transform var(--t-open) var(--spring); }
+.menu-item.on::before { transform: translateY(-50%) scaleY(1); }
 
 /* Buttons and fields: quick, springy feedback. */
 button { transition: background .15s var(--ease), border-color .15s, color .15s, transform .14s var(--spring), box-shadow .18s; }
@@ -994,13 +999,11 @@ select:hover, .text:hover { border-color: var(--line-2); }
 button:focus-visible, select:focus-visible, .text:focus-visible, input:focus-visible {
   outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px rgba(220,178,90,.5); }
 
-/* Page changes: content rises in, cards one after another. */
-.page-in { animation: page-in .26s var(--ease) both; }
-.page-in .card { animation: card-in .34s var(--ease) both; }
-.page-in .card:nth-of-type(2) { animation-delay: .035s; } .page-in .card:nth-of-type(3) { animation-delay: .07s; }
-.page-in .card:nth-of-type(4) { animation-delay: .1s; } .page-in .card:nth-of-type(n+5) { animation-delay: .12s; }
-@keyframes page-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@keyframes card-in { from { opacity: 0; transform: translateY(8px) scale(.995); } to { opacity: 1; transform: none; } }
+/* Page changes: one very short fade for the whole page. It was cards rising one after another for half a second, on every
+   click in the menu (25 Dec 2026, DESIGN.md, Motion). */
+.page-in { animation: page-in .1s ease-out; }
+@keyframes page-in { from { opacity: 0; } }
+@keyframes card-in { from { opacity: 0; transform: translateY(-4px); } }
 
 /* Loading placeholders instead of jumping text. */
 .skel { display: block; border-radius: 8px; background: linear-gradient(90deg, var(--raised) 0%, #272d38 45%, var(--raised) 90%);
@@ -1013,8 +1016,7 @@ button:focus-visible, select:focus-visible, .text:focus-visible, input:focus-vis
 /* Stat tiles at the top of a page. */
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
 .tile { position: relative; overflow: hidden; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line);
-  background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,0)), var(--panel); animation: card-in .34s var(--ease) both; }
-.tile:nth-child(2) { animation-delay: .04s; } .tile:nth-child(3) { animation-delay: .08s; } .tile:nth-child(4) { animation-delay: .12s; }
+  background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,0)), var(--panel); }
 .tile-lab { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .tile-val { font-size: 23px; font-weight: 650; letter-spacing: -.02em; margin-top: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tile-val .cur-icon { width: 20px; height: 20px; vertical-align: -3px; }
@@ -1023,12 +1025,12 @@ button:focus-visible, select:focus-visible, .text:focus-visible, input:focus-vis
 .tile .up { color: var(--green); } .tile .down { color: var(--red); }
 
 @media (prefers-reduced-motion: reduce) {
-  .page-in, .page-in .card, .tile, .skel { animation: none !important; }
+  .page-in, .skel { animation: none !important; }
   button, .menu-item, .menu-item::before { transition: none !important; }
 }
 /* Price window with the related-items panel beside it. */
 .tw-wrap { display: inline-flex; align-items: flex-start; gap: 8px; }
-.tw-side { width: 270px; padding: 10px; animation: card-in .3s var(--ease) both; }
+.tw-side { width: 270px; padding: 10px; }
 .tw-side[hidden] { display: none; }
 .tw-side .bu { margin: 0; background: none; border: none; padding: 0; }
 .tw-side .bu-title { margin-top: 8px; } .tw-side .bu-title:first-child { margin-top: 0; }
@@ -1360,7 +1362,7 @@ body.main ::-webkit-scrollbar-thumb:hover { background: #4a5566; }
 /* F2 pop-up: "More options" fold. */
 .qm-more-toggle { display: block; width: 100%; text-align: left; margin: 8px 0 2px; padding: 6px 2px; background: none; border: none; color: var(--text-2); font-size: 13px; }
 .qm-more-toggle:hover:not(:disabled) { background: none; color: #fff; }
-.qm-more { padding: 6px 0 2px; border-top: 1px solid var(--line); animation: card-in .25s var(--ease) both; }
+.qm-more { padding: 6px 0 2px; border-top: 1px solid var(--line); animation: card-in var(--t-open) var(--ease); }
 /* F2 status card (option B): chips for what it does, one button to change it. */
 .qm-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 2px; }
 .qm-chip { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: #2a303b; color: var(--text-2); }
@@ -1500,7 +1502,7 @@ li.bv-newgems { list-style: none; margin: 0 0 8px; }
 .qm { position: relative; }
 .qm::before { content: ""; position: absolute; left: 16px; right: 16px; top: 0; height: 2px; border-radius: 0 0 2px 2px;
   background: linear-gradient(90deg, transparent, rgba(220,178,90,.75), transparent); pointer-events: none; }
-/* Appearing: a quick fade and settle (a quarter second, never in the way). */
+/* Appearing by itself (a trade alert, a note): a quick fade and settle. Windows opened with a key have none (main.tsx). */
 #root.pop-in > * { animation: pop-in .16s cubic-bezier(.2,.8,.2,1); }
 @keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(.985); } to { opacity: 1; transform: none; } }
 /* Loading ring. */
@@ -1705,7 +1707,7 @@ main.content .card h2 { font-size: 19px; font-weight: 500; letter-spacing: .02em
 .tws-tooltip .tw-tt-price { margin-top: 8px; padding-top: 6px; border-top: 1px solid #2a2218; }
 
 /* Split: the market in its own panel beside the item */
-.tw-market { width: 260px; padding: 12px; animation: card-in .3s var(--ease) both; }
+.tw-market { width: 260px; padding: 12px; }
 .tw-market .tw-hero { margin-top: 4px; }
 .tw-mstats { display: grid; gap: 4px; margin: 8px 0; }
 .tw-mstats div { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 4px 8px; border-radius: 6px; background: rgba(255,255,255,.03); }
@@ -1940,9 +1942,9 @@ kbd { font: 600 11px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--text-2)
 
 /* Ctrl+K search */
 .srch-back { position: fixed; inset: 0; z-index: 200; background: rgba(5, 6, 9, .6); display: flex; justify-content: center; align-items: flex-start;
-  padding: 12vh 16px 16px; animation: srch-fade .12s ease-out; }
+  padding: 12vh 16px 16px; }
 .srch { width: min(620px, 100%); max-height: 70vh; display: flex; flex-direction: column; background: var(--panel);
-  border: 1px solid var(--line-2); border-radius: 12px; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); overflow: hidden; animation: srch-in .14s ease-out; }
+  border: 1px solid var(--line-2); border-radius: 12px; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); overflow: hidden; }
 .srch-in { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); color: var(--muted); }
 .srch-in input { flex: 1; font: inherit; font-size: 15px; color: var(--text); background: none; border: none; outline: none; padding: 2px 0; }
 .srch-list { list-style: none; margin: 0; padding: 6px; overflow-y: auto; }
@@ -1954,9 +1956,6 @@ kbd { font: 600 11px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--text-2)
 .srch-sub { margin-left: auto; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .srch-none { padding: 14px 10px; }
 .srch-foot { display: flex; gap: 6px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); }
-@keyframes srch-fade { from { opacity: 0; } }
-@keyframes srch-in { from { opacity: 0; transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .srch-back, .srch { animation: none; } }
 .srch-in input, .srch-in input:focus, .srch-in input:focus-visible { border: none; outline: none; box-shadow: none; background: none; margin: 0; }
 
 /* The item editor in the main window is a two-column sheet (.qm-sheet): the boxes it sits in on My edits and Find
@@ -2607,7 +2606,7 @@ button.qm-rule:hover, .qm-rule.can-open:hover { border-color: var(--gold); backg
 .cn-warn { border: none; }
 
 /* Home "Getting started" (new users; gone once done or hidden). */
-.home-start { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; }
+.home-start { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s-4); margin-bottom: 14px; }
 .home-start-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
 .home-start-head h3 { margin: 0; font-size: 15px; }
 .home-start-head button { margin-left: auto; }
@@ -2833,9 +2832,9 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .lvl-layer.end.on { border-color: #7a74c9; }
 .lvl-layer .ok { color: #7fc48a; }
 .lvl-switch { width: 44px; height: 24px; border-radius: 12px; background: var(--line); border: 0; position: relative; cursor: pointer; padding: 0; flex: none; }
-.lvl-switch span { position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: left .15s; }
+.lvl-switch span { position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: transform var(--t-open) var(--spring), background var(--t-hover); }
 .lvl-switch.on { background: var(--gold); }
-.lvl-switch.on span { left: 23px; background: #1b1608; }
+.lvl-switch.on span { transform: translateX(20px); background: #1b1608; }
 .lvl-ground { background: #0d0c0a; display: flex; flex-direction: column; gap: 8px; }
 .lvl-drop { display: flex; align-items: center; gap: 8px; background: transparent; border: 1px dashed transparent; border-radius: 6px; padding: 4px; cursor: pointer; text-align: left; flex-wrap: wrap; }
 .lvl-drop:hover { border-color: var(--gold); }
@@ -3000,7 +2999,8 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 /* A hover tip that stays on screen (HoverTip.tsx). */
 .hover-tip { position: fixed; z-index: 1000; max-width: min(320px, calc(100vw - 16px)); padding: 6px 9px; border-radius: 6px; font-size: 12px;
   line-height: 1.4; color: var(--text); background: #14171d; border: 1px solid var(--line-2); box-shadow: 0 6px 18px rgba(0,0,0,.45);
-  pointer-events: none; white-space: normal; }
+  pointer-events: none; white-space: normal; transition: opacity .12s ease-out; }
+@starting-style { .hover-tip:not(.now) { opacity: 0; } }
 
 /* Stash worth › Keep or spend (17 Dec, from Arbiter) */
 .ks-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 10px 0; }
@@ -3016,40 +3016,39 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .ks-count { width: 70px; }
 
 /* Home › Biggest movers this week (17 Dec, from Arbiter) */
-.home-movers { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; }
+.home-movers { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s-4); margin-bottom: 14px; }
 .mv-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
-.mv-head h3 { margin: 0; }
+.mv-head h3 { margin: 0; font-size: var(--fs-lg); }
 .mv-head .link { margin-left: auto; }
-.mv-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.mv-col { display: flex; flex-direction: column; gap: 6px; }
-.mv-lab { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; }
+.mv-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4) var(--s-6); }
+.mv-col { display: flex; flex-direction: column; }
+.mv-lab { font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; font-weight: 600; margin-bottom: var(--s-1); }
 .mv-lab.up, .mv-pct.up, .mv-card.mv-up .mv-pct, .mv-spark.up { color: #6fcf8e; }
 .mv-lab.down, .mv-pct.down, .mv-card.mv-down .mv-pct, .mv-spark.down { color: #e2736b; }
 .mv-spark.flat { color: var(--muted); }
-.mv-card { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.04); }
+/* Rows with a line between them, not a box each (DESIGN.md). */
+.mv-card { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) 0; border-top: 1px solid var(--line); }
 .mv-text { min-width: 0; flex: 1; }
-.mv-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
-.mv-right { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
-.mv-pct { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mv-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-md); }
+.mv-right { display: flex; align-items: center; gap: var(--s-4); }
+.mv-pct { min-width: 60px; text-align: right; font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
 .mv-all { margin-top: 12px; }
 .mv-tools { gap: 6px; align-items: center; margin-bottom: 6px; }
 .mv-tools input { flex: 1; }
 @media (max-width: 760px) { .mv-cols { grid-template-columns: 1fr; } }
 
 /* Home › Swap or hold? (25 Dec 2026) */
-.sw-row { display: grid; grid-template-columns: 150px 130px 120px minmax(0, 1fr); gap: 16px; align-items: center; padding: 9px 12px; border-radius: 8px; border-left: 3px solid var(--line-2); background: rgba(255,255,255,0.025); }
-.sw-row + .sw-row { margin-top: 6px; }
-.sw-row.swap { border-left-color: var(--gold); }
-.sw-row.hold { border-left-color: var(--green); }
+.sw-row { display: grid; grid-template-columns: 150px 130px 120px minmax(0, 1fr); gap: var(--s-4); align-items: center; padding: var(--s-3) 0; border-top: 1px solid var(--line); }
 .sw-have { display: flex; align-items: center; gap: 10px; }
 .sw-have input { width: 92px; font-size: 16px; }
-.sw-gets { display: flex; align-items: center; gap: 8px; font-size: 18px; }
+.sw-gets { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
 .sw-week { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
-.sw-say { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; font-size: 13.5px; color: var(--text-2); }
-.sw-say small { flex-basis: 100%; }
-.sw-badge { padding: 2px 10px; border-radius: 6px; border: 1px solid var(--line-2); color: var(--text-2); }
-.sw-row.swap .sw-badge { color: var(--gold); border-color: var(--gold); }
-.sw-row.hold .sw-badge { color: var(--green); border-color: var(--green); }
+.sw-say { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: baseline; gap: 2px var(--s-3); font-size: var(--fs-sm); color: var(--text-2); }
+.sw-say small { grid-column: 2; }
+.home .home-movers small { font-size: var(--fs-xs); }
+.sw-badge { font-size: var(--fs-lg); font-weight: 600; color: var(--text-2); }
+.sw-row.swap .sw-badge { color: var(--gold); }
+.sw-row.hold .sw-badge { color: var(--green); }
 .sw-foot { margin: 8px 0 0; }
 @media (max-width: 900px) { .sw-row { grid-template-columns: 150px 1fr 120px; } .sw-say { grid-column: 1 / -1; } }
 
@@ -3147,27 +3146,17 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .gr-bar-row.off .gr-track i { background: #3a4552; }
 .gr-bar-row.off .gr-ic img { opacity: .5; filter: grayscale(.6); }
 .gr-chart > p { margin: 8px 0 0; }
-/* Home: the switch on the banner, and the Quick access tile. */
-.ec-actions .gr-pill { display: inline-flex; align-items: center; gap: 10px; min-height: 37px; padding: 4px 8px 4px 12px; border-radius: 5px;
+/* Home: the switch on the banner. */
+.ec-actions .gr-pill { display: inline-flex; align-items: center; gap: 10px; min-height: 37px; padding: 4px 8px 4px 12px; border-radius: var(--r-md);
   background: #101821c9; border: 1px solid #c39a5b80; color: #f3e6cc; font-weight: 550; }
 .ec-actions .gr-pill.on { border-color: var(--gold); background: #1d1a14d9; }
 .gr-pill img { width: 22px; height: 22px; }
 .ec-hero .gr-pill .gr-cog { min-height: 0; padding: 4px; border: 0; background: transparent; color: var(--muted); }
 .ec-hero .gr-pill .gr-cog:hover { color: var(--gold); background: transparent; }
-.home .gr-tile { min-height: 76px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px;
-  background: linear-gradient(105deg, #202631, var(--panel) 80%); border: 1px solid #313a46; }
-.home .gr-tile.on { border-color: #c39a5b; background: linear-gradient(105deg, #2a2619, var(--panel) 80%); }
-.home .ec-shortcuts .gr-tile-main { flex: 1; min-height: 0; padding: 0; border: 0; background: transparent; display: flex; align-items: center; gap: 10px; text-align: left; }
-.home .ec-shortcuts .gr-tile-main:hover:not(:disabled) { background: transparent; border: 0; }
-.gr-tile-main img { width: 36px; height: 36px; flex: none; }
-.gr-tile-main b { white-space: nowrap; }
-.gr-tile-main > span { display: flex; flex-direction: column; gap: 2px; font-weight: 580; }
-.gr-tile-main .small { font-weight: 450; color: var(--text-2); }
-/* The banner's and Quick access's own button looks would turn the switch into a box: put the switch back. */
-.ec-hero .gr-pill .lvl-switch.gr-switch, .home .ec-shortcuts .gr-tile .lvl-switch.gr-switch,
-.ec-hero .gr-pill .lvl-switch.gr-switch:hover, .home .ec-shortcuts .gr-tile .lvl-switch.gr-switch:hover {
+/* The banner's own button look would turn the switch into a box: put the switch back. */
+.ec-hero .gr-pill .lvl-switch.gr-switch, .ec-hero .gr-pill .lvl-switch.gr-switch:hover {
   display: block; width: 44px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: 12px; background: var(--line); flex: none; }
-.ec-hero .gr-pill .lvl-switch.gr-switch.on, .home .ec-shortcuts .gr-tile .lvl-switch.gr-switch.on { background: var(--gold); }
+.ec-hero .gr-pill .lvl-switch.gr-switch.on { background: var(--gold); }
 /* The note over the game after Alt+G. */
 .game-note { display: inline-flex; align-items: center; gap: 10px; margin: 6px; padding: 9px 18px; border-radius: 6px; border: 1px solid #e8b654;
   background: #17120bf0; color: #f6dfb0; font: 600 16px/1.2 "Fontin SmallCaps", "Palatino Linotype", serif; letter-spacing: .02em; text-align: center; }
