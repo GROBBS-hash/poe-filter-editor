@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { friendly } from "./errors";
 import { RoomBar } from "./RoomBar";
 import { type Guide, type Line, findDocument, lineText, parseMobalytics, rarityClass, stageFor } from "./mobaGuide";
-import { Gems, gemSets, LookFor, Notes, picsOf } from "./GuideParts";
+import { GearSet, Gems, gemSets, LookFor, Notes, picsOf } from "./GuideParts";
 import { GuideAscendancy, GuideNotables, GuideTreeMap, TreeFallbackNote, treeStage, type TreeFocus } from "./GuideTree";
 import { useGuideLevel } from "./useGuideLevel";
 import GuidePanels, { type Panel } from "./GuidePanels";
@@ -190,7 +190,7 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
         <div key={i} className="gp-slot buyable" role="button" tabIndex={0} title={`${x.mods.length ? `${x.name}\n${x.mods.join("\n")}` : x.name}\n\nClick to buy it on the trade site`}
           onClick={() => buyGear(x, g.game)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); buyGear(x, g.game); } }}>
           <span className="gp-pic">{x.icon ? <img src={x.icon} alt="" /> : <span>{x.slot.slice(0, 1)}</span>}</span>
-          <span className="gp-slot-name">{slotName(x.slot)}</span>
+          <span className="gp-slot-name">{slotName(x.slot)}<GearSet mods={x.mods} /></span>
           <span className="gp-gear"><span className={rarityClass(x)}>{x.name}</span>
             {x.mods.length > 0 && <span className="muted small">{x.mods.join(" · ")}</span>}</span>
           {isOwned(owned, x) && <HaveIt />}

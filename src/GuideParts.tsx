@@ -6,7 +6,7 @@ import { Fragment } from "react";
 import { gemLevel } from "./useLevels";
 import { type ReactNode, useState } from "react";
 import { ItemIcon } from "./icons";
-import { type GuideGear, type GuideGem, type GuideStage, type Line, type Part, lineText } from "./mobaGuide";
+import { type GuideGear, type GuideGem, type GuideStage, type GuideTree, type Line, type Part, lineText } from "./mobaGuide";
 
 /** Pictures the guide itself carries: gems by name, gear by slot and by item name. Mobalytics' blank gem art is left out. */
 export type Pics = { gem: Map<string, string>; item: Map<string, string>; slot: Map<string, GuideGear> };
@@ -144,19 +144,38 @@ function SlotPic({ g, label }: { g?: GuideGear; label: string }) {
  *  should be on which weapon set"). Mobalytics marks it per gem ("set1"/"set2"), but writers often mark it only in some
  *  stages (GuyThatDies: the Level stages, not his "End of Act" ones), so a skill left unmarked takes the set the writer
  *  gave the same skill in the nearest stage before (else after), with `from` naming that stage. `null` when the guide
- *  never uses weapon sets. */
+ *  never uses weapon sets, or no skill in this stage is on one (25 Dec 2026: nothing to tell apart). */
 export function gemSets(stages: GuideStage[], si: number): { set: 0 | 1 | 2; from: string | null }[] | null {
   const num = (v: GuideGem["set"]) => { const n = Number(String(v ?? "").replace(/\D/g, "")); return n === 1 || n === 2 ? n : 0; };
   if (!stages.some((s) => s.gems.some((g) => num(g.set)))) return null;
   const order = [...stages.keys()].filter((i) => i !== si).sort((a, b) => (a < si) === (b < si) ? Math.abs(a - si) - Math.abs(b - si) : a < si ? -1 : 1);
-  return (stages[si]?.gems ?? []).map((g) => {
+  const sets = (stages[si]?.gems ?? []).map((g) => {
     if (num(g.set)) return { set: num(g.set) as 1 | 2, from: null };
     for (const i of order) {
       const o = stages[i].gems.find((x) => num(x.set) && x.skill.toLowerCase() === g.skill.toLowerCase());
       if (o) return { set: num(o.set) as 1 | 2, from: stages[i].title };
     }
-    return { set: 0, from: null };
+    return { set: 0 as const, from: null };
   });
+  return sets.some((x) => x.set) ? sets : null;
+}
+
+/** I or II on a weapon that says "Weapon set 1" or "Weapon set 2" in its lines. */
+export function GearSet({ mods }: { mods: string[] }) {
+  const n = mods.map((m) => /^weapon set ([12])$/i.exec(m)?.[1]).find(Boolean);
+  return n ? <> <b className={`gd-set s${n}`} title={`Goes in weapon set ${n}`}>{n === "1" ? "I" : "II"}</b></> : null;
+}
+
+/** Under a stage's passives: how many go on each weapon set. A stage that swaps weapons but splits none says so (25 Dec 2026:
+ *  "there's no indication of weapon 1 and 2"); a build that never swaps says nothing. */
+export function SetNote({ stages, stage, t }: { stages: GuideStage[]; stage: number; t: GuideTree }) {
+  const one = <b className="gd-set s1">I</b>, two = <b className="gd-set s2">II</b>;
+  if (t.set1.length || t.set2.length) return (
+    <p className="muted small gd-set-note"><b>{t.nodes.length}</b> shared points
+      {t.set1.length > 0 && <> · {one} {t.set1.length} on weapon set I</>}
+      {t.set2.length > 0 && <> · {two} {t.set2.length} on weapon set II</>}. Weapon set points work only while you hold that set.</p>
+  );
+  return gemSets(stages, stage) ? <p className="muted small gd-set-note">No passives are split between weapon sets {one} and {two} here. Take them the normal way: they work with both.</p> : null;
 }
 
 /** Gems: the skill's picture, then its supports beside it, and which weapon set (I red, II green, as on the tree). */

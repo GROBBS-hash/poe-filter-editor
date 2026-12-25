@@ -7,6 +7,7 @@ import TreeCanvas, { NodeTip, type Attr } from "./TreeCanvas";
 import { loadTree, forClass, type TreeData } from "./TreeView";
 import { cleanSets, type Guide, type GuideTree } from "./mobaGuide";
 import { addPreview, addTo, emptyTree, pointCount, removeFrom, routeOf, treeAll, treeFromPob, type RouteStep } from "./ownTree";
+import { SetNote } from "./GuideParts";
 import { lockOrder } from "./treeLocks";
 
 const SET = ["Shared", "Weapon set I", "Weapon set II"];
@@ -140,6 +141,7 @@ export function RoutePanel({ g, stage, done, tick, onPick }: { g: Guide; stage: 
       {next >= 0 ? see(steps[next], "tp-next", <>Next: {steps[next].text} <span className="muted">({steps[next].n} point{steps[next].n > 1 ? "s" : ""})</span></>)
         : <div className="tp-next">All done for this stage.</div>}
       <div className="muted small">{left} points left to spend{before ? ` from ${g.stages.slice(0, stage).reverse().find((s) => s.tree)?.title}` : ""}. Click a name to see it on the tree. Tick the box once you have it in game.</div>
+      <SetNote stages={g.stages} stage={stage} t={cleanSets(t)} />
       {steps.map((s, i) => {
         if (s.k !== key("back")) total += s.n;
         return (

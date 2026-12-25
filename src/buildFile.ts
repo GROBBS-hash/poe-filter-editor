@@ -123,7 +123,7 @@ export function buildFiles(g: Guide, tree: TreeData, ids: PlannerIds): { files: 
     const name = `${short} ${files.length + 1} - ${plain(st.title)}`;
     files.push({ name, text: JSON.stringify({
       name, author: "Lodestone", ...(g.url.startsWith("http") ? { link: g.url } : {}),
-      description: (back.length ? plain(`Take back first: ${back.join(", ")}. Then follow the step numbers.`) : "Follow the step numbers: hover a passive to see its step.") + (partly ? ` This is as far as your points go at level ${st.to}: the next stage carries on.` : ""),
+      description: (back.length ? plain(`Take back first: ${back.join(", ")}. Then follow the step numbers.`) : "Follow the step numbers: hover a passive to see its step.") + (!t.set1.length && !t.set2.length && st.gems.some((x) => x.set) ? " No passives are split between weapon sets: they all work with both." : "") + (partly ? ` This is as far as your points go at level ${st.to}: the next stage carries on.` : ""),
       ...(ascIdOf(g.cls, g.asc) ? { ascendancy: ascIdOf(g.cls, g.asc) } : {}),
       passives: [...t.nodes.flatMap((x) => pt(x, 0)), ...t.set1.flatMap((x) => pt(x, 1)), ...t.set2.flatMap((x) => pt(x, 2)), ...asc],
       skills: skills(st, ids.gems, missing), inventory_slots: slots(st.gear, uniques),

@@ -1583,6 +1583,7 @@ No ranges in the sales history, so a sold unique is searched by every number on 
 He asked whether repricing looks like a bot: it isn't disguised as a person, on purpose, and nothing here should claim it is.
 
 ## Still to check in game (keep this list current)
+- [ ] (25 Dec) **Weapon sets in the Squire guide, levels 41 to 60** ("there's no indication of weapon 1 and 2"): the Gems panel tags Engage II and Eviscerate I, the gear does the same for Agnar and the Greentusks, the notes say where the Greentusks go, and under "Your route" it says no passives are split (Lazy Exile's tree has none; only Whirling Assault does, 15 and 15). The game's planner says it too, after pressing "Show it in the game" again.
 - [ ] (25 Dec) **Design pass:** Tiers › Gold (switch, headings), F6 gear list on a guide, Wishlist beside the trade site, and each window over the game: nothing cut off or overlapping with the real pictures and font.
 - [ ] (25 Dec) **My build › Pop out (the passive tree in its own window):** it opened white and couldn't be closed; does it show the tree and close now? (`guide_tree_window` in guides_app.rs must stay `(async)`.)
 - [ ] (25 Dec) **Tidied Home:** looks like the picture, with the orb pictures in Swap or hold?; Rares for gold on the banner still switches, and its cog opens the settings.

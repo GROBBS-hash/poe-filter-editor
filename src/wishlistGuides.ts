@@ -3233,8 +3233,8 @@ const SQUIRE_KNIGHT: Guide = {
           gems: [{ skill: "Engage", sups: ["Rapid Attacks II", "Ancestral Advantage", "Ancestral Call II", "Charge Profusion II"] }, { skill: "Eviscerate", sups: ["Elemental Armament II", "Ice Bite II", "Close Combat II", "Heightened Charges"] }, { skill: "Infernal Cry", sups: ["Tireless", "Raging Cry"] }] },
       ] }, { name: "How to play", items: [
         { id: "sq-g-set", icon: "", name: "**Set it up once**", kind: "normal", md: true, cost: "", div: 0,
-          what: "Press G and open each skill with its arrow.",
-          rolls: ["Engage: untick weapon set 1", "Eviscerate: untick weapon set 2", "Herald of Ice: leave both ticked, or it switches off when you swap"] },
+          what: "First the swords: in your inventory, click II above your weapons and put a Greentusk in each hand. Agnar stays on I. Then press G and open each skill with its arrow.",
+          rolls: ["Engage: untick weapon set 1", "Eviscerate: untick weapon set 2", "Herald of Ice: leave both ticked, or it switches off when you swap", "Freezing Mark and Infernal Cry: leave both ticked"] },
         { id: "sq-g-play", icon: "", name: "**Tap Engage, then Eviscerate**", kind: "normal", md: true, cost: "", div: 0,
           what: "Engage gives you frenzy charges, Eviscerate spends them on the big hit. On bosses, use Freezing Mark and Infernal Cry first." },
         { id: "sq-g-mana", icon: "", name: "**Running out of mana?**", kind: "normal", md: true, cost: "", div: 0,

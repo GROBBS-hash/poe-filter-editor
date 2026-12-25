@@ -52,6 +52,15 @@ const TABULA = uni("Body armour", "Tabula Rasa", null, "Jewels with attack speed
 const SIGIL = uni("Amulet", "Surefooted Sigil", R.surefooted, "From 8, with Honed Blade on it: 50% increased damage to rares and bosses");
 const ASTRA = uni("Amulet", "Astramentis", A.astra, "+(50-97) to all Attributes");
 const HONOUR = gem("Honourbound Blade", "Magnified Area II", "Elemental Armament II");
+/** A skill that only goes on one weapon set: tagged I or II in the Gems panel and in the game's planner. */
+const onSet = (set: 1 | 2, g: GuideGem): GuideGem => ({ ...g, set });
+const ENGAGE = onSet(2, gem("Engage", "Rapid Attacks II", "Ancestral Advantage", "Ancestral Call II", "Charge Profusion II"));
+const EVISCERATE = onSet(1, gem("Eviscerate", "Elemental Armament II", "Ice Bite II", "Close Combat II", "Heightened Charges"));
+const SETS = [
+  said("Your swords", "Agnar in weapon set 1, a Greentusk in each hand in weapon set 2. In your inventory, click II above your weapons to put them in."),
+  said("Tell each skill its set", "press G and open it with its arrow. Engage: untick set 1. Eviscerate: untick set 2. Leave both ticked on the rest: Herald of Ice, Freezing Mark and Infernal Cry."),
+  said("Passives", "none of them are split between weapon sets here. Take them the normal way and they work with both."),
+];
 const link = gem("Holyflame Link", "Efficiency II", "Rapid Casting II", "Fire Mastery");
 const legacy = gem("Enduring Legacy", "Dread Banner", "Defiance Banner", "War Banner", "Expanse");
 
@@ -99,12 +108,12 @@ export function makeSquireGuide(): Guide {
           said("Tip", "he can't hold a weapon? Swap a gem in Summon Squire: each one adds 25 of what it needs, or 50 if it needs only one attribute."),
         ]),
       stage("Levels 41 to 47: the Eviscerate swap", 41, 47, tree("sisters"),
-        [gem("Engage", "Rapid Attacks II", "Ancestral Advantage", "Ancestral Call II", "Charge Profusion II"), gem("Eviscerate", "Elemental Armament II", "Ice Bite II", "Close Combat II", "Heightened Charges"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Infernal Cry", "Tireless", "Raging Cry"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II"), HONOUR],
+        [ENGAGE, EVISCERATE, gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Infernal Cry", "Tireless", "Raging Cry"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II"), HONOUR],
         [uni("Weapon", "Agnar", A.agnar, "Weapon set 1"), uni("Weapon", "Greentusk", A.greentusk, "Weapon set 2"), uni("Off hand", "Greentusk", A.greentusk, "Weapon set 2"), uni("Helmet", "Thrillsteel", A.thrill), TABULA, uni("Gloves", "Lochtonial Caress", A.loch), STEP, uni("Belt", "Midnight Braid", R.braid), SIGIL,
           rare("Ring", "Sapphire Ring", "Adds 10 to 15 Cold Damage to Attacks"), uni("Ring", "Polcirkeln", A.polcirkeln)],
         [uni("Weapon", "Quecholli", A.quecholli), uni("Boots", "Trampletoe", A.trample)], [
           head("Engage, then Eviscerate"),
-          said("Weapon sets", "press G and open each skill with its arrow. Engage: untick set 1. Eviscerate: untick set 2. Herald of Ice: leave both ticked."),
+          ...SETS,
           said("How it plays", "Engage swaps to the Greentusks and gives you frenzy charges. Eviscerate swaps back to Agnar and spends them."),
           said("Bosses", "Freezing Mark and Infernal Cry before Eviscerate."),
           said("Tree", "nine points: Lunaris' Despair, Solaris' Wrath and Viridi's Will, then Aspect of the Sisters. The game only shows Aspect of the Sisters once you have the other three."),
@@ -112,12 +121,12 @@ export function makeSquireGuide(): Guide {
           said("After that", "take back the four small passives on the way to Solaris and Viridi. The next stage shows which."),
         ]),
       stage("Level 48 to the end of the campaign", 48, 60, tree("eviscerate"),
-        [gem("Engage", "Rapid Attacks II", "Ancestral Advantage", "Ancestral Call II", "Charge Profusion II"), gem("Eviscerate", "Elemental Armament II", "Ice Bite II", "Close Combat II", "Heightened Charges"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Infernal Cry", "Tireless", "Raging Cry"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II"), HONOUR],
+        [ENGAGE, EVISCERATE, gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Infernal Cry", "Tireless", "Raging Cry"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II"), HONOUR],
         [uni("Weapon", "Agnar", A.agnar, "Weapon set 1"), uni("Weapon", "Greentusk", A.greentusk, "Weapon set 2"), uni("Off hand", "Greentusk", A.greentusk, "Weapon set 2"), uni("Helmet", "Thrillsteel", A.thrill), TABULA, uni("Gloves", "Lochtonial Caress", A.loch), STEP, uni("Belt", "Midnight Braid", R.braid), SIGIL,
           rare("Ring", "Sapphire Ring", "Adds 10 to 15 Cold Damage to Attacks"), uni("Ring", "Polcirkeln", A.polcirkeln)],
         [uni("Weapon", "Quecholli", A.quecholli), uni("Boots", "Trampletoe", A.trample)], [
           head("Same buttons, more damage"),
-          said("Weapon sets", "press G and open each skill with its arrow. Engage: untick set 1. Eviscerate: untick set 2. Herald of Ice: leave both ticked."),
+          ...SETS,
           said("How it plays", "Engage swaps to the Greentusks and gives you frenzy charges. Eviscerate swaps back to Agnar and spends them."),
           said("Bosses", "Freezing Mark and Infernal Cry before Eviscerate."),
           said("Tree", "first take back the four small passives you only needed to reach Solaris and Viridi. Then follow the route."),
@@ -173,7 +182,7 @@ export function makeSquireGuide(): Guide {
 }
 
 /** Raise this when the guide's stages change: a copy he already has is then swapped for the new one, once. */
-const SQUIRE_VERSION = "5";
+const SQUIRE_VERSION = "6";
 
 /** Puts the guide at the end of your guides once, by itself (you're not moved off the one you're on), and brings an older
  *  copy up to date. Null when there's nothing to do, or no guides read (never write over a store that didn't load). */

@@ -6,6 +6,7 @@ import { canPob, guidePobCode } from "./guidePob";
 import TreeCanvas, { LockIcon, NodeTip, type Attr } from "./TreeCanvas";
 import { keysOf, lockLine, lockOrder } from "./treeLocks";
 import TreeView, { Ascendancy, loadTree, forClass, type TreeData } from "./TreeView";
+import { SetNote } from "./GuideParts";
 import { setPlan } from "./treeSets";
 import { cleanSets, type Guide, type GuideTree } from "./mobaGuide";
 
@@ -191,11 +192,7 @@ export function GuideNotables({ g, stage, onPick }: { g: Guide; stage: number; o
       {plans && tree && plans.map((pl, i) => pl.loose.length > 0 && (
         <div key={i} className={`gd-pick-via loose s${i + 1}`}>Also on <b>weapon set {SET[i + 1]}</b>: {pl.loose.map((id) => `${tree.nodes[String(id)]?.[3] ?? "a small passive"}${near(id)}`).join(", ")}</div>
       ))}
-      {(t.set1.length > 0 || t.set2.length > 0) && (
-        <p className="muted small gd-set-note"><b>{t.nodes.length}</b> shared points
-          {t.set1.length > 0 && <> · <b className="gd-set s1">I</b> {t.set1.length} on weapon set I</>}
-          {t.set2.length > 0 && <> · <b className="gd-set s2">II</b> {t.set2.length} on weapon set II</>}. Weapon set points work only while you hold that set.</p>
-      )}
+      <SetNote stages={g.stages} stage={stage} t={t} />
     </div>
   );
 }

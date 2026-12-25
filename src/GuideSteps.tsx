@@ -4,6 +4,7 @@
 import { LevelTag } from "./LevelTag";
 import { gearLevel } from "./useLevels";
 import { slotName } from "./guideBest";
+import { GearSet } from "./GuideParts";
 import { invoke } from "@tauri-apps/api/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ItemIcon } from "./icons";
@@ -97,7 +98,7 @@ export function GearGrid({ gear, game, now }: { gear: GuideGear[]; game: "Poe1" 
         <div key={i} className={`gw-item buyable ${isOwned(owned, x) ? "have" : ""}`} role="button" tabIndex={0} title={buyTip(x)} aria-label={`Buy ${x.name} on the trade site`}
           onClick={() => buyGear(x, game)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); buyGear(x, game); } }}>
           <GearPic g={x} />
-          <span className="gw-item-slot">{slotName(x.slot)}{game === "Poe2" && gearLevel(x.name) != null && <> · <LevelTag n={gearLevel(x.name)} now={now} /></>}</span>
+          <span className="gw-item-slot">{slotName(x.slot)}<GearSet mods={x.mods} />{game === "Poe2" && gearLevel(x.name) != null && <> · <LevelTag n={gearLevel(x.name)} now={now} /></>}</span>
           <span className={`gw-item-name ${rarityClass(x)}`}>{x.name}</span>
           {isOwned(owned, x) && <HaveIt />}
         </div>
