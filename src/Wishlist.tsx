@@ -28,6 +28,8 @@ export type SavedList = {
   extra: WishItem[];
   /** Ticked boxes: "itemId" or "itemId#2" for the second of several. */
   ticks: Record<string, boolean>;
+  /** Boxes you unticked though you have the item from another list: they don't tick themselves (haveBoxes.ts). */
+  not?: Record<string, true>;
   /** The league it was made in (lists from an older league hide until you show old leagues; 11 Dec). */
   league?: string;
   /** Made from a build guide's own gear (My build > Make a wishlist): its stages, kept with the list. */

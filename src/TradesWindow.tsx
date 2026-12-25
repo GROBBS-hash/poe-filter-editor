@@ -307,7 +307,7 @@ function BoughtAsk({ why, items, onClose }: { why: "trade" | "back" | "late" | "
   const p = (c: Contact): Paid => paid[c.key] ?? c.paid ?? { n: c.amount || 0, cur: c.poe2 ? "exalted" : "chaos" };
   const yes = (c: Contact) => invoke("trade_buy_answer", { key: c.key, paid: p(c) }).catch(() => {});
   const no = () => items.forEach((c) => invoke("trade_buy_answer", { key: c.key, paid: null }).catch(() => {}));
-  const title = why === "trade" ? (items.length > 1 ? "Trade done: which did you buy?" : "Trade done: did you buy this?") : why === "mine" ? "What did you pay?" : "Back from the shop: did you buy it?";
+  const title = why === "trade" ? (items.length > 1 ? "Trade done: which did you buy?" : "Trade done: did you buy this?") : why === "mine" ? "What did you pay?" : items.length > 1 ? "Back from the shops: which did you buy?" : "Back from the shop: did you buy it?";
   return (
     <div className="th-row th-ask">
       <div className="th-top"><b className="th-item">{title}</b></div>
@@ -324,7 +324,7 @@ function BoughtAsk({ why, items, onClose }: { why: "trade" | "back" | "late" | "
               {(c.poe2 ? ["exalted", "chaos", "divine"] : ["chaos", "divine"]).map((k) => <option key={k} value={k}>{k}</option>)}
             </select>
             <button className="primary" onClick={() => yes(c)} title={c.wish ? "Ticks it on your wishlist and puts it on Resell with this price" : "Puts it on Resell with this price"}>
-              {items.length > 1 ? "This one" : "Yes, bought it"}</button>
+              {items.length > 1 && why === "trade" ? "This one" : "Yes, bought it"}</button>
           </div>
         </div>
       ))}

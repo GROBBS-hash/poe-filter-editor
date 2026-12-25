@@ -9,6 +9,8 @@ import { slotName } from "./guideBest";
 import { RAGE_URL } from "./ownGuide";
 import { SQUIRE_URL } from "./squireGuide";
 import { reloadPersisted, usePersist } from "./usePersist";
+import { haveBoxes, useOwned } from "./ownedItems";
+import { resellKey, type Bought } from "./resellStore";
 import { GUIDES, type WishItem, type WishPhase } from "./wishlistGuides";
 import { allItems, holdNewLists, keys, levelPhases, stashFound, START_POE1, START_POE2, type SavedList } from "./Wishlist";
 
@@ -65,6 +67,9 @@ export default function BuyGear({ guide }: { guide: Guide }) {
     return () => { on = false; };
   }, [items]);
 
+  const owned = useOwned(p2, shown?.id);
+  const [bought] = usePersist<Bought[]>(resellKey(p2), []);
+
   if (!shown) {
     if (!guide.stages.some((s) => s.gear.length)) return null;
     const make = async () => {
@@ -75,7 +80,7 @@ export default function BuyGear({ guide }: { guide: Guide }) {
     return <button className="primary gw-buy" onClick={make} title="Makes a wishlist from this guide's gear, stage by stage, and opens it beside the trade site">Make a wishlist<small>from this guide's gear</small></button>;
   }
   let all = 0, got = 0;
-  for (const it of items) keys(it).forEach((k, i) => { all++; if (shown.ticks[k] || (found[it.id] ?? 0) > i) got++; });
+  for (const it of items) keys(it).forEach((k, i) => { all++; if (shown.ticks[k] || haveBoxes(shown, it, owned, bought)[i] || (found[it.id] ?? 0) > i) got++; });
   return (
     <button className="primary gw-buy" onClick={() => openList(sfx, list ? lists : [...lists, shown], shown.id)} title={`Opens the wishlist "${shown.name}" beside the trade site`}>
       Buy gear for this build<small>{got} of {all} got</small></button>

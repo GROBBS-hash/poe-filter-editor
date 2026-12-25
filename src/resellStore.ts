@@ -82,16 +82,6 @@ export function claimBought(bs: Bought[], name: string, tie: { list: string; lis
 }
 /** Is this purchase the one behind that box? */
 export const isFor = (b: Bought, list: string, tick: string) => !b.sold && ((b.list === list && b.tick === tick) || !!b.also?.some((a) => a.list === list && a.tick === tick));
-/** Ticking a unique you still have from an earlier build (25 Dec 2026, he asked: "it asks me what I paid for it, even
- *  though it's already in our resell tab"): that copy, still unsold on Resell, is this box's too. A copy already behind a
- *  box on this list isn't used twice (two Redbeaks need two). Uniques only: another rare with the same words is another item. */
-export function claimOwned(bs: Bought[], name: string, kind: Kind, tie: { list: string; tick: string }): Bought[] | null {
-  if (kind !== "unique") return null;
-  const n = name.toLowerCase();
-  const b = [...bs].reverse().find((x) => !x.sold && x.list !== tie.list && !x.also?.some((a) => a.list === tie.list)
-    && (plainName(x.name, "unique").toLowerCase() === n || uniqueIn(x.item)?.toLowerCase() === n));
-  return b ? bs.map((x) => (x === b ? { ...x, also: [...(x.also ?? []), { list: tie.list, tick: tie.tick }] } : x)) : null;
-}
 /** The unique's name in a copied item, null for anything else. */
 export const uniqueIn = (text?: string): string | null => /^Rarity: Unique\r?\n(.+?)\r?$/m.exec(text ?? "")?.[1] ?? null;
 /** The other way round (22 Dec 2026: his Greymake, ticked and priced at 10:48, then answered in the Trades box at 10:50,

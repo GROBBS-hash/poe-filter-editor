@@ -1578,12 +1578,15 @@ No ranges in the sales history, so a sold unique is searched by every number on 
 He asked whether repricing looks like a bot: it isn't disguised as a person, on purpose, and nothing here should claim it is.
 
 ## Still to check in game (keep this list current)
+- [ ] (25 Dec) **Wishlist ticks what you have:** a unique unsold on Resell or ticked on another list is ticked by itself, no price asked, as many boxes as you have copies (`haveBoxes.ts`, `ownedCopies` in ownedItems.ts). Unticking one says this list still needs it (`not` on the list). "I bought another" is behind the row's arrow.
+- [ ] (25 Dec) **Things you have look different:** one slim grey line with a green tick, no price or Buy.
+- [ ] (25 Dec) **Two of the same from two shops in a row:** "Bought it?" asks about each; yes to one used to throw the other away (`said_yes` in trade_buy.rs).
+- [ ] (25 Dec) **Tabula Rasa, Seven-League Step and six Emeralds on the Squire wishlist:** each its own row with Buy (the boots and Tabula on the Radiant Grief list too). Emeralds: Buy filters attack speed + movement speed, the second link adds attack damage.
 - [ ] (25 Dec) **Build cards in My build:** each guide is a card with its class portrait, a short name and the class in its own colour; the F6 window's pills match (`buildCards.ts`, portraits in `public/classes`).
 - [ ] (25 Dec) **Wishlist, stage by stage:** one stage open at a time, the rest a line each. The Squire list has the same eight numbered stages as My build (`numbered` in wishlistGuides.ts), every gear group says its levels, and passives are only in My build. Tips and "Watch for one at your price" (was Live) sit behind the row's small arrow.
 - [ ] (25 Dec) **Trade tabs:** bigger pictures, uniques orange and rares yellow (`tabKind.ts`), long weapons tilted (`ItemPic.tsx`).
 - [ ] (25 Dec) **"have it":** a unique ticked on any wishlist, or unsold on Resell, says "have it" on My build's gear and on wishlist rows (`ownedItems.ts`).
 - [ ] (25 Dec) **Squire wishlist's gem and orb Buy buttons:** not yet pressed on the live trade site.
-- [ ] (25 Dec) **Wishlist, something you already own:** ticking a unique that's still unsold on Resell from an earlier wishlist (The Wanderer) doesn't ask what you paid: it says "The one you already have: paid …", with "I bought another" beside it. Resell still has it once (`claimOwned`, `also` in resellStore.ts). Rows called "Optional" or "To try" now show the item's name.
 - [ ] (25 Dec) **Ranges on trade listings:** search Polcirkeln: every line that rolls has its range on the left without hovering (20-30, 40-60, 10-15). A rare shows P4 / S1 and then the range.
 - [ ] (25 Dec) **Squire guide stages:** no ticks and no "you're here" until you have a Duelist or Knight; then both follow that character.
 - [ ] (25 Dec) **Your route: what to take next:** clicking a name flies the tree to it, hovering says what it does, only the box ticks.

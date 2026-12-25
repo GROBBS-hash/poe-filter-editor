@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { foldKey, useFolds, useStage } from "./wishFold";
 import { ItemPic } from "./ItemPic";
-import { useOwned } from "./ownedItems";
+import { haveBoxes, useOwned } from "./ownedItems";
 import { usePersist } from "./usePersist";
 import { CurrencyIcon, ItemIcon } from "./icons";
 import { ItemFind, type FoundItem } from "./ItemFind";
@@ -13,7 +13,7 @@ import { friendly } from "./errors";
 import WishGems from "./WishGems";
 import { GUIDES, tradeQuery, tradeUrl, type Buy, type Guide, type WishItem, type WishPhase } from "./wishlistGuides";
 import { fmt, priceKeyOf, pricesKey, runPriceQueue, type LivePrice } from "./wishPrices";
-import { bestCur, chaosOf, claimBought, claimOwned, isFor, plainName, splitName, untickBought, ratesOf, resellKey, tidy, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
+import { bestCur, chaosOf, claimBought, isFor, plainName, splitName, untickBought, ratesOf, resellKey, tidy, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
 import type { WealthView } from "./Wealth";
 import { levelLine, tickLevelRow, type LogChar } from "./forLevel";
 import { HOW, liveBuys, liveKey, pruneLive, type useWishLive, type WishLive } from "./wishLive";
@@ -147,26 +147,27 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
     return () => window.removeEventListener("trade-wish-add", h);
   }, [list, p2, setLists]);
 
+  const [bought, setBought] = usePersist<Bought[]>(resellKey(p2), []);
+  /** Uniques you have already, by Resell or another list: their boxes tick themselves. */
+  const owned = useOwned(p2, list?.id);
+
   // The items still to get, for the trade page itself: listings that meet one get a gold edge (trade_helper.rs).
   useEffect(() => {
     if (!list) return;
     const wishes = items
-      .filter((it) => !it.md && keys(it).some((k, i) => !(list.ticks[k] || (found[it.id] ?? 0) > i)))
+      .filter((it) => { const auto = haveBoxes(list, it, owned, bought); return !it.md && keys(it).some((k, i) => !(list.ticks[k] || auto[i] || (found[it.id] ?? 0) > i)); })
       .map((it) => ({ name: plainName(it.name, it.kind), id: it.id, list: list.id, art: it.art ?? null, icon: it.icon || null, q: buysOf(it).filter((b) => b.q && !b.ex).map((b) => b.q) }))
       .filter((w) => w.q.length > 0);
     invoke("trade_helper_wishes", { poe2: p2, wishes }).catch(() => {});
-  }, [items, list, found, p2]);
+  }, [items, list, found, p2, owned, bought]);
 
   const [prices, setPrices] = usePersist<Record<string, LivePrice>>(pricesKey(p2), {});
   const league = wealth?.league || (list && guideOf(list)?.league) || "Standard";
   const priceKey = (it: WishItem) => priceKeyOf(it.md || it.gear ? undefined : buysOf(it)[0], league, p2);
   const liveOf = (it: WishItem) => { const k = priceKey(it); return k ? prices[k] : undefined; };
-  const [bought, setBought] = usePersist<Bought[]>(resellKey(p2), []);
   const [asking, setAsking] = useState<string | null>(null);
   const folds = useFolds();
   const stage = useStage(list?.id ?? "");
-  /** Uniques you have already, by Resell or another list: said on the row. */
-  const owned = useOwned(p2, list?.id);
   const [manage, setManage] = useState(false);
   const [adding, setAdding] = useState(false);
   /** Rows opened with ▸, and the row whose Live box is open. */
@@ -194,23 +195,31 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
   if (!list) return null;
   const guide = guideOf(list);
   const update = (f: (l: SavedList) => SavedList) => setLists((ls) => ls.map((l) => (l.id === list.id ? f(l) : l)));
-  const isOn = (it: WishItem, i: number) => !!list.ticks[keys(it)[i]] || (found[it.id] ?? 0) > i;
-  const fromStash = (it: WishItem, i: number) => !list.ticks[keys(it)[i]] && (found[it.id] ?? 0) > i;
+  const isAuto = (it: WishItem, i: number) => haveBoxes(list, it, owned, bought)[i];
+  const isOn = (it: WishItem, i: number) => !!list.ticks[keys(it)[i]] || (found[it.id] ?? 0) > i || isAuto(it, i);
+  const fromStash = (it: WishItem, i: number) => !list.ticks[keys(it)[i]] && !isAuto(it, i) && (found[it.id] ?? 0) > i;
   const boughtFor = (k: string) => bought.find((b) => isFor(b, list.id, k));
   // Ticking something you bought asks what you paid, for the Resell page.
   const tick = (it: WishItem, i: number) => {
     const k = keys(it)[i], on = !list.ticks[k];
     setSetting(null);
+    // One you have from another list: unticking it says this list still needs one, ticking it again takes that back. No price asked.
+    const ks = keys(it), auto = haveBoxes(list, it, owned, bought);
+    const { [k]: was, ...not } = list.not ?? {};
+    if (auto[i]) { update((l) => ({ ...l, not: { ...l.not, [k]: true } })); return; }
+    if (on && was && haveBoxes({ ...list, not }, it, owned, bought)[i]) { update((l) => ({ ...l, not })); return; }
     if (on && resellable(it) && !fromStash(it, i) && !boughtFor(k)) {
-      const had = claimBought(bought, plainName(it.name, it.kind), { list: list.id, listName: list.name, tick: k })
-        ?? claimOwned(bought, plainName(it.name, it.kind), it.kind, { list: list.id, tick: k });
+      const had = claimBought(bought, plainName(it.name, it.kind), { list: list.id, listName: list.name, tick: k });
       if (had) setBought(had); else setAsking(k);
     }
     if (!on) {
       if (asking === k) setAsking(null);
       setBought((bs) => untickBought(bs, list.id, k));
     }
-    update((l) => ({ ...l, ticks: tickLevelRow(l.ticks, k) }));
+    // A second one: the boxes that ticked themselves are ticked for good, so they stay.
+    const kept = Object.fromEntries(ks.filter((_, j) => on && auto[j]).map((x) => [x, true]));
+    const has = it.kind === "unique" && owned.has(plainName(it.name, it.kind).toLowerCase());
+    update((l) => ({ ...l, ticks: tickLevelRow({ ...l.ticks, ...kept }, k), not: on ? not : has ? { ...l.not, [k]: true } : l.not }));
   };
   const record = (it: WishItem, k: string, paid: Paid) => {
     // Answered in the Trades box while this was open: the same purchase, with the price you just gave.
@@ -295,7 +304,9 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
     const got = keys(it).filter((_, i) => isOn(it, i)).length;
     const buys = buysOf(it), can = it.gear ? [] : liveBuys(buys);
     const t = tabOf(it);
-    const have = it.kind === "unique" && owned.has(plainName(it.name, it.kind).toLowerCase());
+    const done = got === n;
+    /** Had already: the box, and the copy behind it when it's on Resell. */
+    const autoKey = keys(it).filter((_, i) => isAuto(it, i)).at(-1);
     const ask = keys(it).indexOf(asking ?? "");
     const lv = wishLevel(it, p2), [nm, full] = splitName(it.name, it.kind);
     // "Level 9 · Two-handed sword, from 9 to the end" says 9 twice.
@@ -303,11 +314,13 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
     const lk = liveKey(list.id, it), on = live.lives.find((l) => l.key === lk);
     const own = list.extra.includes(it);
     const canLive = can.length > 0 && (got < n || !!on);
-    const extra = hasMore(it) || own || canLive;
+    const had = keys(it).map((k) => ({ k, b: bought.find((b) => !b.sold && b.also?.some((a) => a.list === list.id && a.tick === k)) })).find((x): x is { k: string; b: Bought } => !!x.b);
+    const have = done && (!!autoKey || !!had);
+    const extra = hasMore(it) || own || canLive || have;
     const open = !!more[it.id] && extra;
     const flip = () => setMore((m) => ({ ...m, [it.id]: !m[it.id] }));
     const boxes = (
-      <span className="twish-boxes">
+      <span className={`twish-boxes ${n > 3 ? "many" : ""}`}>
         {keys(it).map((key, i) => (
           <button key={key} className={`wish-box ${isOn(it, i) ? "on" : ""} ${fromStash(it, i) ? "stash" : ""}`} onClick={() => tick(it, i)}
             title={fromStash(it, i) ? "Found in your stash by the last scan" : isOn(it, i) ? "Got it (click to untick)" : "Tick when you have it"}
@@ -327,25 +340,29 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
     }
     const tip = [it.name, it.what, buys.length ? (t ? "Its trade tab is open: click to go to it." : "Click to search the trade site for it in a new tab.") : ""].filter(Boolean).join("\n\n");
     const paid = keys(it).map(boughtFor).filter((b): b is Bought => !!b);
-    // One you had from another list: said on the row, so a second one you did buy can still be written down.
-    const had = keys(it).map((k) => ({ k, b: bought.find((b) => !b.sold && b.also?.some((a) => a.list === list.id && a.tick === k)) })).find((x): x is { k: string; b: Bought } => !!x.b);
+    const hadPaid = have ? had?.b ?? bought.find((b) => !b.sold && b.kind === "unique" && plainName(b.name, "unique").toLowerCase() === plainName(it.name, "unique").toLowerCase()) : undefined;
+    const another = () => {
+      if (had) setBought((bs) => untickBought(bs, list.id, had.k));
+      else update((l) => ({ ...l, ticks: { ...l.ticks, [autoKey!]: true } }));
+      setAsking(had?.k ?? autoKey!);
+    };
     return (
       <div key={it.id} className={`twish-item ${got === n ? "done" : ""} ${t && t.key === tabs?.active ? "on" : ""}`}>
-        <div className={`twish-row ${buys.length || extra ? "can" : ""}`} onClick={(e) => { if ((e.target as HTMLElement).closest("button")) return; if (buys.length) go(it); else if (extra) flip(); }} title={tip}>
+        <div className={`twish-row ${buys.length || extra ? "can" : ""}`} onClick={(e) => { if ((e.target as HTMLElement).closest("button")) return; if (done && !t && extra) flip(); else if (buys.length) go(it); else if (extra) flip(); }} title={tip}>
           {boxes}
-          <ItemPic src={it.art} name={it.icon} base={it.icon} size={40} />
+          <ItemPic src={it.art} name={it.icon} base={it.icon} size={done ? 24 : 40} />
           <span className="twish-text">
             <span className={`twish-nm ${KIND_CLASS[it.kind]}`}>{nm}{n > 1 && ` × ${n}`}</span>
-            {(rest || it.what) && <span className="twish-what"><LevelTag {...lv} dot />{rest || it.what}</span>}
-            {buys.length > 1 && <span className="twish-buys">{buys.map((b, i) => (
+            {!done && (rest || it.what) && <span className="twish-what"><LevelTag {...lv} dot />{rest || it.what}</span>}
+            {!done && buys.length > 1 && <span className="twish-buys">{buys.map((b, i) => (
               <button key={i} className="link small" title={`A new tab: ${b.label}`} onClick={() => go(it, b)}>{b.label}</button>))}</span>}
             {on && <span className="twish-on" title={HOW[on.how]}>● Live at {fmt(on.n)}<CurrencyIcon id={on.cur} /> or less</span>}
           </span>
           <span className="twish-end">
-            <Price it={it} live={liveOf(it)} poe2={p2} pending={false} bulk={!!buys[0]?.ex} />
+            {!done && <Price it={it} live={liveOf(it)} poe2={p2} pending={false} bulk={!!buys[0]?.ex} />}
             <span className="twish-btns">
               {extra && <button className="twish-b" aria-expanded={open} aria-label={open ? "Hide the notes" : "Show the notes"} title={it.how ? "How to craft it, and notes" : canLive ? "More about it, and watch for one at your price" : "More about it"} onClick={flip}>{open ? "▾" : "▸"}</button>}
-              {got === n ? <span className="twish-state">✓ got</span> : t ? <span className="twish-state open">● tab</span> : have ? <span className="twish-state open" title="It's unsold on Resell, or ticked on another wishlist. Tick it here too.">✓ have it</span> : buys.length ? <span className="twish-state buy">Buy</span> : it.how ? <span className="twish-state">Craft</span> : null}
+              {done ? <span className="twish-state open" title={autoKey ? "Ticked for you: it's unsold on Resell, or ticked on another wishlist" : undefined}>{autoKey ? "have it" : "got"}</span> : t ? <span className="twish-state open">● tab</span> : buys.length ? <span className="twish-state buy">Buy</span> : it.how ? <span className="twish-state">Craft</span> : null}
             </span>
           </span>
         </div>
@@ -353,11 +370,12 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
           onSave={(b, p) => goLive(it, b, p)} onOff={() => { live.off([lk]); setSetting(null); }} />}
         {open && notesOf(it, rest, canLive && <button className={`twish-watch-b ${on ? "live" : ""}`} aria-pressed={!!on} onClick={() => { setError(""); setSetting(setting === lk ? null : lk); }}
             title={on ? "Watching the trade site for it: click to change the price or stop" : "Say the most you'd pay, and a box pops up over the game with a sound when one is listed"}>{on ? "● Watching for it" : "Watch for one at your price"}</button>,
-          own && <button className="link small" onClick={() => update((l) => ({ ...l, extra: l.extra.filter((x) => x.id !== it.id) }))}>Take it off the list</button>)}
+          <>{have && <p className="muted">{hadPaid ? <>The one you already have: paid {tidy(hadPaid.paid.n)}<CurrencyIcon id={hadPaid.paid.cur} /></> : "Ticked on another wishlist."}{" "}
+            <button className="link small" title="Leaves that one as it is, and asks what you paid for this one" onClick={another}>I bought another</button></p>}
+          {done && buys.length > 0 && <button className="link small" onClick={() => go(it)}>Search the trade site anyway</button>}{" "}
+          {own && <button className="link small" onClick={() => update((l) => ({ ...l, extra: l.extra.filter((x) => x.id !== it.id) }))}>Take it off the list</button>}</>)}
         {paid.length > 0 && open && <div className="twish-more"><button className="link small" title="Kept on the Resell page (Money), with what it sells for now" onClick={() => window.dispatchEvent(new CustomEvent("goto-tab", { detail: "resell" }))}>
           Paid {paid.slice(0, 3).map((b, i) => <span key={b.id}>{i > 0 && ", "}{tidy(b.paid.n)}<CurrencyIcon id={b.paid.cur} /></span>)}{paid.length > 3 && " …"} · in Resell</button></div>}
-        {ask < 0 && had && <div className="twish-more"><span className="muted small">The one you already have: paid {tidy(had.b.paid.n)}<CurrencyIcon id={had.b.paid.cur} />{" "}
-          <button className="link small" title="Leaves that one as it is, and asks what you paid for this one" onClick={() => { setBought((bs) => untickBought(bs, list.id, had.k)); setAsking(had.k); }}>I bought another</button></span></div>}
         {ask >= 0 && <PaidAsk live={liveOf(it)} poe2={p2} rates={rates} guideDiv={it.div} onSave={(pd) => record(it, keys(it)[ask], pd)} onSkip={() => setAsking(null)} />}
       </div>
     );

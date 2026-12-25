@@ -531,6 +531,19 @@ fn changed(app: &AppHandle, show: bool) {
 #[tauri::command(async)]
 pub fn trade_buys() -> Value { view() }
 
+/// Yes to one: what else is still to ask. One "Trade accepted" is one of your whispers, so the others aren't asked, and
+/// other sellers of the same thing you only whispered aren't needed any more. Each shop you travelled to is its own
+/// question (25 Dec 2026: two Redbeaks from two shops in a row; yes to one threw the other away).
+fn said_yes(b: &mut Buying, c: &Contact, named: bool) {
+    b.contacts.retain(|x| x.key == c.key || x.how != "whisper" || x.poe2 != c.poe2 || x.name != c.name || x.state == "bought");
+    let one_trade = c.how == "whisper" && !named;
+    if let Some(a) = b.ask.as_mut() {
+        let contacts = &b.contacts;
+        a.keys.retain(|k| *k != c.key && contacts.iter().any(|x| x.key == *k && !(one_trade && x.how == "whisper")));
+        if a.keys.is_empty() { b.ask = None; }
+    }
+}
+
 /// `item`: what you say you bought ({name, base, kind}), for a shop the app knew nothing about.
 /// "Bought it?": `paid` {n, cur} means yes (the wishlist item is ticked and the price goes on Resell), none means no.
 #[tauri::command(async)]
@@ -556,10 +569,8 @@ pub fn trade_buy_answer(app: AppHandle, key: u64, paid: Option<Value>, item: Opt
             None => c.state = "not".into(),
         }
         if let Some((c, _)) = &bought {
-            // The other sellers of the same thing you whispered aren't needed any more.
-            let (name, poe2) = (c.name.clone(), c.poe2);
-            b.contacts.retain(|x| x.key == key || !(x.poe2 == poe2 && x.name == name && !matches!(x.state.as_str(), "bought")));
-            if !more { b.ask = None; } else if let Some(a) = b.ask.as_mut() { a.keys.retain(|k| *k != key); if a.keys.is_empty() { b.ask = None; } }
+            let c = c.clone();
+            said_yes(b, &c, more);
         } else if let Some(a) = b.ask.as_mut() {
             a.keys.retain(|k| *k != key);
             if a.keys.is_empty() { b.ask = None; }
@@ -614,6 +625,33 @@ mod tests {
         Contact { key, poe2: true, name: format!("Item {key}"), char_name: ch.into(), account: format!("{ch}#1"), how: "whisper".into(), state: "waiting".into(), at, ..Default::default() }
     }
     fn reply(from: &str, m: &str, away: bool) -> BuySignal { BuySignal::Reply { from: from.into(), message: m.into(), away } }
+
+    #[test]
+    fn two_of_the_same_from_two_shops_are_both_asked() {
+        let shop = |key: u64| Contact { name: "Redbeak".into(), how: "travel".into(), state: "back".into(), ..whisper(key, "", 1000) };
+        let mut b = fresh();
+        let mut other = whisper(3, "Seller", 1000);
+        other.name = "Redbeak".into();
+        b.contacts = vec![shop(2), shop(1), other];
+        ask(&mut b, vec![1], "back", 1010);
+        ask(&mut b, vec![2], "back", 1020);
+        let c = b.contacts[1].clone();
+        b.contacts[1].state = "bought".into();
+        said_yes(&mut b, &c, false);
+        assert_eq!(b.ask.as_ref().map(|a| a.keys.clone()), Some(vec![2]), "the second Redbeak is still asked");
+        assert_eq!(b.contacts.iter().map(|c| c.key).collect::<Vec<_>>(), vec![2, 1], "the seller only whispered goes");
+        let c = b.contacts[0].clone();
+        b.contacts[0].state = "bought".into();
+        said_yes(&mut b, &c, false);
+        assert!(b.ask.is_none());
+        // One trade window: which whisper was it? Yes to one answers it.
+        let mut b = fresh();
+        b.contacts = vec![whisper(1, "A", 1000), whisper(2, "B", 1000)];
+        ask(&mut b, vec![1, 2], "trade", 1010);
+        let c = b.contacts[0].clone();
+        said_yes(&mut b, &c, false);
+        assert!(b.ask.is_none() && b.contacts.len() == 2);
+    }
 
     #[test]
     fn follows_a_whisper_through_the_log() {

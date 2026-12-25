@@ -6,7 +6,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { allItems, buysOf, gemLevel, guideOf, keys, levelPhases, START_POE1, START_POE2, worth, type FindResult, type SavedList } from "./Wishlist";
 import { money, priceKeyOf, pricesKey, type LivePrice } from "./wishPrices";
-import { plainName } from "./resellStore";
+import { plainName, resellKey, type Bought } from "./resellStore";
+import { haveBoxes, ownedCopies } from "./ownedItems";
 import { reloadPersisted } from "./usePersist";
 import { tickLevelRow, type LogChar } from "./forLevel";
 import { tradeUrl, type Buy, type WishItem } from "./wishlistGuides";
@@ -41,9 +42,11 @@ async function nextWish(p2: boolean, chars: LogChar[], wealth: WealthView | null
     if (!it.find) return 0;
     try { const r = await invoke<FindResult>("wealth_find", { query: it.find }); return (it.level ? r.hits.filter((h) => gemLevel(h) >= it.level!) : r.hits).length; } catch { return 0; }
   };
+  const bought = read<Bought[]>(resellKey(p2), []), owned = ownedCopies(lists, bought, list.id);
   for (const it of allItems(levelPhases(list, chars))) {
     const buy = it.md ? undefined : buysOf(it)[0];
-    const open = keys(it).filter((k) => !list.ticks[k]);
+    const auto = haveBoxes(list, it, owned, bought);
+    const open = keys(it).filter((k, i) => !list.ticks[k] && !auto[i]);
     if (!buy || !open.length || (await inStash(it)) >= keys(it).length) continue;
     const lp = prices[priceKeyOf(buy, league, p2) ?? ""];
     const live = lp?.typical != null ? money(lp.typical, lp, p2).main : null;

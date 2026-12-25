@@ -82,16 +82,27 @@
 .item-pic.long img.item-icon { inset: auto; left: 50%; top: 50%; width: auto; height: 135%; max-width: none; transform: translate(-50%, -50%) rotate(26deg); }
 .twish-item { border-radius: 7px; }
 .twish-item.on { background: var(--gold-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 55%, transparent); }
-.twish-item.done { opacity: .55; }
+/* What you have is one slim line with a green tick, no price, no Buy (25 Dec 2026: "it still kind of doesn't distinguish
+   itself from the stuff I don't have"). */
+.twish-item.done .twish-row { padding: 2px 6px; }
+.twish-item.done .twish-boxes { flex-direction: row; }
+.twish-item.done .twish-boxes.many { grid-template-columns: repeat(3, 1fr); }
+.twish-item.done .twish-nm, .twish-item.done .twish-step .wish-md, .twish-item.done .twish-step .wish-md b { color: var(--muted); font-size: 13px; font-weight: 400; }
+.twish-item.done .twish-nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.twish-item.done .item-pic { opacity: .5; }
+.twish-item.done .twish-step .wish-md { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.twish-boxes .wish-box.on, .twish-boxes .wish-box.on:hover:not(:disabled) { background: var(--green); border-color: var(--green); }
 .twish-row { display: flex; align-items: center; gap: 8px; padding: 6px 6px; border-radius: 7px; }
 .twish-row.can { cursor: pointer; }
 .twish-row.can:hover { background: var(--raised); }
 .twish-boxes { display: flex; flex-direction: column; gap: 3px; flex: none; }
+.twish-boxes.many { display: grid; grid-template-columns: 1fr 1fr; }
 .twish-boxes .wish-box { width: 18px; height: 18px; min-height: 0; font-size: 11px; line-height: 1; border-width: 1.5px; }
 .twish-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .twish-nm { font-size: 14.5px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .twish-what { font-size: 12px; color: var(--muted); line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .twish-buys { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.twish-buys .link { text-align: left; }
 .twish-buys .link { font-size: 11.5px; padding: 0; }
 .twish-end { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .twish-end .wish-price { min-width: 0; max-width: 86px; font-size: 12px; white-space: normal; text-align: right; line-height: 1.25; }

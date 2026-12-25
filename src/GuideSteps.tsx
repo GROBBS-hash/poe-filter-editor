@@ -85,7 +85,7 @@ export function Stepper({ g, si, here, upTo, changed, onPick }: {
 }
 
 /** "✓ have it" on a guide's unique (25 Dec 2026): ticked on a wishlist, or unsold on Resell. */
-export const isOwned = (owned: Set<string>, x: GuideGear) => x.unique && owned.has(x.name.toLowerCase());
+export const isOwned = (owned: Map<string, number>, x: GuideGear) => x.unique && owned.has(x.name.toLowerCase());
 export const HaveIt = () => <span className="gw-have" title="Ticked on a wishlist, or still on your Resell page">✓ have it</span>;
 
 /** A stage's gear as pictures: the slot and the item; hovering shows what the guide says about it. */
