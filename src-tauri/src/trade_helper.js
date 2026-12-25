@@ -388,8 +388,13 @@ input.minmax.ls-has-tiers{box-shadow:inset 0 -2px 0 #7a5a12;cursor:pointer}
 .ls-host>.ls-tier[data-ls-p^="P"]{color:#c58f88}.ls-host>.ls-tier[data-ls-p^="S"]{color:#7fb0c6}
 html:not(.ls-no-top) .ls-host>.ls-tier.ls-t1{background:#d9a53a;color:#17130a}
 .ls-host>.ls-roll,.ls-host>.ls-side{display:none}
-/* The site's own "P4" and range (an option on the site) would say it twice: they're in the line's tooltip. */
-.ls-host>.lc.l,.ls-host>.lc.r{display:none!important}
+/* The range is always there, left of the mod (25 Dec 2026, "it would just show... it no longer does this": the site's own
+   only shows on hover, and was hidden here because the tier badge has it in its tooltip. A unique has no tier badge).
+   The site's own "P4" and range would say it twice, so they go only where ours is shown. */
+.ls-host.ls-ranged{padding-left:var(--ls-pad)!important;padding-right:var(--ls-pad)!important}
+.ls-host>.ls-range{position:absolute;left:6px;top:50%;transform:translateY(-50%);font:12px/17px Verdana,sans-serif;color:#9a958c;white-space:nowrap}
+.ls-host>.ls-tier~.ls-range{left:40px}
+.ls-ranged>.lc.l,.ls-ranged>.lc.r,.ls-host:has(>.ls-tier)>.lc.l,.ls-host:has(>.ls-tier)>.lc.r{display:none!important}
 .ls-hl{background:linear-gradient(90deg,#0000,#b8862b4d 18%,#b8862b4d 82%,#0000)!important;color:inherit!important}
 .ls-hl .lc,.ls-hl .lc *{color:#ffe9a8!important}
 .ls-no-search .ls-hl{background:none!important}.ls-no-search .ls-hl .lc,.ls-no-search .ls-hl .lc *{color:inherit!important}
@@ -487,20 +492,39 @@ html:not(.ls-mine) .ls-vs{display:none}
   }
 
   // Every mod line of one kind, with the stat id it shows (data-field="stat.explicit.stat_123").
-  const KINDS = [['explicit', '.item-mod--explicit, .explicitMod'], ['fractured', '.item-mod--fractured, .fracturedMod'], ['desecrated', '.item-mod--desecrated']];
+  const KINDS = [['explicit', '.item-mod--explicit, .explicitMod'], ['fractured', '.item-mod--fractured, .fracturedMod'], ['desecrated', '.item-mod--desecrated'], ['implicit', '.item-mod--implicit, .implicitMod']];
   function modLines(row) {
     const out = [];
     for (const [kind, sel] of KINDS) {
       row.querySelectorAll(sel).forEach((line) => {
         const f = line.querySelector('[data-field^="stat."]') || (line.matches('[data-field^="stat."]') ? line : null);
         // The mod's own words: without the site's "P2 [20—24]" tier labels (an option on the site) or our badges.
-        const text = ((f || line).textContent || '').replace(/\[[^\]]*\]/g, ' ').replace(/\b[PSR]\d+\b/g, ' ');
+        const ours = (f || line).querySelector('.ls-range'), all = (f || line).textContent || '';
+        const text = (ours ? all.replace(ours.textContent, ' ') : all).replace(/\[[^\]]*\]/g, ' ').replace(/\b[PSR]\d+\b/g, ' ');
         out.push({ kind, line, text, id: f ? f.getAttribute('data-field').slice(5) : '' });
       });
     }
     return out;
   }
   function numbers(text) { return (text.match(/[+-]?\d+(?:\.\d+)?/g) || []).map(Number); }
+
+  // range:start (tools/night/ranges.test.mjs runs this part)
+  /** What a line could have rolled: two mods on one line are added up. Null when they don't fit together. */
+  function summed(mods) {
+    const all = (mods || []).map((m) => (m.magnitudes || []).map((x) => [Number(x.min), Number(x.max)]));
+    if (!all.length || all.some((a) => a.length !== all[0].length || a.some((x) => !isFinite(x[0]) || !isFinite(x[1])))) return null;
+    return all[0].map((_, i) => all.reduce((t, a) => [t[0] + a[i][0], t[1] + a[i][1]], [0, 0]));
+  }
+  /** "20–30", "10–15 to 20–28", or '' when nothing on the line rolls. */
+  function rangeText(ranges) {
+    if (!ranges || !ranges.length || ranges.every((x) => x[0] === x[1])) return '';
+    const nice = (n) => String(Math.round(n * 100) / 100);
+    return ranges.map((x) => {
+      const y = x[0] <= 0 && x[1] <= 0 ? [-x[0], -x[1]] : x, lo = Math.min(y[0], y[1]), hi = Math.max(y[0], y[1]);
+      return lo === hi ? nice(lo) : nice(lo) + '–' + nice(hi);
+    }).join(' to ');
+  }
+  // range:end
 
   // One mod's tier and roll range, from the site's own answer. PoE 2 (trade2 and pathofexile2.com, checked 19 Dec):
   // each line in item.explicitMods (fracturedMods...) is { description, hash: "stat.explicit.stat_123", mods: [{ name,
@@ -515,7 +539,7 @@ html:not(.ls-mine) .ls-vs{display:none}
         if (!m || typeof m !== 'object' || m.hash !== full || !m.mods || !m.mods.length) continue;
         const mod = m.mods[0];
         return { tier: mod.tier, name: mod.name, level: mod.level, text: m.description,
-          ranges: (mod.magnitudes || []).map((x) => [Number(x.min), Number(x.max)]) };
+          ranges: (mod.magnitudes || []).map((x) => [Number(x.min), Number(x.max)]), shown: summed(m.mods) };
       }
     }
     const ext = it.extended || {};
@@ -523,7 +547,8 @@ html:not(.ls-mine) .ls-vs{display:none}
     const mod = pair && pair[1] && pair[1].length ? ((ext.mods || {})[kind] || [])[pair[1][0]] : null;
     if (!mod) return null;
     return { tier: mod.tier, name: mod.name, level: mod.level,
-      ranges: (mod.magnitudes || []).filter((x) => x.hash === id).map((x) => [Number(x.min), Number(x.max)]) };
+      ranges: (mod.magnitudes || []).filter((x) => x.hash === id).map((x) => [Number(x.min), Number(x.max)]),
+      shown: summed(pair[1].map((i) => ({ magnitudes: ((((ext.mods || {})[kind] || [])[i] || {}).magnitudes || []).filter((x) => x.hash === id) }))) };
   }
   // affix:start (tested on its own)
   // The prefixes and suffixes on an item: one mod can fill two lines (armour and life), and counts once; a line can be
@@ -579,7 +604,7 @@ html:not(.ls-mine) .ls-vs{display:none}
     for (const { kind, line, id, text } of modLines(row)) {
       if (!id) continue;
       line.classList.toggle('ls-hl', L.searched.has(id) || L.searched.has(id.replace(/^(fractured|desecrated)\./, 'explicit.')) || feeds(text));
-      if (line.querySelector('.ls-tier, .ls-roll')) continue;
+      if (line.querySelector('.ls-tier, .ls-roll, .ls-range')) continue;
       const mod = modInfo(r, kind, id);
       if (!mod) continue;
       line.classList.add('ls-host');
@@ -595,6 +620,15 @@ html:not(.ls-mine) .ls-vs{display:none}
           const s = el('span', 'ls-side ' + (side === 'P' ? 'ls-pre' : 'ls-suf'), side === 'P' ? 'prefix' : 'suffix');
           s.title = b.title; line.appendChild(s);
         }
+      }
+      const range = rangeText(mod.shown || mod.ranges);
+      if (range) {
+        const g = el('span', 'ls-range', range);
+        g.title = (tier ? 'What this tier can roll: ' : 'What it can roll: ') + range;
+        line.appendChild(g);
+        // Room on both sides, so the mod stays in the middle (12px Verdana is about 7.5px a letter).
+        line.style.setProperty('--ls-pad', Math.max(42, Math.ceil(range.length * 7.5) + (tier ? 48 : 14)) + 'px');
+        line.classList.add('ls-ranged');
       }
       // How high it rolled in its tier's range ("Adds 10 to 20": the average of both against both ranges).
       const ranges = mod.ranges.filter((x) => isFinite(x[0]) && isFinite(x[1]));
@@ -948,8 +982,8 @@ html:not(.ls-mine) .ls-vs{display:none}
     location.href = url;
   }
   function modButtons(row) {
-    for (const { line, id, text } of modLines(row)) {
-      if (!id || line.querySelector('.ls-modbtns')) continue;
+    for (const { kind, line, id, text } of modLines(row)) {
+      if (kind === 'implicit' || !id || line.querySelector('.ls-modbtns')) continue;
       const sid = id.replace(/^(fractured|desecrated)\./, 'explicit.');
       const v = value(text);
       line.classList.add('ls-host');
