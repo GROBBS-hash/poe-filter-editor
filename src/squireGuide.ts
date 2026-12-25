@@ -4,6 +4,7 @@
  *  what to buy, with prices, is the wishlist SQUIRE_KNIGHT; the gear here is what to wear at each stage. */
 import { GUIDE_READ, type Guide, type GuideGear, type GuideGem, type GuideStage, type GuideTree, type Line } from "./mobaGuide";
 import { CHAYULA_ART, SQ_ART, RG_ART } from "./wishlistGuides";
+import { gemArt } from "./gemInfo";
 import TREES from "./data/squireTrees.json";
 
 export const SQUIRE_URL = "own:immortal-squire-knight";
@@ -26,7 +27,7 @@ const GEM_ART: Record<string, string> = {
 };
 const PIC = "https://cdn.mobalytics.gg/assets/poe-2/images/game/Art/2DArt/SkillIcons/";
 const PICS: Record<string, string> = { "Eviscerate": "DuelistKillZone", "Freezing Mark": "FreezingMarkSkill", "Herald of Ice": "HeraldOfIceSkill" };
-const art = (n: string) => (PICS[n] ? `${PIC}${PICS[n]}.webp` : n === "Holyflame Link" ? "https://cdn.mobalytics.gg/assets/poe-2/images/game/Art/2DItems/Gems/FlameLinkGem.webp" : GEM_ART[n] ? `${GEMS}${GEM_ART[n]}.webp` : null);
+const art = (n: string) => (PICS[n] ? `${PIC}${PICS[n]}.webp` : n === "Holyflame Link" ? "https://cdn.mobalytics.gg/assets/poe-2/images/game/Art/2DItems/Gems/FlameLinkGem.webp" : GEM_ART[n] ? `${GEMS}${GEM_ART[n]}.webp` : gemArt(n) ?? null);
 const gem = (skill: string, ...supports: string[]): GuideGem => ({ skill, icon: art(skill), supports, supportIcons: supports.map(art), set: null });
 
 const uni = (slot: string, name: string, icon: string | null = null, ...mods: string[]): GuideGear => ({ slot, name, unique: true, icon, mods });
@@ -50,6 +51,7 @@ const STEP = uni("Boots", "Seven-League Step", null, "40% increased Movement Spe
 const TABULA = uni("Body armour", "Tabula Rasa", null, "Jewels with attack speed and movement speed");
 const SIGIL = uni("Amulet", "Surefooted Sigil", R.surefooted, "From 8, with Honed Blade on it: 50% increased damage to rares and bosses");
 const ASTRA = uni("Amulet", "Astramentis", A.astra, "+(50-97) to all Attributes");
+const HONOUR = gem("Honourbound Blade", "Magnified Area II", "Elemental Armament II");
 const link = gem("Holyflame Link", "Efficiency II", "Rapid Casting II", "Fire Mastery");
 const legacy = gem("Enduring Legacy", "Dread Banner", "Defiance Banner", "War Banner", "Expanse");
 
@@ -82,11 +84,12 @@ export function makeSquireGuide(): Guide {
           said("Tree", "attack speed matters most early. This is his tree at 40, so take the notables in the order listed."),
         ]),
       stage("Levels 20 to 40", 20, 40, tree("agnar"),
-        [gem("Bloodied Blade", "Elemental Armament II", "Rapid Attacks II", "Cadence", "Rage III"), gem("Charged Slash", "Rapid Attacks II", "Elemental Armament II", "Cadence", "Concentrated Area"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II")],
+        [gem("Bloodied Blade", "Elemental Armament II", "Rapid Attacks II", "Cadence", "Rage III"), gem("Charged Slash", "Rapid Attacks II", "Elemental Armament II", "Cadence", "Concentrated Area"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II"), HONOUR],
         [uni("Weapon", "Agnar", A.agnar), uni("Helmet", "Greymake", R.greymake, "Until 27"), uni("Helmet", "Thrillsteel", A.thrill, "From 27"), TABULA, uni("Gloves", "Lochtonial Caress", A.loch), STEP, uni("Belt", "Midnight Braid", R.braid), SIGIL, uni("Ring", "Blackheart", R.blackheart), uni("Ring", "Polcirkeln", A.polcirkeln)],
         [uni("Weapon", "Trephina", A.trephina, "Until you're 29"), uni("Weapon", "Shyaba", A.shyaba, "When you're 29"), uni("Weapon", "Quecholli", A.quecholli, "When you're 39"), uni("Helmet", "Wings of Caelyn", A.caelyn, "Your old one"), uni("Gloves", "Jarngreipr", A.jarn, "Your old ones"), uni("Body armour", "Foxshade", CHAYULA_ART.foxshade, "20% faster while his life is full"), uni("Boots", "Trampletoe", A.trample, "When you're 28")], [
           head("Get the Squire"),
           said("Level 20", "buy a fourth trial carry: all 8 points at once. Take Esteemed Mentor first, it gives you Summon Squire."),
+          said("His sockets", "two now, a third at 36, a fourth at 64 and a fifth at 90. Before 22 he uses Boneshatter in place of Earthshatter."),
           said("Squire", "he's only a helper for now. Give him the biggest two-handed mace he can hold. He's always one level below you."),
           said("Level 22", "Freezing Mark on bosses."),
           said("Level 27", "Thrillsteel on, Greymake off (sell it)."),
@@ -96,7 +99,7 @@ export function makeSquireGuide(): Guide {
           said("Tip", "he can't hold a weapon? Swap a gem in Summon Squire: each one adds 25 of what it needs, or 50 if it needs only one attribute."),
         ]),
       stage("Levels 41 to 47: the Eviscerate swap", 41, 47, tree("sisters"),
-        [gem("Engage", "Rapid Attacks II", "Ancestral Advantage", "Ancestral Call II", "Charge Profusion II"), gem("Eviscerate", "Elemental Armament II", "Ice Bite II", "Close Combat II", "Heightened Charges"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Infernal Cry", "Tireless", "Raging Cry"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II")],
+        [gem("Engage", "Rapid Attacks II", "Ancestral Advantage", "Ancestral Call II", "Charge Profusion II"), gem("Eviscerate", "Elemental Armament II", "Ice Bite II", "Close Combat II", "Heightened Charges"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Infernal Cry", "Tireless", "Raging Cry"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II"), HONOUR],
         [uni("Weapon", "Agnar", A.agnar, "Weapon set 1"), uni("Weapon", "Greentusk", A.greentusk, "Weapon set 2"), uni("Off hand", "Greentusk", A.greentusk, "Weapon set 2"), uni("Helmet", "Thrillsteel", A.thrill), TABULA, uni("Gloves", "Lochtonial Caress", A.loch), STEP, uni("Belt", "Midnight Braid", R.braid), SIGIL,
           rare("Ring", "Sapphire Ring", "Adds 10 to 15 Cold Damage to Attacks"), uni("Ring", "Polcirkeln", A.polcirkeln)],
         [uni("Weapon", "Quecholli", A.quecholli), uni("Boots", "Trampletoe", A.trample)], [
@@ -109,7 +112,7 @@ export function makeSquireGuide(): Guide {
           said("After that", "take back the four small passives on the way to Solaris and Viridi. The next stage shows which."),
         ]),
       stage("Level 48 to the end of the campaign", 48, 60, tree("eviscerate"),
-        [gem("Engage", "Rapid Attacks II", "Ancestral Advantage", "Ancestral Call II", "Charge Profusion II"), gem("Eviscerate", "Elemental Armament II", "Ice Bite II", "Close Combat II", "Heightened Charges"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Infernal Cry", "Tireless", "Raging Cry"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II")],
+        [gem("Engage", "Rapid Attacks II", "Ancestral Advantage", "Ancestral Call II", "Charge Profusion II"), gem("Eviscerate", "Elemental Armament II", "Ice Bite II", "Close Combat II", "Heightened Charges"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Infernal Cry", "Tireless", "Raging Cry"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II"), HONOUR],
         [uni("Weapon", "Agnar", A.agnar, "Weapon set 1"), uni("Weapon", "Greentusk", A.greentusk, "Weapon set 2"), uni("Off hand", "Greentusk", A.greentusk, "Weapon set 2"), uni("Helmet", "Thrillsteel", A.thrill), TABULA, uni("Gloves", "Lochtonial Caress", A.loch), STEP, uni("Belt", "Midnight Braid", R.braid), SIGIL,
           rare("Ring", "Sapphire Ring", "Adds 10 to 15 Cold Damage to Attacks"), uni("Ring", "Polcirkeln", A.polcirkeln)],
         [uni("Weapon", "Quecholli", A.quecholli), uni("Boots", "Trampletoe", A.trample)], [
@@ -121,7 +124,7 @@ export function makeSquireGuide(): Guide {
           said("Dying near the end?", "swap Tabula Rasa and a unique or two for rares with life and resistances."),
         ]),
       stage("Campaign done: the Brutus switch", 61, 64, tree("brutus"),
-        [gem("Summon Squire", "Sunder", "Rage III", "Fire Attunement", "Rapid Attacks II", "Molten Forge"), gem("War Banner", "Prolonged Duration II", "Magnified Area II"), gem("Resonating Shield", "Rapid Attacks II", "Rage III", "Steadfast II"), gem("Blasphemy", "Elemental Weakness", "Magnified Area II")],
+        [gem("Summon Squire", "Sunder", "Molten Forge", "Rage III", "Rapid Attacks II", "Fire Attunement"), gem("War Banner", "Prolonged Duration II", "Magnified Area II"), gem("Resonating Shield", "Rapid Attacks II", "Rage III", "Steadfast II"), gem("Blasphemy", "Elemental Weakness", "Magnified Area II")],
         [rare("Weapon", "Shrine Sceptre", "Allies in your Presence deal 60% increased Damage"), rare("Off hand", "Bulwark Tower Shield", "+20 to Strength", "+80 to maximum Life"), rare("Helmet", "Warrior Greathelm", "+20 to Strength", "+60 to maximum Life"), uni("Body armour", "Titanrot Cataphract", A.titanrot),
           rare("Gloves", "Plate Gauntlets", "+20 to Strength", "+60 to maximum Life"), STEP, uni("Belt", "Meginord's Girdle", A.meginord), ASTRA, rare("Ring", "Ruby Ring", "+25 to Strength", "+60 to maximum Life"), rare("Ring", "Topaz Ring", "+25 to Strength", "+60 to maximum Life")],
         [uni("Weapon", "Brutus' Lead Sprinkler", A.brutus, "5 to 10 Added Attack Fire Damage per 25 Strength"), uni("Off hand", "Brutus' Lead Sprinkler", A.brutus), uni("Helmet", "Crown of Eyes", A.crown), uni("Body armour", "Irongrasp", A.irongrasp, "+100 to Strength", "Iron Will"), rare("Gloves", "Titan Mitts", "+2 to Level of all Melee Skills"), uni("Boots", "Trampletoe", A.trample)], [
@@ -132,7 +135,7 @@ export function makeSquireGuide(): Guide {
           said("You", "swords off, sceptre and shield on. Walk around and let him work."),
         ]),
       stage("Early maps", 65, 74, tree("maps"),
-        [gem("Summon Squire", "Sunder", "Rage III", "Fire Attunement", "Rapid Attacks II", "Molten Forge"), link, gem("War Banner", "Prolonged Duration II", "Magnified Area II"), gem("Resonating Shield", "Rapid Attacks II", "Rage III", "Steadfast II"), gem("Blasphemy", "Elemental Weakness", "Magnified Area II")],
+        [gem("Summon Squire", "Sunder", "Molten Forge", "Rage III", "Rapid Attacks II", "Fire Attunement"), link, gem("War Banner", "Prolonged Duration II", "Magnified Area II"), gem("Resonating Shield", "Rapid Attacks II", "Rage III", "Steadfast II"), gem("Blasphemy", "Elemental Weakness", "Magnified Area II")],
         [rare("Weapon", "Chronal Sceptre", "Allies in your Presence deal 70% increased Damage", "Allies in your Presence have 10% increased Attack Speed"), uni("Off hand", "Aegis Aurora", A.aegis), uni("Helmet", "The Hallowed Monarch", A.monarch), uni("Body armour", "Geofri's Sanctuary", A.geofri, "From 65"),
           rare("Gloves", "Titan Mitts", "+25 to Strength", "+80 to maximum Life"), rare("Boots", "Reefsteel Greaves", "30% increased Movement Speed", "+25 to Strength"), rare("Belt", "Heavy Belt", "+30 to Strength", "+100 to maximum Life"), ASTRA, rare("Ring", "Ruby Ring", "+30 to Strength", "+80 to maximum Life"), rare("Ring", "Topaz Ring", "+30 to Strength", "+80 to maximum Life")],
         [uni("Weapon", "Brutus' Lead Sprinkler", A.brutus), uni("Off hand", "Brutus' Lead Sprinkler", A.brutus), uni("Helmet", "Crown of Eyes", A.crown), uni("Body armour", "Irongrasp", A.irongrasp), rare("Gloves", "Titan Mitts", "+2 to Level of all Melee Skills"), uni("Boots", "Trampletoe", A.trample)], [
@@ -170,7 +173,7 @@ export function makeSquireGuide(): Guide {
 }
 
 /** Raise this when the guide's stages change: a copy he already has is then swapped for the new one, once. */
-const SQUIRE_VERSION = "4";
+const SQUIRE_VERSION = "5";
 
 /** Puts the guide at the end of your guides once, by itself (you're not moved off the one you're on), and brings an older
  *  copy up to date. Null when there's nothing to do, or no guides read (never write over a store that didn't load). */

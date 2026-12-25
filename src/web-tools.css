@@ -210,6 +210,7 @@
 .twish-watch-b { min-height: 0; margin: 2px 0 5px; padding: 2px 10px; font-size: var(--fs-xs); border-radius: var(--r-md); }
 .twish-watch-b.live { color: var(--green); border-color: var(--green); }
 .twish-step .item-icon, .twish-step .wish-noicon { width: 24px; height: 24px; }
+.twish-gempic { width: 24px; height: 24px; flex: none; object-fit: contain; }
 .twish-notes { padding: 0 8px 4px; }
 .twish-notes > .link { padding: 3px 0; color: var(--muted); }
 .twish-notes .wish-notes { margin: 2px 0 6px; font-size: var(--fs-sm); line-height: 1.45; overflow-wrap: anywhere; }

@@ -12,7 +12,7 @@ import "./wishgems.css";
 
 type Tip = { name: string; left: number; top: number; above: boolean };
 
-function Chip({ name, skill, poe2, onTip }: { name: string; skill?: boolean; poe2: boolean; onTip: (t: Tip | null) => void }) {
+function Chip({ name, skill, from, poe2, onTip }: { name: string; skill?: boolean; from?: number; poe2: boolean; onTip: (t: Tip | null) => void }) {
   const g = gemInfo(name, poe2);
   const [broken, setBroken] = useState(false);
   const show = (e: MouseEvent<HTMLElement> | FocusEvent<HTMLElement>) => {
@@ -24,7 +24,7 @@ function Chip({ name, skill, poe2, onTip }: { name: string; skill?: boolean; poe
     <span className={`gp-gem wg-gem ${g?.support ? "sup" : ""} ${skill ? "wg-skill" : ""}`} tabIndex={0}
       onMouseEnter={show} onFocus={show} onMouseLeave={() => onTip(null)} onBlur={() => onTip(null)}>
       {g?.art && !broken ? <img src={g.art} alt="" loading="lazy" onError={() => setBroken(true)} /> : <span className="gp-dot" aria-hidden="true" />}
-      {name}
+      {name}{from && <span className="gp-lv" title={`This socket opens at level ${from}`}>from {from}</span>}
     </span>
   );
 }
@@ -32,6 +32,10 @@ function Chip({ name, skill, poe2, onTip }: { name: string; skill?: boolean; poe
 export default function WishGems({ gems = [], list, ordered, poe2 = true }: { gems?: GemLink[]; list?: string[]; ordered?: boolean; poe2?: boolean }) {
   const [tip, setTip] = useState<Tip | null>(null);
   const g = tip && gemInfo(tip.name, poe2);
+  /** A skill that holds other skills (Summon Squire, Enduring Legacy, Blasphemy): its skills and its supports on lines of their own. */
+  const isSkill = (n: string) => { const i = gemInfo(n, poe2); return !!i && !i.support; };
+  const holds = (x: GemLink) => poe2 && x.sups.some(isSkill);
+  const chip = (x: GemLink, s: string) => <Chip key={s} name={s} from={x.from?.[s]} poe2={poe2} onTip={setTip} />;
   return (
     <div className="gp-gems wg-gems">
       {gems.map((x, i) => (
@@ -39,8 +43,10 @@ export default function WishGems({ gems = [], list, ordered, poe2 = true }: { ge
           {ordered && <span className="wg-n">{i + 1}</span>}
           <Chip name={x.skill} skill poe2={poe2} onTip={setTip} />
           {poe2 && (gemLevel(x.skill) ?? 0) > 1 && <span className="gp-lv" title={`You can use ${x.skill} from level ${gemLevel(x.skill)}`}>level {gemLevel(x.skill)}</span>}
-          {x.sups.length > 0 && <span className="gp-link" aria-hidden="true">⟶</span>}
-          {x.sups.length > 0 && <span className="gp-sups">{x.sups.map((s) => <Chip key={s} name={s} poe2={poe2} onTip={setTip} />)}</span>}
+          {x.sups.length > 0 && !holds(x) && <span className="gp-link" aria-hidden="true">⟶</span>}
+          {x.sups.length > 0 && !holds(x) && <span className="gp-sups">{x.sups.map((s) => chip(x, s))}</span>}
+          {holds(x) && ([["Skills", x.sups.filter(isSkill)], ["Supports", x.sups.filter((s) => !isSkill(s))]] as const).map(([label, names]) => names.length > 0 && (
+            <span key={label} className="wg-part"><span className="wg-label">{label}</span><span className="gp-sups">{names.map((s) => chip(x, s))}</span></span>))}
           {x.note && <span className="muted small wg-note">{x.note}</span>}
         </div>
       ))}

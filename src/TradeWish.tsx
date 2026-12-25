@@ -11,6 +11,7 @@ import { ItemFind, type FoundItem } from "./ItemFind";
 import { OrbPick } from "./Resell";
 import { friendly } from "./errors";
 import WishGems from "./WishGems";
+import { gemArt } from "./gemInfo";
 import { GUIDES, tradeQuery, tradeUrl, type Buy, type Guide, type WishItem, type WishPhase } from "./wishlistGuides";
 import { fmt, priceKeyOf, pricesKey, runPriceQueue, type LivePrice } from "./wishPrices";
 import { bestCur, chaosOf, claimBought, isFor, plainName, splitName, untickBought, ratesOf, resellKey, tidy, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
@@ -331,10 +332,11 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
       </span>);
     if (it.md) {
       const can = hasMore(it) || !!it.what;
+      const gemPic = it.gems?.[0] && gemArt(it.gems[0].skill, p2);
       return (
         <div key={it.id} className={`twish-item ${got === n ? "done" : ""}`}>
           <div className={`twish-row twish-step ${can ? "can" : ""}`} onClick={(e) => { if (can && !(e.target as HTMLElement).closest("button")) flip(); }}>
-            {boxes}{it.icon && <ItemIcon name={it.icon} base={it.icon} size={24} />}
+            {boxes}{it.icon ? <ItemIcon name={it.icon} base={it.icon} size={24} /> : gemPic && <img className="twish-gempic" src={gemPic} alt="" loading="lazy" />}
             <span className="twish-text wish-md"><span><Md text={it.name} /></span></span>
             {can && <button className="twish-b" aria-expanded={!!more[it.id]} aria-label={more[it.id] ? "Hide the notes" : "Show the notes"} title="More about it" onClick={flip}>{more[it.id] ? "▾" : "▸"}</button>}</div>
           {can && more[it.id] && notesOf(it, "")}

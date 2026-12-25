@@ -53,7 +53,8 @@ export type WishItem = {
   forLevel?: (level: number) => Partial<WishItem>;
 };
 /** One skill gem and the supports linked to it. */
-export type GemLink = { skill: string; sups: string[]; note?: string };
+export type GemLink = { skill: string; sups: string[]; note?: string;
+  /** A gem that waits for a later socket: the level that socket opens at (an ascendancy skill's sockets come with your level). */ from?: Record<string, number> };
 /** One Buy button: its words and the trade site search (the "query" part). */
 export type Buy = { label: string; q?: Record<string, unknown>; /** Bulk exchange id (currency is sold in bulk, not as single listings). In PoE 2 the row says to buy it on the game's own Currency Exchange instead: no Buy, no price asked (his call, 25 Dec 2026). `label` is then the item's full name. */ ex?: string;
   /** Trade sort, when cheapest first isn't the point (18 Dec: levelling bows by damage, e.g. { dps: "desc" }). */ sort?: Record<string, string> };
@@ -3193,13 +3194,23 @@ const SQUIRE_KNIGHT: Guide = {
           what: "Onslaught all the time: he attacks and moves faster. Wings of Caelyn is fine if you'd rather save.", find: "Thrillsteel", buy: [{ label: "Thrillsteel", q: uq("Thrillsteel", "Spired Greathelm") }] },
         { id: "sq-l-rest", icon: "", name: "**That's all his slots: don't spend much here**", kind: "normal", md: true, cost: "", div: 0,
           what: "He takes 80% less damage as it is, and his real set starts when you're 46. The helmet, gloves and body armour are our own picks: BigWingz only shows his endgame gear." },
-      ] }, { name: "Gems", items: [
+      ] }, { name: "The Squire's gems: what goes in Summon Squire", items: [
+        { id: "sq-l-gems20", icon: "", name: "**Levels 20 and 21: Boneshatter and Infernal Cry**", kind: "gem", md: true, cost: "uncut gems", div: 0,
+          what: "He uses these himself, so he needs his mace on. Both only need Strength, which helps him hold it.",
+          gems: [{ skill: "Summon Squire", sups: ["Boneshatter", "Infernal Cry"] }] },
+        { id: "sq-l-gems", icon: "", name: "**From 22: Earthshatter and Infernal Cry**", kind: "gem", md: true, cost: "uncut gems", div: 0,
+          what: "Earthshatter raises a pillar and his cry shatters it. He does 20% more damage for each different skill he has used lately, so always give him two.",
+          gems: [{ skill: "Summon Squire", sups: ["Earthshatter", "Infernal Cry", "Skittering Stone II"], from: { "Skittering Stone II": 36 } }],
+          rolls: ["Jorgen's gems. Keep them until the campaign's done"] },
+        { id: "sq-l-sock", icon: "", name: "**His sockets come with your level**", kind: "normal", md: true, cost: "", div: 0,
+          what: "2 now, a third at 36, a fourth at 64 and a fifth at 90. Jeweller's Orbs don't work on it, because it comes from your ascendancy. Honourbound Blade is the same." },
+      ] }, { name: "Your gems", items: [
         { id: "sq-l-mark", icon: "", name: "**Freezing Mark, from 22**", kind: "gem", md: true, cost: "uncut gem", div: 0,
           what: "Your other gems stay the same.",
           gems: [{ skill: "Freezing Mark", sups: ["Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"] }] },
-        { id: "sq-l-gems", icon: "", name: "**What to put in Summon Squire**", kind: "gem", md: true, cost: "uncut gems", div: 0,
-          what: "He does 20% more damage for each different skill he has used lately, so a warcry beside his attack is worth it.",
-          gems: [{ skill: "Summon Squire", sups: ["Earthshatter", "Infernal Cry", "Skittering Stone II"], note: "Acts 3 and 4 (Jorgen)" }] },
+        { id: "sq-l-honour", icon: "", name: "**Honourbound Blade: two supports, no button**", kind: "gem", md: true, cost: "uncut gems", div: 0,
+          what: "Near rares and bosses it fills up, then your sword hits send out waves until it runs out. BigWingz calls this side of the ascendancy weak, so don't spend much. The supports are our own picks.",
+          gems: [{ skill: "Honourbound Blade", sups: ["Magnified Area II", "Elemental Armament II"] }], warn: "Not Brutality: it halves your elemental damage, and Agnar hits with cold." },
       ] }, { name: "How to play", items: [
         { id: "sq-l-play", icon: "", name: "**Freezing Mark on bosses, then the same two buttons**", kind: "normal", md: true, cost: "", div: 0,
           what: "Agnar goes through half of a frozen enemy's cold resistance." },
@@ -3218,7 +3229,7 @@ const SQUIRE_KNIGHT: Guide = {
           what: "In place of the last Blackheart. Fire, cold and lightning damage to attacks all count: his has about 27 in total, plus resistances.", buy: [{ label: "cold + lightning damage, level 41 or lower", q: rgLow("accessory.ring", 41, st("explicit.stat_4067062424", { min: 8 }), st("explicit.stat_1754445556", { min: 5 })) }, { label: "cold + fire damage", q: rgLow("accessory.ring", 41, st("explicit.stat_4067062424", { min: 8 }), st("explicit.stat_1573130764", { min: 5 })) }] },
       ] }, { name: "Gems", items: [
         { id: "sq-g-41", icon: "", name: "**Engage, Eviscerate and Infernal Cry**", kind: "gem", md: true, cost: "uncut gems", div: 0,
-          what: "Herald of Ice and Freezing Mark stay as they are.",
+          what: "Herald of Ice, Freezing Mark, Honourbound Blade and the Squire's gems stay as they are.",
           gems: [{ skill: "Engage", sups: ["Rapid Attacks II", "Ancestral Advantage", "Ancestral Call II", "Charge Profusion II"] }, { skill: "Eviscerate", sups: ["Elemental Armament II", "Ice Bite II", "Close Combat II", "Heightened Charges"] }, { skill: "Infernal Cry", sups: ["Tireless", "Raging Cry"] }] },
       ] }, { name: "How to play", items: [
         { id: "sq-g-set", icon: "", name: "**Set it up once**", kind: "normal", md: true, cost: "", div: 0,
@@ -3280,7 +3291,8 @@ const SQUIRE_KNIGHT: Guide = {
         { id: "sq-b-flask", icon: "", name: "**Flasks and charms**", kind: "normal", md: true, cost: "", div: 0, what: "Best vendor life and mana flask. Thawing and Staunching charms." },
       ] }, { name: "Gems", items: [
         { id: "sq-b-gems", icon: "", name: "**Summon Squire with maces: Sunder**", kind: "gem", md: true, cost: "uncut gems", div: 0,
-          what: "Whirling Assault is for quarterstaves, so it waits for the next phase.", gems: [{ skill: "Summon Squire", sups: ["Sunder", "Rage III", "Fire Attunement", "Rapid Attacks II", "Molten Forge"] }] },
+          what: "You have three sockets until 64, so start with Sunder, Molten Forge and Rage III. Whirling Assault is for quarterstaves, so it waits for the next phase.",
+          gems: [{ skill: "Summon Squire", sups: ["Sunder", "Molten Forge", "Rage III", "Rapid Attacks II", "Fire Attunement"], from: { "Rapid Attacks II": 64, "Fire Attunement": 90 } }] },
         { id: "sq-b-you", icon: "", name: "**What you press: nearly nothing**", kind: "gem", md: true, cost: "", div: 0,
           what: "Drop a War Banner on tougher packs. Intimidate and Resonating Shield help on bosses.", gems: [{ skill: "War Banner", sups: ["Prolonged Duration II", "Magnified Area II"] }, { skill: "Resonating Shield", sups: ["Rapid Attacks II", "Rage III", "Steadfast II"], note: "breaks boss armour, and blocks everything while you hold it" }] },
       ] }] },
@@ -3315,7 +3327,7 @@ const SQUIRE_KNIGHT: Guide = {
           what: "For Expedition, where a slowed Squire does nothing. Trampletoe clears better in normal maps. Level 54.", find: "Kaom's Roots", buy: [{ label: "Kaom's Roots", q: uq("Kaom's Roots", "Monument Greaves") }] },
       ] }, { name: "Gems", items: [
         { id: "sq-m-gems", icon: "", name: "**Summon Squire for the quarterstaff (BigWingz's links)**", kind: "gem", md: true, cost: "uncut gems", div: 0,
-          what: "Tempest Bell gives him boss damage, and he only drops it when it's worth it.", gems: [{ skill: "Summon Squire", sups: ["Whirling Assault", "Tempest Bell", "Feeding Frenzy II", "Ancestral Call II", "Vorana's Siege"] }],
+          what: "Tempest Bell gives him boss damage, and he only drops it when it's worth it.", gems: [{ skill: "Summon Squire", sups: ["Whirling Assault", "Tempest Bell", "Feeding Frenzy II", "Ancestral Call II", "Vorana's Siege"], from: { "Vorana's Siege": 90 } }],
           warn: "A commenter on Ruetoo's guide says Ancestral Call II in Summon Squire has crashed the game since the latest hotfix. BigWingz runs it now, but take it out if you crash." },
       ] }] },
     { id: "sq-end", title: "Immortal", sub: "BigWingz's version, the end goal",
