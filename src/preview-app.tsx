@@ -482,6 +482,7 @@ mockIPC((cmd, args) => {
       { ...v, name: "Pale Sovereign's Demand", base: "Heavy Belt", after: [24, 30, 45], each: 530, listings: 10000, points: [0, -3.4, 6.4, 32.3, 38.6, 54.5, 72.7], since: 62, mine: false },
       { ...v, name: "Cradle of Blood", base: "Life Flask", after: [-27, -25, -63], each: 56, listings: 2537, points: [0, 16.7, -8.2, -34.7, -32.8, -65.9, -66.6], since: -64, mine: false }] }; }
   // 25 Dec 2026's real answer.
+  if (cmd === "planner_save") { (window as unknown as Record<string, unknown>).__planner = args; return (args as { files: unknown[] }).files.length; }
   if (cmd === "swap_view") return { newest: Date.now() / 1000 - 5400, gold: [["Exalted Orb", 120], ["Chaos Orb", 160], ["Divine Orb", 800]], rows: [
     { have: "Chaos Orb", to: "Divine Orb", rate: 0.04085, day: -3.34, week: [0.0486, 0.0525, 0.0454, 0.0414, 0.0363, 0.0378, 0.0423, 0.0409], call: "swap", right: 5, of: 7, shaky: false },
     { have: "Exalted Orb", to: "Divine Orb", rate: 0.003206, day: -6.9, week: [0.00403, 0.00375, 0.00343, 0.0033, 0.00332, 0.0033, 0.00344, 0.00321], call: "swap", right: 9, of: 11, shaky: false },

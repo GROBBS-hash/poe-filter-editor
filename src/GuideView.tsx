@@ -13,6 +13,7 @@ import { watchState, type WatchState } from "./guideWatch";
 import { isOwn } from "./ownGuide";
 import { SQUIRE_URL } from "./squireGuide";
 import BuyGear from "./BuildWishlist";
+import PlannerButton from "./PlannerButton";
 import TreePlanner, { RoutePanel } from "./TreePlanner";
 import BestGains from "./BestGains";
 import { useOwned } from "./ownedItems";
@@ -308,6 +309,7 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
             </div>
             <div className="gw-acts">
               {steps.switcher}
+              <PlannerButton key={`p${g.url}`} g={g} />
               <BuyGear key={g.url} guide={g} />
               <Menu label="⋯" title="More" className="gw-dots" items={[
                 !isOwn(g) && { label: `Open on Mobalytics`, hint: "The guide's own page, with its videos and comments", onClick: () => invoke("open_url", { url: g.url }) },

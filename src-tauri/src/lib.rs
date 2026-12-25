@@ -43,6 +43,7 @@ mod flip_app;
 mod live_feed;
 mod wish_live;
 mod exchange_app;
+mod planner_app;
 mod swap_app;
 mod freeze_watch;
 mod data_feed;
@@ -5463,7 +5464,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             voice_app::voice_view, voice_app::voice_key, voice_app::voice_say, voice_app::voice_answer, voice_app::voice_undo, voice_app::voice_put_back, voice_app::voice_close,
             agents_app::agents_view, agents_app::agent_may, agents_app::agent_ran, agents_app::agent_pause, agents_app::agents_with_game, flip_app::flip_view,
-            price_build_item, buy_build_item, buy_guide_gear, unique_steps_safe, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_close_enough, poe2_waystone_trade, live_feed::trade_travel, exchange_app::exchange_items, exchange_app::exchange_convert, swap_app::swap_view, craft2_bases, craft2_start, craft2_pool, craft2_ways, trade_dear_count, trade_hidden, overview,
+            price_build_item, buy_build_item, buy_guide_gear, unique_steps_safe, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_close_enough, poe2_waystone_trade, live_feed::trade_travel, exchange_app::exchange_items, exchange_app::exchange_convert, swap_app::swap_view, planner_app::planner_save, craft2_bases, craft2_start, craft2_pool, craft2_ways, trade_dear_count, trade_hidden, overview,
             craft_bases, craft_start, craft_pool, craft_ways, craft_plan, craft_routes, craft_now, craft_buy, craft_search, craft_buy_plan, jewel_mods,
             create_profile,
             list_filters,
