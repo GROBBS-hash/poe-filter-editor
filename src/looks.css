@@ -36,9 +36,9 @@
 .onoff { flex: none; width: 28px; height: 16px; min-height: 0; min-width: 0; padding: 0; border-radius: 8px; position: relative;
   background: #3a404c; border: 1px solid var(--line-2); cursor: pointer; }
 .onoff::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--muted);
-  transition: left .15s, background .15s; }
+  transition: transform var(--t-open) var(--spring), background var(--t-hover); }
 .onoff.on { background: color-mix(in srgb, var(--green) 30%, var(--raised)); border-color: color-mix(in srgb, var(--green) 55%, transparent); }
-.onoff.on::after { left: 14px; background: var(--green); }
+.onoff.on::after { transform: translateX(12px); background: var(--green); }
 .onoff:hover:not(:disabled) { background: #444b58; border-color: var(--muted); }
 .onoff.on:hover:not(:disabled) { background: color-mix(in srgb, var(--green) 40%, var(--raised)); border-color: var(--green); }
 .rule-line .onoff { margin-right: 2px; }

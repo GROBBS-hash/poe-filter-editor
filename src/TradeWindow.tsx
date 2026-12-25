@@ -105,29 +105,6 @@ export function Price({ n: n0, cur: cur0, real }: { n: number; cur: string; real
   return <span className="tw-pr">{v}<CurrencyIcon id={cur} /></span>;
 }
 
-/** A number that counts up to its value (a quarter second) when it first shows or changes: the big price arriving. */
-function useCountUp(target: number, ms = 280) {
-  const [v, setV] = useState(target);
-  const from = useRef(0);
-  useEffect(() => {
-    const start = performance.now(), a = from.current;
-    let raf = 0;
-    const step = (t: number) => {
-      const k = Math.min(1, (t - start) / ms);
-      const e = 1 - Math.pow(1 - k, 3);
-      setV(a + (target - a) * e);
-      if (k < 1) raf = requestAnimationFrame(step); else from.current = target;
-    };
-    raf = requestAnimationFrame(step);
-    return () => { cancelAnimationFrame(raf); from.current = target; };
-  }, [target, ms]);
-  return v;
-}
-
-function CountPrice({ n, cur, real }: { n: number; cur: string; real?: boolean }) {
-  return <Price n={useCountUp(n)} cur={cur} real={real} />;
-}
-
 /** A small turning ring while something loads. */
 export function Spinner() { return <span className="spin" aria-hidden="true" />; }
 
@@ -543,7 +520,7 @@ function PriceHero({ known, res, bulk, busy, err, divine, ninja, ninjaNote, wait
         // 14 Dec, his pick (mock-up B): what it's listed at, then the same in exalted (PoE 1: chaos) and in divines,
         // each its own tile, so the price and its conversions don't run together on one small line.
         const first = asked ? { n: asked.amount, cur: asked.currency } : showDiv ? { n: big / divine!, cur: "divine" } : { n: big, cur: sm.id };
-        const tiles: [string, React.ReactNode][] = [[asked ? "Listed at" : "Typical", <CountPrice n={asked || showDiv ? first.n : big} cur={asked ? first.cur : showDiv ? "divine" : "chaos"} real={!!asked} />]];
+        const tiles: [string, React.ReactNode][] = [[asked ? "Listed at" : "Typical", <Price n={asked || showDiv ? first.n : big} cur={asked ? first.cur : showDiv ? "divine" : "chaos"} real={!!asked} />]];
         if (first.cur !== sm.id) tiles.push([`In ${sm.id}`, <Price n={big} cur="chaos" />]);
         if (divine && first.cur !== "divine" && big / divine >= 0.01) tiles.push(["In divine", <Price n={big / divine} cur="divine" />]);
         return (

@@ -3,6 +3,9 @@
 **Read `HANDOFF.md` first, every new session.** It covers what's built, where the code lives and the agreed to-do order.
 Keep it up to date: when a feature lands or the plan changes, edit HANDOFF.md in the same commit.
 
+**Read `DESIGN.md` before building or changing any screen.** It holds the look, the feel and GROBBS's own choices. When he
+corrects a look, add the rule there with the date and his words. The skills it names are in `.claude/skills`.
+
 ## Who you're working with
 GROBBS (the owner) is non-technical. Keep updates short and in plain English, with no code jargon. He often works by voice,
 so lead with what he should do or test next.
