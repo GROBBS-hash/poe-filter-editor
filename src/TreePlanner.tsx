@@ -1,8 +1,9 @@
 /** Planning your own tree in My build (15 Dec 2026, option D of the mock-up): click passives on the real tree, the
  *  shortest way is taken; a weapon set switch; points counted against the stage before; undo; start from a blank tree,
  *  another guide's stage or a Path of Building code (a top player's, from poe.ninja). Saved into the stage. */
-import { type ReactNode, useEffect, useMemo, useState } from "react";
-import TreeCanvas, { type Attr } from "./TreeCanvas";
+import { type MouseEvent, type ReactNode, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import TreeCanvas, { NodeTip, type Attr } from "./TreeCanvas";
 import { loadTree, forClass, type TreeData } from "./TreeView";
 import { cleanSets, type Guide, type GuideTree } from "./mobaGuide";
 import { addPreview, addTo, emptyTree, pointCount, removeFrom, routeOf, treeAll, treeFromPob, type RouteStep } from "./ownTree";
@@ -103,8 +104,10 @@ export default function TreePlanner({ g, stage, guides, onSave, onClose }: {
 }
 
 /** Your route to this stage's tree (option D): take back first, then each notable with the points on the way, ticked
- *  off as you go. The first step not ticked is "next". */
-export function RoutePanel({ g, stage, done, tick }: { g: Guide; stage: number; done: Set<string>; tick: (key: string) => void }) {
+ *  off as you go. The first step not ticked is "next". The box ticks a step; its name shows it on the tree, and hovering
+ *  it says what it does (25 Dec 2026: the whole row only ticked). */
+export function RoutePanel({ g, stage, done, tick, onPick }: { g: Guide; stage: number; done: Set<string>; tick: (key: string) => void; onPick: (id: number) => void }) {
+  const [tip, setTip] = useState<{ id: number; x: number; y: number } | null>(null);
   const [tree, setTree] = useState<TreeData | null>(null);
   useEffect(() => { loadTree("Poe2").then((x) => setTree(forClass(x, g.cls || undefined))).catch(() => setTree(null)); }, [g.cls]);
   const t = g.stages[stage]?.tree;
@@ -118,27 +121,37 @@ export function RoutePanel({ g, stage, done, tick }: { g: Guide; stage: number; 
     const small = ids.length - big.length;
     return [...big, small ? `${small} small` : ""].filter(Boolean).join(", ");
   };
-  const steps: { k: string; n: number; text: ReactNode; set: number }[] = [];
-  if (r.back.length) steps.push({ k: key("back"), n: r.back.length, set: 0, text: <><b className="tp-back">Take back {r.back.length}</b> <span className="muted">({names(r.back)})</span></> });
-  r.steps.forEach((s) => steps.push({ k: key(s), n: s.points.length, set: s.set, text: <><b>{s.name}</b>{s.points.length > 1 && <span className="muted"> · {s.points.length - (s.id ? 1 : 0)} on the way</span>}</> }));
+  const steps: { k: string; n: number; text: ReactNode; set: number; at?: number; id?: number }[] = [];
+  if (r.back.length) steps.push({ k: key("back"), n: r.back.length, set: 0, at: r.back[0], text: <><b className="tp-back">Take back {r.back.length}</b> <span className="muted">({names(r.back)})</span></> });
+  r.steps.forEach((s) => steps.push({ k: key(s), n: s.points.length, set: s.set, at: s.id ?? s.points[0], id: s.id ?? undefined, text: <><b>{s.name}</b>{s.points.length > 1 && <span className="muted"> · {s.points.length - (s.id ? 1 : 0)} on the way</span>}</> }));
   const next = steps.findIndex((s) => !done.has(s.k));
   let total = 0;
   const left = steps.filter((s) => !done.has(s.k) && s.k !== key("back")).reduce((a, s) => a + s.n, 0);
+  const tipNode = tip && tree.nodes[String(tip.id)];
+  /** A step's name as a button: click for the tree, hover for what the passive does. */
+  const see = (s: (typeof steps)[number], cls: string, body: ReactNode) => {
+    const move = (e: MouseEvent) => { if (s.id != null) setTip({ id: s.id, x: e.clientX, y: e.clientY }); };
+    return <button className={`tp-see ${cls}`} disabled={s.at == null} title={s.id == null ? "See it on the tree" : undefined}
+      onClick={() => { setTip(null); if (s.at != null) onPick(s.at); }} onMouseEnter={move} onMouseMove={move} onMouseLeave={() => setTip(null)}>{body}</button>;
+  };
   return (
     <div className="tp-route">
-      {next >= 0 ? <div className="tp-next">Next: {steps[next].text} <span className="muted">({steps[next].n} point{steps[next].n > 1 ? "s" : ""})</span></div>
+      {tip && tipNode && createPortal(<NodeTip key={tip.id} x={tip.x} y={tip.y} kind={tipNode[2]} name={tipNode[3]} stats={tipNode[4]} taken={false} lines={["Click to see it on the tree"]} tag={null} />, document.body)}
+      {next >= 0 ? see(steps[next], "tp-next", <>Next: {steps[next].text} <span className="muted">({steps[next].n} point{steps[next].n > 1 ? "s" : ""})</span></>)
         : <div className="tp-next">All done for this stage.</div>}
-      <div className="muted small">{left} points left to spend{before ? ` from ${g.stages.slice(0, stage).reverse().find((s) => s.tree)?.title}` : ""}. Tick each step as you take it in game.</div>
+      <div className="muted small">{left} points left to spend{before ? ` from ${g.stages.slice(0, stage).reverse().find((s) => s.tree)?.title}` : ""}. Click a name to see it on the tree. Tick the box once you have it in game.</div>
       {steps.map((s, i) => {
         if (s.k !== key("back")) total += s.n;
         return (
-          <label key={s.k} className={`tp-step ${done.has(s.k) ? "done" : ""} ${i === next ? "next" : ""}`}>
-            <input type="checkbox" checked={done.has(s.k)} onChange={() => tick(s.k)} />
-            <span className="tp-step-n">{i + 1}</span>
-            <span className="tp-step-pts">{s.k === key("back") ? `−${s.n}` : `${s.n} pt`}</span>
-            <span className="grow">{s.text}{s.set ? <b className={`gd-set s${s.set}`}>{s.set === 1 ? "I" : "II"}</b> : null}</span>
-            {s.k !== key("back") && <span className="muted small" title="Points from the start of this route">{total}</span>}
-          </label>
+          <div key={s.k} className={`tp-step ${done.has(s.k) ? "done" : ""} ${i === next ? "next" : ""}`}>
+            <label className="tp-tick" title="Tick it once you have it"><input type="checkbox" aria-label={`Step ${i + 1} taken`} checked={done.has(s.k)} onChange={() => tick(s.k)} /></label>
+            {see(s, "grow", <>
+              <span className="tp-step-n">{i + 1}</span>
+              <span className="tp-step-pts">{s.k === key("back") ? `−${s.n}` : `${s.n} pt`}</span>
+              <span className="grow">{s.text}{s.set ? <b className={`gd-set s${s.set}`}>{s.set === 1 ? "I" : "II"}</b> : null}</span>
+              {s.k !== key("back") && <span className="muted small" title="Points from the start of this route">{total}</span>}
+            </>)}
+          </div>
         );
       })}
     </div>

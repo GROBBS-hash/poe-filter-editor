@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -15,6 +16,9 @@ import "./web-tools.css";
 /** Each call to the window gets a newer number, so a late "hide" can't undo a newer "show". */
 let seq = Date.now();
 const next = () => ++seq;
+// The main window just (re)loaded, so no site page is open yet: a site left showing from before would sit over every page
+// with nothing to hide it (25 Dec 2026).
+try { if (getCurrentWindow().label === "main") invoke("webtool_hide", { seq: next() }).catch(() => {}); } catch { /* the preview has no window */ }
 
 /** The trade page's tabs (19 Dec 2026, his pick A of mockups/buy-tabs.html: "tabs like a browser, then we can open and
  *  close as many as we like"). Every Buy link opens one; each tab is its own window of the trade site's browser

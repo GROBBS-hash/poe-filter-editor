@@ -805,6 +805,8 @@ export default function TradeWindow() {
   const [reported, setReported] = useState("");
   const [hasSide, setHasSide] = useState(false);
   const [searched, setSearched] = useState<string | null>(null);
+  /** "Search again" on the search already shown really asks the trade site (25 Dec: it only showed the kept answer). */
+  const again = !!res && !!setup && searched === searchKey(setup);
   // "Also searching for": what the search asks besides the ticked rows (Awakened's hidden filters), in plain words.
   const [hidden, setHidden] = useState<string[]>([]);
   const [showHidden, setShowHidden] = useState<boolean>(() => { try { return localStorage.getItem("tw-hidden") === "1"; } catch { return false; } });
@@ -1076,7 +1078,7 @@ export default function TradeWindow() {
           <span>{selectedStats} {selectedStats === 1 ? "stat" : "stats"} selected</span>
           <button className="link small" onClick={() => box.current?.querySelector(".tw-stats")?.scrollIntoView({block:"nearest"})}
             disabled={!setup.filters.some(shown)}>Review stats</button>
-          <button className="tw-search" disabled={busy || wait > 0} onClick={() => run(setup)}>{busy ? "Searching…" : wait ? `Wait ${wait}s` : searched ? "Search again" : "Search trade"}</button>
+          <button className="tw-search" disabled={busy || wait > 0} onClick={() => run(setup, again)}>{busy ? "Searching…" : wait ? `Wait ${wait}s` : searched ? "Search again" : "Search trade"}</button>
         </div>
         {res && <MarketStats res={res} divine={divine} />}
       </>}
@@ -1262,7 +1264,7 @@ export default function TradeWindow() {
         )}
         <span className="tw-actions">
         {!awk && saveBtn}
-        <button className="tw-search" disabled={busy || wait > 0} onClick={() => run(setup)}
+        <button className="tw-search" disabled={busy || wait > 0} onClick={() => run(setup, again)}
           title="Move your mouse onto this button to search (or click)"
           onMouseEnter={(e) => {
             // Hover to search, like Awakened, but only when coming from inside the window (not when it opens under the mouse).

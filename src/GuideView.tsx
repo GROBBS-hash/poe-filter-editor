@@ -7,6 +7,7 @@ import { RoomBar } from "./RoomBar";
 import { type Guide, type Line, findDocument, lineText, parseMobalytics, rarityClass, stageFor } from "./mobaGuide";
 import { Gems, gemSets, LookFor, Notes, picsOf } from "./GuideParts";
 import { GuideAscendancy, GuideNotables, GuideTreeMap, TreeFallbackNote, treeStage, type TreeFocus } from "./GuideTree";
+import { useGuideLevel } from "./useGuideLevel";
 import GuidePanels, { type Panel } from "./GuidePanels";
 import { watchState, type WatchState } from "./guideWatch";
 import { isOwn } from "./ownGuide";
@@ -236,11 +237,17 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
           <p className="muted small">Start from the stage before, another guide, or a top player's Path of Building code, then click passives to change it.</p></div>
       : hasTree && <><TreeFallbackNote g={g} stage={si} /><GuideTreeMap g={g} stage={ti} focus={focus} minHeight={160} onEdit={own ? () => setEditing(si) : undefined} /></>;
   // Clicking a notable finds it on the tree (step by step: opens the tree first).
-  const pickNode = (id: number) => { setFocus((f) => ({ id, n: (f?.n ?? 0) + 1 })); if (steps) setMore("tree"); };
+  const pickNode = (id: number) => {
+    setFocus((f) => ({ id, n: (f?.n ?? 0) + 1 }));
+    if (!steps) return;
+    setMore("tree");
+    // The tree sits under the stage: bring it on screen, once it's drawn.
+    window.setTimeout(() => barRef.current?.parentElement?.querySelector(".gw-more-body.tree")?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+  };
   const panels: Panel[] = !s ? [] : [
     { id: "tree", title: "Passive tree", body: treeBody, fill: true },
     own
-      ? { id: "notables", title: "Your route: what to take next", body: <RoutePanel g={g} stage={si} done={done} tick={tick} /> }
+      ? { id: "notables", title: "Your route: what to take next", body: <RoutePanel g={g} stage={si} done={done} tick={tick} onPick={pickNode} /> }
       : { id: "notables", title: "Notables in order", body: hasTree && <><TreeFallbackNote g={g} stage={si} /><GuideNotables g={g} stage={ti} onPick={pickNode} /></> },
     { id: "gains", title: "Best gains first: what to do next", body: own && g.url !== SQUIRE_URL && <BestGains g={g} stage={si} putGuide={putGuide} />, fill: true },
     { id: "gems", title: "Gems", body: gemsBody },
@@ -265,7 +272,8 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
   );
 
   if (steps) {
-    const upTo = here ?? si;
+    // Ticked: the stages your character has passed. None without a character for this guide.
+    const upTo = here ?? 0;
     const nav = (d: number) => {
       const i = si + d;
       if (i < 0 || i >= g.stages.length) return;
@@ -390,7 +398,7 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
 }
 
 /** The levelling window's strip (F8): this stage's search, and what the guide says to pick up in the zone you're in. */
-export function GuideStrip({ zone, level }: { zone: string | null; level: number | null }) {
+export function GuideStrip({ zone }: { zone: string | null }) {
   const [store, setStore] = useState<GuideStore | null>(null);
   const [msg, setMsg] = useState("");
   useEffect(() => {
@@ -399,6 +407,7 @@ export function GuideStrip({ zone, level }: { zone: string | null; level: number
     return () => { c.then((f) => f()); };
   }, []);
   const g = store?.list.find((x) => x.url === store.active) ?? store?.list[0];
+  const level = useGuideLevel(g);
   if (!g) return null;
   const s = g.stages[level ? stageFor(g, level) : (store?.stage[g.url] ?? 0)];
   const z = (zone ?? "").toLowerCase().replace(/^the /, "");

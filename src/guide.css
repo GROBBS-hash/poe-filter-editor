@@ -208,8 +208,12 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .tp-help { margin: 0; }
 .tp-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; }
 .tp-route { display: flex; flex-direction: column; gap: 4px; }
+.tp-see, .tp-see:hover:not(:disabled) { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 0; padding: 4px 6px 4px 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; opacity: 1; }
+.tp-see:hover:not(:disabled) b { color: var(--gold); }
+.tp-see.tp-next, .tp-see.tp-next:hover:not(:disabled) { display: block; width: 100%; padding: 8px 10px; background: rgba(232, 180, 76, 0.14); border: 1px solid rgba(232, 180, 76, 0.55); }
+.tp-tick { display: grid; place-items: center; flex: none; padding: 5px 4px 5px 6px; cursor: pointer; }
 .tp-next { padding: 8px 10px; border-radius: 6px; background: rgba(232, 180, 76, 0.14); border: 1px solid rgba(232, 180, 76, 0.55); }
-.tp-step { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 4px; cursor: pointer; }
+.tp-step { display: flex; align-items: center; gap: 4px; border-radius: 4px; }
 .tp-step:hover { background: rgba(255, 255, 255, 0.05); }
 .tp-step.next { outline: 1px solid rgba(232, 180, 76, 0.6); }
 .tp-step.done { opacity: 0.5; }

@@ -1,7 +1,7 @@
 // node --test tools/forLevel.test.ts (wishlist rows that follow your level, src/forLevel.ts)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_LEVEL, dropOldLevelTicks, levelBand, levelFor, levelLine, tickLevelRow, withLevel, type LogChar } from "../src/forLevel.ts";
+import { DEFAULT_LEVEL, dropOldLevelTicks, guideLevel, levelBand, levelFor, levelLine, tickLevelRow, withLevel, type LogChar } from "../src/forLevel.ts";
 
 // His PoE 2 log on 19 Dec, newest first: the Ranger is a Pathfinder since its first trial; the Assassin levelled before.
 const LOG: LogChar[] = [["PeOoEe", "Pathfinder", 39], ["PoisonBV", "Assassin", 77]];
@@ -46,4 +46,14 @@ test("the line under the title says where the level came from", () => {
   assert.equal(levelLine(levelFor(LOG, ["Ranger", "Pathfinder"]), ["Ranger", "Pathfinder"]), "PeOoEe (Pathfinder), from the game's log");
   assert.match(levelLine(levelFor(LOG, ["Witch"]), ["Witch"]), /newest level-up \(PeOoEe, Pathfinder\): no Witch in the game's log/);
   assert.match(levelLine(levelFor([], ["Ranger"]), ["Ranger"]), /^for now: no level-ups/);
+});
+
+test("a guide's own character only: someone else's level never says you're here", () => {
+  const log: LogChar[] = [["BurningNoos", "Huntress", 58], ["PeOoEe", "Pathfinder", 76]];
+  assert.equal(guideLevel(log, "Duelist", "Knight"), null, "no Knight yet: his Huntress ticked the Squire guide's stages");
+  assert.equal(guideLevel([["New", "Duelist", 5], ...log], "Duelist", "Knight"), 5, "before the first trial");
+  assert.equal(guideLevel([["New", "Gladiator", 40], ...log], "Duelist", "Knight"), null, "another ascendancy is another build");
+  assert.equal(guideLevel(log, "Ranger", "", ["Deadeye", "Pathfinder"]), 76, "a class guide takes its ascendancies");
+  assert.equal(guideLevel(log, "", ""), 58);
+  assert.equal(guideLevel(null, "Duelist", "Knight"), null);
 });

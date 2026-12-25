@@ -8,6 +8,7 @@ import { Tip } from "./Help";
 import { GUIDE_READ } from "./mobaGuide";
 import { checkGuide, watchState, type WatchState } from "./guideWatch";
 import { shortTitle } from "./BuildPicker";
+import { useGuideLevel } from "./useGuideLevel";
 import { NextPage } from "./NextSteps";
 import { isOwn, makeRageGuide, RAGE_URL } from "./ownGuide";
 import { makeSquireGuide, offerSquire, SQUIRE_URL } from "./squireGuide";
@@ -48,10 +49,8 @@ export default function MyBuild() {
   const [guides, setGuides] = useState<GuideStore>(emptyStore);
   const [guideLink, setGuideLink] = useState("");
   const [guideMsg, setGuideMsg] = useState("");
-  const [level, setLevel] = useState<number | null>(null);
   useEffect(() => {
     loadGuides().then((s) => { const more = offerSquire(s); setGuides(more ?? s); if (more) saveGuides(more).catch(() => {}); });
-    invoke<{ char_level: number | null }>("level_view").then((v) => setLevel(v.char_level)).catch(() => {});
     // The background check (guideWatch.ts) saved a newer reading of the guide.
     const un = listen("guides-changed", () => loadGuides().then(setGuides));
     return () => { un.then((f) => f()); };
@@ -101,6 +100,7 @@ export default function MyBuild() {
   const activeUrl = guides.active ?? guides.list[0]?.url ?? null;
   const activeGuide = guides.list.find((x) => x.url === activeUrl);
   const activeOwn = isOwn(activeGuide);
+  const level = useGuideLevel(activeGuide);
   const removeGuide = (url: string) => {
     const g = guides.list.find((x) => x.url === url);
     if (!g || !confirm(`Take "${g.title}" out of your build guides? You can add it again from its link any time.`)) return;

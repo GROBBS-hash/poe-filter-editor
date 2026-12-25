@@ -183,7 +183,7 @@ export function LevelWindow() {
             </span></div>
           <code title={v.gem_search}>{v.gem_search}</code>
         </div>}
-        <GuideStrip zone={v.zone} level={v.char_level} />
+        <GuideStrip zone={v.zone} />
       </div>
       <ResizeGrips />
     </div>

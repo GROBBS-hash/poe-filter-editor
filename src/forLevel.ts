@@ -27,6 +27,15 @@ export function levelFor(chars: LogChar[] | null | undefined, classes?: string[]
   return { level: pick[2], name: pick[0], cls: pick[1], how: mine ? "mine" : "newest" };
 }
 
+/** The level of the character a build guide is for, or null when you haven't made one (25 Dec 2026: his new Knight guide said
+ *  "you're here" at level 48 and ticked stages, from his Huntress). A guide for one ascendancy takes that one or its class
+ *  before the first trial; a guide for a class takes any of its ascendancies (`kin`); one for no class, your newest. */
+export function guideLevel(chars: LogChar[] | null | undefined, cls: string, asc: string, kin: string[] = []): number | null {
+  if (!cls && !asc) return chars?.[0]?.[2] ?? null;
+  const mine = asc ? [cls, asc] : [cls, ...kin];
+  return chars?.find(([, c]) => mine.includes(c))?.[2] ?? null;
+}
+
 /** Two levels share a tick (38 and 39 both tick "@38"): it clears itself at 40, time to look again. */
 export const levelBand = (level: number) => level - (level % 2);
 

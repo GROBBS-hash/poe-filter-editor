@@ -17,6 +17,8 @@ const CLASSES: Record<string, [number, Record<string, string>]> = {
   Monk: [10, { "Martial Artist": "Monk1", Invoker: "Monk2", "Acolyte of Chayula": "Monk3" }],
   Druid: [11, { Oracle: "Druid1", Shaman: "Druid2" }],
 };
+/** A PoE 2 class's ascendancies, by name. */
+export const ascendanciesOf = (cls: string) => Object.keys(CLASSES[cls]?.[1] ?? {});
 const TREE_VERSION = "1_0";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
