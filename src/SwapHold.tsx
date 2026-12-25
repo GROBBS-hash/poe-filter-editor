@@ -6,7 +6,8 @@ import { usePersist } from "./usePersist";
 
 type Into = { to: string; rate: number; day: number };
 type Swap = Into & { have: string; also: Into[]; week: number[]; call: "swap" | "hold" | "wait"; right: number; of: number; shaky: boolean };
-type View = { rows: Swap[]; newest: number; gold: [string, number][] };
+type Flip = { from: string; via: string; to: string; pay: number; take: number; least: number; usual: number; traded: number };
+type View = { rows: Swap[]; flips: Flip[]; newest: number; gold: [string, number][] };
 
 /** Always there; the rest come in when you add them. */
 const MONEY = ["Chaos Orb", "Exalted Orb", "Divine Orb"];
@@ -21,6 +22,25 @@ function words(s: Swap): [string, string, string] {
   if (s.shaky) return ["wait", "Unclear", `${a} ${s.call === "swap" ? "fell" : "rose"} ${move} since yesterday, but that hasn't said much about the next day lately.`];
   return s.call === "swap" ? ["swap", `Swap to ${b}`, `${a} fell ${move} against ${b} since yesterday.`]
     : ["hold", "Hold", `${a} rose against ${s.also.length > 1 ? "Chaos, Exalted and Divine" : "both others"} since yesterday.`];
+}
+
+/** A limit on what you give or get for one, never rounded past it; a price under one is said the other way round. */
+const near = (v: number, up: boolean) => { const p = 10 ** Math.max(0, 2 - Math.floor(Math.log10(v))); return ((up ? Math.ceil(v * p - 1e-6) : Math.floor(v * p + 1e-6)) / p).toLocaleString(undefined, { maximumFractionDigits: 2 }); };
+const Orb = ({ n }: { n: string }) => <ItemIcon name={n} base={n} size={18} />;
+
+/** "if for some weird reason it's worth spending all my chaos to buy fracturing orbs and then converting them to divines, I want
+ *  to know that" (25 Dec 2026): core `flips.rs`. Both limits are the worst prices of the last hour, and it still pays there. */
+function FlipRow({ f }: { f: Flip }) {
+  const lo = Math.floor(f.least), hi = Math.round(f.usual);
+  return (
+    <div className="sw-flip">
+      <span className="sw-path">{[f.from, f.via, f.to].map((n, i) => <Fragment key={i}>{i > 0 && <span className="muted">→</span>}<span title={n}><ItemIcon name={n} base={n} size={30} /></span></Fragment>)}</span>
+      <span className="sw-steps"><b>{short(f.from)} to {short(f.via)} to {short(f.to)}</b>
+        <span>1. Buy {f.via}: {f.pay >= 1 ? <>{near(f.pay, false)}<Orb n={f.from} /> each or less</> : <>{near(1 / f.pay, true)} or more for 1<Orb n={f.from} /></>}</span>
+        <span>2. Sell it: {f.take >= 1 ? <>{near(f.take, true)}<Orb n={f.to} /> each or more</> : <>{near(1 / f.take, false)} or fewer for 1<Orb n={f.to} /></>}</span></span>
+      <span className="sw-more"><b>{hi > lo ? `${lo} to ${hi}%` : `${lo}%`} more</b><small className="muted">than {short(f.from)} straight to {short(f.to)}. About {Math.round(f.traded).toLocaleString()} traded in the hour, so go a few at a time.</small></span>
+    </div>
+  );
 }
 
 /**
@@ -67,7 +87,10 @@ export default function SwapHold() {
       })}
       {rest.length > 0 && <div className="sw-add"><span className="muted">Add what you have a lot of:</span>
         {rest.map((s) => <button key={s.have} className="small" title={s.have} onClick={() => setMore((m) => [...m, s.have])}><ItemIcon name={s.have} base={s.have} size={20} />{short(s.have)}</button>)}</div>}
-      <p className="muted small sw-foot">A guess about the next day only. It only ever says Chaos, Exalted or Divine: swapping into whatever rose most lost as often as it won.</p>
+      <div className="sw-flips"><b className="sw-flips-t">Worth a flip</b>
+        {v.flips.length > 0 ? <><span className="muted">Check both prices in the exchange window before you buy: about 1 in 3 have slipped by the time you look.</span>
+          {v.flips.map((f) => <FlipRow key={f.via} f={f} />)}</> : <span className="muted">Nothing right now. One shows here when going through another item gets you at least 10% more.</span>}</div>
+      <p className="muted small sw-foot">Swap or hold is a guess about the next day only. It only ever says Chaos, Exalted or Divine: swapping into whatever rose most lost as often as it won.</p>
     </section>
   );
 }

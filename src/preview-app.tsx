@@ -483,7 +483,9 @@ mockIPC((cmd, args) => {
       { ...v, name: "Cradle of Blood", base: "Life Flask", after: [-27, -25, -63], each: 56, listings: 2537, points: [0, 16.7, -8.2, -34.7, -32.8, -65.9, -66.6], since: -64, mine: false }] }; }
   // 25 Dec 2026's real answer.
   if (cmd === "planner_save") { (window as unknown as Record<string, unknown>).__planner = args; return (args as { files: unknown[] }).files.length; }
-  if (cmd === "swap_view") return { newest: Date.now() / 1000 - 5400, gold: [["Exalted Orb", 120], ["Chaos Orb", 160], ["Divine Orb", 800]], rows: [
+  if (cmd === "swap_view") return { newest: Date.now() / 1000 - 5400, gold: [["Exalted Orb", 120], ["Chaos Orb", 160], ["Divine Orb", 800]], flips: new URLSearchParams(location.search).get("flips") === "none" ? [] : [
+    { from: "Exalted Orb", via: "Fracturing Orb", to: "Chaos Orb", pay: 795, take: 63.2, least: 10.9, usual: 19.4, traded: 99 },
+    { from: "Chaos Orb", via: "Orb of Annulment", to: "Divine Orb", pay: 8.1, take: 0.3703, least: 10.2, usual: 14.8, traded: 2789 }], rows: [
     { have: "Chaos Orb", to: "Divine Orb", rate: 0.04143, day: -2.184, also: [{ to: "Exalted Orb", rate: 13.68, day: 4.266 }], week: [0.04971, 0.05261, 0.0443, 0.04098, 0.0364, 0.03889, 0.04236, 0.04143], call: "wait", right: 0, of: 0, shaky: false },
     { have: "Exalted Orb", to: "Divine Orb", rate: 0.003214, day: -6.187, also: [{ to: "Chaos Orb", rate: 0.0731, day: -4.092 }], week: [0.003845, 0.003722, 0.00332, 0.003385, 0.003328, 0.00335, 0.003426, 0.003214], call: "swap", right: 7, of: 9, shaky: false },
     { have: "Divine Orb", to: "Chaos Orb", rate: 24.14, day: 2.233, also: [{ to: "Exalted Orb", rate: 311.1, day: 6.595 }], week: [20.12, 19.01, 22.57, 24.4, 27.47, 25.71, 23.61, 24.14], call: "wait", right: 0, of: 0, shaky: false },

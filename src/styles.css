@@ -3056,8 +3056,16 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .sw-badge { font-size: var(--fs-lg); font-weight: 600; color: var(--text-2); }
 .sw-row.swap .sw-badge { color: var(--gold); }
 .sw-row.hold .sw-badge { color: var(--green); }
+.sw-flips { display: grid; gap: var(--s-1); padding: var(--s-3) 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--text-2); }
+.sw-flips-t { font-size: var(--fs-lg); font-weight: 600; color: var(--text); }
+.sw-flip { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 300px); gap: var(--s-4); align-items: center; padding: var(--s-2) 0; }
+.sw-path { display: flex; align-items: center; gap: 6px; }
+.sw-path .item-icon, .sw-steps .item-icon { vertical-align: -4px; }
+.sw-steps, .sw-more { display: grid; gap: 2px; }
+.sw-steps .item-icon { margin: 0 3px; }
+.sw-more b { font-size: var(--fs-lg); font-weight: 600; color: var(--green); }
 .sw-foot { margin: 8px 0 0; }
-@media (max-width: 900px) { .sw-row { grid-template-columns: 150px 1fr 120px; } .sw-say { grid-column: 1 / -1; } }
+@media (max-width: 900px) { .sw-row { grid-template-columns: 150px 1fr 120px; } .sw-say { grid-column: 1 / -1; } .sw-flip { grid-template-columns: 150px minmax(0, 1fr); } .sw-more { grid-column: 2; } }
 
 /* Map tracker › Costs per map (17 Dec, from Arbiter) */
 .mc-presets, .mc-meta, .mc-add { gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
