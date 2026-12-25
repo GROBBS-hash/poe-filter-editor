@@ -3109,7 +3109,7 @@ const SQUIRE_KNIGHT: Guide = {
       ] }, { name: "The lazy way, from 16 to the Brutus switch: your Radiant Grief gear", items: [
         { id: "sq-z-how", icon: "", name: "**Zero buttons: walk past things and they burn**", kind: "normal", md: true, cost: "you may own most of it", div: 0,
           what: "The same gear as your Radiant Grief Ritualist, worn by the Knight. Use it instead of the swords from 16 until the switch at 46 or 47. UncleJay's Duelist version; a commenter finished the campaign on a Knight in about 9 hours.",
-          rolls: ["For his passive tree: My build > + Add a guide, and search or paste his guide (link in this list's source)", "Costs you two respecs in gold: into fire at 16, then into the Squire tree at the switch"],
+          rolls: ["For his passive tree: My build > + Add a guide, and paste his guide (the link is in this list's source)", "Costs you two respecs in gold: into fire at 16, then into the Squire tree at the switch"],
           warn: "Bosses are its weak spot. Don't be under-levelled, and upgrade your life flask before each act boss. Two commenters got stuck: one on Viper in Act 3, one in Act 5." },
         { id: "sq-z-helm", icon: "", art: RG_ART.helm, name: "Radiant Grief (helmet) with level 18 Radiance, from 16", kind: "unique", cost: "~4 ex", div: 0.013,
           what: "This does the killing. It grows with you, so one lasts the campaign.", find: "Radiant Grief", buy: [{ label: "level 18+", q: uq("Radiant Grief", "Lace Hood", st("skill.radiance", { min: 18 })) }],
