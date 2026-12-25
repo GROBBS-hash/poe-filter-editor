@@ -2,14 +2,18 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { friendly } from "./errors";
 import { addGuideFromPage, loadGuides } from "./GuideView";
-import { ItemIcon } from "./icons";
+import { useIcons } from "./icons";
 import type { WebTool } from "./webTools";
 import { addToWishlist, useTradeTabs, type TradeTabsState } from "./TradeWish";
 import TradeSide from "./TradeSide";
-import type { WishItem } from "./wishlistGuides";
+import type { Kind, WishItem } from "./wishlistGuides";
+import { allItems, KIND_CLASS, levelPhases, START_POE1, START_POE2, type SavedList } from "./Wishlist";
+import { plainName } from "./resellStore";
+import { tabKind } from "./tabKind";
+import { ItemPic } from "./ItemPic";
 import { usePersist } from "./usePersist";
 import "./web-tools.css";
 
@@ -23,20 +27,36 @@ try { if (getCurrentWindow().label === "main") invoke("webtool_hide", { seq: nex
 /** The trade page's tabs (19 Dec 2026, his pick A of mockups/buy-tabs.html: "tabs like a browser, then we can open and
  *  close as many as we like"). Every Buy link opens one; each tab is its own window of the trade site's browser
  *  (webtools.rs), so they share the login and extensions. Middle-click closes, like a browser. */
-function TradeTabs({ t }: { t: TradeTabsState | null }) {
+function TradeTabs({ t, poe2 }: { t: TradeTabsState | null; poe2: boolean }) {
+  const icons = useIcons();
+  // What each wishlist item is, for the names' colours. Read again when the tabs change.
+  const wishes = useMemo(() => {
+    const m = new Map<string, Kind>(), pics = new Map<string, string>();
+    try {
+      const lists = JSON.parse(localStorage.getItem(`wishlists${poe2 ? ".poe2" : ""}`) ?? "null") as SavedList[] | null ?? (poe2 ? START_POE2 : START_POE1);
+      for (const l of lists) for (const it of allItems(levelPhases(l, null))) if (!it.md) {
+        const nm = plainName(it.name, it.kind).toLowerCase();
+        m.set(nm, it.kind);
+        if (it.icon) pics.set(nm, it.icon); // a rare's tab: its base's picture
+      }
+    } catch { /* no colours */ }
+    return { m, pics };
+  }, [poe2, t]);
   if (!t) return null;
   const close = (key: number) => invoke("webtool_tab_close", { key }).catch(() => {});
   return (
     <div className="webtool-tabs" role="tablist">
-      {t.tabs.map((x) => (
-        <div key={x.key} role="tab" aria-selected={x.key === t.active} className={`webtool-tab ${x.key === t.active ? "on" : ""}`} title={x.title}
+      {t.tabs.map((x) => {
+        const kind = x.key === 0 ? null : tabKind(x.title, x.icon, wishes.m, icons[x.title]);
+        return (
+        <div key={x.key} role="tab" aria-selected={x.key === t.active} className={`webtool-tab ${x.key === 0 ? "site" : ""} ${x.key === t.active ? "on" : ""}`} title={x.title}
           onMouseDown={(e) => { if (e.button === 1) { e.preventDefault(); close(x.key); } }}
           onClick={() => { if (x.key !== t.active) invoke("webtool_tab_select", { key: x.key }).catch(() => {}); }}>
-          {x.icon ? <img className="item-icon" src={x.icon} alt="" width={22} height={22} /> : <ItemIcon name={x.title} base={x.title} size={22} />}
-          <span className="webtool-tab-name">{x.title}</span>
+          {x.key !== 0 && <ItemPic src={x.icon} name={x.title} base={wishes.pics.get(x.title.toLowerCase()) ?? x.title} size={38} />}
+          <span className={`webtool-tab-name ${kind ? KIND_CLASS[kind] : ""}`}>{x.title}</span>
           <button className="webtool-tab-x" title="Close this tab" aria-label={`Close ${x.title}`} onClick={(e) => { e.stopPropagation(); close(x.key); }}>×</button>
-        </div>
-      ))}
+        </div>);
+      })}
       <button className="webtool-tab-new" title="A new tab on the trade site" aria-label="New tab" onClick={() => invoke("webtool_tab_new").catch(() => {})}>+</button>
     </div>
   );
@@ -245,7 +265,7 @@ export default function WebToolPage({ tool, covered, game, pin }: { tool: WebToo
         {!trade && <button title={`Back to ${tool.name}'s start page`} disabled={exts} onClick={() => nav("home")}>Home</button>}
         {wishTool && <button className={wishShown ? "on" : ""} disabled={exts} onClick={() => setWishOn(!wishOn)}
           title={wishShown ? "Fold the side list away for a wider trade site" : "Show the side list beside the trade site: your wishlist, favourites, recent searches, live hits and ignored sellers"}>★ Side list</button>}
-        {trade && !exts ? <TradeTabs t={tabs} /> : <span className="webtool-fan muted small" title={tool.hint}>{tool.by}</span>}
+        {trade && !exts ? <TradeTabs t={tabs} poe2={game === "Poe2"} /> : <span className="webtool-fan muted small" title={tool.hint}>{tool.by}</span>}
         {guide && <button className="small" disabled={exts} onClick={() => invoke("webtool_go", { id: tool.id, url: guide.url }).catch((e) => setError(friendly(e)))}
           title={`Open ${guide.title}, the guide in My build`}>Your guide</button>}
         {tool.id === "mobalytics" && <button className="primary small" disabled={adding} onClick={addGuide} title="Bring the build guide open here into My build">{adding ? "Reading…" : "Add this guide to My build"}</button>}

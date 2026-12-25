@@ -7,7 +7,7 @@ export function usePersist<T>(key: string, start: T) {
   const [v, setV] = useState<T>(() => {
     try { const s = localStorage.getItem(key); return s == null ? start : (JSON.parse(s) as T); } catch { return start; }
   });
-  useEffect(() => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* not kept */ } }, [key, v]);
+  useEffect(() => { try { localStorage.setItem(key, JSON.stringify(v)); window.dispatchEvent(new CustomEvent("persist-saved", { detail: key })); } catch { /* not kept */ } }, [key, v]);
   useEffect(() => {
     const h = (e: Event) => {
       if ((e as CustomEvent<string>).detail !== key) return;

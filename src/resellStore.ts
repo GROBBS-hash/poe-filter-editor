@@ -160,10 +160,13 @@ export function putBack(b: Bought): Bought {
 /** Words before the item itself: "Optional: The Wanderer (body armour)", "To try: Thunderstep (boots), from 28". */
 const LEAD = /^(Optional|To try): /;
 /** A row's name in two: the item, and the words after it. Those lead words go to the second part. */
-export function splitName(name: string): [string, string] {
+export function splitName(name: string, kind?: Kind): [string, string] {
   const lead = LEAD.exec(name)?.[1], s = name.replace(LEAD, "");
   const i = s.indexOf(": ");
-  const [a, b] = i > 0 ? [s.slice(0, i), s.slice(i + 2)] : [s, ""];
+  let [a, b] = i > 0 ? [s.slice(0, i), s.slice(i + 2)] : [s, ""];
+  // A unique's row is its name alone: "Agnar (two-handed sword), from 9" → "Agnar", "Two-handed sword, from 9" (25 Dec 2026, pick A).
+  const m = kind === "unique" ? /^(.+?) \(([^)]+)\)(.*)$/.exec(a) : null;
+  if (m) { a = m[1]; b = [m[2][0].toUpperCase() + m[2].slice(1) + m[3], b].filter(Boolean).join(" · "); }
   return [a, [lead, b].filter(Boolean).join(" · ")];
 }
 

@@ -316,6 +316,8 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .gw-item img, .gw-item-pic { height: 44px; max-width: 64px; object-fit: contain; display: grid; place-items: center; }
 .gw-item-slot { margin-top: 3px; font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .gw-item-name { max-width: 100%; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gw-have { flex: none; font-size: 12px; color: var(--green); white-space: nowrap; }
+.gw-item.have { border-color: color-mix(in srgb, var(--green) 55%, transparent); }
 
 /* The rest, one click away. */
 .gw-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -346,15 +348,28 @@ button.gd-pick:disabled { cursor: default; opacity: 1; border: 0; color: inherit
 .gw-menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }
 .gw-add h2 { margin-bottom: 4px; }
 
-/* My build's guides as tabs you can see (17 Dec 2026): Ky's guide was lost inside the "Switch guide" menu. */
+/* My build's guides as character cards (25 Dec 2026, pick B of mockups/my-build-looks-1): portrait, short name, class in its colour. */
+.gw-whos { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; margin: 0 0 14px; }
+.gw-whos .gw-menu { display: grid; }
+.gw-who { --c: var(--gold); display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 10px 8px 9px; border: 1px solid var(--line); border-radius: 10px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 15%, var(--panel)), var(--panel) 72%); color: var(--text); text-align: center; line-height: 1.2; cursor: pointer; }
+.gw-who:hover:not(:disabled) { border-color: var(--c); color: var(--text); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 24%, var(--panel)), var(--panel) 80%); }
+.gw-who.on, .gw-who.on:hover:not(:disabled) { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 36%, var(--panel)), color-mix(in srgb, var(--c) 6%, var(--panel))); }
+.gw-who-pic { display: grid; place-items: center; height: 58px; margin-bottom: 5px; }
+.gw-who-pic img { height: 58px; width: auto; border-radius: 5px; }
+.gw-who-name { font-size: 14.5px; font-weight: 500; text-wrap: balance; }
+.gw-who-cls { font-size: 12.5px; color: var(--c); }
+.gw-who-add { border-style: dashed; background: none; color: var(--muted); justify-content: center; }
+.gw-who-add .gw-who-pic { font-size: 30px; height: 40px; margin: 0; }
+.gw-who-add .gw-who-name { font-weight: 500; }
+/* The F6 window's pills. */
 .gw-guides { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
-.gw-guides .gw-menu { display: inline-flex; }
 .gw-guide { display: inline-flex; align-items: center; gap: 8px; max-width: 360px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text-2); font-size: 13px; font-weight: 550; cursor: pointer; }
 .gw-guide:hover:not(:disabled) { border-color: var(--line-2); color: var(--text); background: var(--raised); }
-.gw-guide.on, .gw-guide.on:hover:not(:disabled) { border-color: var(--gold); background: var(--gold-bg); color: var(--text); }
-.gw-guide-asc { flex: none; color: var(--gold); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+.gw-guide.on, .gw-guide.on:hover:not(:disabled) { border-color: var(--c, var(--gold)); background: color-mix(in srgb, var(--c, var(--gold)) 18%, var(--panel)); color: var(--text); }
+.gw-guide img { height: 22px; width: auto; border-radius: 4px; margin-left: -4px; }
+.gw-guide-asc { flex: none; color: var(--c, var(--gold)); font-size: 12px; }
 .gw-guide-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gw-guide-add { color: var(--muted); border-style: dashed; background: none; }
 
 /* Item names by rarity, as in game (19 Dec 2026; rarityClass in mobaGuide.ts). Last in the file so they beat the grey. */
 .r-unique, .gw-item-name.r-unique { color: #e08b43; }

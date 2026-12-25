@@ -15,7 +15,8 @@ import { SQUIRE_URL } from "./squireGuide";
 import BuyGear from "./BuildWishlist";
 import TreePlanner, { RoutePanel } from "./TreePlanner";
 import BestGains from "./BestGains";
-import { buyGear, GearGrid, Menu, type MenuItem, Stepper, stageName } from "./GuideSteps";
+import { useOwned } from "./ownedItems";
+import { buyGear, GearGrid, HaveIt, isOwned, Menu, type MenuItem, Stepper, stageName } from "./GuideSteps";
 import type { GuideTree as StageTree } from "./mobaGuide";
 import { bestGems, missingSlots, slotName } from "./guideBest";
 import { gearLevel, stageLevels } from "./useLevels";
@@ -75,6 +76,7 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
   // Best links for a character with money (23 Dec 2026, his ask), or the guide's own for this stage.
   const [twink, setTwink] = usePersist("guide-best-links", true);
   const [open, setOpen] = useState<string | null>(null);
+  const owned = useOwned(g?.game === "Poe2");
   const [focus, setFocus] = useState<TreeFocus>(null);
   // Own builds (ownGuide.ts): the stage whose tree is being planned.
   const [editing, setEditing] = useState<number | null>(null);
@@ -190,6 +192,7 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
           <span className="gp-slot-name">{slotName(x.slot)}</span>
           <span className="gp-gear"><span className={rarityClass(x)}>{x.name}</span>
             {x.mods.length > 0 && <span className="muted small">{x.mods.join(" · ")}</span>}</span>
+          {isOwned(owned, x) && <HaveIt />}
           {g.game === "Poe2" && <LevelTag n={gearLevel(x.name)} now={now} />}
         </div>
       ))}
@@ -200,6 +203,7 @@ export default function GuideView({ store, setStore, level, inGame, steps }: { s
           <span className="gp-slot-name">{slotName(f.item.slot)}</span>
           <span className="gp-gear"><span className={rarityClass(f.item)}>{f.item.name}</span>
             <span className="muted small">{fillNote(f)}</span></span>
+          {isOwned(owned, f.item) && <HaveIt />}
           {g.game === "Poe2" && <LevelTag n={f.level} now={now} />}
         </div>
       ))}

@@ -1,12 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
+import { cardClass, cardName, classLook } from "./buildCards";
 import { type GuideStore, emptyStore, loadGuides, saveGuides } from "./GuideView";
 
 type Pob = { id: string; name: string; class: string; active: boolean; old?: string | null };
 export type F6Show = "guide" | "pob";
-
-export const shortTitle = (s: string) => s.replace(/^\s*\[[^\]]*\]\s*/, "").replace(/\s+level\s+1\s+to\s+endgame$/i, "").trim();
 
 /** Which build the F6 window shows (22 Dec 2026, he asked by voice: My build has the choice, F6 didn't, and he swaps
  *  between two or three characters). This game's guides and saved Path of Building builds; picking one picks it on My
@@ -55,15 +54,16 @@ export function useBuildChoice() {
 export function BuildPicker({ c }: { c: ReturnType<typeof useBuildChoice> }) {
   const [err, setErr] = useState("");
   if (c.guides.length + c.builds.length < 2) return null;
-  const pill = (key: string, on: boolean, tag: string, name: string, title: string, go: () => Promise<void>) => (
-    <button key={key} role="tab" aria-selected={on} className={`gw-guide ${on ? "on" : ""}`} title={title}
+  // The same portrait and colour as My build's cards (25 Dec 2026), small.
+  const pill = (key: string, on: boolean, look: ReturnType<typeof classLook>, tag: string, name: string, title: string, go: () => Promise<void>) => (
+    <button key={key} role="tab" aria-selected={on} className={`gw-guide ${on ? "on" : ""}`} title={title} style={look.color ? { "--c": look.color } as CSSProperties : undefined}
       onClick={() => { setErr(""); go().catch((e) => setErr(String(e))); }}>
-      {tag && <span className="gw-guide-asc">{tag}</span>}<span className="gw-guide-name">{name}</span></button>
+      {look.img && <img src={look.img} alt="" />}<span className="gw-guide-name">{name}</span>{tag && <span className="gw-guide-asc">{tag}</span>}</button>
   );
   return (
     <div className="gw-guides bo-builds" role="tablist" aria-label="Which build to show">
-      {c.guides.map((g) => pill(g.url, c.show === "guide" && g.url === c.activeGuide, g.asc || g.cls || "", shortTitle(g.title), g.title, () => c.pickGuide(g.url)))}
-      {c.builds.map((b) => pill(b.id, c.show === "pob" && b.active, "PoB", b.name, `${b.name} (Path of Building, ${b.class})`, () => c.pickPob(b.id)))}
+      {c.guides.map((g) => pill(g.url, c.show === "guide" && g.url === c.activeGuide, classLook(g.asc, g.cls), cardClass(g), cardName(g), g.title, () => c.pickGuide(g.url)))}
+      {c.builds.map((b) => pill(b.id, c.show === "pob" && b.active, classLook(b.class), "PoB", b.name, `${b.name} (Path of Building, ${b.class})`, () => c.pickPob(b.id)))}
       {err && <span className="gw-bad">{err}</span>}
     </div>
   );

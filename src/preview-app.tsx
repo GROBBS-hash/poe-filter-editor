@@ -2,6 +2,7 @@
 // With the editor running (`npm run tauri dev`), open http://localhost:1420/preview-app.html
 // Pages that need more than the sample data show empty states; Wealth and the menu are the main targets.
 import previewGuides from "./preview-guide.json";
+import { SQ_ART } from "./wishlistGuides";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { createRoot } from "react-dom/client";
 import App from "./App";
@@ -217,6 +218,8 @@ mockIPC((cmd, args) => {
   }
   if (cmd === "game_mode") return previewGame;
   if (cmd === "guides_get") return guideStore;
+  // The trade site's tabs (25 Dec): a unique with a long picture, one without its own picture, a rare.
+  if (cmd === "webtool_tabs") return { active: 1, tabs: [{ key: 0, title: "Trade site", icon: null }, { key: 1, title: "Agnar", icon: SQ_ART.agnar }, { key: 2, title: "Polcirkeln", icon: SQ_ART.polcirkeln }, { key: 3, title: "Rare gloves for him", icon: null }, { key: 4, title: "Tabula Rasa", icon: null }] };
   if (cmd === "guides_save") { guideStore = (args as { v: typeof guideStore }).v; emit("guides-changed"); return null; }
   if (cmd === "tests_get") return { state: {}, own: [] };
   if (cmd === "tests_save") return null;

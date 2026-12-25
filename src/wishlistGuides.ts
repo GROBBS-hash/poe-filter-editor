@@ -153,7 +153,8 @@ export type Guide = { id: string; name: string; intro: string; source: string; p
   /** A PoE 2 guide (shown, and its Buy buttons open trade, in PoE 2 only). */ poe2?: boolean;
   /** The league its Buy buttons search (else your Stash worth league). */ league?: string;
   /** Its character's classes, before and after ascending: rows with `forLevel` follow that character's level in the game's log. */ classes?: string[];
-  /** The intro has more lines (markdown guides). */ introLines?: string[] };
+  /** The intro has more lines (markdown guides). */ introLines?: string[];
+  /** Its phases are stages in order: the wishlist numbers them (not "The plan" or "Other ways to level"). */ numbered?: boolean };
 
 const JEWEL_CRAFT: Step[] = [
   ["Cobalt Jewel", "Get a plain jewel: a drop, or about 10c on trade."],
@@ -3073,29 +3074,33 @@ const SQUIRE_KNIGHT: Guide = {
   source: "BigWingz, 'The Immortal Squire Knight, 0 Button Rarity stacking Build in 1.0' (24 Dec 2026, youtu.be/VR8RbBdIR9c), his live character " +
     "Slay_nerfed (poe.ninja, 25 Dec), and the levelling comment under the video. Levelling gems and passives: Jorgen's Strength Stacking Squire Knight and " +
     "Ruetoo's Whirling Assault Squire (Mobalytics). Levelling: Lazy Exile, youtube tArQYkF1HcE and mobalytics.gg/poe-2/builds/lazy-exile-duelist-alt-leveling; Cscoleslaw, youtube zq2U8Cy3Dp4; Thunderstep: ExileAtlas, youtube UcBfWHlxtgU; Redviles, mobalytics.gg/poe-2/builds/redviles-twink-campaign-setup; Palsteron, maxroll.gg/poe2/planner/s12e2402 (video JGaysvDCncw, 15 Dec); UncleJay, mobalytics.gg/poe-2/profile/unclejay/builds/best-twink-leveling-build-to-beat-campaign-in-patch-1-0-0-button-facebreaker-into-radiant-grief-duelist. Prices are poe.ninja's on 25 Dec 2026 (1 div = 311 ex = 24.7 chaos). Not checked in Path of Building.",
+  introLines: ["- Nothing here has been run through Path of Building.","- It isn't zero buttons until about level 46: before that you fight with Charged Slash","- The video shows a character with 700+ divines of gear on. The Brutus version is the one you'd actually be playing","- The Squire sometimes lags behind or picks odd targets","- Cutedog plays a life version of the same thing (Megatron, level 97): faster, but far squishier"],
+  // The same eight stages as the guide in My build (squireGuide.ts), so they match (25 Dec 2026, pick A of mockups/my-build-looks-2).
+  // Passives are only in My build: "we have a full passive tree".
+  numbered: true,
   phases: [
     { id: "sq-plan", title: "The plan", sub: "Read this first, then buy the twink gear in one go",
       groups: [{ items: [
-        { id: "sq-p-1", icon: "", name: "**1. Before you start: buy the next three sections in one go** (~6 div)", kind: "normal", md: true, cost: "", div: 0,
+        { id: "sq-p-1", icon: "", name: "**1. Before you start: buy stages 1 to 3 in one go** (~6 div)", kind: "normal", md: true, cost: "", div: 0,
           what: "Do it on your main and hand it over through the stash.", rolls: ["That's about 3 for Agnar (you can sell it after), 2 for the trial carry, and under 1 for the rest", "The Squire's set for after the campaign is about 4 more, and can wait"] },
-        { id: "sq-p-2", icon: "", name: "**2. Levels 1 to 40: you fight, with Agnar**", kind: "normal", md: true, cost: "", div: 0, what: "Two Redbeaks until 9, then Agnar: all in the next three sections. The trees and gems for every step are in My build, on the Immortal Squire Knight tab." },
+        { id: "sq-p-2", icon: "", name: "**2. Levels 1 to 40: you fight, with Agnar**", kind: "normal", md: true, cost: "", div: 0, what: "Two Redbeaks until 9, then Agnar: all in stage 1. The trees and gems for every step are in My build, on the Immortal Squire card." },
         { id: "sq-p-3", icon: "", name: "**3. Level 20: buy the carry and get the Squire**", kind: "normal", md: true, cost: "", div: 0, what: "All 8 points at once. Hand him a big two-handed mace. At 41 you change to Engage and Eviscerate, with two Greentusks in weapon set 2." },
         { id: "sq-p-4", icon: "", name: "**4. Campaign done: give him two Brutus' Lead Sprinklers**", kind: "normal", md: true, cost: "", div: 0, what: "Swords off, sceptre and shield on, Strength everywhere. From here he does the killing. You can do this from 46 or 47 if Agnar slows down." },
-        { id: "sq-p-5", icon: "", name: "**5. Level 54 to 66: Hallowed Monarch, Aegis Aurora, Geofri's Sanctuary**", kind: "normal", md: true, cost: "", div: 0, what: "Cheap, very tanky, and good for normal maps." },
+        { id: "sq-p-5", icon: "", name: "**5. Early maps: Hallowed Monarch, Aegis Aurora, Geofri's Sanctuary**", kind: "normal", md: true, cost: "", div: 0, what: "Cheap, very tanky, and good for normal maps." },
         { id: "sq-p-6", icon: "", name: "**6. Save for The Fallen Formation, then BigWingz's immortal version**", kind: "normal", md: true, cost: "", div: 0, what: "The end goal. Buy it one piece at a time, in the order listed." },
       ] }] },
-    { id: "sq-early", title: "Levels 1 to 19: Agnar", sub: "Lazy Exile's route: 3 hours 30, no deaths",
-      note: "Lazy Exile did the whole campaign this way on a Sorceress on 22 Dec, and has a Duelist version. Everything here is in the order you put it on. The tree for each step is in My build, on the Immortal Squire Knight tab.",
+    { id: "sq-early", title: "Levels 1 to 19", sub: "You do the fighting, with Agnar",
+      note: "Lazy Exile did the whole campaign this way on a Sorceress on 22 Dec, and has a Duelist version. Everything here is in the order you put it on. The tree for each step is in My build, on the Immortal Squire card.",
       groups: [{ name: "Buy before you make the character", items: [
-        { id: "sq-f-sup", icon: "", name: "Uncut Support Gems, level 5: about 16", kind: "gem", cost: "check trade", div: 0,
+        { id: "sq-f-sup", icon: "Uncut Support Gem (Level 5)", name: "Uncut Support Gems, level 5: about 16", kind: "gem", cost: "check trade", div: 0,
           what: "Support gems need no level, only attributes, so your skills have their best supports from Act 1. You need about 10 more at 41.", buy: [{ label: "level 5", q: { term: "Uncut Support Gem (Level 5)" } }, { label: "bulk", ex: "uncut-support-gem-5" }] },
-        { id: "sq-e-orb", icon: "", name: "Greater Jeweller's Orbs: four supports on a skill", kind: "currency", n: 2, cost: "~2 ex each", div: 0.007,
+        { id: "sq-e-orb", icon: "Greater Jeweller's Orb", name: "Greater Jeweller's Orbs: four supports on a skill", kind: "currency", n: 2, cost: "~2 ex each", div: 0.007,
           what: "One each for Bloodied Blade and Charged Slash. Two more at 41, for Engage and Eviscerate. He never needed Perfect ones.", buy: [{ label: "Greater Jeweller's Orb", q: { term: "Greater Jeweller's Orb" } }, { label: "bulk", ex: "greater-jewellers-orb" }] },
-        { id: "sq-e-honed", icon: "", name: "Honed Blade on your Surefooted Sigil: 50% increased damage to rares and bosses", kind: "currency", cost: "check trade", div: 0,
+        { id: "sq-e-honed", icon: "Surefooted Sigil", name: "Honed Blade on your Surefooted Sigil: 50% increased damage to rares and bosses", kind: "currency", cost: "check trade", div: 0,
           what: "Cheap, and three different guides use it. Put it on with emotions, or buy a Sigil that has it.", buy: [{ label: "Sigil with Honed Blade on it", q: uq("Surefooted Sigil", "Jade Amulet", st("enchant.stat_2954116742|53150")) }] },
-        { id: "sq-e-spirit", icon: "", name: "Uncut Spirit Gem, level 4 or higher, for Herald of Ice", kind: "gem", cost: "check trade", div: 0,
+        { id: "sq-e-spirit", icon: "Uncut Spirit Gem (Level 4)", name: "Uncut Spirit Gem, level 4 or higher, for Herald of Ice", kind: "gem", cost: "check trade", div: 0,
           what: "Goes in with your first 30 spirit, at about level 10.", buy: [{ label: "level 4", q: { term: "Uncut Spirit Gem (Level 4)" } }, { label: "bulk", ex: "uncut-spirit-gem-4" }] },
-      ] }, { name: "Your gear, in the order you put it on", items: [
+      ] }, { name: "Your gear for levels 1 to 19, in the order you put it on", items: [
         { id: "sq-e-own", icon: "", name: "**Wear from level 1: your Seven-League Step and Tabula Rasa**", kind: "normal", md: true, cost: "you own them", div: 0,
           what: "40% movement speed, and six jewels: attack speed and movement speed on them." },
         { id: "sq-e-fox", icon: "", art: CHAYULA_ART.foxshade, name: "Foxshade (body armour, optional): 20% faster while your life is full", kind: "unique", cost: "~1 ex", div: 0,
@@ -3141,10 +3146,8 @@ const SQUIRE_KNIGHT: Guide = {
           what: "Polcirkeln lets chilled enemies shatter, and Herald of Ice sets off the next ones." },
         { id: "sq-e-flask", icon: "", name: "**New life and mana flasks from the vendor every act**", kind: "normal", md: true, cost: "", div: 0,
           what: "Midnight Braid brings mana back when you're hit." },
-        { id: "sq-e-tree", icon: "", name: "**Passives: attack speed first**", kind: "normal", md: true, cost: "", div: 0,
-          what: "It matters most early on. Start with Guts and Glory, then follow the route in My build." },
       ] }] },
-    { id: "sq-lab", title: "Levels 20 to 40: get the Squire", sub: "Same two buttons, and a helper",
+    { id: "sq-lab", title: "Levels 20 to 40", sub: "The Squire joins you",
       note: "He is always ONE level below you, so he can wear a level 28 mace when you're 29. For now he only helps: Agnar still does the killing.",
       groups: [{ name: "At level 20", items: [
         { id: "sq-f-carry", icon: "", name: "**Buy a fourth trial carry: all 8 points at once**", kind: "normal", md: true, cost: "~2 div", div: 2,
@@ -3152,14 +3155,14 @@ const SQUIRE_KNIGHT: Guide = {
         { id: "sq-l-asc", icon: "", name: "**Esteemed Mentor gives you the Squire**", kind: "normal", md: true, cost: "", div: 0,
           what: "This is what gives you Summon Squire. Open the arrow beside the skill to see his gear slots.",
           rolls: ["He has his own attributes. Each gem in Summon Squire adds 25 of what it needs, or 50 if it needs only one: swap gems if he can't hold a weapon", "He only takes melee weapons, and only uses melee attacks, warcries and marks"] },
-      ] }, { name: "Your gear", items: [
+      ] }, { name: "Your gear for levels 20 to 40", items: [
         { id: "sq-f-thrill", icon: "", art: SQ_ART.thrill, name: "Thrillsteel (helmet), from 27: Onslaught all the time", kind: "unique", cost: "~39 ex", div: 0.125,
           what: "Faster attacks and movement. Takes over from Greymake. It needs 40 Strength.", find: "Thrillsteel", buy: [{ label: "Thrillsteel", q: uq("Thrillsteel", "Spired Greathelm") }] },
         { id: "sq-l-anti", icon: "Antidote Charm", name: "Antidote Charm, from 24", kind: "magic", cost: "~1 ex", div: 0.003,
           what: "Stops poison. It goes beside the Stone Charm once your belt has room.", buy: [{ label: "Antidote Charm", q: { type: "Antidote Charm" } }] },
         { id: "sq-l-same", icon: "", name: "**Everything else stays on**", kind: "normal", md: true, cost: "", div: 0,
           what: "Agnar, Seven-League Step, Tabula Rasa, Lochtonial Caress, Midnight Braid, Surefooted Sigil, Polcirkeln and one Blackheart." },
-      ] }, { name: "The Squire's gear", items: [
+      ] }, { name: "The Squire's gear for levels 20 to 40", items: [
         { id: "sq-l-w1", icon: "", art: SQ_ART.trephina, name: "Trephina (two-handed mace): his first weapon", kind: "unique", cost: "~1 ex", div: 0.0033,
           what: "Big flat damage and faster attacks. Level 11.", find: "Trephina", buy: [{ label: "Trephina", q: uq("Trephina", "Forge Maul") }] },
         { id: "sq-l-w2", icon: "", art: SQ_ART.shyaba, name: "Shyaba (two-handed mace): when you're 29", kind: "unique", cost: "~1 ex", div: 0.0034,
@@ -3183,15 +3186,15 @@ const SQUIRE_KNIGHT: Guide = {
         { id: "sq-l-hold", icon: "", name: "**He can't hold a weapon?**", kind: "normal", md: true, cost: "", div: 0,
           what: "Swap a gem in Summon Squire: each one adds 25 of the attribute it needs, or 50 if it needs only one." },
       ] }] },
-    { id: "sq-41", title: "Level 41 to the end of the campaign", sub: "Engage and Eviscerate: bosses melt",
+    { id: "sq-41", title: "Levels 41 to 47", sub: "Swap to Engage and Eviscerate: bosses melt",
       note: "Still two buttons. Agnar goes in weapon set 1 and the two Greentusks in set 2, and the game swaps for you.",
-      groups: [{ name: "Have these ready by 41", items: [
+      groups: [{ name: "Your gear for levels 41 to 47: have it ready by 41", items: [
         { id: "sq-e-green", icon: "", art: SQ_ART.greentusk, name: "Greentusk (sword): one in each hand of weapon set 2", kind: "unique", n: 2, cost: "~4 ex each", div: 0.013,
           what: "For Engage: they give you the frenzy charges Eviscerate spends. Keep both: Ruetoo and Cutedog still use them on bosses in the endgame.", find: "Greentusk",
           buy: [{ label: "Greentusk", q: uq("Greentusk", "Sanctuary Sword") }] },
-        { id: "sq-g-gem", icon: "", name: "An uncut skill gem, level 11 or higher, for 41", kind: "gem", cost: "", div: 0,
+        { id: "sq-g-gem", icon: "Uncut Skill Gem (Level 11)", name: "An uncut skill gem, level 11 or higher, for 41", kind: "gem", cost: "", div: 0,
           what: "For Eviscerate. You'll likely find one near the end of Act 3, or buy it now.", buy: [{ label: "level 11", q: { term: "Uncut Skill Gem (Level 11)" } }, { label: "bulk", ex: "uncut-skill-gem-11" }] },
-        { id: "sq-g-ring", icon: "", name: "Rare ring with added damage, from 40", kind: "rare", cost: "a few chaos", div: 0.02,
+        { id: "sq-g-ring", icon: "Sapphire Ring", name: "Rare ring with added damage, from 40", kind: "rare", cost: "a few chaos", div: 0.02,
           what: "In place of the last Blackheart. Fire, cold and lightning damage to attacks all count: his has about 27 in total, plus resistances.", buy: [{ label: "cold + lightning damage, level 41 or lower", q: rgLow("accessory.ring", 41, st("explicit.stat_4067062424", { min: 8 }), st("explicit.stat_1754445556", { min: 5 })) }, { label: "cold + fire damage", q: rgLow("accessory.ring", 41, st("explicit.stat_4067062424", { min: 8 }), st("explicit.stat_1573130764", { min: 5 })) }] },
       ] }, { name: "Gems", items: [
         { id: "sq-g-41", icon: "", name: "**Engage, Eviscerate and Infernal Cry**", kind: "gem", md: true, cost: "uncut gems", div: 0,
@@ -3203,16 +3206,19 @@ const SQUIRE_KNIGHT: Guide = {
           rolls: ["Engage: untick weapon set 1", "Eviscerate: untick weapon set 2", "Herald of Ice: leave both ticked, or it switches off when you swap"] },
         { id: "sq-g-play", icon: "", name: "**Tap Engage, then Eviscerate**", kind: "normal", md: true, cost: "", div: 0,
           what: "Engage gives you frenzy charges, Eviscerate spends them on the big hit. On bosses, use Freezing Mark and Infernal Cry first." },
-        { id: "sq-g-tree", icon: "", name: "**Passives at 41: Lunaris' Despair, Solaris' Wrath, Viridi's Will, then Aspect of the Sisters**", kind: "normal", md: true, cost: "", div: 0,
-          what: "The game only shows Aspect of the Sisters once you have the other three. Then take back the four small points you used to reach them. My build shows which." },
         { id: "sq-g-mana", icon: "", name: "**Running out of mana?**", kind: "normal", md: true, cost: "", div: 0,
           what: "Upgrade your mana flask, and add Mana Remnants once you have 60 spirit (30 for it, 30 for Herald of Ice)." },
+      ] }] },
+    { id: "sq-48", title: "Level 48 to the end of the campaign", sub: "Same buttons, nothing new to wear",
+      groups: [{ name: "How to play", items: [
         { id: "sq-g-squish", icon: "", name: "**Dying near the end?**", kind: "normal", md: true, cost: "", div: 0,
           what: "It gets squishy. Swap Tabula Rasa and a unique or two for rares with life and resistances." },
+        { id: "sq-48-next", icon: "", name: "**Buy the next stage's gear now**", kind: "normal", md: true, cost: "", div: 0,
+          what: "It can wait in your stash. If Agnar slows down, you can switch from 46 or 47." },
       ] }] },
-    { id: "sq-brutus", title: "Campaign done: the switch", sub: "About 4 divines, and he takes over", base: true,
+    { id: "sq-brutus", title: "Campaign done: the Brutus switch", sub: "He takes over the killing",
       note: "This is the comment's big moment: two Brutus' Lead Sprinklers, then Strength on everything. Do it when the campaign's done, or from 46 or 47 if Agnar slows down (the maces need 45 or 46, and he's one level behind you). It takes back about 61 passives, so save some gold. \"This will be sufficient until the most juiced content.\"",
-      groups: [{ name: "The Squire's set (buy it all in advance)", items: [
+      groups: [{ name: "The Squire's gear for the switch", items: [
         { id: "sq-b-brutus", icon: "", art: SQ_ART.brutus, name: "Brutus' Lead Sprinkler (mace): one in each of his hands", kind: "unique", n: 2, cost: "~200 ex each", div: 0.65,
           what: "5 to 10 extra fire damage for every 25 Strength, on each one. With 500 Strength that's 100 to 200 added damage a hit, per mace.",
           warn: "Jorgen says the Molten Shower part does not work for the Squire. The added fire damage is what you buy it for.", find: "Brutus' Lead Sprinkler",
@@ -3222,17 +3228,15 @@ const SQUIRE_KNIGHT: Guide = {
           buy: [{ label: "Irongrasp", q: uq("Irongrasp", "Knight Armour") }] },
         { id: "sq-b-crown", icon: "", art: SQ_ART.crown, name: "Crown of Eyes (his helmet)", kind: "unique", cost: "~64 ex", div: 0.205,
           what: "The other half of the Irongrasp trick. He keeps both forever: every Squire player I checked uses them.", find: "Crown of Eyes", buy: [{ label: "Crown of Eyes", q: uq("Crown of Eyes", "Vermeil Circlet") }] },
-        { id: "sq-b-gloves", icon: "", name: "Rare gloves for him: +2 to melee skills", kind: "rare", cost: "~5-20 ex", div: 0.04,
+        { id: "sq-b-gloves", icon: "Titan Mitts", name: "Rare gloves for him: +2 to melee skills", kind: "rare", cost: "~5-20 ex", div: 0.04,
           what: "Strength or attack speed on top if you can. Trampletoe stays on his feet.", buy: [{ label: "+2 melee skills", q: rareQ("armour.gloves", st("explicit.stat_9187492", { min: 2 })) }] },
-        { id: "sq-b-rune", icon: "", name: "Greater Robust Runes: Strength in every socket he has", kind: "currency", n: 3, cost: "~6 ex each", div: 0.021,
+        { id: "sq-b-rune", icon: "Greater Robust Rune", name: "Greater Robust Runes: Strength in every socket he has", kind: "currency", n: 3, cost: "~6 ex each", div: 0.021,
           what: "In Irongrasp, Crown of Eyes and Trampletoe. Do your own gear too.", buy: t("Greater Robust Rune") },
-        { id: "sq-b-gems", icon: "", name: "**Summon Squire with maces: Sunder**", kind: "gem", md: true, cost: "uncut gems", div: 0,
-          what: "Whirling Assault is for quarterstaves, so it waits for the next phase.", gems: [{ skill: "Summon Squire", sups: ["Sunder", "Rage III", "Fire Attunement", "Rapid Attacks II", "Molten Forge"] }] },
-      ] }, { name: "Your gear: Strength on everything", items: [
-        { id: "sq-b-scept", icon: "", name: "Rare sceptre: allies in your Presence deal increased damage", kind: "rare", cost: "~5-30 ex", div: 0.05,
+      ] }, { name: "Your gear for the switch: Strength on everything", items: [
+        { id: "sq-b-scept", icon: "Shrine Sceptre", name: "Rare sceptre: allies in your Presence deal increased damage", kind: "rare", cost: "~5-30 ex", div: 0.05,
           what: "Your swords come off now. Your weapon's only job is to buff him.", rolls: ["Attack speed for allies, then Spirit, are the next best lines"],
           buy: [{ label: "ally damage 60%+", q: rareQ("weapon.sceptre", st(SQ.allyDmg, { min: 60 })) }, { label: "ally damage + attack speed", q: rareQ("weapon.sceptre", st(SQ.allyDmg, { min: 50 }), st(SQ.allySpeed, { min: 8 })) }] },
-        { id: "sq-b-shield", icon: "", name: "Rare shield: Strength, life, a resistance (until 61)", kind: "rare", cost: "~2-10 ex", div: 0.02,
+        { id: "sq-b-shield", icon: "Bulwark Tower Shield", name: "Rare shield: Strength, life, a resistance (until 61)", kind: "rare", cost: "~2-10 ex", div: 0.02,
           what: "", buy: [{ label: "Strength + life, level 60 or lower", q: rgLow("armour.shield", 60, st(SQ.str, { min: 15 }), st(SQ.life, { min: 60 })) }] },
         { id: "sq-l-titan", icon: "", art: SQ_ART.titanrot, name: "Titanrot Cataphract (body armour): 15-30% more Strength", kind: "unique", cost: "~1 ex", div: 0.003,
           what: "Huge armour, and it makes all your other Strength bigger.", warn: "You get no life regeneration with it on, so lean on your life flask.", find: "Titanrot Cataphract", buy: [{ label: "Titanrot", q: uq("Titanrot Cataphract", "Maraketh Cuirass") }] },
@@ -3243,26 +3247,25 @@ const SQUIRE_KNIGHT: Guide = {
           buy: [{ label: "Leer Cast", q: uq("Leer Cast", "Hooded Mask") }, { label: "Goldrim", q: uq("Goldrim", "Felt Cap") }] },
         { id: "sq-l-megi", icon: "", art: SQ_ART.meginord, name: "Meginord's Girdle (belt): 40-50 Strength", kind: "unique", cost: "~1 ex", div: 0.0034,
           what: "Swaps in for Midnight Braid.", find: "Meginord's Girdle", buy: [{ label: "Meginord's Girdle", q: uq("Meginord's Girdle", "Rawhide Belt") }] },
-        { id: "sq-b-helm", icon: "", name: "Or a rare helmet: Strength, life, resistances (until 54)", kind: "rare", cost: "~2-10 ex", div: 0,
+        { id: "sq-b-helm", icon: "Warrior Greathelm", name: "Or a rare helmet: Strength, life, resistances (until 54)", kind: "rare", cost: "~2-10 ex", div: 0,
           what: "Swap to it if you're dying. Leer Cast is fine if you aren't.", buy: [{ label: "Strength + life, level 54 or lower", q: rgLow("armour.helmet", 54, st(SQ.str, { min: 15 }), st(SQ.life, { min: 50 })) }] },
-        { id: "sq-b-gl", icon: "", name: "Rare gloves: Strength, life, a resistance", kind: "rare", cost: "~2-10 ex", div: 0.02,
+        { id: "sq-b-gl", icon: "Plate Gauntlets", name: "Rare gloves: Strength, life, a resistance", kind: "rare", cost: "~2-10 ex", div: 0.02,
           what: "", buy: [{ label: "Strength + life", q: rgLow("armour.gloves", 60, st(SQ.str, { min: 20 }), st(SQ.life, { min: 60 })) }] },
-        { id: "sq-b-belt", icon: "", name: "Belt: keep Meginord's, or a rare with 30+ Strength, life and a resistance", kind: "rare", cost: "~5-20 ex", div: 0.04,
+        { id: "sq-b-belt", icon: "Heavy Belt", name: "Belt: keep Meginord's, or a rare with 30+ Strength, life and a resistance", kind: "rare", cost: "~5-20 ex", div: 0.04,
           what: "", buy: [{ label: "Strength + life", q: rareQ("accessory.belt", st(SQ.str, { min: 28 }), st(SQ.life, { min: 80 })) }] },
         { id: "sq-b-rings", icon: "Ruby Ring", name: "Rare rings: 25+ Strength, life, resistances", kind: "rare", n: 2, cost: "~5-20 ex each", div: 0.04,
           what: "", buy: [{ label: "Strength + life", q: rareQ("accessory.ring", st(SQ.str, { min: 25 }), st(SQ.life, { min: 60 })) }] },
-        { id: "sq-b-boots", icon: "", name: "Boots: keep Seven-League Step, or a rare with 25%+ speed, Strength and life", kind: "rare", cost: "~5-20 ex", div: 0.04,
+        { id: "sq-b-boots", icon: "Reefsteel Greaves", name: "Boots: keep Seven-League Step, or a rare with 25%+ speed, Strength and life", kind: "rare", cost: "~5-20 ex", div: 0.04,
           what: "Swap when you need the resistances.", buy: [{ label: "speed + Strength + life", q: rareQ("armour.boots", st(SQ.speed, { min: 25 }), st(SQ.str, { min: 20 }), st(SQ.life, { min: 60 })) }] },
         { id: "sq-b-flask", icon: "", name: "**Flasks and charms**", kind: "normal", md: true, cost: "", div: 0, what: "Best vendor life and mana flask. Thawing and Staunching charms." },
+      ] }, { name: "Gems", items: [
+        { id: "sq-b-gems", icon: "", name: "**Summon Squire with maces: Sunder**", kind: "gem", md: true, cost: "uncut gems", div: 0,
+          what: "Whirling Assault is for quarterstaves, so it waits for the next phase.", gems: [{ skill: "Summon Squire", sups: ["Sunder", "Rage III", "Fire Attunement", "Rapid Attacks II", "Molten Forge"] }] },
         { id: "sq-b-you", icon: "", name: "**What you press: nearly nothing**", kind: "gem", md: true, cost: "", div: 0,
           what: "Drop a War Banner on tougher packs. Intimidate and Resonating Shield help on bosses.", gems: [{ skill: "War Banner", sups: ["Prolonged Duration II", "Magnified Area II"] }, { skill: "Resonating Shield", sups: ["Rapid Attacks II", "Rage III", "Steadfast II"], note: "breaks boss armour, and blocks everything while you hold it" }] },
-      ] }, { name: "Passives", items: [
-        { id: "sq-l-tree", icon: "", name: "**Head for Sturdy Ally first**", kind: "normal", md: true, cost: "", div: 0,
-          what: "It gives the Squire your Strength. Nothing else in the build matters as much.",
-          rolls: ["The full tree is in My build. Next: Bond of the Wolf, Long Distance Relationship, Bond of the Owl", "Bannerlord: BigWingz ends on other nodes, but Jorgen, Ruetoo and Cutedog all take it"] },
       ] }] },
-    { id: "sq-maps", title: "Into maps (54 to 70)", sub: "Around 2 divines more. Fallen Formation is the first big buy",
-      groups: [{ name: "Yours", items: [
+    { id: "sq-maps", title: "Early maps", sub: "Cheap and very tanky",
+      groups: [{ name: "Your gear for early maps", items: [
         { id: "sq-m-monarch", icon: "", art: SQ_ART.monarch, name: "The Hallowed Monarch (helmet): Headhunter for your Squire, from 54", kind: "unique", cost: "~1.5 div", div: 1.45,
           what: "Each rare you kill gives him its powers for a minute. It comes with Holyflame Link: cast that on him, or he gets nothing.",
           warn: "BigWingz's main warning: if the Squire suddenly does no damage, the link has dropped. Cast it again. Commenters say mana-draining monsters cause it.", find: "The Hallowed Monarch",
@@ -3272,35 +3275,38 @@ const SQUIRE_KNIGHT: Guide = {
         { id: "sq-m-geo", icon: "", art: SQ_ART.geofri, name: "Geofri's Sanctuary (body armour): the cheap way to be tanky, from 65", kind: "unique", cost: "~1 ex", div: 0.003,
           what: "Energy shield worth 200-300% of your Strength. Jorgen pairs it with Aegis Aurora and says he almost never dies in juiced maps.", rolls: ["As close to 300% as you can"], find: "Geofri's Sanctuary",
           buy: [{ label: "Geofri's Sanctuary", q: uq("Geofri's Sanctuary", "Revered Vestments") }] },
+        { id: "sq-m-rest", icon: "", name: "**Everything else: the same rares, just better**", kind: "normal", md: true, cost: "", div: 0,
+          what: "Sceptre, gloves, belt, rings: Strength, life or flat energy shield, and capped resistances. Astramentis stays." },
+      ] }] },
+    { id: "sq-whirl", title: "Whirling Assault", sub: "Zero buttons. The Fallen Formation is the big buy",
+      groups: [{ name: "Your gear for Whirling Assault", items: [
         { id: "sq-m-fallen", icon: "", art: SQ_ART.fallen, name: "The Fallen Formation (body armour): permanent banners", kind: "unique", cost: "~27 div", div: 26.9,
           what: "Comes with Enduring Legacy, which keeps all three banners up without placing them, plus 60 Spirit. This is what makes it zero buttons. Save for it once you like the build.", find: "The Fallen Formation",
           gems: [{ skill: "Enduring Legacy", sups: ["Dread Banner", "Defiance Banner", "War Banner", "Expanse"] }], buy: [{ label: "The Fallen Formation", q: uq("The Fallen Formation", "Lamellar Mail") }] },
-        { id: "sq-m-boots", icon: "", name: "Rare boots: Immune to Chill, 30% speed", kind: "rare", cost: "check trade", div: 0,
+        { id: "sq-m-boots", icon: "Tasalian Greaves", name: "Rare boots: Immune to Chill, 30% speed", kind: "rare", cost: "check trade", div: 0,
           what: "BigWingz: being chilled is the worst part of Expedition. Without it, use speed, Strength and life.", buy: [{ label: "Immune to Chill + speed", q: rareQ("armour.boots", st(SQ.chill), st(SQ.speed, { min: 30 })) }] },
-        { id: "sq-m-rest", icon: "", name: "**Everything else: the same rares, just better**", kind: "normal", md: true, cost: "", div: 0,
-          what: "Sceptre, gloves, belt, rings: Strength, life or flat energy shield, and capped resistances. Astramentis stays." },
         { id: "sq-m-utopia", icon: "", art: SQ_ART.utopia, name: "For Utopia (charm)", kind: "unique", cost: "~170 ex", div: 0.55, what: "Your armour counts double while it's up. A later luxury; any Thawing Charm does until then.",
           find: "For Utopia", buy: [{ label: "For Utopia", q: uq("For Utopia", "Stone Charm") }] },
-      ] }, { name: "The Squire's: swapping to Whirling Assault", items: [
+      ] }, { name: "The Squire's gear for Whirling Assault", items: [
         { id: "sq-m-dual", icon: "", art: SQ_ART.duality, name: "Duality (quarterstaff), when you're 66", kind: "unique", cost: "~9 ex", div: 0.0275,
           what: "He spins and clears whole screens instead of slamming. BigWingz says a good one does nearly as well as his own crafted staff. The Runemastered version is about 116 ex.",
           warn: "Try it against the two Brutus maces before you commit. The maces need no swap and scale hard with Strength.", find: "Duality", buy: [{ label: "Duality", q: uq("Duality", "Warding Quarterstaff") }] },
+        { id: "sq-m-roots", icon: "", art: SQ_ART.roots, name: "Kaom's Roots (his boots): slows don't touch him", kind: "unique", cost: "~4 ex", div: 0.0133,
+          what: "For Expedition, where a slowed Squire does nothing. Trampletoe clears better in normal maps. Level 54.", find: "Kaom's Roots", buy: [{ label: "Kaom's Roots", q: uq("Kaom's Roots", "Monument Greaves") }] },
+      ] }, { name: "Gems", items: [
         { id: "sq-m-gems", icon: "", name: "**Summon Squire for the quarterstaff (BigWingz's links)**", kind: "gem", md: true, cost: "uncut gems", div: 0,
           what: "Tempest Bell gives him boss damage, and he only drops it when it's worth it.", gems: [{ skill: "Summon Squire", sups: ["Whirling Assault", "Tempest Bell", "Feeding Frenzy II", "Ancestral Call II", "Vorana's Siege"] }],
           warn: "A commenter on Ruetoo's guide says Ancestral Call II in Summon Squire has crashed the game since the latest hotfix. BigWingz runs it now, but take it out if you crash." },
-        { id: "sq-m-roots", icon: "", art: SQ_ART.roots, name: "Kaom's Roots (his boots): slows don't touch him", kind: "unique", cost: "~4 ex", div: 0.0133,
-          what: "For Expedition, where a slowed Squire does nothing. Trampletoe clears better in normal maps. Level 54.", find: "Kaom's Roots", buy: [{ label: "Kaom's Roots", q: uq("Kaom's Roots", "Monument Greaves") }] },
       ] }] },
-    { id: "sq-end", title: "The end goal: BigWingz's immortal version", sub: "Every slot he wears (poe.ninja, 25 Dec), cheapest wins first",
+    { id: "sq-end", title: "Immortal", sub: "BigWingz's version, the end goal",
       note: "\"Don't spend too much currency on your gear. You can get much cheaper gear without really noticing any difference.\" So match what each piece does, not his exact rolls.",
-      groups: [{ name: "How the immortality works", items: [
+      groups: [{ name: "How it works", items: [
         { id: "sq-x-how", icon: "", name: "**Strength → energy shield → block → full again**", kind: "normal", md: true, cost: "", div: 0,
           what: "Strength multiplies his energy shield about six times. Aegis Aurora refills it every time he blocks, based on his armour. More monsters hitting him means more blocks, so he gets harder to kill.",
           rolls: ["His numbers: 6,069 energy shield, about 32,000 armour, 864 Strength, 223% rarity", "In trouble? Hold Resonating Shield: it blocks every hit while you channel", "What still kills: one enormous hit, or standing in damaging ground for a long time"] },
-      ] }, { name: "Kept from maps", items: [
         { id: "sq-x-kept", icon: "", name: "**Already on: Fallen Formation, Hallowed Monarch, Aegis Aurora, For Utopia, Irongrasp, Crown of Eyes, Kaom's Roots**", kind: "normal", md: true, cost: "", div: 0,
           what: "Geofri's Sanctuary comes off for Fallen Formation, and Astramentis for the amulet below.", rolls: ["His Hallowed Monarch also has Gigantic Following on it, from a Raven-Touched Shard. Put the shard in BEFORE you corrupt the helmet: he warns you can't do it after"] },
-      ] }, { name: "The energy shield setup (cheap jewels, do these together)", items: [
+      ] }, { name: "The energy shield jewels: cheap, do these together", items: [
         { id: "sq-x-trag", icon: "", art: SQ_ART.tragedy, name: "Heroic Tragedy (jewel), Vorana version", kind: "unique", cost: "~145 ex", div: 0.47,
           what: "Gives him Black Scythe Training: 1% more energy shield for every 2 Strength. He gets nearly 500% from it, so each point of flat energy shield on gear is worth about six.",
           warn: "It has to say Vorana, and it has to sit in a socket next to a keystone.", find: "Heroic Tragedy", buy: [{ label: "Vorana", q: uq("Heroic Tragedy", "Timeless Jewel", st("explicit.stat_3418580811|21")) }] },
@@ -3314,24 +3320,25 @@ const SQUIRE_KNIGHT: Guide = {
           buy: [{ label: "Greater Aegis", q: uq("Pale Sovereign's Demand", "Diamond", st("explicit.stat_2541588780|11")) }, { label: "Greater + Lesser Aegis", q: uq("Pale Sovereign's Demand", "Diamond", st("explicit.stat_2541588780|11"), st("explicit.stat_1867001943|11")) }] },
         { id: "sq-x-dark", icon: "", art: SQ_ART.dark, name: "Against the Darkness (jewel) with increased Strength", kind: "unique", cost: "~4 div and up", div: 4.06,
           what: "Each big passive near it gives a few percent more Strength.", find: "Against the Darkness", buy: [{ label: "increased Strength", q: uq("Against the Darkness", "Time-Lost Diamond", st("explicit.stat_1842384813")) }] },
-      ] }, { name: "His rare gear", items: [
-        { id: "sq-x-amu", icon: "", name: "Rare Gold Amulet: flat energy shield, Strength, rarity", kind: "rare", cost: "check trade", div: 0,
+      ] }, { name: "Your rare gear for the immortal version", items: [
+        { id: "sq-x-amu", icon: "Gold Amulet", name: "Rare Gold Amulet: flat energy shield, Strength, rarity", kind: "rare", cost: "check trade", div: 0,
           what: "His: 87 energy shield, 25 to all attributes, 38 Strength, 12% increased Strength. Flat energy shield is the must: his gives about 1,400 in all with his setup.",
           rolls: ["Anoint: Warlord Leader"], buy: [{ label: "energy shield + Strength", q: rareQ("accessory.amulet", st("explicit.stat_3489782002", { min: 60 }), st(SQ.str, { min: 25 })) }, { label: "with rarity too", q: rareQ("accessory.amulet", st("explicit.stat_3489782002", { min: 60 }), st(SQ.str, { min: 20 }), st("explicit.stat_3917489142", { min: 12 })) }] },
-        { id: "sq-x-boots", icon: "", name: "Rare energy shield boots: Immune to Chill, 35% speed", kind: "rare", cost: "check trade", div: 0,
+        { id: "sq-x-boots", icon: "Sekhema Sandals", name: "Rare energy shield boots: Immune to Chill, 35% speed", kind: "rare", cost: "check trade", div: 0,
           what: "The best slot for energy shield, because Iron Slippers turns it into armour too.", buy: [{ label: "Immune to Chill + speed + energy shield", q: rareQ("armour.boots", st(SQ.chill), st(SQ.speed, { min: 30 }), st("explicit.stat_3489782002", { min: 30 })) }] },
-        { id: "sq-x-gloves", icon: "", name: "Rare gloves: a pure ARMOUR base, Strength, rarity", kind: "rare", cost: "check trade", div: 0,
+        { id: "sq-x-gloves", icon: "Massive Mitts", name: "Rare gloves: a pure ARMOUR base, Strength, rarity", kind: "rare", cost: "check trade", div: 0,
           what: "One of his passives gives evasion equal to the armour on your gloves, and Iron Reflexes turns that back into armour. So glove armour counts twice.",
           buy: [{ label: "Strength + rarity", q: rareQ("armour.gloves", st(SQ.str, { min: 10 }), st("explicit.stat_3917489142", { min: 12 })) }] },
         { id: "sq-x-ring", icon: "Gold Ring", name: "Rare Gold Ring: rarity, Strength, minion attack speed", kind: "rare", cost: "check trade", div: 0,
           what: "Get one great one, because Kalandra's Touch copies it.", buy: [{ label: "rarity + Strength", q: rareQ("accessory.ring", st("explicit.stat_3917489142", { min: 14 }), st(SQ.str, { min: 25 })) }, { label: "+ minion attack speed", q: rareQ("accessory.ring", st("explicit.stat_3917489142", { min: 12 }), st(SQ.str, { min: 20 }), st("explicit.stat_3091578504", { min: 6 })) }] },
-        { id: "sq-x-scept", icon: "", name: "Rare sceptre: Spirit, ally damage, ally attack speed, aura magnitude", kind: "rare", cost: "check trade", div: 0,
+        { id: "sq-x-scept", icon: "Chronal Sceptre", name: "Rare sceptre: Spirit, ally damage, ally attack speed, aura magnitude", kind: "rare", cost: "check trade", div: 0,
           what: "His is a Chronal Sceptre with all four. The base barely matters.", buy: [{ label: "ally damage + attack speed + aura", q: rareQ("weapon.sceptre", st(SQ.allyDmg, { min: 60 }), st(SQ.allySpeed, { min: 10 }), st("explicit.stat_315791320", { min: 10 })) }] },
         { id: "sq-x-staff", icon: "", art: SQ_ART.duality, name: "The Squire's staff: a Runemastered Duality", kind: "unique", cost: "~116 ex and up", div: 0.37,
           what: "He crafted his own staff for fun and says a good Duality (he reckons about 10 div) does the job. As many sockets as you can get.", buy: [{ label: "Runemastered", q: uq("Duality", "Runemastered Warding Quarterstaff") }] },
         { id: "sq-x-flask", icon: "", name: "**Flasks and charms**", kind: "normal", md: true, cost: "", div: 0,
           what: "Ultimate Life Flask, Lavianga's Spirits, For Utopia, The Fall of the Axe (Onslaught when slowed, ~3 div) and Rite of Passage.", buy: [{ label: "The Fall of the Axe", q: uq("The Fall of the Axe", "Silver Charm") }] },
-        { id: "sq-x-runes", icon: "", name: "Perfect Robust Runes: Strength in the spare sockets", kind: "currency", n: 4, cost: "~1.5 div each", div: 1.55, what: "30 Strength each. Greater ones cost about 6 ex, so upgrade these last.", buy: t("Perfect Robust Rune") },
+        { id: "sq-x-runes", icon: "Perfect Robust Rune", name: "Perfect Robust Runes: Strength in the spare sockets", kind: "currency", n: 4, cost: "~1.5 div each", div: 1.55, what: "30 Strength each. Greater ones cost about 6 ex, so upgrade these last.", buy: t("Perfect Robust Rune") },
+      ] }, { name: "Gems", items: [
         { id: "sq-x-gems", icon: "", name: "**His other gems**", kind: "gem", md: true, cost: "", div: 0, what: "All of these run by themselves except Resonating Shield, which he almost never presses.",
           gems: [{ skill: "Blasphemy", sups: ["Enfeeble", "Magnified Area II", "Ritualistic Curse", "Kalisa's Crescendo"] }, { skill: "Barkskin", sups: ["Prolonged Duration II"], note: "armour when you're hit" }, { skill: "Magma Barrier", sups: ["Charge Profusion II"], note: "block chance" },
             { skill: "Resonating Shield", sups: ["Steadfast II", "Break Posture", "Efficiency II", "Uruk's Smelting", "Break Endurance"] }, { skill: "Charge Regulation", sups: [] }] },
@@ -3346,16 +3353,6 @@ const SQUIRE_KNIGHT: Guide = {
           buy: [{ label: "any Rite of Passage", q: uq("Rite of Passage", "Golden Charm") }] },
         { id: "sq-x-mage", icon: "", art: SQ_ART.mageblood, name: "Mageblood (belt): Gold, Quicksilver, Basalt, Bismuth", kind: "unique", cost: "~410 div", div: 410, what: "Rarity, speed, armour and resistances. One commenter argues a rare belt with minion area and speed is better value.", find: "Mageblood",
           buy: [{ label: "any Mageblood", q: uq("Mageblood", "Utility Belt") }] },
-      ] }] },
-    { id: "sq-tree", title: "Passives in maps", sub: "What the three guides agree on",
-      groups: [{ items: [
-        { id: "sq-t-main", icon: "", name: "**Must have: Sturdy Ally, Bond of the Wolf, Bond of the Owl, Bond of the Ape, Polymathy**", kind: "normal", md: true, cost: "", div: 0,
-          what: "Ruetoo and Jorgen both take all five.", rolls: ["Then: Long Distance Relationship, Unspoken Bond, Sic 'Em, Crystallised Immunities (Ruetoo)", "Iron Reflexes, Tempered Defences and Leather Bound Gauntlets once you're stacking armour"] },
-        { id: "sq-t-move", icon: "", name: "**Take the companion movement speed**", kind: "normal", md: true, cost: "", div: 0, what: "BigWingz: the Squire hits three screens wide but still walks right up to things first." },
-        { id: "sq-t-banner", icon: "", name: "**The banner passive that gives +25% to all resistances**", kind: "normal", md: true, cost: "", div: 0,
-          what: "It counts once per banner, so with Fallen Formation it was about +60% for him and the Squire.", warn: "He expects this one to be nerfed." },
-        { id: "sq-t-asc", icon: "", name: "**Knight points: Esteemed Mentor, then Bannerlord, Lead the Crusade, Righteous Bastion**", kind: "normal", md: true, cost: "", div: 0,
-          what: "That's Ruetoo's and Jorgen's order of picks. BigWingz takes Honourbound and Oathsworn instead, and calls the rest of the ascendancy weak." },
       ] }] },
     { id: "sq-alt", title: "Other ways to level, instead of Agnar", sub: "Skip this if you're doing Agnar",
       note: "Only one of these, and only if you don't fancy Agnar. They aren't in the total at the top. You still want Seven-League Step, the Blackhearts, Midnight Braid, Surefooted Sigil and Greymake with any of them.",
@@ -3403,12 +3400,6 @@ const SQUIRE_KNIGHT: Guide = {
           what: "Only if Act 6 feels slow. Sell it after.", find: "Rampart Raptor", buy: [{ label: "Runemastered (55)", q: uq("Rampart Raptor", "Runemastered Tense Crossbow") }] },
         { id: "sq-f-paint", icon: "", art: RG_ART.painter, name: "Painter's Servant (gloves): 15-30% extra elemental damage", kind: "unique", cost: "~1 ex", div: 0,
           what: "", find: "Painter's Servant", buy: [{ label: "Painter's Servant", q: uq("Painter's Servant", "Torn Gloves") }] },
-      ] }] },
-    { id: "sq-watch", title: "Before you commit", sub: "The honest bits (25 Dec)",
-      groups: [{ items: [
-        { id: "sq-w", icon: "", name: "**Know these first**", kind: "normal", md: true, cost: "", div: 0, what: "Nothing here has been run through Path of Building.",
-          rolls: ["It isn't zero buttons until about level 46: before that you fight with Charged Slash", "The video shows a character with 700+ divines of gear on. The Brutus version is the one you'd actually be playing", "The Squire sometimes lags behind or picks odd targets",
-            "Cutedog plays a life version of the same thing (Megatron, level 97): faster, but far squishier"] },
       ] }] },
   ],
 };

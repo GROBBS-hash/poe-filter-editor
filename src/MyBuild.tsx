@@ -1,13 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import BuildView from "./BuildView";
 import GuideView, { type GuideStore, addGuideFromPage, emptyStore, loadGuides, saveGuides } from "./GuideView";
 import { Menu } from "./GuideSteps";
 import { Tip } from "./Help";
 import { GUIDE_READ } from "./mobaGuide";
 import { checkGuide, watchState, type WatchState } from "./guideWatch";
-import { shortTitle } from "./BuildPicker";
+import { cardClass, cardName, classLook } from "./buildCards";
 import { useGuideLevel } from "./useGuideLevel";
 import { NextPage } from "./NextSteps";
 import { isOwn, makeRageGuide, RAGE_URL } from "./ownGuide";
@@ -119,17 +119,21 @@ export default function MyBuild() {
         {" "}<button className="link small" onClick={okChange}>OK</button></span>
     : watch.error ? <span className="gw-bad" title={watch.error.replace(/^Error: /, "")}>couldn't check for changes</span>
     : watch.checked ? <span><span className="gw-ok">✓ up to date</span> (checked {ago(watch.checked)})</span> : null;
-  // The guides as tabs you can see (17 Dec 2026): in a "Switch guide" menu he couldn't find Ky's guide.
+  // Every guide in sight (17 Dec 2026: in a "Switch guide" menu he couldn't find Ky's guide), as character cards (25 Dec, buildCards.ts).
   const guideTabs = (
-    <div className="gw-guides" role="tablist" aria-label="Your build guides">
-      {guides.list.map((x) => (
-        <button key={x.url} role="tab" aria-selected={x.url === activeUrl} className={`gw-guide ${x.url === activeUrl ? "on" : ""}`} title={x.title}
-          onClick={() => putGuides({ ...guides, active: x.url })}>
-          {(x.asc || x.cls) && <span className="gw-guide-asc">{x.asc || x.cls}</span>}
-          <span className="gw-guide-name">{shortTitle(x.title)}</span>
-        </button>
-      ))}
-      <Menu label="+ Add a guide" className="gw-guide gw-guide-add" items={[
+    <div className="gw-whos" role="tablist" aria-label="Your build guides">
+      {guides.list.map((x) => {
+        const look = classLook(x.asc, x.cls), tag = cardClass(x);
+        return (
+          <button key={x.url} role="tab" aria-selected={x.url === activeUrl} className={`gw-who ${x.url === activeUrl ? "on" : ""}`} title={x.author && x.author !== "You" ? `${x.title}\nby ${x.author}` : x.title}
+            style={{ "--c": tag === "Any class" ? "#7dbcf0" : look.color ?? "var(--gold)" } as CSSProperties} onClick={() => putGuides({ ...guides, active: x.url })}>
+            <span className="gw-who-pic">{look.img && <img src={look.img} alt="" />}</span>
+            <span className="gw-who-name">{cardName(x)}</span>
+            {tag && <span className="gw-who-cls">{tag}</span>}
+          </button>
+        );
+      })}
+      <Menu label={<><span className="gw-who-pic" aria-hidden="true">+</span><span className="gw-who-name">Add a guide</span></>} className="gw-who gw-who-add" items={[
         { label: "Add a guide from its link…", onClick: () => setAdding(true) },
         { label: "Find a guide on Mobalytics", hint: "Browse guides inside Lodestone, then press Add this guide there", onClick: findGuide },
         guides.list.some((x) => x.game === "Poe2") && !guides.list.some((x) => x.url === RAGE_URL)
