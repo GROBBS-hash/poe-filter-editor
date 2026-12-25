@@ -26,7 +26,9 @@ pub fn guides_save(app: AppHandle, v: Value) -> Result<(), String> {
 
 /// The guide's passive tree in a window of its own (11 Dec 2026), a normal one with a frame so it can sit on a second
 /// screen; the window-state plugin keeps where it was. Shows the stage picked in My build (guides-changed).
-#[tauri::command]
+/// Must stay `(async)`: a plain command makes the window on the main thread, which then waits on itself: a white window
+/// that couldn't be closed (25 Dec 2026; see `poe_login`).
+#[tauri::command(async)]
 pub fn guide_tree_window(app: AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window("guidetree") {
         let _ = w.unminimize();
