@@ -238,26 +238,10 @@ export function GoldSwitch({ settings: openSettings }: { settings: () => void })
   return (
     <span className={`gr-pill ${o.on ? "on" : ""}`} title={err || `Show the rares that sell for ${o.min_per_square}+ gold a bag square in maps, ${o.min_campaign ?? 60}+ in the campaign. Press F4 in game after switching`}>
       <img src={COIN} alt="" />
-      <span>Rares for gold</span>
+      <span>Rares for gold{o.on && <span className="muted"> · {o.min_per_square}+ a square</span>}</span>
       <Switch on={o.on} set={(v) => save({ ...o, on: v })} label="Rares for gold" />
       <button type="button" className="gr-cog" aria-label="Rares for gold settings" onClick={openSettings}><Settings2 size={15} /></button>
     </span>
-  );
-}
-
-/** Home's Quick access tile: what it's set to, and the switch. */
-export function GoldTile({ settings: openSettings }: { settings: () => void }) {
-  const { st, save } = useGold();
-  if (!st || !st.poe2) return null;
-  const o = st.settings;
-  return (
-    <div className={`gr-tile ${o.on ? "on" : ""}`}>
-      <button type="button" className="gr-tile-main" onClick={openSettings} title="Rares for gold settings">
-        <img src={COIN} alt="" />
-        <span><b>Rares for gold</b><span className="small">{o.on ? <><span className="gr-on">On</span> · {o.min_per_square}+ a square</> : <span className="muted">Off</span>}</span></span>
-      </button>
-      <Switch on={o.on} set={(v) => save({ ...o, on: v })} label="Rares for gold" />
-    </div>
   );
 }
 

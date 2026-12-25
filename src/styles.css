@@ -2606,7 +2606,7 @@ button.qm-rule:hover, .qm-rule.can-open:hover { border-color: var(--gold); backg
 .cn-warn { border: none; }
 
 /* Home "Getting started" (new users; gone once done or hidden). */
-.home-start { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; }
+.home-start { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s-4); margin-bottom: 14px; }
 .home-start-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
 .home-start-head h3 { margin: 0; font-size: 15px; }
 .home-start-head button { margin-left: auto; }
@@ -3016,40 +3016,39 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .ks-count { width: 70px; }
 
 /* Home › Biggest movers this week (17 Dec, from Arbiter) */
-.home-movers { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; }
+.home-movers { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s-4); margin-bottom: 14px; }
 .mv-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
-.mv-head h3 { margin: 0; }
+.mv-head h3 { margin: 0; font-size: var(--fs-lg); }
 .mv-head .link { margin-left: auto; }
-.mv-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.mv-col { display: flex; flex-direction: column; gap: 6px; }
-.mv-lab { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; }
+.mv-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4) var(--s-6); }
+.mv-col { display: flex; flex-direction: column; }
+.mv-lab { font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; font-weight: 600; margin-bottom: var(--s-1); }
 .mv-lab.up, .mv-pct.up, .mv-card.mv-up .mv-pct, .mv-spark.up { color: #6fcf8e; }
 .mv-lab.down, .mv-pct.down, .mv-card.mv-down .mv-pct, .mv-spark.down { color: #e2736b; }
 .mv-spark.flat { color: var(--muted); }
-.mv-card { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.04); }
+/* Rows with a line between them, not a box each (DESIGN.md). */
+.mv-card { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) 0; border-top: 1px solid var(--line); }
 .mv-text { min-width: 0; flex: 1; }
-.mv-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
-.mv-right { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
-.mv-pct { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mv-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-md); }
+.mv-right { display: flex; align-items: center; gap: var(--s-4); }
+.mv-pct { min-width: 60px; text-align: right; font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
 .mv-all { margin-top: 12px; }
 .mv-tools { gap: 6px; align-items: center; margin-bottom: 6px; }
 .mv-tools input { flex: 1; }
 @media (max-width: 760px) { .mv-cols { grid-template-columns: 1fr; } }
 
 /* Home › Swap or hold? (25 Dec 2026) */
-.sw-row { display: grid; grid-template-columns: 150px 130px 120px minmax(0, 1fr); gap: 16px; align-items: center; padding: 9px 12px; border-radius: 8px; border-left: 3px solid var(--line-2); background: rgba(255,255,255,0.025); }
-.sw-row + .sw-row { margin-top: 6px; }
-.sw-row.swap { border-left-color: var(--gold); }
-.sw-row.hold { border-left-color: var(--green); }
+.sw-row { display: grid; grid-template-columns: 150px 130px 120px minmax(0, 1fr); gap: var(--s-4); align-items: center; padding: var(--s-3) 0; border-top: 1px solid var(--line); }
 .sw-have { display: flex; align-items: center; gap: 10px; }
 .sw-have input { width: 92px; font-size: 16px; }
-.sw-gets { display: flex; align-items: center; gap: 8px; font-size: 18px; }
+.sw-gets { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
 .sw-week { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
-.sw-say { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; font-size: 13.5px; color: var(--text-2); }
-.sw-say small { flex-basis: 100%; }
-.sw-badge { padding: 2px 10px; border-radius: 6px; border: 1px solid var(--line-2); color: var(--text-2); }
-.sw-row.swap .sw-badge { color: var(--gold); border-color: var(--gold); }
-.sw-row.hold .sw-badge { color: var(--green); border-color: var(--green); }
+.sw-say { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: baseline; gap: 2px var(--s-3); font-size: var(--fs-sm); color: var(--text-2); }
+.sw-say small { grid-column: 2; }
+.home .home-movers small { font-size: var(--fs-xs); }
+.sw-badge { font-size: var(--fs-lg); font-weight: 600; color: var(--text-2); }
+.sw-row.swap .sw-badge { color: var(--gold); }
+.sw-row.hold .sw-badge { color: var(--green); }
 .sw-foot { margin: 8px 0 0; }
 @media (max-width: 900px) { .sw-row { grid-template-columns: 150px 1fr 120px; } .sw-say { grid-column: 1 / -1; } }
 
@@ -3147,27 +3146,17 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 .gr-bar-row.off .gr-track i { background: #3a4552; }
 .gr-bar-row.off .gr-ic img { opacity: .5; filter: grayscale(.6); }
 .gr-chart > p { margin: 8px 0 0; }
-/* Home: the switch on the banner, and the Quick access tile. */
-.ec-actions .gr-pill { display: inline-flex; align-items: center; gap: 10px; min-height: 37px; padding: 4px 8px 4px 12px; border-radius: 5px;
+/* Home: the switch on the banner. */
+.ec-actions .gr-pill { display: inline-flex; align-items: center; gap: 10px; min-height: 37px; padding: 4px 8px 4px 12px; border-radius: var(--r-md);
   background: #101821c9; border: 1px solid #c39a5b80; color: #f3e6cc; font-weight: 550; }
 .ec-actions .gr-pill.on { border-color: var(--gold); background: #1d1a14d9; }
 .gr-pill img { width: 22px; height: 22px; }
 .ec-hero .gr-pill .gr-cog { min-height: 0; padding: 4px; border: 0; background: transparent; color: var(--muted); }
 .ec-hero .gr-pill .gr-cog:hover { color: var(--gold); background: transparent; }
-.home .gr-tile { min-height: 76px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px;
-  background: linear-gradient(105deg, #202631, var(--panel) 80%); border: 1px solid #313a46; }
-.home .gr-tile.on { border-color: #c39a5b; background: linear-gradient(105deg, #2a2619, var(--panel) 80%); }
-.home .ec-shortcuts .gr-tile-main { flex: 1; min-height: 0; padding: 0; border: 0; background: transparent; display: flex; align-items: center; gap: 10px; text-align: left; }
-.home .ec-shortcuts .gr-tile-main:hover:not(:disabled) { background: transparent; border: 0; }
-.gr-tile-main img { width: 36px; height: 36px; flex: none; }
-.gr-tile-main b { white-space: nowrap; }
-.gr-tile-main > span { display: flex; flex-direction: column; gap: 2px; font-weight: 580; }
-.gr-tile-main .small { font-weight: 450; color: var(--text-2); }
-/* The banner's and Quick access's own button looks would turn the switch into a box: put the switch back. */
-.ec-hero .gr-pill .lvl-switch.gr-switch, .home .ec-shortcuts .gr-tile .lvl-switch.gr-switch,
-.ec-hero .gr-pill .lvl-switch.gr-switch:hover, .home .ec-shortcuts .gr-tile .lvl-switch.gr-switch:hover {
+/* The banner's own button look would turn the switch into a box: put the switch back. */
+.ec-hero .gr-pill .lvl-switch.gr-switch, .ec-hero .gr-pill .lvl-switch.gr-switch:hover {
   display: block; width: 44px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: 12px; background: var(--line); flex: none; }
-.ec-hero .gr-pill .lvl-switch.gr-switch.on, .home .ec-shortcuts .gr-tile .lvl-switch.gr-switch.on { background: var(--gold); }
+.ec-hero .gr-pill .lvl-switch.gr-switch.on { background: var(--gold); }
 /* The note over the game after Alt+G. */
 .game-note { display: inline-flex; align-items: center; gap: 10px; margin: 6px; padding: 9px 18px; border-radius: 6px; border: 1px solid #e8b654;
   background: #17120bf0; color: #f6dfb0; font: 600 16px/1.2 "Fontin SmallCaps", "Palatino Linotype", serif; letter-spacing: .02em; text-align: center; }

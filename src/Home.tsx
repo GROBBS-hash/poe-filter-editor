@@ -13,7 +13,7 @@ import { currentStrategy, type AtlasStore } from "./AtlasTreeView";
 import KeyList from "./KeyList";
 import Panels, { spot, type Layouts, type Panel } from "./Panels";
 import Tonight from "./Tonight";
-import { GoldSwitch, GoldTile } from "./GoldRares";
+import { GoldSwitch } from "./GoldRares";
 
 type Change = { index: number; at: number; what: string };
 type PriceInfo = { settings: { enabled: boolean }; info?: { league?: string; updated?: string | null } };
@@ -125,7 +125,7 @@ export default function Home({ profile, keys, go, goGold, search, gameName, onAd
           <button className="primary" onClick={onAdd}>Create a {gameName} filter <ArrowRight size={16}/></button>
         </>}
       </section>
-      <Shortcuts {...quick} game={gameName} go={go} lead={profile?.game === "Poe2" ? <GoldTile settings={goGold} /> : null} />
+      <Shortcuts {...quick} game={gameName} go={go} />
       {profile && build !== undefined && <GettingStarted steps={[
         { done: (profile?.rules.length ?? 0) > 0, text: <>Change how an item drops: hover it in game and press <kbd>{keys.key_quick_edit ?? "F2"}</kbd></>, page: "find", button: "Or pick one here" },
         { done: build != null, text: <>Add your Path of Building build, to see its gems and gear in game</>, page: "build", button: "My build" },
