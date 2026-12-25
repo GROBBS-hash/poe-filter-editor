@@ -1,6 +1,6 @@
 /** "Immortal Squire Knight (ours)" (25 Dec 2026, he said yes to it): one guide from level 1 twink gear to BigWingz's
- *  finished character, put together from four players. The trees are theirs (src/data/squireTrees.json: Jorgen's Act 1,
- *  Act 4, Act 6 and Day 3 stages, Ruetoo's Stage 0, BigWingz's live character on poe.ninja, 25 Dec). The full list of
+ *  finished character, put together from five players. The trees are theirs (src/data/squireTrees.json: Lazy Exile's
+ *  two Agnar stages, Jorgen's Act 6 and Day 3 stages, Ruetoo's Stage 0, BigWingz's live character on poe.ninja, 25 Dec). The full list of
  *  what to buy, with prices, is the wishlist SQUIRE_KNIGHT; the gear here is what to wear at each stage. */
 import { GUIDE_READ, type Guide, type GuideGear, type GuideGem, type GuideStage, type GuideTree, type Line } from "./mobaGuide";
 import { SQ_ART, RG_ART } from "./wishlistGuides";
@@ -15,13 +15,18 @@ const GEM_ART: Record<string, string> = {
   "War Banner": "WarBannerSkillGem", "Dread Banner": "DreadBannerSkillGem", "Defiance Banner": "DefianceBannerSkillGem", "Resonating Shield": "ResonatingShieldSkillGem",
   "Blasphemy": "WitchBlasphemySkillGem", "Elemental Weakness": "ElementalWeaknessSkillGem", "Intimidate": "DuelistInsultingCryGem", "Earthshatter": "EarthshatterSkillGem", "Infernal Cry": "InfernalCrySkillGem",
   "Sunder": "SunderSkillGem", "Molten Forge": "AnvilofFaithSkillGem", "Whirling Assault": "WhirlingAssaultSkillGem", "Tempest Bell": "TempestBellSkillGem",
+  "Ancestral Advantage": SUP + "ConsumeParryEmpowerSupportGem", "Cadence": SUP + "MeasuredSpeedSupportGem", "Charge Profusion II": SUP + "MultipleChargesSupportGem", "Charged Mark": SUP + "ChargedMarkSupportGem", "Close Combat II": SUP + "CloseCombatSupportGem",
+  "Cold Mastery": SUP + "ColdMasterySupportGem", "Concentrated Area": SUP + "ConcentratedEffectSupportGem", "Embitter": SUP + "EmbitterSupportGem", "Eternal Mark": SUP + "UndeterredSupportGem", "Heightened Charges": SUP + "PotencySupportGem", "Ice Bite II": SUP + "IceBiteSupportGem",
+  "Mark of Siphoning II": SUP + "MarkedForDrainSupportGem", "Raging Cry": SUP + "RagingCrySupportGem", "Tireless": SUP + "TirelessSupportGem",
   "Skittering Stone II": SUP + "SkitteringStoneSupportGem", "Lightning Attunement": SUP + "AddedLightningDamageSupportGem", "Elemental Armament II": SUP + "WeaponElementalDamageSupportGem",
   "Rapid Attacks II": SUP + "FasterAttackSupportGem", "Ancestral Call II": SUP + "AncestralCallSupportGem", "Rage III": SUP + "RageSupportGem", "Fire Attunement": SUP + "AddedFireDamageSupportGem",
   "Magnified Area II": SUP + "IncreasedAreaOfEffectSupportGem", "Prolonged Duration II": SUP + "MoreDurationSupportGem", "Steadfast II": SUP + "ChannellingAilmentThresholdSupportGem",
   "Efficiency II": SUP + "InspirationSupportGem", "Rapid Casting II": SUP + "FasterCastSupportGem", "Fire Mastery": SUP + "FireMasterySupportGem", "Expanse": SUP + "ExecrateSupportGem",
   "Feeding Frenzy II": SUP + "FeedingFrenzySupportGem", "Vorana's Siege": SUP + "Lineage/VoranasSiege", "Ritualistic Curse": SUP + "RitualisticCurseSupportGem", "Uruk's Smelting": SUP + "Lineage/LineageArmourBreak",
 };
-const art = (n: string) => (n === "Holyflame Link" ? "https://cdn.mobalytics.gg/assets/poe-2/images/game/Art/2DItems/Gems/FlameLinkGem.webp" : GEM_ART[n] ? `${GEMS}${GEM_ART[n]}.webp` : null);
+const PIC = "https://cdn.mobalytics.gg/assets/poe-2/images/game/Art/2DArt/SkillIcons/";
+const PICS: Record<string, string> = { "Eviscerate": "DuelistKillZone", "Freezing Mark": "FreezingMarkSkill", "Herald of Ice": "HeraldOfIceSkill" };
+const art = (n: string) => (PICS[n] ? `${PIC}${PICS[n]}.webp` : n === "Holyflame Link" ? "https://cdn.mobalytics.gg/assets/poe-2/images/game/Art/2DItems/Gems/FlameLinkGem.webp" : GEM_ART[n] ? `${GEMS}${GEM_ART[n]}.webp` : null);
 const gem = (skill: string, ...supports: string[]): GuideGem => ({ skill, icon: art(skill), supports, supportIcons: supports.map(art), set: null });
 
 const uni = (slot: string, name: string, icon: string | null = null, ...mods: string[]): GuideGear => ({ slot, name, unique: true, icon, mods });
@@ -42,6 +47,8 @@ const stage = (title: string, from: number, to: number | null, t: GuideTree, gem
 
 const A = SQ_ART, R = RG_ART;
 const STEP = uni("Boots", "Seven-League Step", null, "40% increased Movement Speed");
+const TABULA = uni("Body armour", "Tabula Rasa", null, "Jewels with attack speed and movement speed");
+const SIGIL = uni("Amulet", "Surefooted Sigil", R.surefooted, "From 8, with Honed Blade on it: 50% increased damage to rares and bosses");
 const ASTRA = uni("Amulet", "Astramentis", A.astra, "+(50-97) to all Attributes");
 const link = gem("Holyflame Link", "Efficiency II", "Rapid Casting II", "Fire Mastery");
 const legacy = gem("Enduring Legacy", "Dread Banner", "Defiance Banner", "War Banner", "Expanse");
@@ -49,47 +56,75 @@ const legacy = gem("Enduring Legacy", "Dread Banner", "Defiance Banner", "War Ba
 export function makeSquireGuide(): Guide {
   return {
     source: "own", url: SQUIRE_URL, title: "Immortal Squire Knight (ours)", author: "You", updated: new Date().toISOString(), game: "Poe2",
-    cls: "Duelist", asc: "Knight", read: GUIDE_READ, pob: null, rewards: [], sources: ["BigWingz", "Jorgen", "Ruetoo", "a comment on BigWingz's video"],
+    cls: "Duelist", asc: "Knight", read: GUIDE_READ, pob: null, rewards: [], sources: ["Lazy Exile", "BigWingz", "Jorgen", "Ruetoo", "a comment on BigWingz's video"],
     notes: [{ title: "Where this build comes from", lines: [
       said("BigWingz", "the end goal: his video of 24 Dec (youtu.be/VR8RbBdIR9c) and his live character Slay_nerfed."),
       said("Comment", "\"Just get squire after first lab, buy some high phys weapons until lvl 46, at lvl 46 equip 2 brutus lead sprinklers and start stacking strength on rare gear.\""),
-      said("Jorgen", "the passive trees and gems for levelling, and for the two Brutus maces."),
+      said("Lazy Exile", "the campaign: his Agnar sword guide for the Duelist, 22 Dec (mobalytics.gg/poe-2/builds/lazy-exile-duelist-alt-leveling). He did it in 3 hours 30 on a Sorceress."),
+      said("Jorgen", "the tree and gems for the two Brutus maces."),
       said("Ruetoo", "the tree for the swap to Whirling Assault."),
       said("Note", "not checked in Path of Building. Prices and every item to buy are in the wishlist: press Buy gear for this build."),
     ] }],
     stages: [
-      stage("Levels 1 to 21", 1, 21, tree("levels"),
-        [gem("Charged Slash", "Lightning Attunement", "Elemental Armament II", "Rapid Attacks II", "Ancestral Call II"), gem("Bloodied Blade", "Rapid Attacks II", "Rage III"), gem("Engage", "Rapid Attacks II", "Ancestral Call II"), gem("Herald of Thunder", "Lightning Attunement", "Elemental Armament II")],
-        [uni("Weapon", "Redbeak", A.redbeak, "One in each hand until 10"), uni("Weapon", "Greentusk", A.greentusk, "One in each hand from 10"), uni("Helmet", "Greymake", R.greymake), uni("Body armour", "Tabula Rasa"), rare("Gloves", "Ringmail Gauntlets", "+30 to maximum Life"), STEP,
-          uni("Belt", "Midnight Braid", R.braid), uni("Amulet", "Surefooted Sigil", R.surefooted), uni("Ring", "Blackheart", R.blackheart), uni("Ring", "Blackheart", R.blackheart)],
+      stage("Levels 1 to 19", 1, 19, tree("agnar"),
+        [gem("Bloodied Blade", "Elemental Armament II", "Rapid Attacks II", "Cadence", "Rage III"), gem("Charged Slash", "Rapid Attacks II", "Elemental Armament II", "Cadence", "Concentrated Area"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II")],
+        [uni("Weapon", "Redbeak", A.redbeak, "One in each hand until 9"), uni("Weapon", "Agnar", A.agnar, "From 9, two-handed"), uni("Helmet", "Greymake", R.greymake, "From 5"), TABULA, uni("Gloves", "Jarngreipr", A.jarn, "From 6"), uni("Gloves", "Lochtonial Caress", null, "From 16"), STEP,
+          uni("Belt", "Midnight Braid", R.braid), SIGIL, uni("Ring", "Blackheart", R.blackheart), uni("Ring", "Blackheart", R.blackheart, "Until 12"), uni("Ring", "Polcirkeln", A.polcirkeln, "From 12")],
         [], [
-          head("You do the killing"),
-          said("Jorgen", "Bloodied Blade puts you in the stance, then Charged Slash clears."),
-          said("Ruetoo", "from 10, open with Engage: with Greentusk, everything you hit after it takes extra damage."),
-          said("Tip", "support gems have no level requirement, so put the top versions in straight away."),
+          head("Two buttons"),
+          said("Lazy Exile", "dash with Bloodied Blade, and hold Charged Slash while you're still dashing. That hides its slow start."),
+          said("Level 9", "swap both Redbeaks for Agnar. You keep it for the whole campaign."),
+          said("Level 12", "Polcirkeln goes on in place of one Blackheart. With Herald of Ice, whole packs chain-explode."),
+          said("Before you start", "buy level 5 uncut support gems and Greater Jeweller's Orbs. Supports need attributes, not levels."),
+          said("Tree", "attack speed matters most early. This is his tree at 40, so take the notables in the order listed."),
         ]),
-      stage("Levels 22 to 46", 22, 46, tree("lab"),
-        [gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II"), gem("Charged Slash", "Lightning Attunement", "Elemental Armament II", "Rapid Attacks II", "Ancestral Call II"), gem("Bloodied Blade", "Rapid Attacks II", "Rage III"), gem("Engage", "Rapid Attacks II", "Ancestral Call II"), gem("War Banner", "Prolonged Duration II")],
-        [uni("Weapon", "Greentusk", A.greentusk), uni("Off hand", "Greentusk", A.greentusk), uni("Helmet", "Leer Cast", A.leer, "The Squire deals 50% increased damage"), uni("Body armour", "Titanrot Cataphract", A.titanrot, "(15-30)% increased Strength"),
-          rare("Gloves", "Ringmail Gauntlets", "+20 to Strength", "+40 to maximum Life"), STEP, uni("Belt", "Meginord's Girdle", A.meginord, "+(40-50) to Strength", "Midnight Braid until 40"), ASTRA, rare("Ring", "Ruby Ring", "+20 to Strength", "+40 to maximum Life"), rare("Ring", "Topaz Ring", "+20 to Strength", "+40 to maximum Life")],
+      stage("Levels 20 to 40", 20, 40, tree("agnar"),
+        [gem("Bloodied Blade", "Elemental Armament II", "Rapid Attacks II", "Cadence", "Rage III"), gem("Charged Slash", "Rapid Attacks II", "Elemental Armament II", "Cadence", "Concentrated Area"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II")],
+        [uni("Weapon", "Agnar", A.agnar), uni("Helmet", "Greymake", R.greymake, "Until 27"), uni("Helmet", "Thrillsteel", A.thrill, "From 27"), TABULA, uni("Gloves", "Lochtonial Caress"), STEP, uni("Belt", "Midnight Braid", R.braid), SIGIL, uni("Ring", "Blackheart", R.blackheart), uni("Ring", "Polcirkeln", A.polcirkeln)],
         [uni("Weapon", "Trephina", A.trephina, "Until you're 29"), uni("Weapon", "Shyaba", A.shyaba, "When you're 29"), uni("Weapon", "Quecholli", A.quecholli, "When you're 39"), uni("Boots", "Trampletoe", A.trample, "When you're 28")], [
           head("Get the Squire"),
-          said("First trial", "take Esteemed Mentor. It gives you Summon Squire."),
-          said("Comment", "give him the biggest physical weapon he can hold until 46. He's always one level below you."),
-          said("Tree", "head for Sturdy Ally before the other notables here: it gives him your Strength."),
+          said("Level 20", "buy a fourth trial carry: all 8 points at once. Take Esteemed Mentor first, it gives you Summon Squire."),
+          said("Squire", "he's only a helper for now. Give him the biggest two-handed mace he can hold. He's always one level below you."),
+          said("Level 22", "Freezing Mark on bosses."),
+          said("Level 27", "Thrillsteel on, Greymake off (sell it)."),
           said("Tip", "he can't hold a weapon? Swap a gem in Summon Squire: each one adds 25 of what it needs, or 50 if it needs only one attribute."),
         ]),
-      stage("The Brutus switch", 47, 60, tree("brutus"),
+      stage("Levels 41 to 47: the Eviscerate swap", 41, 47, tree("sisters"),
+        [gem("Engage", "Rapid Attacks II", "Ancestral Advantage", "Ancestral Call II", "Charge Profusion II"), gem("Eviscerate", "Elemental Armament II", "Ice Bite II", "Close Combat II", "Heightened Charges"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Infernal Cry", "Tireless", "Raging Cry"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II")],
+        [uni("Weapon", "Agnar", A.agnar, "Weapon set 1"), uni("Weapon", "Greentusk", A.greentusk, "Weapon set 2"), uni("Off hand", "Greentusk", A.greentusk, "Weapon set 2"), uni("Helmet", "Thrillsteel", A.thrill), TABULA, uni("Gloves", "Lochtonial Caress"), STEP, uni("Belt", "Midnight Braid", R.braid), SIGIL,
+          rare("Ring", "Sapphire Ring", "Adds 10 to 15 Cold Damage to Attacks"), uni("Ring", "Polcirkeln", A.polcirkeln)],
+        [uni("Weapon", "Quecholli", A.quecholli), uni("Boots", "Trampletoe", A.trample)], [
+          head("Engage, then Eviscerate"),
+          said("Weapon sets", "press G and open each skill with its arrow. Engage: untick set 1. Eviscerate: untick set 2. Herald of Ice: leave both ticked."),
+          said("How it plays", "Engage swaps to the Greentusks and gives you frenzy charges. Eviscerate swaps back to Agnar and spends them."),
+          said("Bosses", "Freezing Mark and Infernal Cry before Eviscerate."),
+          said("Tree", "nine points: Lunaris' Despair, Solaris' Wrath and Viridi's Will, then Aspect of the Sisters. The game only shows Aspect of the Sisters once you have the other three."),
+          said("After that", "take back the four small passives on the way to Solaris and Viridi. The next stage shows which."),
+        ]),
+      stage("Level 48 to the end of the campaign", 48, 60, tree("eviscerate"),
+        [gem("Engage", "Rapid Attacks II", "Ancestral Advantage", "Ancestral Call II", "Charge Profusion II"), gem("Eviscerate", "Elemental Armament II", "Ice Bite II", "Close Combat II", "Heightened Charges"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Infernal Cry", "Tireless", "Raging Cry"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II")],
+        [uni("Weapon", "Agnar", A.agnar, "Weapon set 1"), uni("Weapon", "Greentusk", A.greentusk, "Weapon set 2"), uni("Off hand", "Greentusk", A.greentusk, "Weapon set 2"), uni("Helmet", "Thrillsteel", A.thrill), TABULA, uni("Gloves", "Lochtonial Caress"), STEP, uni("Belt", "Midnight Braid", R.braid), SIGIL,
+          rare("Ring", "Sapphire Ring", "Adds 10 to 15 Cold Damage to Attacks"), uni("Ring", "Polcirkeln", A.polcirkeln)],
+        [uni("Weapon", "Quecholli", A.quecholli), uni("Boots", "Trampletoe", A.trample)], [
+          head("Same buttons, more damage"),
+          said("Weapon sets", "press G and open each skill with its arrow. Engage: untick set 1. Eviscerate: untick set 2. Herald of Ice: leave both ticked."),
+          said("How it plays", "Engage swaps to the Greentusks and gives you frenzy charges. Eviscerate swaps back to Agnar and spends them."),
+          said("Bosses", "Freezing Mark and Infernal Cry before Eviscerate."),
+          said("Tree", "first take back the four small passives you only needed to reach Solaris and Viridi. Then follow the route."),
+          said("Dying near the end?", "swap Tabula Rasa and a unique or two for rares with life and resistances."),
+        ]),
+      stage("Campaign done: the Brutus switch", 61, 64, tree("brutus"),
         [gem("Summon Squire", "Sunder", "Rage III", "Fire Attunement", "Rapid Attacks II", "Molten Forge"), gem("War Banner", "Prolonged Duration II", "Magnified Area II"), gem("Resonating Shield", "Rapid Attacks II", "Rage III", "Steadfast II"), gem("Blasphemy", "Elemental Weakness", "Magnified Area II")],
         [rare("Weapon", "Shrine Sceptre", "Allies in your Presence deal 60% increased Damage"), rare("Off hand", "Bulwark Tower Shield", "+20 to Strength", "+80 to maximum Life"), rare("Helmet", "Warrior Greathelm", "+20 to Strength", "+60 to maximum Life"), uni("Body armour", "Titanrot Cataphract", A.titanrot),
           rare("Gloves", "Plate Gauntlets", "+20 to Strength", "+60 to maximum Life"), STEP, uni("Belt", "Meginord's Girdle", A.meginord), ASTRA, rare("Ring", "Ruby Ring", "+25 to Strength", "+60 to maximum Life"), rare("Ring", "Topaz Ring", "+25 to Strength", "+60 to maximum Life")],
         [uni("Weapon", "Brutus' Lead Sprinkler", A.brutus, "5 to 10 Added Attack Fire Damage per 25 Strength"), uni("Off hand", "Brutus' Lead Sprinkler", A.brutus), uni("Helmet", "Crown of Eyes", A.crown), uni("Body armour", "Irongrasp", A.irongrasp, "+100 to Strength", "Iron Will"), rare("Gloves", "Titan Mitts", "+2 to Level of all Melee Skills"), uni("Boots", "Trampletoe", A.trample)], [
-          head("He takes over (at 46 or 47)"),
+          head("He takes over"),
+          said("When", "after the campaign. You can do it from 46 or 47 if Agnar slows down."),
           said("Comment", "two Brutus' Lead Sprinklers, then Strength on every piece you wear. \"This will be sufficient until the most juiced content.\""),
           said("How it works", "Irongrasp turns Strength into spell damage, and Crown of Eyes makes spell damage count for his attacks. They only work together."),
           said("You", "swords off, sceptre and shield on. Walk around and let him work."),
         ]),
-      stage("Early maps", 61, 74, tree("maps"),
+      stage("Early maps", 65, 74, tree("maps"),
         [gem("Summon Squire", "Sunder", "Rage III", "Fire Attunement", "Rapid Attacks II", "Molten Forge"), link, gem("War Banner", "Prolonged Duration II", "Magnified Area II"), gem("Resonating Shield", "Rapid Attacks II", "Rage III", "Steadfast II"), gem("Blasphemy", "Elemental Weakness", "Magnified Area II")],
         [rare("Weapon", "Chronal Sceptre", "Allies in your Presence deal 70% increased Damage", "Allies in your Presence have 10% increased Attack Speed"), uni("Off hand", "Aegis Aurora", A.aegis), uni("Helmet", "The Hallowed Monarch", A.monarch), uni("Body armour", "Geofri's Sanctuary", A.geofri, "From 65"),
           rare("Gloves", "Titan Mitts", "+25 to Strength", "+80 to maximum Life"), rare("Boots", "Reefsteel Greaves", "30% increased Movement Speed", "+25 to Strength"), rare("Belt", "Heavy Belt", "+30 to Strength", "+100 to maximum Life"), ASTRA, rare("Ring", "Ruby Ring", "+30 to Strength", "+80 to maximum Life"), rare("Ring", "Topaz Ring", "+30 to Strength", "+80 to maximum Life")],
@@ -127,10 +162,18 @@ export function makeSquireGuide(): Guide {
   };
 }
 
-/** Puts the guide at the end of your guides once, by itself (you're not moved off the one you're on). Null when there's
- *  nothing to do: already offered, already there, or no guides read (never write over a store that didn't load). */
+/** Raise this when the guide's stages change: a copy he already has is then swapped for the new one, once. */
+const SQUIRE_VERSION = "2";
+
+/** Puts the guide at the end of your guides once, by itself (you're not moved off the one you're on), and brings an older
+ *  copy up to date. Null when there's nothing to do, or no guides read (never write over a store that didn't load). */
 export function offerSquire<S extends { list: Guide[] }>(s: S): S | null {
   const KEY = "ownguide.offered.squire";
-  try { if (localStorage.getItem(KEY) || !s.list.length) return null; localStorage.setItem(KEY, "1"); } catch { return null; }
-  return s.list.some((x) => x.url === SQUIRE_URL) ? null : { ...s, list: [...s.list, makeSquireGuide()] };
+  try {
+    const had = localStorage.getItem(KEY);
+    if (had === SQUIRE_VERSION || !s.list.length) return null;
+    localStorage.setItem(KEY, SQUIRE_VERSION);
+    if (s.list.some((x) => x.url === SQUIRE_URL)) return { ...s, list: s.list.map((x) => (x.url === SQUIRE_URL ? makeSquireGuide() : x)) };
+    return had ? null : { ...s, list: [...s.list, makeSquireGuide()] };
+  } catch { return null; }
 }
