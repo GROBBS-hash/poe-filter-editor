@@ -3038,10 +3038,17 @@ body.game-poe2 .mt-btn.close:hover { background: #c42b1c; color: #fff; }
 @media (max-width: 760px) { .mv-cols { grid-template-columns: 1fr; } }
 
 /* Home › Swap or hold? (25 Dec 2026) */
-.sw-row { display: grid; grid-template-columns: 150px 130px 120px minmax(0, 1fr); gap: var(--s-4); align-items: center; padding: var(--s-3) 0; border-top: 1px solid var(--line); }
+.sw-row { position: relative; display: grid; grid-template-columns: 150px 180px 120px minmax(0, 1fr); gap: var(--s-4); align-items: center; padding: var(--s-3) 30px var(--s-3) 0; border-top: 1px solid var(--line); }
 .sw-have { display: flex; align-items: center; gap: 10px; }
 .sw-have input { width: 92px; font-size: 16px; }
-.sw-gets { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
+.sw-gets { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 8px; font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
+.sw-main { display: flex; align-items: center; gap: 8px; }
+.sw-also { grid-column: 2; font-size: var(--fs-sm); white-space: nowrap; }
+.sw-also .item-icon { margin-left: 3px; vertical-align: -4px; }
+.sw-off { position: absolute; top: 8px; right: 0; min-height: 0; padding: 0 6px; line-height: 18px; background: transparent; color: var(--muted); }
+.sw-off:hover { color: var(--text); }
+.sw-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); padding: var(--s-3) 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+.sw-add button { display: inline-flex; align-items: center; gap: 6px; }
 .sw-week { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
 .sw-say { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: baseline; gap: 2px var(--s-3); font-size: var(--fs-sm); color: var(--text-2); }
 .sw-say small { grid-column: 2; }

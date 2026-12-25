@@ -1,5 +1,5 @@
-// Home's "Swap or hold?" (25 Dec 2026): core `swap.rs` has the rule; this keeps the hours it needs. Only the six numbers
-// per hour are kept (`exchange/poe2/rates-{league}.json`), read from the same public hourly figures as Convert. The first
+// Home's "Swap or hold?" (25 Dec 2026): core `swap.rs` has the rule; this keeps the hours it needs. Only the numbers of
+// its orbs are kept per hour (`exchange/poe2/rates12-{league}.json`), read from the same public hourly figures as Convert. The first
 // look reads about 45 hours, then one new hour and the few before it on earlier days each time.
 use super::*;
 use filter_core::swap::{self, Hour, Swap};
@@ -21,7 +21,7 @@ pub fn swap_view(app: AppHandle) -> Result<Option<SwapView>, String> {
     if let Some((l, at, v)) = last.as_ref() { if *l == league && now - at < 600 { return Ok(Some(v.clone())); } }
     let slug: String = league.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
     let dir = app.state::<AppState>().data_dir.join("exchange").join("poe2");
-    let file = dir.join(format!("rates-{slug}.json"));
+    let file = dir.join(format!("rates12-{slug}.json"));
     let mut hours: BTreeMap<i64, Hour> = std::fs::read_to_string(&file).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     let newest = fill(&mut hours, &league, now)?;
     let _ = std::fs::create_dir_all(&dir);
@@ -48,7 +48,7 @@ fn fill(hours: &mut BTreeMap<i64, Hour>, league: &str, now: i64) -> Result<i64, 
     // Four at a time. One that fails is left for the next look; one never published counts as nothing traded.
     let got: Vec<(i64, Hour)> = std::thread::scope(|s| {
         let parts: Vec<_> = (0..4).map(|n| { let (missing, read) = (&missing, &read);
-            s.spawn(move || missing.iter().skip(n).step_by(4).filter_map(|h| Some((*h, read(*h).ok()?.unwrap_or([0.0; 6])))).collect::<Vec<_>>()) }).collect();
+            s.spawn(move || missing.iter().skip(n).step_by(4).filter_map(|h| Some((*h, read(*h).ok()?.unwrap_or_default()))).collect::<Vec<_>>()) }).collect();
         parts.into_iter().flat_map(|p| p.join().unwrap_or_default()).collect()
     });
     hours.extend(got);

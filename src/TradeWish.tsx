@@ -318,7 +318,7 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
     const canLive = can.length > 0 && (got < n || !!on);
     const had = keys(it).map((k) => ({ k, b: bought.find((b) => !b.sold && b.also?.some((a) => a.list === list.id && a.tick === k)) })).find((x): x is { k: string; b: Bought } => !!x.b);
     const have = done && (!!autoKey || !!had);
-    const extra = hasMore(it) || own || canLive || have;
+    const extra = hasMore(it) || own || have;
     const open = !!more[it.id] && extra;
     const flip = () => setMore((m) => ({ ...m, [it.id]: !m[it.id] }));
     const boxes = (
@@ -350,7 +350,7 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
     };
     return (
       <div key={it.id} className={`twish-item ${got === n ? "done" : ""} ${t && t.key === tabs?.active ? "on" : ""}`}>
-        <div className={`twish-row ${buys.length || extra ? "can" : ""}`} onClick={(e) => { if ((e.target as HTMLElement).closest("button")) return; if (done && !t && extra) flip(); else if (buys.length) go(it); else if (extra) flip(); }} title={tip}>
+        <div className={`twish-row ${buys.length || extra ? "can" : ""}`} onClick={(e) => { if ((e.target as HTMLElement).closest("button, input")) return; if (done && !t && extra) flip(); else if (buys.length) go(it); else if (extra) flip(); }} title={tip}>
           {boxes}
           <ItemPic src={it.art} name={it.icon} base={it.icon} size={done ? 24 : 40} />
           <span className="twish-text">
@@ -359,20 +359,22 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
             {!done && buys.length > (exs.length ? 0 : 1) && <span className="twish-buys">{buys.map((b, i) => (
               <button key={i} className="link small" title={`A new tab: ${b.label}`} onClick={() => go(it, b)}>{b.label}</button>))}</span>}
             {!done && exs.length > 0 && <span className="twish-ex">Buy on the Currency Exchange in game{exs.length > 1 || buys.length ? `: ${exs.map((b) => b.label).join(", ")}` : ""}</span>}
-            {on && <span className="twish-on" title={HOW[on.how]}>● Live at {fmt(on.n)}<CurrencyIcon id={on.cur} /> or less</span>}
+            {canLive && !done && !on && <button className={`twish-b twish-live-b ${setting === lk ? "live" : ""}`} aria-expanded={setting === lk} title="Live search: say the most you'd pay, and a box pops up over the game with a sound when one is listed for that"
+              onClick={() => { setError(""); setSetting(setting === lk ? null : lk); }}>● Live search</button>}
           </span>
           <span className="twish-end">
             {!done && <Price it={it} live={liveOf(it)} poe2={p2} pending={false} bulk={!!buysOf(it)[0]?.ex} />}
             <span className="twish-btns">
-              {extra && <button className="twish-b" aria-expanded={open} aria-label={open ? "Hide the notes" : "Show the notes"} title={it.how ? "How to craft it, and notes" : canLive ? "More about it, and watch for one at your price" : "More about it"} onClick={flip}>{open ? "▾" : "▸"}</button>}
+              {extra && <button className="twish-b" aria-expanded={open} aria-label={open ? "Hide the notes" : "Show the notes"} title={it.how ? "How to craft it, and notes" : "More about it"} onClick={flip}>{open ? "▾" : "▸"}</button>}
               {done ? <span className="twish-state open" title={autoKey ? "Ticked for you: it's unsold on Resell, or ticked on another wishlist" : undefined}>{autoKey ? "have it" : "got"}</span> : t ? <span className="twish-state open">● tab</span> : buys.length ? <span className="twish-state buy">Buy</span> : exs.length ? <span className="twish-state" title="Buy it on the Currency Exchange in game">In game</span> : it.how ? <span className="twish-state">Craft</span> : null}
             </span>
           </span>
         </div>
+        {on && <LiveLine on={on} onPrice={(n) => goLive(it, can.find((b) => JSON.stringify(tradeQuery(b, p2)) === JSON.stringify(on.query)) ?? can[0], { n, cur: on.cur })}
+          onCur={() => { setError(""); setSetting(setting === lk ? null : lk); }} onOff={() => { live.off([lk]); setSetting(null); }} />}
         {setting === lk && can.length > 0 && <LiveAsk on={on} buys={can} poe2={p2} start={startPrice(on, liveOf(it), it, rates, p2)} error={error}
           onSave={(b, p) => goLive(it, b, p)} onOff={() => { live.off([lk]); setSetting(null); }} />}
-        {open && notesOf(it, rest, canLive && <button className={`twish-watch-b ${on ? "live" : ""}`} aria-pressed={!!on} onClick={() => { setError(""); setSetting(setting === lk ? null : lk); }}
-            title={on ? "Watching the trade site for it: click to change the price or stop" : "Say the most you'd pay, and a box pops up over the game with a sound when one is listed"}>{on ? "● Watching for it" : "Watch for one at your price"}</button>,
+        {open && notesOf(it, rest, null,
           <>{have && <p className="muted">{hadPaid ? <>The one you already have: paid {tidy(hadPaid.paid.n)}<CurrencyIcon id={hadPaid.paid.cur} /></> : "Ticked on another wishlist."}{" "}
             <button className="link small" title="Leaves that one as it is, and asks what you paid for this one" onClick={another}>I bought another</button></p>}
           {done && buys.length > 0 && <button className="link small" onClick={() => go(it)}>Search the trade site anyway</button>}{" "}
@@ -485,6 +487,23 @@ function startPrice(on: WishLive | undefined, lp: LivePrice | undefined, it: Wis
 }
 
 const num = (s: string) => { const v = parseFloat(s.replace(",", ".")); return Number.isFinite(v) && v > 0 ? v : null; };
+
+/** A running live search on its row (25 Dec 2026, by voice: "we could just have a price box in there"): the price is typed
+ *  right there (Enter, or click away), the orb opens the full box, Stop is one click. */
+function LiveLine({ on, onPrice, onCur, onOff }: { on: WishLive; onPrice: (n: number) => Promise<unknown>; onCur: () => void; onOff: () => void }) {
+  const [n, setN] = useState(String(on.n)), [saved, setSaved] = useState(false);
+  useEffect(() => setN(String(on.n)), [on.n]);
+  useEffect(() => { if (!saved) return; const t = window.setTimeout(() => setSaved(false), 1800); return () => clearTimeout(t); }, [saved]);
+  const save = () => { const v = num(n); if (v == null) setN(String(on.n)); else if (v !== on.n) onPrice(v).then(() => setSaved(true)); };
+  return (
+    <span className="twish-on" title={HOW[on.how]}>● Watching, up to
+      <input className="text" inputMode="decimal" value={n} aria-label="The most you'd pay" onFocus={(e) => e.target.select()} onChange={(e) => setN(e.target.value)} onBlur={save}
+        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+      <button className="twish-on-cur" title="Change the currency" aria-label="Change the currency" onClick={onCur}><CurrencyIcon id={on.cur} /></button>
+      <button className="twish-b" onClick={onOff}>Stop</button>{saved && <span role="status">Saved</span>}
+    </span>
+  );
+}
 
 /** "Tell me when one is listed for … or less", under the row. */
 function LiveAsk({ on, buys, poe2, start, error, onSave, onOff }: { on?: WishLive; buys: Buy[]; poe2: boolean; start: Paid | null; error: string;

@@ -172,7 +172,7 @@ export default function TradeSide({ game, tabs }: { game: "Poe1" | "Poe2"; tabs:
             </div>
           )}
           <div className="tside-list">
-            {lists.live.length === 0 && <p className="tside-empty">Start a live search on the trade site (the <b>Activate Live Search</b> button next to Search), or press <b>Live</b> on a wishlist item. Each new listing it finds comes here, from every tab at once, even the ones in the background.</p>}
+            {lists.live.length === 0 && <p className="tside-empty">Start a live search on the trade site (the <b>Activate Live Search</b> button next to Search), or press <b>Live search</b> on a wishlist item. Each new listing it finds comes here, from every tab at once, even the ones in the background.</p>}
             {lists.live.map((h) => <HitRow key={h.id} h={h} sub={[h.price, h.seller, ago(h.at)].filter(Boolean).join(" · ")} extra={h.search}
               tip={`${[h.name, h.base !== h.name ? h.base : "", ...h.mods].filter(Boolean).join("\n")}\n\n${h.tab != null && tabs?.tabs.some((t) => t.key === h.tab) ? "Click: to its tab." : "Click: open its search."}`}
               onClick={() => openHit(h)} />)}

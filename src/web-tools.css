@@ -186,7 +186,12 @@
 .twish .orb-pick button { padding: 3px 6px; font-size: 11.5px; }
 .twish-watch { display: flex; gap: 6px; align-items: flex-start; }
 .twish-watch input { margin: 2px 0 0; }
-.twish-on { font-size: 11.5px; line-height: 1.3; color: var(--green); }
+.twish-on { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 6px 8px 34px; font-size: 12px; line-height: 1.3; color: var(--green); }
+.twish-on > .text { width: 56px; margin: 0; padding: 2px 6px; font-size: 13px; }
+.twish-on-cur { min-height: 0; padding: 1px 4px; border-radius: 6px; background: transparent; border: 1px solid var(--line-2); }
+.twish-on-cur .cur-icon { width: 17px; height: 17px; margin: 0; vertical-align: middle; }
+.twish-on .twish-b, .twish-live-b { font-size: 12px; line-height: 18px; }
+.twish-live-b { justify-self: start; align-self: flex-start; margin-top: 3px; white-space: nowrap; }
 .twish-on .cur-icon, .tside-run-nm .cur-icon { width: 13px; height: 13px; vertical-align: -2px; margin-left: 2px; }
 .tside-run-dot.slow { box-shadow: none; opacity: .6; }
 .twish-btns { display: flex; align-items: center; gap: 3px; }
