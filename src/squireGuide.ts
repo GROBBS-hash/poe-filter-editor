@@ -68,11 +68,14 @@ export function makeSquireGuide(): Guide {
     stages: [
       stage("Levels 1 to 19", 1, 19, tree("agnar"),
         [gem("Bloodied Blade", "Elemental Armament II", "Rapid Attacks II", "Cadence", "Rage III"), gem("Charged Slash", "Rapid Attacks II", "Elemental Armament II", "Cadence", "Concentrated Area"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II")],
-        [uni("Weapon", "Redbeak", A.redbeak, "One in each hand until 9"), uni("Weapon", "Agnar", A.agnar, "From 9, two-handed"), uni("Helmet", "Greymake", R.greymake, "From 5"), TABULA, uni("Gloves", "Jarngreipr", A.jarn, "From 6"), uni("Gloves", "Lochtonial Caress", null, "From 16"), STEP,
+        [uni("Weapon", "Redbeak", A.redbeak, "One in each hand until 9"), uni("Weapon", "Agnar", A.agnar, "From 9, two-handed"), uni("Helmet", "Wings of Caelyn", A.caelyn, "Until 5"), uni("Helmet", "Greymake", R.greymake, "From 5"), TABULA, uni("Gloves", "Northpaw", A.northpaw, "Until 6"), uni("Gloves", "Jarngreipr", A.jarn, "From 6 to 15"), uni("Gloves", "Lochtonial Caress", A.loch, "From 16"), STEP,
           uni("Belt", "Midnight Braid", R.braid), SIGIL, uni("Ring", "Blackheart", R.blackheart), uni("Ring", "Blackheart", R.blackheart, "Until 12"), uni("Ring", "Polcirkeln", A.polcirkeln, "From 12")],
         [], [
           head("Two buttons"),
           said("Lazy Exile", "dash with Bloodied Blade, and hold Charged Slash while you're still dashing. That hides its slow start."),
+          said("Good to know", "Bloodied Blade doesn't have to hit anything. Dash into thin air and Charged Slash is ready."),
+          said("Buttons", "he has Bloodied Blade on left click and Charged Slash on right click."),
+          said("Cadence", "this support has a limit on repeating a skill. Keep alternating the two and you never reach it."),
           said("Level 9", "swap both Redbeaks for Agnar. You keep it for the whole campaign."),
           said("Level 12", "Polcirkeln goes on in place of one Blackheart. With Herald of Ice, whole packs chain-explode."),
           said("Before you start", "buy level 5 uncut support gems and Greater Jeweller's Orbs. Supports need attributes, not levels."),
@@ -80,18 +83,21 @@ export function makeSquireGuide(): Guide {
         ]),
       stage("Levels 20 to 40", 20, 40, tree("agnar"),
         [gem("Bloodied Blade", "Elemental Armament II", "Rapid Attacks II", "Cadence", "Rage III"), gem("Charged Slash", "Rapid Attacks II", "Elemental Armament II", "Cadence", "Concentrated Area"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II")],
-        [uni("Weapon", "Agnar", A.agnar), uni("Helmet", "Greymake", R.greymake, "Until 27"), uni("Helmet", "Thrillsteel", A.thrill, "From 27"), TABULA, uni("Gloves", "Lochtonial Caress"), STEP, uni("Belt", "Midnight Braid", R.braid), SIGIL, uni("Ring", "Blackheart", R.blackheart), uni("Ring", "Polcirkeln", A.polcirkeln)],
+        [uni("Weapon", "Agnar", A.agnar), uni("Helmet", "Greymake", R.greymake, "Until 27"), uni("Helmet", "Thrillsteel", A.thrill, "From 27"), TABULA, uni("Gloves", "Lochtonial Caress", A.loch), STEP, uni("Belt", "Midnight Braid", R.braid), SIGIL, uni("Ring", "Blackheart", R.blackheart), uni("Ring", "Polcirkeln", A.polcirkeln)],
         [uni("Weapon", "Trephina", A.trephina, "Until you're 29"), uni("Weapon", "Shyaba", A.shyaba, "When you're 29"), uni("Weapon", "Quecholli", A.quecholli, "When you're 39"), uni("Boots", "Trampletoe", A.trample, "When you're 28")], [
           head("Get the Squire"),
           said("Level 20", "buy a fourth trial carry: all 8 points at once. Take Esteemed Mentor first, it gives you Summon Squire."),
           said("Squire", "he's only a helper for now. Give him the biggest two-handed mace he can hold. He's always one level below you."),
           said("Level 22", "Freezing Mark on bosses."),
           said("Level 27", "Thrillsteel on, Greymake off (sell it)."),
+          said("Extra speed", "Foxshade in place of Tabula Rasa: 20% faster while your life is full. Agnar's leech keeps it full."),
+          said("Flasks and charms", "new life and mana flasks from the vendor every act. A Stone Charm, and an Antidote Charm from 24."),
+          said("Get ready for 41", "keep an uncut skill gem of level 11 or higher for Eviscerate."),
           said("Tip", "he can't hold a weapon? Swap a gem in Summon Squire: each one adds 25 of what it needs, or 50 if it needs only one attribute."),
         ]),
       stage("Levels 41 to 47: the Eviscerate swap", 41, 47, tree("sisters"),
         [gem("Engage", "Rapid Attacks II", "Ancestral Advantage", "Ancestral Call II", "Charge Profusion II"), gem("Eviscerate", "Elemental Armament II", "Ice Bite II", "Close Combat II", "Heightened Charges"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Infernal Cry", "Tireless", "Raging Cry"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II")],
-        [uni("Weapon", "Agnar", A.agnar, "Weapon set 1"), uni("Weapon", "Greentusk", A.greentusk, "Weapon set 2"), uni("Off hand", "Greentusk", A.greentusk, "Weapon set 2"), uni("Helmet", "Thrillsteel", A.thrill), TABULA, uni("Gloves", "Lochtonial Caress"), STEP, uni("Belt", "Midnight Braid", R.braid), SIGIL,
+        [uni("Weapon", "Agnar", A.agnar, "Weapon set 1"), uni("Weapon", "Greentusk", A.greentusk, "Weapon set 2"), uni("Off hand", "Greentusk", A.greentusk, "Weapon set 2"), uni("Helmet", "Thrillsteel", A.thrill), TABULA, uni("Gloves", "Lochtonial Caress", A.loch), STEP, uni("Belt", "Midnight Braid", R.braid), SIGIL,
           rare("Ring", "Sapphire Ring", "Adds 10 to 15 Cold Damage to Attacks"), uni("Ring", "Polcirkeln", A.polcirkeln)],
         [uni("Weapon", "Quecholli", A.quecholli), uni("Boots", "Trampletoe", A.trample)], [
           head("Engage, then Eviscerate"),
@@ -99,11 +105,12 @@ export function makeSquireGuide(): Guide {
           said("How it plays", "Engage swaps to the Greentusks and gives you frenzy charges. Eviscerate swaps back to Agnar and spends them."),
           said("Bosses", "Freezing Mark and Infernal Cry before Eviscerate."),
           said("Tree", "nine points: Lunaris' Despair, Solaris' Wrath and Viridi's Will, then Aspect of the Sisters. The game only shows Aspect of the Sisters once you have the other three."),
+          said("Out of mana?", "upgrade your mana flask. A viewer's fix: Mana Remnants (30 spirit, so once you have 60 with Herald of Ice). You pick the mana up while you Eviscerate."),
           said("After that", "take back the four small passives on the way to Solaris and Viridi. The next stage shows which."),
         ]),
       stage("Level 48 to the end of the campaign", 48, 60, tree("eviscerate"),
         [gem("Engage", "Rapid Attacks II", "Ancestral Advantage", "Ancestral Call II", "Charge Profusion II"), gem("Eviscerate", "Elemental Armament II", "Ice Bite II", "Close Combat II", "Heightened Charges"), gem("Herald of Ice", "Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"), gem("Freezing Mark", "Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"), gem("Infernal Cry", "Tireless", "Raging Cry"), gem("Summon Squire", "Earthshatter", "Infernal Cry", "Skittering Stone II")],
-        [uni("Weapon", "Agnar", A.agnar, "Weapon set 1"), uni("Weapon", "Greentusk", A.greentusk, "Weapon set 2"), uni("Off hand", "Greentusk", A.greentusk, "Weapon set 2"), uni("Helmet", "Thrillsteel", A.thrill), TABULA, uni("Gloves", "Lochtonial Caress"), STEP, uni("Belt", "Midnight Braid", R.braid), SIGIL,
+        [uni("Weapon", "Agnar", A.agnar, "Weapon set 1"), uni("Weapon", "Greentusk", A.greentusk, "Weapon set 2"), uni("Off hand", "Greentusk", A.greentusk, "Weapon set 2"), uni("Helmet", "Thrillsteel", A.thrill), TABULA, uni("Gloves", "Lochtonial Caress", A.loch), STEP, uni("Belt", "Midnight Braid", R.braid), SIGIL,
           rare("Ring", "Sapphire Ring", "Adds 10 to 15 Cold Damage to Attacks"), uni("Ring", "Polcirkeln", A.polcirkeln)],
         [uni("Weapon", "Quecholli", A.quecholli), uni("Boots", "Trampletoe", A.trample)], [
           head("Same buttons, more damage"),
@@ -163,7 +170,7 @@ export function makeSquireGuide(): Guide {
 }
 
 /** Raise this when the guide's stages change: a copy he already has is then swapped for the new one, once. */
-const SQUIRE_VERSION = "2";
+const SQUIRE_VERSION = "3";
 
 /** Puts the guide at the end of your guides once, by itself (you're not moved off the one you're on), and brings an older
  *  copy up to date. Null when there's nothing to do, or no guides read (never write over a store that didn't load). */
