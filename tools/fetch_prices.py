@@ -234,6 +234,28 @@ def extra_icons(game):
     print(f"  pictures: {len(icons[game])}")
 
 
+# PoE 2: ten of these become one orb ("A stack of 10 shards becomes a Regal Orb").
+SHARDS = {"Regal Shard": "Regal Orb", "Transmutation Shard": "Orb of Transmutation", "Artificer's Shard": "Artificer's Orb",
+          "Chance Shard": "Orb of Chance"}
+
+
+def cap_shards(items):
+    """A shard is never worth more than a tenth of its orb. Hardly anyone trades shards, so one silly sale sets
+    poe.ninja's price (27 Dec 2026: Regal Shard at 168 exalted from about 25 sold, with a Regal Orb at 1: his filter
+    showed every one as "worth 50ex+", with the sound). The week's line of such a price is dropped with it."""
+    worth = {i["name"]: i["value"] for i in items}
+    for i in items:
+        orb = worth.get(SHARDS.get(i["name"]))
+        if orb is None or i["value"] <= orb / 10:
+            continue
+        print(f"  {i['name']}: {i['value']} is too much, a tenth of the orb is {orb / 10:.4f}")
+        if i.get("volume") is not None:  # value x number sold: the same number sold
+            i["volume"] = round(i["volume"] / i["value"] * orb / 10, 2)
+        i["value"] = round(orb / 10, 4)
+        i.pop("trend", None)
+        i.pop("change", None)
+
+
 def run(game, exchange_types, stash_types, league, pictures=True):
     league_id = league.get("id") or league.get("name")
     print(f"{game}: league {league_id}")
@@ -253,6 +275,8 @@ def run(game, exchange_types, stash_types, league, pictures=True):
         got = stash_items(game, league_id, t)
         items += got
         print(f"  {t}: {len(got)}")
+    if game == "poe2":
+        cap_shards(items)
     bases = base_types(game, league_id)
     print(f"  bases: {len(bases)}")
     if pictures:
