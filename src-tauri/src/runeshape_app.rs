@@ -34,8 +34,11 @@ struct PanelView { rows: Vec<RowView>, divine: Option<f64>, ex_icon: Option<Stri
 #[derive(Clone)]
 struct GemPrice { value: Option<(f64, bool)>, icon: Option<String>, at: Instant, keep: Duration }
 
-fn gem_cache() -> &'static Mutex<std::collections::HashMap<String, GemPrice>> {
-    static C: std::sync::OnceLock<Mutex<std::collections::HashMap<String, GemPrice>>> = std::sync::OnceLock::new();
+/// A gem and the level the row names (27 Dec: the same gem at level 20 and plain in one panel, each its own price).
+type GemKey = (String, Option<u32>);
+
+fn gem_cache() -> &'static Mutex<std::collections::HashMap<GemKey, GemPrice>> {
+    static C: std::sync::OnceLock<Mutex<std::collections::HashMap<GemKey, GemPrice>>> = std::sync::OnceLock::new();
     C.get_or_init(Default::default)
 }
 
@@ -54,31 +57,32 @@ fn gem_name(data_dir: &Path, read: &str) -> Option<String> {
 }
 
 /// A gem's price if the trade site has answered recently: Some(answer), or None while it hasn't.
-fn gem_known(data_dir: &Path, read: &str) -> Option<GemPrice> {
+fn gem_known(data_dir: &Path, read: &str, level: Option<u32>) -> Option<GemPrice> {
     let Some(name) = gem_name(data_dir, read) else {
         return Some(GemPrice { value: None, icon: None, at: Instant::now(), keep: Duration::MAX });
     };
-    gem_cache().lock().unwrap().get(&name).filter(|g| g.at.elapsed() < g.keep).cloned()
+    gem_cache().lock().unwrap().get(&(name, level)).filter(|g| g.at.elapsed() < g.keep).cloned()
 }
 
 /// Asks the trade site about these gems, one after another in the background (inside its rate limits, shared with
 /// Ctrl+D), unless a lookup is already running. Prices are kept an hour; a failed lookup is tried again in 2 minutes.
-fn ask_gems(app: &AppHandle, reads: Vec<String>) {
+fn ask_gems(app: &AppHandle, reads: Vec<GemKey>) {
     static BUSY: AtomicBool = AtomicBool::new(false);
     if reads.is_empty() || BUSY.swap(true, Ordering::SeqCst) { return; }
     let app = app.clone();
     thread::spawn(move || {
         let data_dir = app.state::<AppState>().data_dir.clone();
-        for read in reads {
+        for (read, level) in reads {
             let Some(name) = gem_name(&data_dir, &read) else { continue };
-            if gem_cache().lock().unwrap().get(&name).is_some_and(|g| g.at.elapsed() < g.keep) { continue; }
+            let key = (name, level);
+            if gem_cache().lock().unwrap().get(&key).is_some_and(|g| g.at.elapsed() < g.keep) { continue; }
             wait_for_room();
-            let got = look_up_gem(&app, &name);
+            let got = look_up_gem(&app, &key.0, level);
             let g = match got {
                 Ok((value, icon)) => GemPrice { value, icon, at: Instant::now(), keep: Duration::from_secs(3600) },
                 Err(_) => GemPrice { value: None, icon: None, at: Instant::now(), keep: Duration::from_secs(120) },
             };
-            gem_cache().lock().unwrap().insert(name, g);
+            gem_cache().lock().unwrap().insert(key, g);
         }
         BUSY.store(false, Ordering::SeqCst);
     });
@@ -95,7 +99,7 @@ fn wait_for_room() {
 
 /// One gem on the PoE 2 trade site, instant buyout, cheapest first: what the 3rd cheapest seller asks (the Ctrl+D
 /// window's "sells for about", so a price fixer or two don't decide it), in exalted, and its picture.
-fn look_up_gem(app: &AppHandle, name: &str) -> Result<(Option<(f64, bool)>, Option<String>), String> {
+fn look_up_gem(app: &AppHandle, name: &str, level: Option<u32>) -> Result<(Option<(f64, bool)>, Option<String>), String> {
     let state = app.state::<AppState>();
     let league = league_app::trade_league_of(app, Game::Poe2)
         .or_else(|| state.prices.lock().unwrap().get(&Game::Poe2).map(|f| f.league.clone())).ok_or("no league")?;
@@ -105,12 +109,14 @@ fn look_up_gem(app: &AppHandle, name: &str) -> Result<(Option<(f64, bool)>, Opti
         let k = filter_core::prices::chaos_per_unit(f);
         (k, filter_core::trade::rates(|n| filter_core::prices::price_of(f, None, n, "Currency").map(|v| v * k)))
     };
-    trade_gem_price(&league, name, k, &rates)
+    trade_gem_price(&league, name, level, k, &rates)
 }
 
 /// `k`: chaos per exalted; `rates`: chaos per trade currency.
-fn trade_gem_price(league: &str, name: &str, k: f64, rates: &std::collections::HashMap<String, f64>) -> Result<(Option<(f64, bool)>, Option<String>), String> {
-    let q = serde_json::json!({ "query": { "type": name, "status": { "option": "securable" } }, "sort": { "price": "asc" } });
+fn trade_gem_price(league: &str, name: &str, level: Option<u32>, k: f64, rates: &std::collections::HashMap<String, f64>) -> Result<(Option<(f64, bool)>, Option<String>), String> {
+    let mut q = serde_json::json!({ "query": { "type": name, "status": { "option": "securable" } }, "sort": { "price": "asc" } });
+    // At least that level: a dearer 21 can't be among the cheapest unless it's worth no more.
+    if let Some(l) = level { q["query"]["filters"] = serde_json::json!({ "misc_filters": { "filters": { "gem_level": { "min": l } } } }); }
     let (id, ids, total) = trade_api::search(true, league, &q)?;
     if ids.is_empty() { return Ok((None, None)); }
     let fetched = trade_api::fetch(true, &ids, &id)?;
@@ -153,10 +159,10 @@ pub fn start(app: AppHandle) {
             let rows = {
                 let prices = state.prices.lock().unwrap();
                 let Some(file) = prices.get(&Game::Poe2) else { continue };
-                price_rows(&g.lines, file, |read| gem_known(&data_dir, read).and_then(|p| p.value))
+                price_rows(&g.lines, file, |read, level| gem_known(&data_dir, read, level).and_then(|p| p.value))
             };
             let Some(rows) = rows.filter(|r| !r.is_empty()) else { continue };
-            ask_gems(&app, rows.iter().filter(|r| r.gem && gem_known(&data_dir, &r.name).is_none()).map(|r| r.name.clone()).collect());
+            ask_gems(&app, rows.iter().filter(|r| r.gem && gem_known(&data_dir, &r.name, r.level).is_none()).map(|r| (r.name.clone(), r.level)).collect());
             let divine = state.prices.lock().unwrap().get(&Game::Poe2)
                 .and_then(|f| f.items.iter().find(|i| i.name == "Divine Orb").map(|i| i.value));
             let icons = state.icons.lock().unwrap().get(&Game::Poe2).cloned().unwrap_or_default();
@@ -171,7 +177,7 @@ fn show(w: &tauri::WebviewWindow, rows: &[Row], gx: i32, gy: i32, u: f32, divine
     let top = rows.iter().map(|r| r.area[1]).fold(f32::MAX, f32::min) - 0.02 * u;
     let bottom = rows.iter().map(|r| r.area[1] + r.area[3]).fold(0.0f32, f32::max) + 0.02 * u;
     let (wx, wy) = (gx + (right + 0.025 * u) as i32, gy + top as i32);
-    let gems: Vec<Option<GemPrice>> = rows.iter().map(|r| if r.gem { gem_known(data_dir, &r.name) } else { None }).collect();
+    let gems: Vec<Option<GemPrice>> = rows.iter().map(|r| if r.gem { gem_known(data_dir, &r.name, r.level) } else { None }).collect();
     // No star while a gem's price is still coming: it could be the best one.
     let waiting = rows.iter().zip(&gems).any(|(r, g)| r.gem && g.is_none());
     let view = PanelView {
@@ -1266,13 +1272,13 @@ mod tests {
         let lines = super::screen::imp::read_bgra(crop(0, sy, pw, ph), pw, ph).unwrap();
         let file: filter_core::prices::PriceFile = serde_json::from_value(serde_json::json!({ "game": "poe2", "league": "x", "updated": "", "unit": "exalted",
             "items": [{ "name": "Chaos Orb", "base": "Chaos Orb", "cat": "Currency", "value": 5.3 }, { "name": "Exalted Orb", "base": "Exalted Orb", "cat": "Currency", "value": 1.0 }] })).unwrap();
-        let rows = filter_core::runeshape::price_rows(&lines, &file, |_| None).unwrap();
+        let rows = filter_core::runeshape::price_rows(&lines, &file, |_, _| None).unwrap();
         for r in &rows { println!("{} {:?} {:?}", r.text, r.value, r.area); }
         assert!(rows.len() >= 8, "{}", rows.len());
         if rows.iter().any(|r| r.gem) {
-            // 16 Dec's remnant: a Verisium Pile and seven gems.
-            assert_eq!(rows.len(), 8);
-            assert_eq!(rows.iter().filter(|r| r.gem).count(), 7);
+            // 16 Dec's remnant: a Verisium Pile and seven gems. 27 Dec's: six more at level 20 (four plain ones in sight).
+            let at20 = rows.iter().filter(|r| r.level == Some(20)).count();
+            assert_eq!((rows.len(), rows.iter().filter(|r| r.gem).count(), at20), if at20 > 0 { (11, 10, 6) } else { (8, 7, 0) });
         } else {
             assert!(rows.iter().any(|r| r.best && r.text == "2x Chaos Orb"));
         }
@@ -1291,7 +1297,7 @@ mod tests {
         assert!(names.len() > 500, "{}", names.len());
         let name = filter_core::runeshape::closest(&names, "Fragments of the Past").unwrap();
         assert_eq!(name, "Fragments Of The Past");
-        let (value, icon) = super::trade_gem_price(&f.league, "Eternal March", k, &rates).unwrap();
+        let (value, icon) = super::trade_gem_price(&f.league, "Eternal March", None, k, &rates).unwrap();
         println!("Eternal March: {value:?} ex, picture {icon:?}");
         let (v, _) = value.expect("priced");
         assert!(v > 0.1 && v < 1000.0, "{v}");
@@ -1300,9 +1306,10 @@ mod tests {
         if let Ok(list) = std::env::var("RUNE_ALL") {
             let all = ["Concussive Runes", "Conductive Runes", "Repulsion", "Frostflame Nova", "Fragments Of The Past", "Detonate Living"];
             let gems: Vec<&str> = if list == "1" { all.to_vec() } else { list.split(',').map(str::trim).collect() };
+            let level = std::env::var("RUNE_LEVEL").ok().and_then(|l| l.parse().ok());
             for g in gems {
                 super::wait_for_room();
-                match super::trade_gem_price(&f.league, g, k, &rates) { Ok((value, icon)) => println!("{g}: {value:?} {}", icon.unwrap_or_default()), Err(e) => println!("{g}: {e}") }
+                match super::trade_gem_price(&f.league, g, level, k, &rates) { Ok((value, icon)) => println!("{g}: {value:?} {}", icon.unwrap_or_default()), Err(e) => println!("{g}: {e}") }
             }
         }
     }
