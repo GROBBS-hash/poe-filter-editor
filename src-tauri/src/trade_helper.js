@@ -442,6 +442,7 @@ html:not(.ls-mine) .ls-vs{display:none}
 .ls-orb.on,.ls-money .ls-btn.on,.ls-top .ls-btn.on{color:#ebbf79;border-color:#ebbf79;background:#e6b26218}
 .ls-money .ls-chip svg,.ls-top .ls-btn svg{width:14px;height:14px}
 .ls-common label.ls-chip{gap:7px;border:1px solid #394655;border-radius:16px;padding:0 4px 0 12px;height:30px;color:#c9d0da}
+.ls-old{flex:1 1 auto;text-align:right;color:#ff9786}.ls-money .ls-btn.ls-again{color:#10141b;background:#ebbf79;border-color:#ebbf79}.ls-money .ls-btn.ls-again:hover{background:#f3cf95}
 .ls-common label.ls-chip.on{color:#ebbf79;border-color:#ebbf79;background:#e6b26218}
 .ls-common label.ls-chip input{width:48px;height:22px;padding:0 4px;border-color:transparent;font-size:15px}
 .ls-money .ls-btn.ls-out{border:0;padding:4px;background:none;min-width:0}
@@ -793,7 +794,7 @@ html:not(.ls-mine) .ls-vs{display:none}
     b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); onClick(b); });
     return b;
   }
-  const ICONS = { pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7', list: 'M4 6h10M4 12h10M4 18h6M18 13v8M14 17h8', copy: 'M9 9h10v11H9zM15 9V4H5v11h4', ban: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM6.5 6.5l11 11', more: 'M5 12h.01M12 12h.01M19 12h.01',
+  const ICONS = { search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20', pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7', list: 'M4 6h10M4 12h10M4 18h6M18 13v8M14 17h8', copy: 'M9 9h10v11H9zM15 9V4H5v11h4', ban: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM6.5 6.5l11 11', more: 'M5 12h.01M12 12h.01M19 12h.01',
     plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', star: 'M12 4l2.4 5 5.6.7-4 3.8 1 5.5-5-2.7-5 2.7 1-5.5-4-3.8 5.6-.7z', check: 'M5 12l5 5 9-10' };
   function icon(name) {
     const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
@@ -1509,7 +1510,8 @@ html:not(.ls-mine) .ls-vs{display:none}
     if (v != null) q.stats.push({ type: 'count', value: { min: 1 }, disabled: false, filters: SKILL_IDS.map((id) => ({ id, value: { min: v }, disabled: false })) });
   }
   const COMMON = [
-    ['Wearable at level', 'Only items your character can wear at this level (not + skill levels)', 'req_filters', 'lvl', 'max'],
+    // A range (26 Dec 2026: "so we need a range"): from 55 up to your own level finds the strongest you can wear now.
+    ['Wearable level', 'The level an item needs before you can wear it (not + skill levels)', 'req_filters', 'lvl', 'range'],
     ...(POE2 ? [['Skill levels', 'At least this many levels to any kind of skill (+4 to Level of all Fire Skills, all Spell Skills…)', SKILLS]] : []),
     ['Life', 'At least this much total life', 'pseudo.pseudo_total_life'],
     ['Elemental res', 'At least this much fire, cold and lightning resistance added up', 'pseudo.pseudo_total_elemental_resistance'],
@@ -1545,7 +1547,9 @@ html:not(.ls-mine) .ls-vs{display:none}
     if (where === SKILLS) { const g = (q.stats || [])[skillGroup(q)]; v = g && g.filters[0].value; }
     else if (key) { const g = (q.filters || {})[where]; v = live(g) && (g.filters || {})[key]; }
     else { const g = (q.stats || [])[andGroup(q)], f = g && (g.filters || []).find((x) => x && x.id === where && live(x)); v = f && f.value; }
-    return v && v[end] != null && v[end] !== '' ? Number(v[end]) : null;
+    const num = (x) => (x != null && x !== '' ? Number(x) : null);
+    if (end === 'range') return v && (num(v.min) != null || num(v.max) != null) ? { min: num(v.min), max: num(v.max) } : null;
+    return v ? num(v[end]) : null;
   }
   // Put one in (null: take it out). True when the site's own search took it.
   function putCommon([, , where, key, end = 'min'], v) {
@@ -1555,8 +1559,12 @@ html:not(.ls-mine) .ls-vs{display:none}
     if (where === SKILLS) putSkills(q, v);
     else if (key) {
       const was = Object.assign({}, (((q.filters || {})[where] || {}).filters || {})[key]);
-      if (v == null) delete was[end]; else was[end] = v;
+      if (end === 'range') { for (const e of ['min', 'max']) if (v && v[e] != null) was[e] = v[e]; else delete was[e]; }
+      else if (v == null) delete was[end]; else was[end] = v;
       put('setPropertyFilter', { group: where, index: key, value: was });
+      // A group that's switched off keeps its filters but doesn't use them.
+      const now = (s.$store.state.persistent.filters || {})[where];
+      if (v != null && now && now.disabled) now.disabled = false;
     } else {
       let g = andGroup(q);
       if (g < 0) { if (v == null) return true; put('pushStatGroup', { type: 'and', filters: [] }); g = andGroup(s.$store.state.persistent); if (g < 0) return false; }
@@ -1570,7 +1578,7 @@ html:not(.ls-mine) .ls-vs{display:none}
   // Without the site's app: the search itself, changed and loaded again.
   function putCommonOn(q, [, , where, key, end = 'min'], v) {
     if (where === SKILLS) { putSkills(q, v); return; }
-    if (key) { setF(q, where, key, v == null ? null : { [end]: v }); return; }
+    if (key) { setF(q, where, key, v == null ? null : end === 'range' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x != null)) : { [end]: v }); return; }
     q.stats = q.stats || [];
     let g = q.stats[andGroup(q)];
     if (!g) { if (v == null) return; g = { type: 'and', filters: [] }; q.stats.push(g); }
@@ -1578,6 +1586,23 @@ html:not(.ls-mine) .ls-vs{display:none}
     if (v != null) g.filters.push({ id: where, value: { min: v }, disabled: false });
   }
   const opened = new Set(); // filters he opened that are still empty
+  const typed = new Map(); // typed on a page whose own search we can't reach: they go in with the next search
+  // The results on the page were searched before these were changed. A number typed and left looked used when it wasn't:
+  // "wearable at 62" over a list of level 78 staves (26 Dec 2026).
+  function stale(q) {
+    if (!document.querySelector('.resultset')) return false;
+    if (typed.size) return true;
+    const last = L.query && L.query.query;
+    if (!last || !site()) return false;
+    const price = (x) => { const g = (x.filters || {}).trade_filters, p = (live(g) && (g.filters || {}).price) || {}; return [p.min || null, p.max || null].map((n) => (n == null ? null : Number(n))); };
+    const all = (x) => JSON.stringify([COMMON.map((c) => commonNow(c, x)), price(x)]);
+    return all(q) !== all(last);
+  }
+  function searchThese() {
+    if (site() || !typed.size) { clickSearch(); return; }
+    const put = [...typed]; typed.clear();
+    edit((q) => put.forEach(([i, v]) => putCommonOn(q, COMMON[i], v)));
+  }
   function commonRow() {
     const after = document.querySelector('.ls-money:not(.ls-common)');
     let row = document.querySelector('.ls-common');
@@ -1585,7 +1610,8 @@ html:not(.ls-mine) .ls-vs{display:none}
     if (row && row.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
     const q = standing(), now = COMMON.map((c) => commonNow(c, q));
     const mf = (q.filters || {}).misc_filters, corr = live(mf) && ((mf.filters || {}).corrupted || {}).option === 'false';
-    const sig = JSON.stringify([now, corr, !!site(), [...opened]]);
+    const old = stale(q);
+    const sig = JSON.stringify([now, corr, !!site(), [...opened], [...typed], old]);
     if (row && row.dataset.sig === sig && row.previousSibling === after) return;
     if (row) row.remove();
     row = el('div', 'ls-money ls-common'); row.dataset.sig = sig;
@@ -1598,22 +1624,36 @@ html:not(.ls-mine) .ls-vs{display:none}
         row.append(ibtn('plus', c[1], () => { opened.add(i); commonRow(); const b = document.querySelector('.ls-common input[data-i="' + i + '"]'); if (b) b.focus(); }, 'ls-chip', c[0]));
         return;
       }
-      const l = el('label', now[i] != null ? 'on' : '', c[0]), b = el('input');
-      b.type = 'text'; b.inputMode = 'numeric'; b.value = now[i] == null ? '' : now[i]; l.title = c[1]; b.placeholder = 'any'; b.dataset.i = i; l.classList.add('ls-chip');
-      let was = b.value;
-      const put = (search) => {
-        const v = amount(b.value), same = b.value === was;
-        if (same && !search) return;
-        was = b.value; l.classList.toggle('on', v != null);
-        if (site() ? putCommon(c, v) : false) { if (search) setTimeout(clickSearch, 60); }
-        else if (search) edit((x) => putCommonOn(x, c, v));
+      const range = c[4] === 'range', v0 = typed.has(i) ? typed.get(i) : now[i];
+      const l = el('label', v0 != null ? 'on' : '', c[0]); l.title = c[1]; l.classList.add('ls-chip');
+      const boxes = (range ? ['min', 'max'] : ['']).map((e) => {
+        const b = el('input'), v = range ? (v0 || {})[e] : v0;
+        b.type = 'text'; b.inputMode = 'numeric'; b.value = v == null ? '' : v; b.placeholder = range ? (e === 'min' ? 'from' : 'up to') : 'any'; b.dataset.i = i;
+        if (range) { b.title = e === 'min' ? 'Leave out items for lower levels than this' : 'Your level: nothing you can\'t wear yet'; b.setAttribute('aria-label', c[0] + (e === 'min' ? ' from' : ' up to')); }
+        return b;
+      });
+      const read = () => {
+        const n = boxes.map((b) => amount(b.value));
+        return !range ? n[0] : n[0] == null && n[1] == null ? null : { min: n[0], max: n[1] };
       };
-      b.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); put(true); b.blur(); } });
-      b.addEventListener('blur', () => { put(false); if (amount(b.value) == null) opened.delete(i); soon(); });
-      l.append(b);
-      if (now[i] != null) {
+      let was = JSON.stringify(read());
+      const put = (search) => {
+        const v = read(), same = JSON.stringify(v) === was;
+        if (same && !search) return;
+        was = JSON.stringify(v); l.classList.toggle('on', v != null);
+        if (site() && putCommon(c, v)) { if (search) setTimeout(clickSearch, 60); }
+        else { if (!same) typed.set(i, v); if (search) { if (!typed.size) typed.set(i, v); searchThese(); } }
+      };
+      boxes.forEach((b, n) => {
+        b.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); put(true); b.blur(); } });
+        b.addEventListener('blur', () => { put(false); if (read() == null && !boxes.includes(document.activeElement)) opened.delete(i); soon(); });
+        if (n) l.append(el('span', null, 'to'));
+        l.append(b);
+      });
+      if (v0 != null) {
         const x = ibtn('x', 'Take ' + c[0] + ' out of the search', () => {
-          opened.delete(i);
+          opened.delete(i); typed.delete(i);
+          if (now[i] == null) { soon(); return; }
           if (site()) { putCommon(c, null); if (again()) setTimeout(clickSearch, 60); } else edit((q2) => putCommonOn(q2, c, null));
           soon();
         }, 'ls-out');
@@ -1635,6 +1675,10 @@ html:not(.ls-mine) .ls-vs{display:none}
       else edit((x) => COMMON.forEach((c, i) => { if (now[i] != null) putCommonOn(x, c, null); }));
       soon();
     }));
+    if (old) {
+      const again2 = ibtn('search', 'The list below is from before you changed the filters', searchThese, 'ls-again', 'Search with these');
+      row.append(el('span', 'ls-old', 'The list below is from before this change'), again2);
+    }
     after.parentNode.insertBefore(row, after.nextSibling);
   }
   // The site's own price boxes or its Clear button changed something: show the same here.
