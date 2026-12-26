@@ -305,8 +305,32 @@ fn load_unique_pics(data_dir: &Path, urls: &[String]) -> Vec<(String, UniquePic)
         let Ok(bytes) = std::fs::read(&file) else { continue };
         let Ok(img) = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png) else { continue };
         let img = img.to_rgba8();
-        let (w, h) = (((img.width() as f32 / 47.0).round() as u32).max(1), ((img.height() as f32 / 47.0).round() as u32).max(1));
-        out.push((url.clone(), UniquePic { w, h, px: shrink_rgba(img.as_raw(), img.width() as usize, img.height() as usize, w as usize * UN, h as usize * UN) }));
+        let (pw, ph) = (((img.width() as f32 / 47.0).round() as u32).max(1), ((img.height() as f32 / 47.0).round() as u32).max(1));
+        let px = shrink_rgba(img.as_raw(), img.width() as usize, img.height() as usize, pw as usize * UN, ph as usize * UN);
+        let (w, h) = item_size(url).filter(|&(w, h)| w >= pw && h >= ph).unwrap_or((pw, ph));
+        out.push((url.clone(), UniquePic { w, h, px: centred(&px, pw as usize * UN, ph as usize * UN, w as usize * UN, h as usize * UN) }));
+    }
+    out
+}
+
+/// How many squares the item takes in the game, from its picture's address (".../image/<base64 of [25,14,{f,w,h,..}]>/...").
+/// The picture itself can be narrower: 26 Dec, his read-1798278446, Nazir's Judgement is 2 x 4 with a picture one square
+/// wide, so it was never found (17 uniques: slim staves and maces, round shields).
+fn item_size(url: &str) -> Option<(u32, u32)> {
+    use base64::Engine;
+    let b = url.split("/image/").nth(1)?.split('/').next()?.trim_end_matches('=');
+    let j: serde_json::Value = serde_json::from_slice(&base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(b).ok()?).ok()?;
+    let of = |k: &str| j.get(2)?.get(k)?.as_u64().filter(|n| (1..=4).contains(n)).map(|n| n as u32);
+    Some((of("w")?, of("h")?))
+}
+
+/// An RGBA picture in the middle of a bigger see-through one, the way the game draws a slim item in its squares.
+fn centred(px: &[f32], pw: usize, ph: usize, w: usize, h: usize) -> Vec<f32> {
+    let (dx, dy) = ((w - pw) / 2, (h - ph) / 2);
+    let mut out = vec![0f32; w * h * 4];
+    for y in 0..ph {
+        let to = ((y + dy) * w + dx) * 4;
+        out[to..to + pw * 4].copy_from_slice(&px[y * pw * 4..(y + 1) * pw * 4]);
     }
     out
 }
@@ -519,7 +543,8 @@ fn ornament(px: &[u8], pw: i32, ph: i32, x: f32, y: f32, s: f32, end: bool) -> f
 }
 
 /// Where the Ritual window's items start and end, square by square.
-struct Edges { start: Vec<bool>, end: Vec<bool>, cols: u32, rows: u32 }
+/// `half`: something like a start, maybe with the item's own picture over it.
+struct Edges { start: Vec<bool>, half: Vec<bool>, end: Vec<bool>, cols: u32, rows: u32 }
 
 impl Edges {
     /// `marked`: squares with the ritual mark, which sits where the end ornament would be.
@@ -527,7 +552,8 @@ impl Edges {
     fn read(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, pitch: f32, size: f32, cols: u32, rows: u32, filled: &[bool], marked: &[bool]) -> Edges {
         let look = |i: usize, end: bool| ornament(px, pw, ph, ox + (i as u32 % cols) as f32 * pitch, oy + (i as u32 / cols) as f32 * pitch, size, end);
         let n = (cols * rows) as usize;
-        Edges { start: (0..n).map(|i| filled[i] && look(i, false) > 0.80).collect(),
+        let starts: Vec<f32> = (0..n).map(|i| if filled[i] { look(i, false) } else { 0.0 }).collect();
+        Edges { start: starts.iter().map(|&s| s > 0.80).collect(), half: starts.iter().map(|&s| s > 0.55).collect(),
             end: (0..n).map(|i| marked[i] || filled[i] && look(i, true) > 0.57).collect(), cols, rows }
     }
     /// Can an item of this size sit here? It ends on an end; it starts on a start, or (deferred: a frame can cover that
@@ -537,6 +563,14 @@ impl Edges {
         let (first, last) = (at(row, col), at(row + h - 1, col + w - 1));
         self.end[last] && (self.start[first] || marked.get(last).copied().unwrap_or(false))
             && (row..row + h).all(|r| (col..col + w).all(|c| { let i = at(r, c); (i == first || !self.start[i]) && (i == last || !self.end[i]) }))
+    }
+    /// The same with only half a start (26 Dec, his read-1798278446: The Wicked Quill's tip covers its corner mark, 0.63).
+    /// Empty squares' own pattern can look like that too (up to 0.63), so it only counts for a picture beyond doubt.
+    fn half_fits(&self, row: u32, col: u32, w: u32, h: u32) -> bool {
+        let at = |r: u32, c: u32| (r * self.cols + c) as usize;
+        let (first, last) = (at(row, col), at(row + h - 1, col + w - 1));
+        self.end[last] && self.half[first] && !self.start[first]
+            && (row..row + h).all(|r| (col..col + w).all(|c| { let i = at(r, c); !self.start[i] && (i == last || !self.end[i]) }))
     }
     /// The size (w, h) of the item that starts on this square: up to its nearest end.
     fn size_at(&self, row: u32, col: u32) -> Option<(u32, u32)> {
@@ -599,7 +633,8 @@ fn find_uniques(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, pitch: f32, size:
             for (k, p) in cands.iter().enumerate() {
                 if col + p.w > cols || row + p.h > rows { continue; }
                 if !(row..row + p.h).all(|r| (col..col + p.w).all(|c| free(&taken, r, c))) { continue; }
-                if edges.is_some_and(|e| !e.fits(row, col, p.w, p.h, marked)) { continue; }
+                let half = edges.is_some_and(|e| !e.fits(row, col, p.w, p.h, marked));
+                if half && !edges.is_some_and(|e| e.half_fits(row, col, p.w, p.h)) { continue; }
                 let b = boxes.entry((p.w, p.h)).or_insert_with(|| shrink_box(px, pw, ph, ox + col as f32 * pitch, oy + row as f32 * pitch,
                     p.w as f32 * pitch - (pitch - size), p.h as f32 * pitch - (pitch - size), p.w as usize * UN, p.h as usize * UN));
                 // The ritual mark sits on a deferred item's bottom right square.
@@ -621,6 +656,8 @@ fn find_uniques(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, pitch: f32, size:
             // found out by deferring the cap ("it showed it and its price") and asked for every item priced. So a close
             // one well ahead (1.6x) counts too, on items of more than one square; its tag gets a "?" (not sure).
             let faint = p.w * p.h > 1 && best_d < 0.035 && same > 1.6 * best_d;
+            // Only half a corner mark: the picture itself must leave no doubt (The Wicked Quill 0.012, the next wand 0.086).
+            if edges.is_some_and(|e| !e.fits(row, col, p.w, p.h, marked)) && !(best_d < 0.02 && same > 3.0 * best_d) { continue; }
             if best_d < limit && (same - best_d > lead || same > 2.5 * best_d || faint) && other > 1.2 * best_d {
                 for r in row..row + p.h { for c in col..col + p.w { taken[(r * cols + c) as usize] = true; } }
                 hits.push((row, col, best, best_d, same));
@@ -1436,6 +1473,13 @@ mod tests {
             // The tags his log had up on these items at 19:53 (row, col, w, h): none may stay.
             for (r, c, w, h) in [(4, 1, 2, 2), (0, 2, 2, 2), (2, 2, 2, 2), (6, 2, 2, 2), (3, 4, 2, 2)] { assert!(!edges.may_stay(r, c, w, h), "{r},{c}"); }
             for s in [(5, 1), (6, 1)] { assert!(left.contains(&s), "{left:?}"); }
+        }
+        // 26 Dec, "isn't showing prices for some of the items": a staff whose picture is slimmer than its squares, and a
+        // wand whose tip covers its corner mark.
+        if path.contains("1798278446") {
+            let want = [(0, 0, "Greentusk"), (4, 0, "Corpsewade"), (6, 0, "Caged Mammoth"), (0, 2, "Nazir's Judgement"), (4, 2, "The Wicked Quill"), (7, 2, "Lifesprig")];
+            assert_eq!(found, want.map(|(r, c, n)| (r, c, n.to_string())));
+            assert_eq!(left, vec![(3, 0), (8, 0)]);
         }
         if path.contains("1797677519") {
             assert_eq!(deferred, vec![(2, 1), (3, 0), (6, 1)]);
