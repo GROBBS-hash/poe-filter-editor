@@ -24,3 +24,31 @@
 .wg-tip p { margin: 0; color: var(--text-2); }
 .wg-tip ul { margin: 6px 0 0; padding: 0; list-style: none; color: #8a9cff; }
 .wg-tip li { padding: 1px 0; }
+
+/* The Gems view of the wishlist: one gem to a line, its supports under it on a rail (WishGemsView.tsx). */
+.wgv { display: grid; gap: var(--s-3); padding: var(--s-2) 0; }
+.wgv > select { width: 100%; }
+.wgv section { display: grid; gap: var(--s-2); }
+.wgv h4 { margin: 0; font-size: var(--fs-md); color: var(--text); }
+.wgv p { margin: 0; }
+.wgv-skill { padding: var(--s-1) 0 var(--s-2); }
+.wgv-skill + .wgv-skill { border-top: 1px solid var(--line); padding-top: var(--s-2); }
+.wgv-gem { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 0; padding: 4px 6px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); text-align: left; font-size: var(--fs-md); line-height: 1.25; }
+.wgv-gem:hover:not(:disabled) { background: var(--raised); border: 0; }
+.wgv-gem:disabled { opacity: 1; cursor: default; }
+.wgv-gem img, .wgv-dot { width: 26px; height: 26px; flex: none; object-fit: contain; }
+.wgv-gem.big img { width: 36px; height: 36px; }
+.wgv-gem i { width: 18px; flex: none; color: var(--muted); font-style: normal; font-size: var(--fs-sm); text-align: center; font-variant-numeric: tabular-nums; }
+.wgv-text { flex: 1; min-width: 0; }
+.wgv-text .skill { color: var(--green); }
+.wgv-text .sup { color: var(--blue); }
+.wgv-gem.big .wgv-text > span { font-weight: 600; }
+.wgv-text small { display: block; margin-top: 1px; color: var(--text-2); font-size: var(--fs-sm); }
+.wgv-gem em { flex: none; color: var(--gold); font-style: normal; font-size: var(--fs-sm); }
+.wgv-gem.later img { opacity: .5; }
+.wgv-sups { margin-left: 23px; padding-left: 6px; border-left: 1px solid var(--line-2); }
+.wgv .wgv-does { margin: 0 6px 6px 70px; color: var(--text-2); font-size: var(--fs-sm); }
+.wgv-does p + p { margin-top: 3px; }
+.wgv .wgv-note { margin: 4px 6px 0; }
+.twish-views { display: flex; }
+.twish-views button { flex: 1; padding: 6px 0; font-size: var(--fs-md); }

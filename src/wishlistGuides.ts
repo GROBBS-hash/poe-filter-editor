@@ -54,6 +54,7 @@ export type WishItem = {
 };
 /** One skill gem and the supports linked to it. */
 export type GemLink = { skill: string; sups: string[]; note?: string;
+  /** Whose it is or when, under its name in the Gems view: "Your Squire, holding a quarterstaff". */ on?: string;
   /** A gem that waits for a later socket: the level that socket opens at (an ascendancy skill's sockets come with your level). */ from?: Record<string, number> };
 /** One Buy button: its words and the trade site search (the "query" part). */
 export type Buy = { label: string; q?: Record<string, unknown>; /** Bulk exchange id (currency is sold in bulk, not as single listings). In PoE 2 the row says to buy it on the game's own Currency Exchange instead: no Buy, no price asked (his call, 25 Dec 2026). `label` is then the item's full name. */ ex?: string;
@@ -140,6 +141,8 @@ export async function tradeUrl(league: string, b: Buy, poe2 = false): Promise<st
 export type WishGroup = { name?: string; items: WishItem[]; /** Lines shown above the items (markdown guides). */ notes?: string[] };
 export type WishPhase = {
   id: string; title: string; sub: string; note?: string; notes?: string[];
+  /** Every gem to have in at this stage, for the wishlist's Gems view (else the gems on its rows). */
+  gems?: GemLink[];
   /** Part of the baseline: when every baseline phase is ticked, you can swap. */
   base?: boolean;
   /** Shown under the phase. */
@@ -3065,6 +3068,20 @@ export const SQ_ART = {
 /** Trade codes: Strength, life, movement speed, fire, cold and lightning resistance, "Allies in your Presence" damage and attack speed. */
 const SQ = { str: "explicit.stat_4080418644", life: "explicit.stat_3299347043", speed: "explicit.stat_2250533757", fire: "explicit.stat_3372524247",
   cold: "explicit.stat_4220027924", light: "explicit.stat_1671376347", allyDmg: "explicit.stat_1798257884", allySpeed: "explicit.stat_1998951374", chill: "explicit.stat_3510243006" };
+/** The Squire Knight's gems by stage, for the Gems view. His sockets: three until 64, a fourth then, a fifth at 90. */
+const SQ_STAFF: GemLink = { skill: "Summon Squire", on: "Your Squire, holding a quarterstaff", sups: ["Whirling Assault", "Tempest Bell", "Feeding Frenzy II", "Ancestral Call II", "Vorana's Siege"], from: { "Ancestral Call II": 64, "Vorana's Siege": 90 },
+  note: "If the game crashes, take Ancestral Call II out: another player had that." };
+const SQ_MACES: GemLink = { skill: "Summon Squire", on: "Your Squire, holding two Brutus' Lead Sprinklers", sups: ["Sunder", "Molten Forge", "Rage III", "Rapid Attacks II", "Fire Attunement"], from: { "Rapid Attacks II": 64, "Fire Attunement": 90 } };
+const SQ_LINK: GemLink = { skill: "Holyflame Link", on: "You, from The Hallowed Monarch", sups: ["Efficiency II", "Rapid Casting II", "Fire Mastery"], note: "Cast it on the Squire at the start of every map. If he stops doing damage, cast it again." };
+const SQ_LEGACY: GemLink = { skill: "Enduring Legacy", on: "You, from The Fallen Formation", sups: ["Dread Banner", "Defiance Banner", "War Banner", "Expanse"], note: "Keeps all three banners up by itself." };
+const SQ_YOU: GemLink[] = [{ skill: "War Banner", on: "You, on tougher packs", sups: ["Prolonged Duration II", "Magnified Area II"] }, { skill: "Resonating Shield", on: "You, in trouble or on bosses", sups: ["Rapid Attacks II", "Rage III", "Steadfast II"] },
+  { skill: "Blasphemy", on: "You, always on", sups: ["Elemental Weakness", "Magnified Area II"] }];
+const SQ_SAFE: GemLink[] = [{ skill: "Barkskin", sups: ["Prolonged Duration II"] }, { skill: "Magma Barrier", sups: ["Charge Profusion II"] }, { skill: "Charge Regulation", sups: [] }];
+const SQ_AGNAR: GemLink[] = [{ skill: "Summon Squire", on: "Your Squire, with Quecholli", sups: ["Earthshatter", "Infernal Cry", "Skittering Stone II"] },
+  { skill: "Engage", on: "You, weapon set 2", sups: ["Rapid Attacks II", "Ancestral Advantage", "Ancestral Call II", "Charge Profusion II"] }, { skill: "Eviscerate", on: "You, weapon set 1", sups: ["Elemental Armament II", "Ice Bite II", "Close Combat II", "Heightened Charges"] },
+  { skill: "Herald of Ice", sups: ["Cold Mastery", "Embitter", "Elemental Armament II", "Magnified Area II"] }, { skill: "Freezing Mark", sups: ["Charged Mark", "Mark of Siphoning II", "Eternal Mark", "Prolonged Duration II"] },
+  { skill: "Infernal Cry", sups: ["Tireless", "Raging Cry"] }, { skill: "Honourbound Blade", sups: ["Magnified Area II", "Elemental Armament II"] }];
+
 const SQUIRE_KNIGHT: Guide = {
   id: "immortal-squire-knight",
   poe2: true,
@@ -3240,14 +3257,14 @@ const SQUIRE_KNIGHT: Guide = {
         { id: "sq-g-mana", icon: "", name: "**Running out of mana?**", kind: "normal", md: true, cost: "", div: 0,
           what: "Upgrade your mana flask, and add Mana Remnants once you have 60 spirit (30 for it, 30 for Herald of Ice)." },
       ] }] },
-    { id: "sq-48", title: "Level 48 to the end of the campaign", sub: "Same buttons, nothing new to wear",
+    { id: "sq-48", title: "Level 48 to the end of the campaign", sub: "Same buttons, nothing new to wear", gems: SQ_AGNAR,
       groups: [{ name: "How to play", items: [
         { id: "sq-g-squish", icon: "", name: "**Dying near the end?**", kind: "normal", md: true, cost: "", div: 0,
           what: "It gets squishy. Swap Tabula Rasa and a unique or two for rares with life and resistances." },
         { id: "sq-48-next", icon: "", name: "**Buy the next stage's gear now**", kind: "normal", md: true, cost: "", div: 0,
           what: "It can wait in your stash. If Agnar slows down, you can switch from 46 or 47." },
       ] }] },
-    { id: "sq-brutus", title: "Campaign done: the Brutus switch", sub: "He takes over the killing",
+    { id: "sq-brutus", title: "Campaign done: the Brutus switch", sub: "He takes over the killing", gems: [SQ_MACES, ...SQ_YOU],
       note: "This is the comment's big moment: two Brutus' Lead Sprinklers, then Strength on everything. Do it when the campaign's done, or from 46 or 47 if Agnar slows down (the maces need 45 or 46, and he's one level behind you). It takes back about 61 passives, so save some gold. \"This will be sufficient until the most juiced content.\"",
       groups: [{ name: "The Squire's gear for the switch", items: [
         { id: "sq-b-brutus", icon: "", art: SQ_ART.brutus, name: "Brutus' Lead Sprinkler (mace): one in each of his hands", kind: "unique", n: 2, cost: "~200 ex each", div: 0.65,
@@ -3296,7 +3313,7 @@ const SQUIRE_KNIGHT: Guide = {
         { id: "sq-b-you", icon: "", name: "**What you press: nearly nothing**", kind: "gem", md: true, cost: "", div: 0,
           what: "Drop a War Banner on tougher packs. Intimidate and Resonating Shield help on bosses.", gems: [{ skill: "War Banner", sups: ["Prolonged Duration II", "Magnified Area II"] }, { skill: "Resonating Shield", sups: ["Rapid Attacks II", "Rage III", "Steadfast II"], note: "breaks boss armour, and blocks everything while you hold it" }] },
       ] }] },
-    { id: "sq-maps", title: "Early maps", sub: "Cheap and very tanky",
+    { id: "sq-maps", title: "Early maps", sub: "Cheap and very tanky", gems: [SQ_STAFF, SQ_MACES, SQ_LINK, ...SQ_YOU],
       groups: [{ name: "Your gear for early maps", items: [
         { id: "sq-m-monarch", icon: "", art: SQ_ART.monarch, name: "The Hallowed Monarch (helmet): Headhunter for your Squire, from 54", kind: "unique", cost: "~1.5 div", div: 1.45,
           what: "Each rare you kill gives him its powers for a minute. It comes with Holyflame Link: cast that on him, or he gets nothing.",
@@ -3311,6 +3328,7 @@ const SQUIRE_KNIGHT: Guide = {
           what: "Sceptre, gloves, belt, rings: Strength, life or flat energy shield, and capped resistances. Astramentis stays." },
       ] }] },
     { id: "sq-whirl", title: "Whirling Assault", sub: "Zero buttons. The Fallen Formation is the big buy",
+      gems: [SQ_STAFF, SQ_LINK, SQ_LEGACY, { skill: "Blasphemy", sups: ["Enfeeble", "Magnified Area II", "Ritualistic Curse"] }, { skill: "Resonating Shield", sups: ["Steadfast II", "Break Posture", "Efficiency II", "Break Endurance"], note: "Hold it when you're in trouble: it blocks every hit." }, ...SQ_SAFE],
       groups: [{ name: "Your gear for Whirling Assault", items: [
         { id: "sq-m-fallen", icon: "", art: SQ_ART.fallen, name: "The Fallen Formation (body armour): permanent banners", kind: "unique", cost: "~27 div", div: 26.9,
           what: "Comes with Enduring Legacy, which keeps all three banners up without placing them, plus 60 Spirit. This is what makes it zero buttons. Save for it once you like the build.", find: "The Fallen Formation",
@@ -3327,10 +3345,11 @@ const SQUIRE_KNIGHT: Guide = {
           what: "For Expedition, where a slowed Squire does nothing. Trampletoe clears better in normal maps. Level 54.", find: "Kaom's Roots", buy: [{ label: "Kaom's Roots", q: uq("Kaom's Roots", "Monument Greaves") }] },
       ] }, { name: "Gems", items: [
         { id: "sq-m-gems", icon: "", name: "**Summon Squire for the quarterstaff (BigWingz's links)**", kind: "gem", md: true, cost: "uncut gems", div: 0,
-          what: "Tempest Bell gives him boss damage, and he only drops it when it's worth it.", gems: [{ skill: "Summon Squire", sups: ["Whirling Assault", "Tempest Bell", "Feeding Frenzy II", "Ancestral Call II", "Vorana's Siege"], from: { "Vorana's Siege": 90 } }],
+          what: "Tempest Bell gives him boss damage, and he only drops it when it's worth it.", gems: [{ skill: "Summon Squire", sups: ["Whirling Assault", "Tempest Bell", "Feeding Frenzy II", "Ancestral Call II", "Vorana's Siege"], from: { "Ancestral Call II": 64, "Vorana's Siege": 90 } }],
           warn: "A commenter on Ruetoo's guide says Ancestral Call II in Summon Squire has crashed the game since the latest hotfix. BigWingz runs it now, but take it out if you crash." },
       ] }] },
     { id: "sq-end", title: "Immortal", sub: "BigWingz's version, the end goal",
+      gems: [SQ_STAFF, SQ_LINK, SQ_LEGACY, { skill: "Blasphemy", sups: ["Enfeeble", "Magnified Area II", "Ritualistic Curse", "Kalisa's Crescendo"] }, { skill: "Resonating Shield", sups: ["Steadfast II", "Break Posture", "Efficiency II", "Uruk's Smelting", "Break Endurance"], note: "Hold it when you're in trouble: it blocks every hit." }, ...SQ_SAFE],
       note: "\"Don't spend too much currency on your gear. You can get much cheaper gear without really noticing any difference.\" So match what each piece does, not his exact rolls.",
       groups: [{ name: "How it works", items: [
         { id: "sq-x-how", icon: "", name: "**Strength → energy shield → block → full again**", kind: "normal", md: true, cost: "", div: 0,

@@ -1,6 +1,7 @@
 /** "Immortal Squire Knight (ours)" (25 Dec 2026, he said yes to it): one guide from level 1 twink gear to BigWingz's
  *  finished character, put together from five players. The trees are theirs (src/data/squireTrees.json: Lazy Exile's
- *  two Agnar stages, Jorgen's Act 6 and Day 3 stages, Ruetoo's Stage 0, BigWingz's live character on poe.ninja, 25 Dec). The full list of
+ *  two Agnar stages, Jorgen's Act 6 and Day 3 stages, BigWingz's live character on poe.ninja, 25 Dec: his whole tree at the
+ *  end, and the first 102 points of it for Whirling Assault. He follows BigWingz: the others only fill the stages BigWingz doesn't show). The full list of
  *  what to buy, with prices, is the wishlist SQUIRE_KNIGHT; the gear here is what to wear at each stage. */
 import { GUIDE_READ, type Guide, type GuideGear, type GuideGem, type GuideStage, type GuideTree, type Line } from "./mobaGuide";
 import { CHAYULA_ART, SQ_ART, RG_ART } from "./wishlistGuides";
@@ -154,14 +155,15 @@ export function makeSquireGuide(): Guide {
           said("BigWingz", "if the Squire suddenly does no damage, the link has dropped: cast it again."),
         ]),
       stage("Whirling Assault", 75, 89, tree("whirl"),
-        [gem("Summon Squire", "Whirling Assault", "Tempest Bell", "Feeding Frenzy II", "Ancestral Call II", "Vorana's Siege"), legacy, link, gem("Blasphemy", "Elemental Weakness", "Magnified Area II", "Ritualistic Curse"), gem("Resonating Shield", "Steadfast II", "Efficiency II")],
+        [gem("Summon Squire", "Whirling Assault", "Tempest Bell", "Feeding Frenzy II", "Ancestral Call II", "Vorana's Siege"), legacy, link, gem("Blasphemy", "Enfeeble", "Magnified Area II", "Ritualistic Curse"), gem("Resonating Shield", "Steadfast II", "Break Posture", "Efficiency II", "Break Endurance"), gem("Barkskin", "Prolonged Duration II"), gem("Magma Barrier", "Charge Profusion II"), gem("Charge Regulation")],
         [rare("Weapon", "Chronal Sceptre", "Allies in your Presence deal 70% increased Damage", "Allies in your Presence have 12% increased Attack Speed"), uni("Off hand", "Aegis Aurora", A.aegis), uni("Helmet", "The Hallowed Monarch", A.monarch), uni("Body armour", "The Fallen Formation", A.fallen),
           rare("Gloves", "Titan Mitts", "+25 to Strength", "+100 to maximum Life"), rare("Boots", "Tasalian Greaves", "Immune to Chill", "30% increased Movement Speed"), rare("Belt", "Heavy Belt", "+30 to Strength", "+120 to maximum Life"), ASTRA, rare("Ring", "Prismatic Ring", "+30 to Strength", "+100 to maximum Life"), rare("Ring", "Prismatic Ring", "+30 to Strength", "+100 to maximum Life"), uni("Charm", "For Utopia", A.utopia)],
         [uni("Weapon", "Duality", A.duality), uni("Helmet", "Crown of Eyes", A.crown), uni("Body armour", "Irongrasp", A.irongrasp), rare("Gloves", "Massive Mitts", "+2 to Level of all Melee Skills"), uni("Boots", "Kaom's Roots", A.roots, "For Expedition; Trampletoe clears better")], [
           head("Now it's zero buttons"),
           said("Buy first", "The Fallen Formation (about 27 div on 25 Dec). It keeps all three banners up without placing them."),
           said("Try it", "compare Whirling Assault with the two Brutus maces before you sell them."),
-          said("Ruetoo", "with Fallen Formation on you need a big respec from the Brutus tree: his is shown here."),
+          said("Tree", "BigWingz's own, the first 102 points of it, the Squire's passives first. It's a big respec from the early maps tree, so save some gold. The rest of his points are on the last stage."),
+          said("Ascendancy", "BigWingz's too: keep Esteemed Mentor and Righteous Bastion, and take Honourbound and Oathsworn instead of Bannerlord and Lead the Crusade."),
           said("Careful", "a commenter on Ruetoo's guide says Ancestral Call II in Summon Squire crashes the game. If yours does, take it out."),
         ]),
       stage("Immortal (BigWingz)", 90, null, tree("immortal"),
@@ -182,7 +184,7 @@ export function makeSquireGuide(): Guide {
 }
 
 /** Raise this when the guide's stages change: a copy he already has is then swapped for the new one, once. */
-const SQUIRE_VERSION = "6";
+const SQUIRE_VERSION = "7";
 
 /** Puts the guide at the end of your guides once, by itself (you're not moved off the one you're on), and brings an older
  *  copy up to date. Null when there's nothing to do, or no guides read (never write over a store that didn't load). */

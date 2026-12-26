@@ -11,6 +11,7 @@ import { ItemFind, type FoundItem } from "./ItemFind";
 import { OrbPick } from "./Resell";
 import { friendly } from "./errors";
 import WishGems from "./WishGems";
+import WishGemsView, { stageGems } from "./WishGemsView";
 import { gemArt } from "./gemInfo";
 import { GUIDES, tradeQuery, tradeUrl, type Buy, type Guide, type WishItem, type WishPhase } from "./wishlistGuides";
 import { fmt, priceKeyOf, pricesKey, runPriceQueue, type LivePrice } from "./wishPrices";
@@ -170,6 +171,8 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
   const folds = useFolds();
   const stage = useStage(list?.id ?? "");
   const [manage, setManage] = useState(false);
+  /** Things to buy, or every gem of the stage in one place. */
+  const [view, setView] = usePersist<"items" | "gems">("tradewish.view", "items");
   const [adding, setAdding] = useState(false);
   /** Rows opened with ▸, and the row whose Live box is open. */
   const [more, setMore] = useState<Record<string, boolean>>({});
@@ -392,6 +395,7 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
   const withRows = phases.filter((p) => allItems([p]).length > 0);
   const openId = withRows.length === 1 ? withRows[0].id : stage.picked !== undefined && (stage.picked === "" || phases.some((p) => p.id === stage.picked)) ? stage.picked
     : (withRows.find((p) => { const c = count(allItems([p])); return !isPlan(p) && c.done < c.all; }) ?? withRows[0])?.id;
+  const hasGems = phases.some((p) => stageGems(p).length > 0), gemsOn = hasGems && view === "gems";
   /** The money line is about the stage you're looking at: "736 divines left" says nothing about what to buy now. */
   const nowAt = guide?.numbered ? phases.find((p) => p.id === openId && !isPlan(p)) : undefined;
   const part = nowAt ? count(allItems([nowAt])) : total;
@@ -412,13 +416,14 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
         </div>
         {manage && <Manage key={list.id} list={list} poe2={p2} old={old.length} showOld={showOld} setShowOld={setShowOld} scanTime={scanTime}
           rename={(name) => update((l) => ({ ...l, name }))} newList={(g) => { newList(g); setManage(false); }} clear={() => update((l) => ({ ...l, ticks: {} }))} drop={drop} />}
-        <div className="muted small" title={nowAt ? `The whole list: ${total.done} of ${total.all} got, about ${fmt(total.left)} divines left` : undefined}>{nowAt && <>{nowAt.title}: </>}{part.done} of {part.all} got{priced && part.left > 0 ? <> · about <b>{fmt(part.left)}</b><CurrencyIcon id="divine" size={14} /> left</> : null}
+        {hasGems && <div className="seg twish-views">{(["items", "gems"] as const).map((v) => <button key={v} className={gemsOn === (v === "gems") ? "on" : ""} aria-pressed={gemsOn === (v === "gems")} onClick={() => setView(v)}>{v === "gems" ? "Gems" : "Things to buy"}</button>)}</div>}
+        {!gemsOn && <><div className="muted small" title={nowAt ? `The whole list: ${total.done} of ${total.all} got, about ${fmt(total.left)} divines left` : undefined}>{nowAt && <>{nowAt.title}: </>}{part.done} of {part.all} got{priced && part.left > 0 ? <> · about <b>{fmt(part.left)}</b><CurrencyIcon id="divine" size={14} /> left</> : null}
           {priced && w && part.left > 0 && <span title={`Your stash worth, from the scan ${since(w.when * 1000)}${days ? `. At your last 3 days' farming, about ${days} days to go` : ""}`}>
             {" · "}{part.left <= w.now ? <span className="wish-ok">you can afford it</span> : <>you have {fmt(w.now)}<CurrencyIcon id="divine" size={14} /></>}</span>}</div>
         {total.all > 0 && <div className="twish-bar"><i style={{ width: `${pct}%` }} /></div>}
         {canPrice && <div className="muted small">{checking ? <>Checking prices: {checking.done} of {checking.all} <button className="link small" onClick={() => { run.current++; setChecking(null); }}>Stop</button></>
           : <>{Number.isFinite(pricedAt) ? <>Prices from {since(pricedAt)}</> : <>{guide ? "Prices from the guide" : "Prices not checked yet"}</>} · <button className="link small" onClick={check}
-            title="Asks the trade site what each item goes for, slowly, so your Ctrl+D price checks keep working">Check now</button></>}</div>}
+            title="Asks the trade site what each item goes for, slowly, so your Ctrl+D price checks keep working">Check now</button></>}</div>}</>}
       </div>
       <div className="twish-body">
         {adding && <AddItem poe2={p2} rates={rates} onCancel={() => setAdding(false)} onAdd={(it, max) => {
@@ -435,12 +440,13 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
             <span className="twish-on" title={HOW[l.how]}>● Watching, up to {l.n}<CurrencyIcon id={l.cur} />
               <button className="twish-b" aria-label={`Stop watching ${l.name}`} onClick={() => live.off([l.key])}>Stop</button></span>
           </div>))}
-        {guide && (guide.intro || guide.introLines) && <Notes k={`${list.id}:intro`} title="About this list" folds={folds}>
+        {gemsOn && <WishGemsView phases={phases} openId={openId} pick={stage.pick} poe2={p2} />}
+        {!gemsOn && guide && (guide.intro || guide.introLines) && <Notes k={`${list.id}:intro`} title="About this list" folds={folds}>
           {guide.intro && <p>{guide.intro}</p>}
           {guide.introLines?.map((l, i) => <Line key={i} text={l} />)}
           {guide.source && <p className="muted">{guide.source}</p>}
         </Notes>}
-        {phases.map((p, pi) => {
+        {!gemsOn && phases.map((p, pi) => {
           const its = allItems([p]);
           const notes = !!(p.note || p.notes || p.after || p.groups.some((g) => g.notes));
           if (!its.length && !notes) return null;

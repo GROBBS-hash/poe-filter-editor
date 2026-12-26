@@ -147,6 +147,7 @@ From Emil Kowalski's skills (`.claude/skills`). The question is never "could thi
   there's like rounding within rounding")*: inside a card use `.card.plain`, a line or a gap. *(his)*
 - **Item row:** picture, name in its rarity colour, what it's for, price, and one action, in that order.
 - **Gems are pictures with their names,** not "a wall of text". *(his)*
+- **"What do I put in?" is one view, all open:** a gem to a line, whose it is under the skill's name, sockets that open later marked. Never only behind row arrows. *(his, 26 Dec: "needs to be easy")*
 - **League mechanics use their own icons** (`MechArt`). *(his)*
 - **Rolls on trade listings always show their range.** *(his, 25 Dec)*
 - **Trade links use Instant Buyout.** *(his)*
