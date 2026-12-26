@@ -23,6 +23,8 @@ export type Item = {
 export type Action = "hide" | "highlight" | "louder" | "quieter";
 export type Game = "Poe1" | "Poe2";
 
+export type OldFile = { version: string; newest: string; level?: number | null };
+
 export type ProfileInfo = {
   id: string;
   name: string;
@@ -34,6 +36,8 @@ export type ProfileInfo = {
   theme?: string | null;
   strictness?: number | null;
   base_version?: string | null;
+  /** Built on a file of your own from an older NeverSink (`level`: the strictness it was made at). */
+  old_file?: OldFile | null;
 };
 
 export type Overview = {

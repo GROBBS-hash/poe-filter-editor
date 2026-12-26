@@ -2780,6 +2780,29 @@ struct ProfileInfo {
     theme: Option<String>,
     strictness: Option<u8>,
     base_version: Option<String>,
+    /// Built on a file of your own from an older NeverSink: Lodestone never updates those by itself.
+    old_file: Option<OldFile>,
+}
+
+/// `level`: the strictness the file was made at (None when it doesn't say).
+#[derive(Serialize, Clone)]
+struct OldFile { version: String, newest: String, level: Option<u8> }
+
+/// The first lines of a filter file: its version and strictness.
+fn filter_head(path: &Path) -> String {
+    use std::io::Read;
+    let mut head = vec![];
+    if let Ok(f) = std::fs::File::open(path) { let _ = f.take(4096).read_to_end(&mut head); }
+    String::from_utf8_lossy(&head).into_owned()
+}
+
+fn old_file(data_dir: &Path, p: &filter_core::profiles::Profile) -> Option<OldFile> {
+    if p.strictness.is_some() { return None; }
+    let head = filter_head(&filter_dir(p.game).join(&p.base_file));
+    let newest: Vec<String> = std::fs::read_dir(data_dir.join("neversink").join(game_key(p.game))).ok()?.flatten()
+        .filter_map(|e| neversink::version_of(&filter_head(&e.path()))).collect();
+    let (version, newest) = neversink::behind(&head, &newest)?;
+    Some(OldFile { version, newest, level: neversink::level_of(&head) })
 }
 
 #[derive(Serialize)]
@@ -3537,13 +3560,8 @@ fn overview(state: State<AppState>) -> Overview {
                 parent: p.parent.clone(),
                 theme: p.theme.clone(),
                 strictness: p.strictness,
-                base_version: {
-                    use std::io::Read;
-                    let mut head = String::new();
-                    std::fs::File::open(filter_dir(p.game).join(&p.base_file)).ok()
-                        .and_then(|f| f.take(4096).read_to_string(&mut head).ok());
-                    neversink::version_of(&head)
-                },
+                base_version: neversink::version_of(&filter_head(&filter_dir(p.game).join(&p.base_file))),
+                old_file: old_file(&state.data_dir, p),
                 rules: {
                     let sh = shadowed_by(&p.rules);
                     p.rules.iter().enumerate().map(|(index, r)| RuleInfo {
@@ -4352,7 +4370,7 @@ fn item_status(app: AppHandle, item: Item, from_screen: bool) -> Result<StatusRe
 /// The filter in use was made before this item was in the game: what it doesn't know, and your filters that do (the copies
 /// of this one first).
 #[derive(Serialize)]
-struct TooOld { missing: String, better: Vec<String> }
+struct TooOld { missing: String, better: Vec<String>, id: String, old_file: Option<OldFile> }
 
 /// 26 Dec: "It's the rule is new items not tiered yet, which I don't understand."
 fn filter_too_old(app: &AppHandle, item: &Item) -> Option<TooOld> {
@@ -4366,7 +4384,7 @@ fn filter_too_old(app: &AppHandle, item: &Item) -> Option<TooOld> {
         .filter(|q| std::fs::read_to_string(dir.join(&q.base_file)).is_ok_and(|t| filter_core::ground::unknown_to(&t, item).is_none()))
         .map(|q| (q.parent.as_ref() != Some(&p.id), q.name.clone())).collect();
     better.sort();
-    Some(TooOld { missing, better: better.into_iter().map(|(_, n)| n).collect() })
+    Some(TooOld { missing, better: better.into_iter().map(|(_, n)| n).collect(), id: p.id.clone(), old_file: old_file(&state.data_dir, p) })
 }
 
 /// F2's "Reset to NeverSink's" (24 Nov): what it would undo for this item, and how NeverSink alone shows it.
@@ -4764,7 +4782,8 @@ fn list_themes(state: State<AppState>) -> ThemeList {
 /// Picks a theme for a filter (None = NeverSink's own look) and rebuilds it.
 /// What a filter is built on: NeverSink at a strictness (downloaded and kept
 /// up to date), or a file of your own (e.g. a FilterBlade download).
-#[tauri::command]
+/// Off the main thread: it downloads, and F2's box can ask for it while you play.
+#[tauri::command(async)]
 fn set_base(state: State<AppState>, id: String, strictness: Option<u8>, file_path: Option<String>) -> Result<SetBaseResult, String> {
     let (game, old_file) = {
         let store = state.store.lock().unwrap();
@@ -4810,6 +4829,9 @@ fn set_base(state: State<AppState>, id: String, strictness: Option<u8>, file_pat
     p.strictness = level;
     for r in &sounds.rules { if !p.rules.contains(r) { p.rules.push(r.clone()); } }
     let warnings = save_and_build(&state, &store, &id)?;
+    // Filters that follow this one use its edits too.
+    let follow: Vec<String> = store.profiles.values().filter(|p| p.parent.as_deref() == Some(id.as_str())).map(|p| p.id.clone()).collect();
+    for f in follow { let _ = save_and_build(&state, &store, &f); }
     Ok(SetBaseResult { warnings, sounds_kept: sounds.kept, sounds_skipped: sounds.skipped })
 }
 

@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Item, RARITY_COLOUR, itemSub, itemTitle } from "./types";
+import { Item, OldFile, RARITY_COLOUR, itemSub, itemTitle } from "./types";
+import OldFilter from "./OldFilter";
 import { LookChips, looksChanged, useLooks } from "./Looks";
 import StyleEditor, { CurrentStyle, CustomStyle, GAME_COLOURS, LookButton, fromCurrent } from "./StyleEditor";
 import { SoundButton } from "./SoundPicker";
@@ -106,7 +107,7 @@ type Status = {
 type GameFilter = { selected?: string | null; expected: string; matches: boolean };
 type Reply = { status: Status; area_level?: number | null; game_filter?: GameFilter | null; stackable: boolean;
   /** The filter is older than this item: what it doesn't know ("Daggers"), and your filters that do. */
-  outdated?: { missing: string; better: string[] } | null };
+  outdated?: { missing: string; better: string[]; id: string; old_file?: OldFile | null } | null };
 
 /** Stack amounts the slider snaps to, plus any cut-offs the filter already uses. */
 const STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 10000];
@@ -515,8 +516,10 @@ export default function ItemPanel({ start, inGame, replacing: replacingProp, onC
                 {/* 16 Dec: he wants "Modify this rule" one click away on F2, so it sits on this line, not in the fold. */}
                 {inGame && <div className="ec-rule-short"><span>{!shown(v.visibility) ? "Hidden" : "Shown"} by <b>{src?.tier_name || src?.label || v.decided_by || "base filter"}</b></span>
                   {canOpen && <button className="qm-change ec-rule-modify" onClick={change}>Modify this rule</button>}</div>}
-                {extra?.outdated && <div className="qm-rule-scope">This filter is older than <b>{extra.outdated.missing}</b>, so it can't sort them.
-                  {extra.outdated.better[0] ? <> <b>{extra.outdated.better[0]}</b> can.</> : <> It needs NeverSink's newest version.</>}</div>}
+                {extra?.outdated && (extra.outdated.old_file
+                  ? <OldFilter id={extra.outdated.id} name="This filter" old={extra.outdated.old_file} onError={setToast} onDone={(m) => afterChange(m)} />
+                  : <div className="qm-rule-scope">This filter is older than <b>{extra.outdated.missing}</b>, so it can't sort them.
+                  {extra.outdated.better[0] ? <> <b>{extra.outdated.better[0]}</b> can.</> : <> It needs NeverSink's newest version.</>}</div>)}
                 <RuleInfoPanel compact={inGame}>
                 <div className="qm-chips">{chips.filter(Boolean).map((c) => <span key={c} className="qm-chip">{c}</span>)}</div>
                 <RuleLine src={src} hidden={!shown(v.visibility)} onOpen={canOpen && !inGame ? change : undefined}

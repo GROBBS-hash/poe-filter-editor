@@ -204,6 +204,13 @@ code { background: var(--input); padding: 1px 5px; border-radius: var(--r-sm); c
 .tabs { flex-wrap: wrap; }
 .base-pick { max-width: 210px; }
 .profiles-list li { flex-wrap: wrap; }
+/* A filter made from an old file: says so, with the button that updates it (26 Dec). */
+.old-filter { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 6px; padding: 8px 12px;
+  background: var(--raised); border-radius: var(--r-md); color: var(--text-2); font-size: var(--fs-sm); }
+.old-filter > span { flex: 1 1 240px; }
+.old-filter b, .home-old { color: var(--gold); }
+.old-filter button, .old-filter select { flex: none; }
+.home-old { font-size: var(--fs-sm); }
 
 /* setup */
 .choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md); margin: 6px 0; cursor: pointer; }

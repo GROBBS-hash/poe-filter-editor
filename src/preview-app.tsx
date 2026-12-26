@@ -250,7 +250,8 @@ mockIPC((cmd, args) => {
   if (cmd === "carry_look") return { theme: "NeverSink: Cobalt (PoE 2)", new_theme: null, exact: 2, by_level: 1, items: 7, hides: 0,
     skipped: ["Style: Orb of Alteration: Orb of Alteration not in the other game", "maps › t16: no tier like it in the other game's filter"] };
   if (cmd === "overview") return { profiles: [...(created?[{...created,id:"new",output_file:created.name+".filter",rules:[],base_file:""}]:[]),{ id: "mid", name: "Mid-Game", strictness: 2, base_version: "8.21.2", game: "Poe1", base_file: "", output_file: "Mid-Game.filter", rules: rules.map((r, index) => ({ index, shadowed_by: null, ...r })) },
-    { id: "d2", name: "Red maps - D2 sounds", game: "Poe2", base_file: "", output_file: "D2.filter", rules: [] }], active: created ? "new":"mid", poe1_dir: "", poe2_dir: "", batch_on: false };
+    { id: "d2", name: "Red maps - D2 sounds", game: "Poe2", base_file: "", output_file: "D2.filter", rules: [], base_version: "0.52.0b", old_file: { version: "0.52", newest: "1.0", level: 2 } }], active: created ? "new":"mid", poe1_dir: "", poe2_dir: "", batch_on: false };
+  if (cmd === "set_base") return { warnings: [], sounds_kept: 108, sounds_skipped: ["a", "b", "c"] };
   if (cmd === "list_looks") return looks.map((l) => ({ ...l, used_by: rules.filter((r) => r.look === l.name).length }));
   if (cmd === "save_look") {
     const a = args as { look: { name: string; style: ReturnType<typeof lookStyle> }; oldName: string | null };
@@ -614,7 +615,7 @@ mockIPC((cmd, args) => {
       style: { font_size: 45, text: [145, 30, 220, 255], border: [145, 30, 220, 255], background: [255, 255, 255, 255] },
       source: { kind: "edit", label: "Style: Rare Map (Tier 16)", type_path: [], tier: null, section: null, tier_name: null } } } };
     // His Hexed Blade on "Red maps - d2 sounds" (26 Dec): a filter from before daggers.
-    if (it.base_type === "Hexed Blade") return { area_level: 69, stackable: false, outdated: { missing: "Daggers", better: ["Red maps - Uber - D2", "Early Maps"] },
+    if (it.base_type === "Hexed Blade") return { area_level: 69, stackable: false, outdated: { missing: "Daggers", better: ["Red maps - Uber - D2", "Early Maps"], id: "d2", old_file: location.search.includes("oldfile") ? { version: "0.52", newest: "1.0", level: 2 } : null },
       status: { assumptions: [], by_stack: [], verdict: { visibility: "Show", reason: "", by_user_edit: false, uncertain: [], decided_by: "",
       style: { font_size: 45, text: [0, 255, 255, 255], border: [0, 255, 255, 255], background: [255, 0, 255, 255], sound: "Game sound 3" },
       source: { kind: "neversink", label: "", type_path: ["anyremaining"], tier: "restex", section: "Everything else", tier_name: "New items, not tiered yet" } } } };

@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import SharePacks from "./Share";
 import { Tip } from "./Help";
+import OldFilter from "./OldFilter";
 import { Overview, ProfileInfo, STRICTNESS_NAMES } from "./types";
 
 /** "Built on": NeverSink at a strictness (kept up to date), or your own file. */
@@ -134,6 +135,8 @@ export default function Profiles({ ov, active, game, onChange, onNew }: { ov: Ov
                 <BaseChooser p={p} dir={p.game === "Poe1" ? ov.poe1_dir : ov.poe2_dir} onChange={onChange} onMsg={setMsg} />
                 <button className="link profile-del" title="Delete this filter profile (asks first; its file in your game folder goes to the Recycle Bin)" onClick={() => del(p.id)}>Delete</button>
               </span>
+              {p.old_file && <OldFilter id={p.id} name={p.name} old={p.old_file} onError={setMsg}
+                onDone={(m) => { setMsg(m + (p.id === active.id ? " Press F4 in game to load it." : "")); onChange(); }} />}
             </li>
           ))}
         </ul>

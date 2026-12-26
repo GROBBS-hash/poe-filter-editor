@@ -17,6 +17,8 @@ const editor = params.get("editor") === "1";
 const style = { font_size: 40, text: [255, 255, 255, 255], border: null, background: [0, 0, 0, 200], beam: null, muted: false, label_hidden: state === "icon" };
 const reply = {
   stackable: true, area_level: 83, game_filter: null,
+  // ?oldfile=1: a filter made from an old file of your own (26 Dec).
+  outdated: params.get("oldfile") ? { missing: "Daggers", better: ["Early Maps"], id: "d2", old_file: { version: "0.52", newest: "1.0", level: 2 } } : null,
   status: { assumptions: [], by_stack: [],
     verdict: { visibility: state === "hide" ? "Hide" : "Show", style, decided_by: "Orb of Unmaking", by_user_edit: state !== "show", reason: "", uncertain: [],
       // ?state=show: decided by a NeverSink step, as the Tiers page names it.
@@ -27,6 +29,7 @@ const reply = {
 };
 mockWindows("overlay");
 mockIPC((cmd, args) => {
+  if (cmd === "set_base") return { warnings: [], sounds_kept: 108, sounds_skipped: ["a"] };
   if (cmd === "check_item" || cmd === "item_status") return reply;
   // ?jewel=1: a Shimmering Cobalt Jewel; its mod is already in "Jewels with my mods" with one other.
   if (cmd === "jewel_mods") return [{ name: "Shimmering", text: "(6-8)% increased maximum Energy Shield", prefix: true, tags: [] },

@@ -145,6 +145,7 @@ export default function Home({ profile, keys, go, goGold, search, gameName, onAd
           : { id: "filter", title: "Filter details", body: <TileBody action="Filters" onAction={() => go("profiles")}>
               <div className="home-big">{profile.name} <span className="muted small">{profile.game === "Poe1" ? "PoE 1" : "PoE 2"}</span></div>
               <div>{built}</div>
+              {profile.old_file && <div className="home-old">Out of date: made from a file with NeverSink {profile.old_file.version}. Update it on the Filters page.</div>}
               <div className="muted small">{profile.rules.length ? `${profile.rules.length} of your own changes on top` : "No changes of your own yet"}
                 {profile.theme ? ` · ${profile.theme} theme` : ""}</div>
               <div className="muted small">{profile.output_file}</div>
