@@ -73,8 +73,10 @@ pub(crate) fn start(app: AppHandle) {
                         continue;
                     }
                     let _ = std::fs::remove_file(&f);
-                    told.remove(&f);
+                    // Whoever asked has gone if it had to wait: an answer then would only lie about.
+                    let waited = told.remove(&f);
                     open(&app, items);
+                    if !waited { answer(&f, Ok(json!({ "opened": true }))); }
                     continue;
                 }
                 let _ = std::fs::remove_file(&f);

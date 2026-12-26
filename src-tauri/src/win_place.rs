@@ -366,3 +366,14 @@ fn show_minimised_quietly(w: &tauri::WebviewWindow, max: bool) {
 
 #[cfg(not(windows))]
 fn show_minimised_quietly(w: &tauri::WebviewWindow, _max: bool) { let _ = w.minimize(); let _ = w.show(); }
+
+#[cfg(test)]
+mod tests {
+    /// 26 Dec 2026: a restart mid-game put eight hidden windows in front of the game, one after another, for five
+    /// seconds: the ones without `"focus": false`. Windows hands the keyboard to a window as it's made otherwise.
+    #[test]
+    fn no_window_takes_the_keyboard_as_it_is_made() {
+        let c: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        for w in c["app"]["windows"].as_array().unwrap() { assert_eq!(w["focus"], false, "{}", w["label"]); }
+    }
+}

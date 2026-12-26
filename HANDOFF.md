@@ -1584,6 +1584,7 @@ No ranges in the sales history, so a sold unique is searched by every number on 
 He asked whether repricing looks like a bot: it isn't disguised as a person, on purpose, and nothing here should claim it is.
 
 ## Still to check in game (keep this list current)
+- [ ] (26 Dec) **Restart while he plays:** Lodestone's hidden windows took the keyboard from the game for five seconds as they were made (the ones without `"focus": false` in tauri.conf.json; a test keeps it on all of them now). Next restart with the game open: does the game stay in front?
 - [ ] (26 Dec, "there's no attribute intelligence, dex, or strength lines") **Attributes in the filter box:** on the trade page, under the price, + Strength, + Dexterity, + Intelligence and + All attributes. Try Irongrasp with Strength 100: the 78 and 85 ones should go. (Corrupting moves a unique's fixed numbers too: its 100 Strength runs 78 to 119.)
 - [ ] (26 Dec, "during a chat with you, we could do the same thing") **Asking Lodestone from a Claude chat:** say "find me an Irongrasp" on a call, then press your key to open Lodestone yourself: the search should be there as a tab, and nothing should come over the game before that. Then "watch for one at 100 exalted": it shows at the top of the wishlist beside the trade site, with Stop.
 - [ ] (25 Dec) **Travel on a live search box:** press it from your hideout, then once from inside a map ("I don't know if you can TP to someone's hideout from a map"). If the game or site refuses from a map, the box should say so rather than do nothing.

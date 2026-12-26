@@ -21,6 +21,7 @@
         "minWidth": 760,
         "minHeight": 520,
         "center": true,
+        "focus": false,
         "visible": false
       },
       {
@@ -33,6 +34,7 @@
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "resizable": false,
+        "focus": false,
         "visible": false,
         "shadow": false
       },
@@ -47,6 +49,7 @@
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "resizable": true,
+        "focus": false,
         "visible": false,
         "transparent": true,
         "shadow": false,
@@ -62,6 +65,7 @@
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "resizable": false,
+        "focus": false,
         "visible": false,
         "shadow": false
       },
@@ -174,6 +178,7 @@
         "decorations": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
+        "focus": false,
         "visible": false,
         "shadow": false
       },
@@ -190,6 +195,7 @@
         "decorations": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
+        "focus": false,
         "visible": false,
         "shadow": false
       },
@@ -205,6 +211,7 @@
         "decorations": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
+        "focus": false,
         "visible": false,
         "shadow": false
       },
@@ -382,6 +389,7 @@
         "decorations": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
+        "focus": false,
         "visible": false,
         "shadow": false
       }
