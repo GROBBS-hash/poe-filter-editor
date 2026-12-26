@@ -943,6 +943,16 @@ mod tests {
             let (text, bg) = read.colours.unwrap();
             assert!(text[1] > 200 && text[0] < 60 && bg[1] < 160, "{file}: colours {:?}", read.colours);
         }
+        // 26 Dec: a dagger in "new item" pink, on a filter from before daggers: its name comes from the game's own list.
+        let names = filter_core::ground::known_names2(&Default::default());
+        let pic = load_bmp(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/reader/hexed-blade-pink.bmp"));
+        let (read, _) = super::imp::read_in(&pic, 350, 70, &|t: &str| filter_core::ground::match_base(t, &names).is_some()).unwrap();
+        let m = filter_core::ground::match_base(&read.text, &names).unwrap_or_else(|| panic!("read {:?}", read.text));
+        let colours = read.colours.map(|(text, background)| filter_core::ground::LabelColours { text, background });
+        let it = filter_core::ground::ground_item(&[], &m, colours, 69);
+        assert_eq!((it.base_type.as_str(), it.item_class.as_str()), ("Hexed Blade", "Daggers"));
+        assert_eq!(filter_core::ground::unknown_to("Class == \"Bows\" \"Wands\"", &it).as_deref(), Some("Daggers"));
+        assert_eq!(filter_core::ground::unknown_to("Class == \"Daggers\"", &it), None);
     }
 
     #[test]

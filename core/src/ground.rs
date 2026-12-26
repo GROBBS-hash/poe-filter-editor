@@ -330,6 +330,23 @@ pub fn known_names(filter_bases: &HashSet<String>) -> HashSet<String> {
     base_classes().keys().cloned().chain(filter_bases.iter().cloned()).collect()
 }
 
+/// PoE 2: every armour and weapon base in the game as well. A filter older than the item doesn't name it (26 Dec: F2 on a
+/// Hexed Blade said "Read BLADE but couldn't match it": his Diablo 2 filter is from May, before daggers).
+pub fn known_names2(filter_bases: &HashSet<String>) -> HashSet<String> {
+    let mut all = known_names(filter_bases);
+    all.extend(crate::base_picks::poe2_bases().iter().map(|b| b.n.clone()));
+    all
+}
+
+/// The name a filter's text should have and doesn't, when it was made before this item was in the game: its class
+/// ("Daggers") for gear, else the item itself. None when it knows it.
+pub fn unknown_to(filter_text: &str, item: &Item) -> Option<String> {
+    let has = |n: &str| filter_text.contains(&format!("\"{n}\""));
+    let gear = crate::item::is_gear(&Item { rarity: "Normal".into(), ..item.clone() });
+    let name = if gear && !item.item_class.is_empty() { &item.item_class } else { &item.base_type };
+    (!has(name)).then(|| name.clone())
+}
+
 /// Builds the item for a ground label. Gear rarity is guessed by comparing the
 /// label's text colour with what the filter would colour each rarity.
 pub fn ground_item(segs: &[Segment], m: &GroundMatch, label: Option<LabelColours>, area_level: u32) -> Item {

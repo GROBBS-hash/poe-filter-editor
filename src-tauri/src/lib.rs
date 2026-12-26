@@ -792,7 +792,8 @@ struct Picked {
 /// No item text on the clipboard: read the ground label under the mouse instead.
 fn read_from_ground(app: &AppHandle) -> Result<Picked, String> {
     let (live, base) = active_filters(app).ok_or("Set up a filter first")?;
-    let names = known_names(&known_bases(&base));
+    let bases = known_bases(&base);
+    let names = if active_game(&app.state::<AppState>()) == Game::Poe2 { filter_core::ground::known_names2(&bases) } else { known_names(&bases) };
     let accept = |t: &str| match_base(t, &names).is_some();
     // Our own pop-ups must not be in the picture (their text was being read as a hover box).
     let mut hid = false;
@@ -4344,7 +4345,28 @@ fn item_status(app: AppHandle, item: Item, from_screen: bool) -> Result<StatusRe
     let level = area_level(&app);
     let st = status_with_fallback(&live, &item, level, fallback_area_level(&app), from_screen);
     let stackable = is_stackable(&item) || !st.by_stack.is_empty();
-    Ok(StatusReply { status: st, area_level: level, game_filter: game_filter(&app), stackable })
+    let outdated = if st.verdict.source.tier.as_deref() == Some("restex") { filter_too_old(&app, &item) } else { None };
+    Ok(StatusReply { status: st, area_level: level, game_filter: game_filter(&app), stackable, outdated })
+}
+
+/// The filter in use was made before this item was in the game: what it doesn't know, and your filters that do (the copies
+/// of this one first).
+#[derive(Serialize)]
+struct TooOld { missing: String, better: Vec<String> }
+
+/// 26 Dec: "It's the rule is new items not tiered yet, which I don't understand."
+fn filter_too_old(app: &AppHandle, item: &Item) -> Option<TooOld> {
+    let state = app.state::<AppState>();
+    let store = state.store.lock().unwrap();
+    let p = store.active.as_ref().and_then(|id| store.profiles.get(id))?;
+    let dir = filter_dir(p.game);
+    let missing = filter_core::ground::unknown_to(&std::fs::read_to_string(dir.join(&p.base_file)).ok()?, item)?;
+    let mut better: Vec<(bool, String)> = store.profiles.values()
+        .filter(|q| q.game == p.game && q.id != p.id)
+        .filter(|q| std::fs::read_to_string(dir.join(&q.base_file)).is_ok_and(|t| filter_core::ground::unknown_to(&t, item).is_none()))
+        .map(|q| (q.parent.as_ref() != Some(&p.id), q.name.clone())).collect();
+    better.sort();
+    Some(TooOld { missing, better: better.into_iter().map(|(_, n)| n).collect() })
 }
 
 /// F2's "Reset to NeverSink's" (24 Nov): what it would undo for this item, and how NeverSink alone shows it.
@@ -4442,7 +4464,7 @@ fn reset_item(app: AppHandle, item: Item, from_screen: bool, apply: bool) -> Res
 }
 
 #[derive(Serialize)]
-struct StatusReply { status: Status, area_level: Option<u32>, game_filter: Option<GameFilter>, stackable: bool }
+struct StatusReply { status: Status, area_level: Option<u32>, game_filter: Option<GameFilter>, stackable: bool, outdated: Option<TooOld> }
 
 #[derive(Serialize)]
 struct PriceInfo { league: String, updated: String, unit: String, count: usize, divine: Option<f64> }

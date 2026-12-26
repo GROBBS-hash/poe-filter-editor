@@ -3,6 +3,7 @@
 //! sits is read twice a second; once "Runeshape Combinations" is there, the panel is read, each row priced
 //! (`filter_core::runeshape`) and a see-through, click-through window shows the prices right of the rows.
 
+use filter_core::looks::Looks;
 use super::*;
 use filter_core::runeshape::{price_rows, title, Row};
 use std::time::Instant;
@@ -215,7 +216,14 @@ struct SpoilCell { row: u32, col: u32, px: Vec<u8>, count: Option<u32>, deferred
 /// right square), for a "Deferred" badge even on items with no price.
 #[derive(Serialize, Clone)]
 struct SpoilsView { cells: Vec<SpoilCell>, pitch: f32, size: f32, cands: Vec<SpoilCand>, divine: Option<f64>, cols: u32, rows: u32,
-    uniques: Vec<SpoilUnique>, ex_icon: Option<String>, div_icon: Option<String>, favours: bool, checked: Vec<Checked>, deferred: Vec<(u32, u32)> }
+    uniques: Vec<SpoilUnique>, ex_icon: Option<String>, div_icon: Option<String>, favours: bool, checked: Vec<Checked>, deferred: Vec<(u32, u32)>,
+    looks: Vec<u32> }
+
+/// Between two full reads (Ritual window): what each square looks like now (`looks`, row by row; 0 is empty), which have
+/// the ritual mark, and where the mouse is in the grid. The window hides a tag whose item is covered and puts back the
+/// ones it remembers (src/favourMemory.ts).
+#[derive(Serialize, Clone)]
+struct SpoilsGlance { looks: Vec<u32>, deferred: Vec<(u32, u32)>, mouse: Option<(f32, f32)> }
 
 #[derive(Serialize, Clone)]
 struct SpoilCand { name: String, icon: String, value: f64 }
@@ -572,11 +580,14 @@ impl Edges {
         self.end[last] && self.half[first] && !self.start[first]
             && (row..row + h).all(|r| (col..col + w).all(|c| { let i = at(r, c); !self.start[i] && (i == last || !self.end[i]) }))
     }
-    /// The size (w, h) of the item that starts on this square: up to its nearest end.
+    /// The size (w, h) of the item that starts on this square: up to its nearest end, with no other item starting on the
+    /// way (26 Dec, his read-1798279148: a 2 x 3 robe was taken for 1 x 5, down to the charm under it, so the omen between
+    /// them was never priced). Nothing is wider than 2 or taller than 4.
     fn size_at(&self, row: u32, col: u32) -> Option<(u32, u32)> {
         if !self.start[(row * self.cols + col) as usize] { return None; }
-        (row..self.rows.min(row + 5)).flat_map(|r| (col..self.cols.min(col + 3)).map(move |c| (r, c)))
-            .filter(|&(r, c)| self.end[(r * self.cols + c) as usize]).map(|(r, c)| (c - col + 1, r - row + 1)).min_by_key(|(w, h)| w * h)
+        let clear = |r1: u32, c1: u32| (row..=r1).all(|r| (col..=c1).all(|c| (r, c) == (row, col) || !self.start[(r * self.cols + c) as usize]));
+        (row..self.rows.min(row + 4)).flat_map(|r| (col..self.cols.min(col + 2)).map(move |c| (r, c)))
+            .filter(|&(r, c)| self.end[(r * self.cols + c) as usize] && clear(r, c)).map(|(r, c)| (c - col + 1, r - row + 1)).min_by_key(|(w, h)| w * h)
     }
     /// For a tag already up: no other item is in the way. Looser than `fits`, since the mouse over an
     /// item lights a frame over its corners.
@@ -588,10 +599,11 @@ impl Edges {
         !(0..self.rows).any(|r| (0..self.cols).any(|c| other(r, c)))
             && (row..row + h).all(|r| (col..col + w).all(|c| { let i = at(r, c); (i == first || !self.start[i]) && (i == last || !self.end[i]) }))
     }
-    /// The squares under gear bigger than one square: no stack can be there.
-    fn gear(&self) -> Vec<bool> {
+    /// The squares under gear bigger than one square: no stack can be there. `taken`: the squares of uniques already found.
+    fn gear(&self, taken: &[bool]) -> Vec<bool> {
         let mut out = vec![false; self.start.len()];
         for i in 0..self.start.len() as u32 {
+            if taken[i as usize] { continue; }
             let (row, col) = (i / self.cols, i % self.cols);
             let Some((w, h)) = self.size_at(row, col).filter(|&s| s != (1, 1)) else { continue };
             for r in row..row + h { for c in col..col + w { out[(r * self.cols + c) as usize] = true; } }
@@ -860,7 +872,7 @@ fn start_spoils(app: AppHandle) {
             let gx = tcx - cols as f32 * pitch / 2.0 + 0.002 * u;
             // Stacks are matched by the window, in grids of stacks only.
             let small = cols * rows <= SPOIL_COLS * SPOIL_ROWS;
-            if !price_grid(&app, &w, Grid { gx, gy, pitch, size, cols, rows, stacks: small, favours: false }, &mut last, &mut pic) { continue; }
+            if !price_grid(&app, &w, Grid { gx, gy, pitch, size, cols, rows, stacks: small, favours: false }, &mut last, &mut pic, None) { continue; }
             shown = true;
         }
     });
@@ -909,6 +921,21 @@ fn same_grid(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, p: &GridPic) -> bool
     same * 10 >= p.px.len() * 4
 }
 
+/// A quick look at the grid already priced, for the window (`SpoilsGlance`): no pictures are matched, so it can come a
+/// few times a second.
+fn glance(w: &tauri::WebviewWindow, p: &GridPic, seen: &mut Looks) {
+    let (gw, gh) = ((p.pitch * p.cols as f32) as i32, (p.pitch * p.rows as f32) as i32);
+    let Ok(g) = screen::grab(p.gx as i32, p.gy as i32, gw, gh) else { return };
+    let (ox, oy) = (p.gx - g.x as f32, p.gy - g.y as f32);
+    let at = |i: u32| (ox + (i % p.cols) as f32 * p.pitch, oy + (i / p.cols) as f32 * p.pitch);
+    let cells: Vec<Vec<u8>> = (0..p.cols * p.rows).map(|i| { let (x, y) = at(i); shrink(&g.px, g.w, g.h, x, y, p.size) }).collect();
+    let filled: Vec<bool> = cells.iter().map(|c| spoil_filled(c)).collect();
+    let deferred = (0..p.cols * p.rows).filter(|&i| filled[i as usize] && { let (x, y) = at(i); deferred_mark(&g.px, g.w, g.h, x, y, p.size) })
+        .map(|i| (i / p.cols, i % p.cols)).collect();
+    let mouse = cursor().map(|(x, y)| (x as f32 - p.gx, y as f32 - p.gy));
+    let _ = w.emit("warspoils-glance", SpoilsGlance { looks: seen.read(&cells, &filled), deferred, mouse });
+}
+
 /// The tag window's note of tags that came or went (src/Runeshape.tsx), for overlays.log.
 #[tauri::command]
 pub fn overlay_note(app: AppHandle, text: String) { overlay_log(&app, &text.chars().take(300).collect::<String>()); }
@@ -928,7 +955,7 @@ fn overlay_log(app: &AppHandle, what: &str) {
 /// Cuts the grid into squares, finds the uniques in it by picture, puts the window over it and sends both (the window
 /// matches the other filled squares against stackables, src/Runeshape.tsx). War Spoils and the Ritual window both
 /// come here. False when the screen couldn't be read or there are no prices yet.
-fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Option<GridSeen>, pic: &mut Option<GridPic>) -> bool {
+fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Option<GridSeen>, pic: &mut Option<GridPic>, mut seen: Option<&mut Looks>) -> bool {
     let Grid { gx, gy, pitch, size, cols, rows, stacks, favours } = gr;
     let (gw, gh) = ((pitch * cols as f32) as i32, (pitch * rows as f32) as i32);
     let Ok(g) = screen::grab(gx as i32, gy as i32, gw, gh) else { return false };
@@ -957,15 +984,20 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
     let pics = unique_pics(&state.data_dir, &urls);
     let have: Vec<usize> = (0..uniq.len()).filter(|&i| pics.contains_key(&uniq[i].0)).collect();
     let filled: Vec<bool> = cells.iter().map(|c| spoil_filled(&c.px)).collect();
+    let looks = seen.as_mut().map(|l| l.read(&cells.iter().map(|c| c.px.clone()).collect::<Vec<_>>(), &filled)).unwrap_or_default();
     let key = {
         use std::hash::{Hash, Hasher};
         let mut hs = std::collections::hash_map::DefaultHasher::new();
         (cols, rows, have.len()).hash(&mut hs);
-        for c in &cells { c.px.hash(&mut hs); }
+        // The Ritual window by how its squares look, not dot by dot: its light shimmers, so every round was matched from
+        // the start (over a second, with no glances meanwhile).
+        if looks.is_empty() { for c in &cells { c.px.hash(&mut hs); } }
+        else { looks.hash(&mut hs); cells.iter().for_each(|c| c.deferred.hash(&mut hs)); }
         hs.finish()
     };
     let (hits, taken, names) = match last.as_ref() {
-        Some((k, h, t, n)) if *k == key => (h.clone(), t.clone(), n.clone()),
+        // The same window is still matched three times: one that was missed for a flicker of light gets another go.
+        Some((k, h, t, n)) if *k == key && seen.as_mut().is_none_or(|l| l.again(key) >= 3) => (h.clone(), t.clone(), n.clone()),
         _ => {
             let refs: Vec<&UniquePic> = have.iter().map(|&i| &pics[&uniq[i].0]).collect();
             let marked: Vec<bool> = cells.iter().map(|c| c.deferred).collect();
@@ -997,7 +1029,7 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
                 }
             }
             // Rares' squares aren't matched against stacks.
-            if let Some(e) = &edges { for (i, g) in e.gear().into_iter().enumerate() { t[i] |= g; } }
+            if let Some(e) = &edges { for (i, g) in e.gear(&t).into_iter().enumerate() { t[i] |= g; } }
             *last = Some((key, h.clone(), t.clone(), n.clone()));
             (h, t, n)
         }
@@ -1026,7 +1058,7 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
     }
     let _ = w.set_ignore_cursor_events(true);
     let _ = w.emit("warspoils-cells", SpoilsView { cells, pitch, size, cands, divine, cols, rows, uniques,
-        ex_icon: icons.get("Exalted Orb").cloned(), div_icon: icons.get("Divine Orb").cloned(), favours, checked, deferred });
+        ex_icon: icons.get("Exalted Orb").cloned(), div_icon: icons.get("Divine Orb").cloned(), favours, checked, deferred, looks });
     if !w.is_visible().unwrap_or(false) {
         overlay_log(app, &format!("{} prices shown", if favours { "Ritual" } else { "War Spoils" }));
         play_app::quiet_show(w);
@@ -1093,8 +1125,14 @@ fn start_favours(app: AppHandle) {
         let mut at: Option<(f32, f32)> = None;
         let mut last: Option<GridSeen> = None;
         let mut pic: Option<GridPic> = None;
+        let mut seen = Looks::default();
         loop {
-            thread::sleep(Duration::from_millis(600));
+            // While the prices are up the grid is glanced at in between, so a price goes when the game's item box covers it
+            // and is back as soon as the mouse moves on (26 Dec, he asked for them to be remembered).
+            for _ in 0..3 {
+                thread::sleep(Duration::from_millis(200));
+                if shown && keys_zone(&app) { if let (Some(w), Some(p)) = (app.get_webview_window("warspoils"), pic.as_ref()) { glance(&w, p, &mut seen); } }
+            }
             let Some(w) = app.get_webview_window("warspoils") else { continue };
             let hide = |w: &tauri::WebviewWindow| play_app::quiet_hide(w);
             if !IN_POE2.load(Ordering::Relaxed) || !keys_zone(&app) || !play_app::runeshape_on(&app) {
@@ -1129,7 +1167,9 @@ fn start_favours(app: AppHandle) {
             let gr = Grid { gx: tcx - FAV_LEFT * u, gy: ty + FAV_TOP * u, pitch: FAV_PITCH * u, size: FAV_SIZE * u,
                 cols: FAV_COLS, rows: FAV_ROWS, stacks: true, favours: true };
             let grid = (gr.gx, gr.gy, gr.pitch);
-            if !price_grid(&app, &w, gr, &mut last, &mut pic) { continue; }
+            if !price_grid(&app, &w, gr, &mut last, &mut pic, Some(&mut seen)) { continue; }
+            // What it looks like by now: matching took a moment, and the mouse may have moved on.
+            if let Some(p) = pic.as_ref() { glance(&w, p, &mut seen); }
             *FAV_GRID.lock().unwrap() = Some(grid);
             shown = true;
         }
@@ -1436,11 +1476,20 @@ mod tests {
         let marked: Vec<bool> = (0..rows).flat_map(|r| (0..cols).map(move |c| (r, c)))
             .map(|(r, c)| super::deferred_mark(&px, gw, gh, ox + c as f32 * pitch, oy + r as f32 * pitch, size)).collect();
         println!("deferred: {:?}", (0..rows * cols).filter(|&i| marked[i as usize]).map(|i| (i / cols, i % cols)).collect::<Vec<_>>());
+        // The same squares get the same numbers again, and a glance is quick enough for a few a second.
+        let mut seen = super::Looks::default();
+        let look = |seen: &mut super::Looks, px: &[u8]| seen.read(&(0..rows * cols).map(|i| super::shrink(px, gw, gh, ox + (i % cols) as f32 * pitch, oy + (i / cols) as f32 * pitch, size)).collect::<Vec<_>>(), &filled);
+        let first = look(&mut seen, &px);
+        let t0 = std::time::Instant::now();
+        let dimmer: Vec<u8> = px.iter().map(|&b| (b as f32 * 0.8) as u8).collect();
+        let t1 = std::time::Instant::now();
+        assert_eq!(first, look(&mut seen, &dimmer));
+        println!("glance {} ms (dimming {} ms)", t1.elapsed().as_millis(), (t1 - t0).as_millis());
         let edges = super::Edges::read(&px, gw, gh, ox, oy, pitch, size, cols, rows, &filled, &marked);
         let was = super::find_uniques(&px, gw, gh, ox, oy, pitch, size, cols, rows, &filled, &marked, None, &refs).0;
         println!("without corners: {:?}", was.iter().map(|&(r, c, k, ..)| (r, c, uniq.iter().find(|u| u.0 == pics[k].0).unwrap().1[0].0.clone())).collect::<Vec<_>>());
         let (hits, taken) = super::find_uniques(&px, gw, gh, ox, oy, pitch, size, cols, rows, &filled, &marked, Some(&edges), &refs);
-        let gear = edges.gear();
+        let gear = edges.gear(&taken);
         let mut found = vec![];
         for (r, c, k, d, same) in &hits {
             let names = &uniq.iter().find(|u| u.0 == pics[*k].0).unwrap().1;
@@ -1480,6 +1529,10 @@ mod tests {
             let want = [(0, 0, "Greentusk"), (4, 0, "Corpsewade"), (6, 0, "Caged Mammoth"), (0, 2, "Nazir's Judgement"), (4, 2, "The Wicked Quill"), (7, 2, "Lifesprig")];
             assert_eq!(found, want.map(|(r, c, n)| (r, c, n.to_string())));
             assert_eq!(left, vec![(3, 0), (8, 0)]);
+        }
+        // 26 Dec, "the one item that wasn't being shown was 40 exalted": an omen between a robe and a charm.
+        if path.contains("1798279148") {
+            assert_eq!(left, vec![(0, 2), (1, 2), (3, 0), (3, 1), (7, 0), (9, 0)]);
         }
         if path.contains("1797677519") {
             assert_eq!(deferred, vec![(2, 1), (3, 0), (6, 1)]);

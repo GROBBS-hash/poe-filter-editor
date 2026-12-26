@@ -37,6 +37,7 @@ pub mod ground;
 pub mod item;
 pub mod keep;
 pub mod journey;
+pub mod looks;
 pub mod loot;
 pub mod maps;
 pub mod merc;

@@ -104,7 +104,9 @@ type Status = {
   assumptions: string[];
 };
 type GameFilter = { selected?: string | null; expected: string; matches: boolean };
-type Reply = { status: Status; area_level?: number | null; game_filter?: GameFilter | null; stackable: boolean };
+type Reply = { status: Status; area_level?: number | null; game_filter?: GameFilter | null; stackable: boolean;
+  /** The filter is older than this item: what it doesn't know ("Daggers"), and your filters that do. */
+  outdated?: { missing: string; better: string[] } | null };
 
 /** Stack amounts the slider snaps to, plus any cut-offs the filter already uses. */
 const STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 10000];
@@ -216,7 +218,7 @@ export default function ItemPanel({ start, inGame, replacing: replacingProp, onC
     try {
       const r = await invoke<Reply>("item_status", { item: p.item, fromScreen: p.from_screen });
       setStatus(r.status);
-      setExtra({ area_level: r.area_level, game_filter: r.game_filter, stackable: r.stackable });
+      setExtra({ area_level: r.area_level, game_filter: r.game_filter, stackable: r.stackable, outdated: r.outdated });
     } catch {
       setStatus(null);
     }
@@ -513,6 +515,8 @@ export default function ItemPanel({ start, inGame, replacing: replacingProp, onC
                 {/* 16 Dec: he wants "Modify this rule" one click away on F2, so it sits on this line, not in the fold. */}
                 {inGame && <div className="ec-rule-short"><span>{!shown(v.visibility) ? "Hidden" : "Shown"} by <b>{src?.tier_name || src?.label || v.decided_by || "base filter"}</b></span>
                   {canOpen && <button className="qm-change ec-rule-modify" onClick={change}>Modify this rule</button>}</div>}
+                {extra?.outdated && <div className="qm-rule-scope">This filter is older than <b>{extra.outdated.missing}</b>, so it can't sort them.
+                  {extra.outdated.better[0] ? <> <b>{extra.outdated.better[0]}</b> can.</> : <> It needs NeverSink's newest version.</>}</div>}
                 <RuleInfoPanel compact={inGame}>
                 <div className="qm-chips">{chips.filter(Boolean).map((c) => <span key={c} className="qm-chip">{c}</span>)}</div>
                 <RuleLine src={src} hidden={!shown(v.visibility)} onOpen={canOpen && !inGame ? change : undefined}

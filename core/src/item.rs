@@ -234,6 +234,8 @@ pub fn fill_class(item: &mut Item) {
     if item.item_class.trim().is_empty() {
         if let Some(c) = base_classes().get(&item.base_type) {
             item.item_class = c.clone();
+        } else if let Some(b) = crate::base_picks::poe2_bases().iter().find(|b| b.n == item.base_type) {
+            item.item_class = b.c.clone();
         }
     }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
+import { emptyMemory, remember, settle, type Glance } from "./favourMemory";
 import { bestMatch, filled, fromBytes, preload, type Candidate } from "./iconMatch";
 
 /** `gem`: a "Skill: …" / "Support: …" row, priced from the trade site (16 Dec); `pending`: still asking it. */
@@ -68,8 +69,10 @@ export type SpoilChecked = { row: number; col: number; name: string; value: numb
 export type SpoilsView = { cells: SpoilCell[]; pitch: number; size: number; cands: Candidate[]; divine: number | null;
   cols?: number; rows?: number; uniques?: SpoilUnique[]; ex_icon?: string | null; div_icon?: string | null; favours?: boolean; checked?: SpoilChecked[];
   /** Squares with the ritual mark (an item he deferred: the mark sits on its bottom right square). */
-  deferred?: [number, number][] };
-type Priced = { row: number; col: number; w: number; h: number; name: string; tiers: boolean; more: number | null; count: number | null; value: number; best: boolean; sure: boolean;
+  deferred?: [number, number][];
+  /** What each square looks like, row by row: the same number for the same look, 0 for empty (Ritual window). */
+  looks?: number[] };
+export type Priced = { row: number; col: number; w: number; h: number; name: string; tiers: boolean; more: number | null; count: number | null; value: number; best: boolean; sure: boolean;
   fell: number | null; checked: boolean; deferred: boolean };
 
 /** What hovering a tag would say (the window lets clicks through, so it's for the preview and the record). */
@@ -86,7 +89,7 @@ function spoilTip(p: Priced): string {
  *  The Ritual "Favours" window (19 Dec, he picked this look over a name banner and a ranked list): the same, uniques
  *  and stacks together (`favours`).
  *  The window sits exactly over the grid, never takes clicks and never shows in screen reads. */
-export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
+export function WarSpoilsWindow({ start, look }: { start?: SpoilsView; look?: Glance }) {
   const [v, setV] = useState<SpoilsView | null>(start ?? null);
   const [priced, setPriced] = useState<Priced[]>([]);
   const [loose, setLoose] = useState<[number, number][]>([]);
@@ -95,9 +98,13 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
   const before = useRef(new Map<string, string>());
   // The tags last shown, to note in overlays.log the ones that came or went (19 Dec: still "flickering around").
   const shownTags = useRef(new Set<string>());
+  // Prices already found, by the item's look (26 Dec, he asked: "is there any way we can cache pricing?").
+  const memory = useRef(emptyMemory());
+  const [glance, setGlance] = useState<Glance | null>(null);
+  useEffect(() => { if (look) setGlance(look); }, [look]);
   useEffect(() => {
-    const un = listen<SpoilsView>("warspoils-cells", (e) => setV(e.payload));
-    return () => { un.then((f) => f()); };
+    const un = [listen<SpoilsView>("warspoils-cells", (e) => setV(e.payload)), listen<Glance>("warspoils-glance", (e) => setGlance(e.payload))];
+    return () => { un.forEach((u) => u.then((f) => f())); };
   }, []);
   useEffect(() => {
     if (!v) return;
@@ -137,6 +144,7 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
         else out.push({ row: c.row, col: c.col, w: 1, h: 1, name: c.name, tiers: false, more: null, count: 1, value: c.value, best: false, sure: true, fell: null, checked: true,
           deferred: (v.deferred ?? []).some(([r, cc]) => r === c.row && cc === c.col) });
       }
+      if (v.looks?.length) remember(memory.current, out, v.looks, v.cols ?? 12);
       // No star on a deferred item: it shows no price (below).
       const top = out.filter((p) => !p.deferred).reduce<Priced | null>((a, b) => (!a || b.value > a.value ? b : a), null);
       if (top && out.length > 1) top.best = true;
@@ -149,6 +157,8 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
         if (came.length || went.length) invoke("overlay_note", { text: `tags${came.length ? ` + ${came.join(", ")}` : ""}${went.length ? ` - ${went.join(", ")}` : ""}` }).catch(() => {});
         shownTags.current = now;
         setPriced(out); setLoose(loose);
+        // The first look only: a glance is always newer than the picture that was just matched.
+        if (v.looks?.length) { const first = { looks: v.looks, deferred: v.deferred ?? [], mouse: null }; setGlance((g) => g ?? first); }
       }
     })();
     return () => { gone = true; };
@@ -164,9 +174,16 @@ export function WarSpoilsWindow({ start }: { start?: SpoilsView }) {
   // item (19 Dec, he asked: on his deferred charm the badge and the price ran into each other, and "if we've already
   // deferred them" the price matters less): just the frame and the badge.
   const badge = (wide: boolean) => <span className="ws-defer" style={{ fontSize: Math.max(10, font * 0.8) }} title="Deferred: defer it again each time and it gets cheaper until you can take it">{wide ? "↻ Deferred" : "↻"}</span>;
-  return <div className="ws-grid">{loose.map(([r, c]) => (
+  // The Ritual window: what is on show now, with the remembered ones put back and the covered ones gone.
+  const now = v.favours && glance?.looks.length ? settle(memory.current, priced, v.looks ?? [], glance, v.cols ?? 12) : { tags: priced, loose };
+  // The price sits at the bottom of its item: gone while the mouse is on it (26 Dec: "I don't want our overlay to be over my mouse").
+  const under = (p: Priced) => {
+    const m = v.favours ? glance?.mouse : null;
+    return !!m && m[0] >= p.col * v.pitch && m[0] < (p.col + p.w) * v.pitch && m[1] >= (p.row + p.h - 0.45) * v.pitch && m[1] < (p.row + p.h) * v.pitch;
+  };
+  return <div className="ws-grid">{now.loose.map(([r, c]) => (
     <div key={`d-${r}-${c}`} className="ws-cell deferred" style={sq(r, c, 1, 1)}>{badge(false)}</div>
-  ))}{priced.map((p) => (
+  ))}{now.tags.filter((p) => !under(p)).map((p) => (
     p.deferred ? <div key={`${p.row}-${p.col}`} className="ws-cell deferred" style={sq(p.row, p.col, p.w, p.h)}>{badge(p.w * p.h > 1)}</div> :
     <div key={`${p.row}-${p.col}`} className={`ws-cell ${p.best ? "best" : ""} ${p.w * p.h > 1 ? "big" : ""} ${p.fell != null ? "fell" : ""} ${p.checked ? "checked" : ""}`}
       style={sq(p.row, p.col, p.w, p.h)}

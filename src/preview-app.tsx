@@ -613,6 +613,11 @@ mockIPC((cmd, args) => {
       by_user_edit: true, uncertain: [], decided_by: "Style: Rare Map (Tier 16)",
       style: { font_size: 45, text: [145, 30, 220, 255], border: [145, 30, 220, 255], background: [255, 255, 255, 255] },
       source: { kind: "edit", label: "Style: Rare Map (Tier 16)", type_path: [], tier: null, section: null, tier_name: null } } } };
+    // His Hexed Blade on "Red maps - d2 sounds" (26 Dec): a filter from before daggers.
+    if (it.base_type === "Hexed Blade") return { area_level: 69, stackable: false, outdated: { missing: "Daggers", better: ["Red maps - Uber - D2", "Early Maps"] },
+      status: { assumptions: [], by_stack: [], verdict: { visibility: "Show", reason: "", by_user_edit: false, uncertain: [], decided_by: "",
+      style: { font_size: 45, text: [0, 255, 255, 255], border: [0, 255, 255, 255], background: [255, 0, 255, 255], sound: "Game sound 3" },
+      source: { kind: "neversink", label: "", type_path: ["anyremaining"], tier: "restex", section: "Everything else", tier_name: "New items, not tiered yet" } } } };
     const hidden = it.base_type === "Iron Ring";
     // Like his Omen of Return (24 Nov): hidden by an edit for just this one item.
     if (hidden) return { area_level: 83, stackable: false, status: { assumptions: [], by_stack: [], verdict: { visibility: "Hide", reason: "", by_user_edit: true, uncertain: [],
@@ -792,10 +797,13 @@ function SpoilsPreview() {
 // Braid with a Ctrl+D price of 14 ex (blue tick).
 // ?favours=deferred (19 Dec): his read-1797677519 (mockups/favours-deferred-shot.png, kept out of git, cut the same way):
 // two deferred Greentusks and a deferred stack, with what the app's test found in it (favours_shot).
+// ?favours=memory (26 Dec): his read-1798279148 (mockups/favours-memory-shot.png, kept out of git, cut the same way), with
+// the prices remembered. A "favours-look" event says what the window looks like now: { cover: squares, defer: squares, mouse }.
 function FavoursPreview() {
   const variant = new URLSearchParams(location.search).get("favours");
-  const demo = variant === "checked", deferredShot = variant === "deferred";
-  const shot = deferredShot ? "/mockups/favours-deferred-shot.png" : "/mockups/favours-shot.png";
+  const demo = variant === "checked", deferredShot = variant === "deferred", mem = variant === "memory";
+  const [look, setLook] = useStateWs<{ looks: number[]; deferred: [number, number][]; mouse: [number, number] | null } | undefined>(undefined);
+  const shot = mem ? "/mockups/favours-memory-shot.png" : deferredShot ? "/mockups/favours-deferred-shot.png" : "/mockups/favours-shot.png";
   const [v, setV] = useStateWs<SpoilsView | null>(null);
   const [gx, gy, pitch, size] = [55, 334.5, 105.36, 102.86];
   useEffectWs(() => { (async () => {
@@ -813,8 +821,8 @@ function FavoursPreview() {
       const fell = demo && name === "Oaksworn" ? -91 : main.change != null && main.change <= -50 ? main.change : null;
       return { row, col, w, h, name, value: main.value, more, sure: true, fell, deferred: deferred.some(([r, cc]) => r === row + h - 1 && cc === col + w - 1) };
     };
-    const deferred: [number, number][] = deferredShot ? [[2, 1], [3, 0], [6, 1]] : [];
-    const uniques = deferredShot
+    const deferred: [number, number][] = mem ? [[2, 1], [3, 0]] : deferredShot ? [[2, 1], [3, 0], [6, 1]] : [];
+    const uniques = mem ? [un(0, 0, 2, 3, "Greentusk", null), un(4, 0, 2, 3, "The Black Doubt", null), un(8, 0, 1, 1, "Igniferis", null), un(7, 1, 2, 3, "Necromantle", null)] : deferredShot
       ? [un(0, 0, 2, 3, "Greentusk", null), un(4, 0, 2, 3, "Greentusk", null), { ...un(0, 2, 2, 3, "Feathered Fortress", null), sure: false }, un(3, 2, 2, 4, "Shyaba", 120.8)]
       : [un(0, 0, 2, 2, "Atziri's Disdain", 268.4), un(2, 0, 2, 1, "Midnight Braid", null), un(3, 0, 2, 3, "Oaksworn", 35.51)];
     const taken = new Set(uniques.flatMap((u) => Array.from({ length: u.w * u.h }, (_, i) => `${u.row + Math.floor(i / u.w)},${u.col + (i % u.w)}`)));
@@ -828,11 +836,18 @@ function FavoursPreview() {
       for (let i = 0; i < 400; i++) px.push(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
       cells.push({ row, col, px, count: null, deferred: deferred.some(([r, cc]) => r === row && cc === col) });
     }
-    setV({ cells, pitch, size, cands, divine, cols: 12, rows: 10, ...orbs, favours: true, uniques, deferred,
+    const full = new Set(["0,2", "1,2", "3,0", "3,1", "7,0", "9,0", ...taken]);
+    const looks = Array.from({ length: 120 }, (_, i) => (full.has(`${Math.floor(i / 12)},${i % 12}`) ? i + 1 : 0));
+    if (mem) window.addEventListener("favours-look", (e) => {
+      const d = (e as CustomEvent<{ cover?: [number, number][]; defer?: [number, number][]; mouse?: [number, number] }>).detail, l = [...looks];
+      for (const [r, cc] of d.cover ?? []) l[r * 12 + cc] = 900 + r * 12 + cc;
+      setLook({ looks: l, deferred: [...deferred, ...(d.defer ?? [])], mouse: d.mouse ?? null });
+    });
+    setV({ cells, pitch, size, cands, divine, cols: 12, rows: 10, ...orbs, favours: true, uniques, deferred, looks: mem ? looks : undefined,
       checked: demo ? [{ row: 2, col: 1, name: "Midnight Braid", value: 14 }] : [] });
   })(); }, []);
   return <div style={{ width: 1400, height: 1500, position: "relative", background: `url(${shot})` }}>
-    {v && <div style={{ position: "absolute", left: gx, top: gy, width: pitch * 12, height: pitch * 10, transform: "translateZ(0)" }}><WarSpoilsWindow start={v} /></div>}
+    {v && <div style={{ position: "absolute", left: gx, top: gy, width: pitch * 12, height: pitch * 10, transform: "translateZ(0)" }}><WarSpoilsWindow start={v} look={look} /></div>}
   </div>;
 }
 // ?runeshape: the Runeshape prices over his 15 Dec screenshot (mockups/runeshape-shot.png, kept out of git), placed
