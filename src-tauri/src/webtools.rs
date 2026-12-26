@@ -362,31 +362,89 @@ fn clear_copied_poe2(app: &AppHandle, w: &tauri::WebviewWindow) {
     }
 }
 
+/// The trade browser's own pathofexile.com logins (the site gives every visitor one, signed in or not).
+fn trade_logins(w: &tauri::WebviewWindow) -> Vec<tauri::webview::Cookie<'static>> {
+    let site: tauri::Url = "https://www.pathofexile.com/".parse().unwrap();
+    w.cookies_for_url(site).unwrap_or_default().into_iter().filter(|c| c.name() == "POESESSID").collect()
+}
+
+/// Copy Lodestone's login in when it's a new one, or when the trade browser has none at all: the copy only lives until
+/// Lodestone closes, so going by "already copied once" left him signed out after every restart (26 Dec 2026).
+fn copy_needed(copied_before: Option<&str>, print: &str, has_one: bool) -> bool { !has_one || copied_before != Some(print) }
+
 fn copy_login(app: &AppHandle, w: &tauri::WebviewWindow, force: bool) -> bool {
     let (live, saved) = our_logins(app);
-    let Some(sess) = live.or(saved) else { return false };
+    // Straight after the login window the saved one is the one just checked with the site.
+    let Some(sess) = (if force { saved.or(live) } else { live.or(saved) }) else { return false };
     // A fingerprint of the last one copied (not the login itself).
     let mark = own_browser_dir(app).map(|d| d.join("login-copied.txt"));
     let print = { use std::hash::{Hash, Hasher}; let mut h = std::collections::hash_map::DefaultHasher::new(); sess.hash(&mut h); h.finish().to_string() };
-    if !force { if let Ok(m) = &mark { if std::fs::read_to_string(m).ok().as_deref() == Some(print.as_str()) { return false; } } }
+    let old = trade_logins(w);
+    let before = mark.as_ref().ok().and_then(|m| std::fs::read_to_string(m).ok());
+    if !force && !copy_needed(before.as_deref(), &print, !old.is_empty()) { return false; }
+    // Any there go first: given two, the site reads only the first, and a signed-out one there means signed out
+    // (checked with my-account, 26 Dec 2026).
+    let had = old.len();
+    for c in old { let _ = w.delete_cookie(c); }
     // Only pathofexile.com. PoE 2's trade site moved to pathofexile2.com (19 Dec 2026), which has a sign-in of its own
     // (a code hand-off that ends in the page's own storage) and a POESESSID of its own: copying ours there overwrote
     // the one its sign-in had just made, and he was sent back to "Sign in" every time.
-    let c = tauri::webview::Cookie::build(("POESESSID", sess.clone())).domain(".pathofexile.com").path("/").secure(true).http_only(true).build();
-    let ok = w.set_cookie(c).is_ok();
-    if ok { if let Ok(m) = mark { let _ = std::fs::write(m, print); } }
-    ok
+    let c = tauri::webview::Cookie::build(("POESESSID", sess.clone())).domain(".pathofexile.com").path("/").secure(true).http_only(true)
+        .same_site(tauri::webview::cookie::SameSite::Lax).build();
+    if w.set_cookie(c).is_err() { return false; }
+    // Setting one isn't answered: read it back, so a page isn't opened before it's in.
+    let mut now = 0;
+    let mut ours = false;
+    for _ in 0..10 {
+        let got = trade_logins(w);
+        now = got.len();
+        ours = now == 1 && got[0].value() == sess;
+        if ours { break; }
+        thread::sleep(Duration::from_millis(100));
+    }
+    login_note(app, &format!("copied: had {had}, now {now}, ours in: {ours}"));
+    if ours { if let Ok(m) = mark { let _ = std::fs::write(m, print); } }
+    ours
 }
+
+/// `trade_login.log` in the data folder: what happened at each sign-in, never the login itself.
+fn login_note(app: &AppHandle, what: &str) {
+    use std::io::Write;
+    let file = app.state::<AppState>().data_dir.join("trade_login.log");
+    if std::fs::metadata(&file).is_ok_and(|m| m.len() > 100_000) { let _ = std::fs::remove_file(&file); }
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(file) { let _ = writeln!(f, "{at} {what}"); }
+}
+
+/// Where a trade tab goes once the login is copied in. The sign-in page knows the search it came from (`redir`), so it
+/// is opened again and passes straight on to it; other pages stay; None = nothing to do.
+fn after_sign_in(url: &tauri::Url) -> Option<tauri::Url> {
+    if url.host_str() != Some("www.pathofexile.com") || !url.path().starts_with("/login") { return None; }
+    url.query_pairs().any(|(k, v)| k == "redir" && v.starts_with('/')).then(|| url.clone())
+}
+
+/// When the login was last copied in by the button: a sign-in page again within seconds means the site refused it.
+static RELOGIN_AT: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 
 /// The trade page's "Sign in with your saved login" (11 Dec: its own sign-in box didn't fill in his password, so he
 /// couldn't sign in): after Lodestone's own login window (`poe_login`, which has his saved password) signs in, its
-/// login is copied into the trade page and the trade page opens again.
+/// login is copied into the trade page and every tab waiting at the sign-in page goes on to its own search.
 #[tauri::command]
 pub async fn webtool_relogin(app: AppHandle) -> Result<(), String> {
     let s = site("trade")?;
-    let w = app.get_webview_window(&win_label("trade")).ok_or("Open Web tools > Trade site first")?;
-    if !copy_login(&app, &w, true) { return Err("Lodestone has no pathofexile.com login yet: sign in in its login window first".into()); }
-    w.navigate(home(s, active_game(&app.state::<AppState>())).parse().map_err(err)?).map_err(err)
+    let shown = win_label("trade");
+    let w = app.get_webview_window(&shown).ok_or("Open Web tools > Trade site first")?;
+    let (live, saved) = our_logins(&app);
+    if live.is_none() && saved.is_none() { return Err("Lodestone has no pathofexile.com login yet: sign in in its login window first".into()); }
+    if !copy_login(&app, &w, true) { return Err("Your login couldn't be put into the trade page. Sign in on the page itself this once".into()); }
+    *RELOGIN_AT.lock().unwrap() = Some(std::time::Instant::now());
+    for (l, t) in app.webview_windows() {
+        if l != label("trade") && !l.starts_with("webtool-trade-t") { continue; }
+        let on = t.url().ok().and_then(|u| after_sign_in(&u));
+        if let Some(to) = on { let _ = t.navigate(to); }
+        else if l == shown { let _ = t.navigate(home(s, active_game(&app.state::<AppState>())).parse().map_err(err)?); }
+    }
+    Ok(())
 }
 
 /// The last page each site's window loaded.
@@ -405,7 +463,12 @@ fn after_load(app: &AppHandle, id: &str, w: &tauri::WebviewWindow, url: &tauri::
     // pathofexile2.com signs in by itself only, so there the bar just says how.
     let poe2 = url.host_str().is_some_and(|h| h.ends_with("pathofexile2.com"));
     let signing = path.starts_with("/login") || (poe2 && path.starts_with("/oauth"));
-    { use tauri::Emitter; let _ = app.emit("webtool-trade-login", signing.then_some(if poe2 { "poe2" } else { "poe1" })); }
+    // Back at the sign-in page seconds after the button: the site didn't take the login, so the bar says what to do.
+    let again = RELOGIN_AT.lock().unwrap().is_some_and(|t| t.elapsed() < Duration::from_secs(25));
+    if again || signing {
+        login_note(app, &format!("{} at {}{path}{}", w.label(), url.host_str().unwrap_or(""), if again { ", just after signing in" } else { "" }));
+    }
+    { use tauri::Emitter; let _ = app.emit("webtool-trade-login", signing.then_some(if poe2 { "poe2" } else if again { "refused" } else { "poe1" })); }
     // pathofexile2.com goes back to the search itself after signing in, and its way back carries a one-time code in
     // the address: sending it to the trade page threw the code away (19 Dec), so only pathofexile.com is sent back.
     if poe2 || url.query_pairs().any(|(k, _)| k == "code") { return; }
@@ -930,6 +993,24 @@ pub fn webtool_ext_remove(app: AppHandle, dir: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_login_goes_in_again_after_a_restart() {
+        assert!(copy_needed(Some("1"), "1", false), "copied before, but the browser forgot it when Lodestone closed");
+        assert!(!copy_needed(Some("1"), "1", true), "a sign-in done on the trade page stays");
+        assert!(copy_needed(Some("1"), "2", true), "a new login goes in");
+        assert!(copy_needed(None, "2", true));
+    }
+
+    #[test]
+    fn after_signing_in_each_tab_goes_on_to_its_search() {
+        let u = |s: &str| s.parse::<tauri::Url>().unwrap();
+        let login = u("https://www.pathofexile.com/login?redir=%2Foauth%2Fauthorize%3Fclient_id%3Dinternal%26state%3Dx");
+        assert_eq!(after_sign_in(&login), Some(login.clone()));
+        assert_eq!(after_sign_in(&u("https://www.pathofexile.com/login")), None);
+        assert_eq!(after_sign_in(&u("https://pathofexile2.com/trade/search/poe2/Standard")), None);
+        assert_eq!(after_sign_in(&u("https://www.pathofexile.com/login?redir=https%3A%2F%2Felsewhere.com")), None);
+    }
 
     #[test]
     fn trade_tab_titles() {

@@ -193,11 +193,11 @@ export default function WebToolPage({ tool, covered, game, pin }: { tool: WebToo
 
   // The trade site's sign-in box doesn't have his saved password (it keeps its own storage), so on its sign-in page
   // the bar offers Lodestone's own login window, which does; its login is then copied in (11 Dec 2026).
-  const [loginPage, setLoginPage] = useState<"poe1" | "poe2" | null>(null);
+  const [loginPage, setLoginPage] = useState<"poe1" | "poe2" | "refused" | null>(null);
   const [signing, setSigning] = useState(false);
   useEffect(() => {
     if (tool.id !== "trade") return;
-    const a = listen<"poe1" | "poe2" | null>("webtool-trade-login", (e) => setLoginPage(e.payload));
+    const a = listen<"poe1" | "poe2" | "refused" | null>("webtool-trade-login", (e) => setLoginPage(e.payload));
     const b = listen<{ ok: boolean; error: string | null }>("poe-login", (e) => {
       setSigning(false);
       if (e.payload.ok) invoke("webtool_relogin").then(() => setLoginPage(null)).catch((x) => setError(friendly(x)));
@@ -292,6 +292,10 @@ export default function WebToolPage({ tool, covered, game, pin }: { tool: WebToo
         <div className="note small">This is the <b>new PoE 2 site</b> (pathofexile2.com). It has its own sign-in, so Lodestone's saved pathofexile.com login
           can't be used here. Sign in on this page once and it keeps you signed in, and it offers to remember your password. Don't know your password?
           Chrome keeps it: in Chrome open <b>Settings → Passwords</b> (Google Password Manager) and search <b>pathofexile</b>.</div>
+      )}
+      {loginPage === "refused" && !exts && (
+        <div className="note small">The trade site didn't take your saved login. <b>Sign in on this page once</b>, the same way you do in Chrome, and it goes on to your search.
+          Or <button className="link small" onClick={outside}>open it in your browser ↗</button></div>
       )}
       {loginPage === "poe1" && !exts && (
         <div className="note small">Password not filling in? <button className="primary small" disabled={signing} onClick={signIn}>{signing ? "Waiting for you to sign in…" : "Sign in with your saved login"}</button> opens Lodestone's own pathofexile.com sign-in, which remembers your password. Once you're in, the trade site opens signed in.</div>
