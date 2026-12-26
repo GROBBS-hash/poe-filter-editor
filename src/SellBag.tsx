@@ -6,13 +6,23 @@ import { friendly } from "./errors";
 import { CURS, chaosOf, ratesOf, resellKey, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
 import { askFor, itemName, matchBag, resellPrice, wholeBag, type BagItem, type Match } from "./bagMatch";
 import { pricesKey, runPriceQueue, type LivePrice } from "./wishPrices";
-import { checkedPrice, same } from "./shopPrice";
+import { CHECKED, checkedPrice, same } from "./shopPrice";
 import { soldBefore } from "./saleHistory";
 import { rarityClass, rarityOf } from "./rarity";
 import { Amount, Before, OnePrice, Orb, readSales, type Opt, type State } from "./ShopTab";
 
 /** Sell from my bag (23 Dec 2026): looks through the bag, keeps what's on Resell, prices each by its rolls and shows the list;
  *  `shop_app.rs` then puts the ticked ones in the open shop tab at exactly these prices. */
+
+/** A price in the money he paid with (else divines from one up, or chaos), to see at a glance if it's more (26 Dec 2026: "If I
+ *  bought something for 3 divine and it wants to sell it for chaos or exalt, that's fine, but I want to know how much then").
+ *  Null when it's in that money already. */
+export function sameIn(p: Paid, paid: Cur | null, r: Rates): Paid | null {
+  const c = chaosOf(p, r), cur: Cur = paid ?? (c != null && r.divine && c >= r.divine ? "divine" : "chaos"), per = chaosOf({ n: 1, cur }, r);
+  if (c == null || !per || cur === p.cur) return null;
+  const n = c / per;
+  return n < 0.01 ? null : { n: n >= 10 ? Math.round(n) : n >= 1 ? Math.round(n * 10) / 10 : Math.round(n * 100) / 100, cur };
+}
 
 const read = <T,>(key: string, none: T): T => { try { return (JSON.parse(localStorage.getItem(key) || "null") as T) ?? none; } catch { return none; } };
 
@@ -62,17 +72,30 @@ export function SellBag({ o, set, did, setDid, said, setSaid }: { o: Opt; set: (
       if (me !== run.current) return;
       const prices = read<Record<string, LivePrice>>(pricesKey(true), {});
       const ready: Record<string, LivePrice> = {};
-      for (const x of found.found) { const p = (all ? checkedPrice(x.bag.text) : null) ?? resellPrice(x, prices, league) ?? had(x.bag.text); if (p) ready[x.bag.id] = p; }
+      for (const x of found.found) { const p = checkedPrice(x.bag.text) ?? resellPrice(x, prices, league) ?? had(x.bag.text); if (p) ready[x.bag.id] = p; }
       setLps((p) => ({ ...ready, ...p }));
       const ask = found.found.filter((x) => !ready[x.bag.id] && !lps[x.bag.id]).map((x) => ({ key: x.bag.id, item: x.bag.text }));
       if (!ask.length) return;
       const texts = new Map(found.found.map((x) => [x.bag.id, same(x.bag.text)]));
       setBusy("Looking up prices…");
-      await runPriceQueue(ask, league, true, () => me === run.current, (k, lp) => { if (!lp.err) found20.set(texts.get(k)!, lp); if (me === run.current) setLps((p) => ({ ...p, [k]: lp })); },
+      await runPriceQueue(ask, league, true, () => me === run.current, (k, lp) => { if (!lp.err) found20.set(texts.get(k)!, lp); if (me === run.current) setLps((p) => (p[k]?.rolls ? p : { ...p, [k]: lp })); },
         (done, n) => { if (me === run.current) setBusy(`Looking up prices: ${done + 1} of ${n}…${n - done > 5 ? ` About ${Math.ceil(((n - done) * 10) / 60)} min, so the trade site isn't rushed.` : ""}`); }).catch((x) => { if (me === run.current) setSaid(friendly(x)); });
       if (me === run.current) setBusy("");
     })();
   }, [m]);
+
+  // A Ctrl+D while the list is up: that's the price now, without looking again (26 Dec 2026: he checked a jewel at 3 chaos and
+  // the list went on saying 5 exalted). The price window is another window, so this hears it.
+  useEffect(() => {
+    if (!m || one) return;
+    const h = (e: StorageEvent) => {
+      if (e.key !== CHECKED) return;
+      const now = m.found.flatMap((x) => { const p = checkedPrice(x.bag.text); return p ? [[x.bag.id, p] as const] : []; });
+      if (now.length) setLps((p) => ({ ...p, ...Object.fromEntries(now) }));
+    };
+    window.addEventListener("storage", h);
+    return () => window.removeEventListener("storage", h);
+  }, [m, one]);
 
   const rows = (m?.found ?? []).map((x) => {
     const lp = lps[x.bag.id], base = one ? (fix.n > 0 ? fix : null) : askFor(lp), typed = own[x.bag.id];
@@ -80,10 +103,10 @@ export function SellBag({ o, set, did, setDid, said, setSaid }: { o: Opt; set: (
     const r: Rates = lp?.divine ? { divine: lp.divine, exalted: lp.exalted } : known;
     const c = p && chaosOf(p, r), paid = x.b && x.b.paid.n > 0 ? chaosOf(x.b.paid, r) : null, dear = o.dear && chaosOf(o.dear, r);
     const over = !one && !o.dearOk && dear != null && c != null && c >= dear, loss = paid != null && c != null && c < paid - 1e-9;
-    const d = did[x.bag.id];
+    const d = did[x.bag.id], worth = p && sameIn(p, x.b && x.b.paid.n > 0 ? x.b.paid.cur : null, r);
     // Ticked before there's a price: it goes in as soon as there is one. A price he typed is a yes, whatever he paid.
     const want = flip[x.bag.id] ?? (typed ? !!p : !!p && !(over || loss || x.money));
-    return { ...x, base, p, typed, over, loss, d, want, on: want && !!p && d?.state !== "done", asked: one || !!lp, cur: p?.cur ?? typed?.cur ?? base?.cur ?? x.b?.paid.cur ?? "chaos" as Cur };
+    return { ...x, base, p, worth, typed, over, loss, d, want, on: want && !!p && d?.state !== "done", asked: one || !!lp, cur: p?.cur ?? typed?.cur ?? base?.cur ?? x.b?.paid.cur ?? "chaos" as Cur };
   });
   const on = rows.filter((r) => r.on), waiting = rows.filter((r) => r.want && !r.p && r.d?.state !== "done").length;
   // The next orb, for the same worth when it's still the looked-up price; a number he typed stays as it is.
@@ -130,7 +153,8 @@ export function SellBag({ o, set, did, setDid, said, setSaid }: { o: Opt; set: (
               <span className="st-paid" title="What you paid">{r.b && r.b.paid.n > 0 && <>paid <Orb p={r.b.paid} /></>}</span>
               <span className="st-ask"><input className="text" inputMode="numeric" aria-label={`Price for ${n.name || n.base}`} placeholder={r.asked ? "price" : "…"} value={r.typed ? r.typed.n || "" : r.base?.n ?? ""} disabled={r.d?.state === "done"}
                 onChange={(e) => setOwn({ ...own, [r.bag.id]: { n: Math.max(0, parseInt(e.target.value, 10) || 0), cur: r.cur } })} />
-                <button type="button" disabled={r.d?.state === "done"} title={`${r.cur[0].toUpperCase() + r.cur.slice(1)} Orb: click for another orb`} aria-label={`Orb for ${n.name || n.base}: ${r.cur}`} onClick={(e) => { e.preventDefault(); nextOrb(r); }}><CurrencyIcon id={r.cur} size={18} /></button></span>
+                <button type="button" disabled={r.d?.state === "done"} title={`${r.cur[0].toUpperCase() + r.cur.slice(1)} Orb: click for another orb`} aria-label={`Orb for ${n.name || n.base}: ${r.cur}`} onClick={(e) => { e.preventDefault(); nextOrb(r); }}><CurrencyIcon id={r.cur} size={18} /></button>
+                {r.worth && <small title="The same price in other money">= <Orb p={r.worth} /></small>}</span>
             </label>
           );
         })}

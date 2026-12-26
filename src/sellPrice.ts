@@ -74,9 +74,9 @@ function cheapestOf<L extends Ask>(list: L[], at: number): L | null {
  *  of mods, and a dead one beside it only makes it look rare. So each "all but one" is priced on its own, and the dearest set
  *  that enough people sell is what it's worth. All the mods together count only when plenty sell that too.
  *  `without`: the mod left out, null when all count. Null: too few to tell. */
-export function bestSet<L extends Ask>(listings: L[], has: boolean[][], at = Date.now()): { list: L[]; without: number | null; now: L } | null {
+export function bestSet<L extends Ask>(listings: L[], has: boolean[][], at = Date.now()): { list: L[]; without: number | null; now: L; /** Enough sellers of that set to go by. */ sure: boolean } | null {
   const s = setsOf(listings, has, at).find((x) => x.best);
-  return s?.now ? { ...s, now: s.now } : null;
+  return s?.now ? { ...s, now: s.now, sure: s.many >= (s.without === null ? 10 : 5) } : null;
 }
 /** Every set with its price in chaos and how many sell it, all the mods together first. Sets nobody (or only one or two) sells
  *  have no price. */
@@ -92,4 +92,27 @@ export function setsOf<L extends Ask>(listings: L[], has: boolean[][], at = Date
   // Few of any: the cheapest set, so a handful of hopeful sellers don't set the price.
   const pick = sure ?? sets.filter((s) => s.without !== null).sort((a, b) => a.ask! - b.ask!)[0];
   return all.map((s) => ({ ...s, best: s === pick }));
+}
+
+/** Mods buyers of any build look for on a jewel, whatever weapon they use. */
+const WANTED = [/^\d[\d.]*% increased (Attack|Cast|Skill) Speed$/i, /^\d[\d.]*% increased (Attack |Spell |Elemental |Physical |Chaos |Fire |Cold |Lightning |Projectile |Melee )?Damage$/i, /Critical (Hit Chance|Damage Bonus|Strike Chance|Strike Multiplier)$/i,
+  /^\d[\d.]*% increased (Critical .* for (Attacks|Spells))$/i, /increased maximum (Life|Energy Shield|Mana)$/i, /^Minions deal /i, /increased Area of Effect$/i, /Penetrates? .*Resistances?$/i];
+
+/** A rare jewel with only the two mods buyers want left in its text, for a search on just those (26 Dec 2026, his Vivid
+ *  Delirium: spear damage, attack damage, poison duration, attack speed. Nobody sells three of those four, so it came out at
+ *  5 exalted or nothing; attack damage with attack speed alone sells from 3 chaos). Null unless exactly two stand out: with
+ *  three good ones, a pair would sell it short. Needs the long copy, with a line in brackets above each mod. */
+export function pairText(raw: string): { text: string; mods: string[] } | null {
+  if (!/^Item Class: Jewels\s*$/m.test(raw) || !/^Rarity: Rare\s*$/m.test(raw)) return null;
+  const lines = raw.split(/\r?\n/), blocks: { at: number; end: number; mod: string }[] = [];
+  lines.forEach((l, i) => {
+    if (!/^\{ .*(Prefix|Suffix) Modifier/.test(l)) return;
+    let end = i + 1;
+    while (end < lines.length && lines[end].trim() && !/^(\{|-{4,}|Place into)/.test(lines[end])) end++;
+    blocks.push({ at: i, end, mod: lines.slice(i + 1, end).join(" ").replace(/\([\d.]+[-\u2013][\d.]+\)/g, "").replace(/ \([a-z ]+\)$/i, "").trim() });
+  });
+  const good = blocks.filter((b) => WANTED.some((w) => w.test(b.mod)));
+  if (blocks.length < 3 || good.length !== 2) return null;
+  const drop = blocks.filter((b) => !good.includes(b));
+  return { text: lines.filter((_, i) => !drop.some((b) => i >= b.at && i < b.end)).join("\n"), mods: good.map((b) => b.mod) };
 }

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { CurrencyIcon } from "./icons";
 import { tradeQuery, type Buy } from "./wishlistGuides";
-import { askChaos, bestSet, sellPrices } from "./sellPrice";
+import { askChaos, bestSet, pairText, sellPrices } from "./sellPrice";
 
 /** Live trade prices for wishlist searches, shared by the Wishlist and the Resell page (17 Dec 2026). */
 
@@ -49,18 +49,42 @@ export function WithOrbs({ text }: { text: string }) {
 }
 
 export type RollAnswer = { listings: { amount: number; currency: string; chaos: number | null; account: string; seller?: string; indexed: string }[];
-  total: number; loose: number; rolls: string[]; has?: boolean[][]; divine?: number; exalted?: number };
+  total: number; loose: number; rolls: string[]; has?: boolean[][]; good?: boolean[]; divine?: number; exalted?: number };
 /** What your own copy goes for: the cheapest believable seller of one as good (the Ctrl+D window's Sell now), with fewer
  *  than three sellers the cheapest of them. Null when nobody sells one like it. */
 export function rollPrice(r: RollAnswer): Omit<LivePrice, "at"> | null {
   const set = r.has?.length ? bestSet(r.listings, r.has) : null;
   if (set) r = { ...r, listings: set.list, rolls: r.rolls.filter((_, k) => k !== set.without), has: undefined };
   const p = set ? null : sellPrices(r.listings);
-  const now = set?.now ?? p?.now ?? r.listings.filter((l) => (l.chaos ?? 0) > 0).sort((a, b) => a.chaos! - b.chaos!)[0];
+  let now = set?.now ?? p?.now ?? r.listings.filter((l) => (l.chaos ?? 0) > 0).sort((a, b) => a.chaos! - b.chaos!)[0];
   if (!now) return null;
+  let ask = p ? askChaos(p) : now.chaos!;
+  // Few as good as yours, so worse ones were looked at too: those don't set your price while one as good asks more (26 Dec,
+  // his Agnar: 88 chaos, when the cheapest with his rolls asked 5 divine, 123). Never over twice what the worse ones ask.
+  if (r.loose > 0 && !set) {
+    const good = r.listings.filter((l, i) => (l.chaos ?? 0) > 0 && r.good?.[i]).sort((a, b) => a.chaos! - b.chaos!)[0];
+    if (good && good.chaos! > ask) { if (good.chaos! <= ask * 2) { now = good; ask = good.chaos!; } else ask *= 2; }
+  }
   return { total: r.total, low: now.chaos!, typical: now.chaos!, divine: r.divine, exalted: r.exalted,
-    rolls: { list: { n: now.amount, cur: now.currency }, wait: p?.wait?.chaos ?? undefined, ask: p ? askChaos(p) : now.chaos!, loose: r.loose, by: r.rolls,
+    rolls: { list: { n: now.amount, cur: now.currency }, wait: p?.wait?.chaos ?? undefined, ask, loose: r.loose, by: r.rolls,
       sellers: new Set(r.listings.map((l) => l.seller || l.account)).size } };
+}
+
+/** First answers waiting for their second search, when the site was busy in between. */
+const half = new Map<string, RollAnswer>();
+/** What an item goes for by its rolls. A rare jewel nobody sells close to is looked up again by just the two mods buyers want
+ *  (`pairText`). `all`: how many rolls yours has. Throws "busy" like `roll_price`; asking again picks up where it was. */
+export async function askRolls(text: string, league: string, poe2: boolean): Promise<{ p: Omit<LivePrice, "at"> | null; all: number }> {
+  const two = poe2 ? pairText(text) : null, key = `${league}|${text}`, r = half.get(key) ?? await invoke<RollAnswer>("roll_price", { text, league, poe2, once: !!two });
+  const p = rollPrice(r), set = r.has?.length ? bestSet(r.listings, r.has) : null, pair = set?.sure ? null : two;
+  if (!pair) return { p, all: r.rolls.length };
+  const fresh = !half.has(key);
+  half.set(key, r);
+  if (fresh) await sleep(2500);
+  const b = await invoke<RollAnswer>("roll_price", { text: pair.text, league, poe2 });
+  half.delete(key);
+  const q = rollPrice(b);
+  return { p: q && (!p || q.rolls!.sellers >= 3) ? q : p, all: r.rolls.length };
 }
 
 /** Asks the trade site for each search in turn, one every ~3.5 s, only while `live()` says the page is still open, and
@@ -73,7 +97,7 @@ export async function runPriceQueue(jobs: { key: string; b?: Buy; item?: string 
     for (let tries = 0; live(); tries++) {
       try {
         if (item) {
-          const mine = rollPrice(await invoke<RollAnswer>("roll_price", { text: item, league, poe2 }));
+          const mine = (await askRolls(item, league, poe2)).p;
           if (mine || !b) { got(key, { ...(mine ?? { total: 0 }), at: Date.now() }); break; }
           await sleep(3500);
         }

@@ -3076,6 +3076,7 @@ const SQ_LINK: GemLink = { skill: "Holyflame Link", on: "You, from The Hallowed 
 const SQ_LEGACY: GemLink = { skill: "Enduring Legacy", on: "You, from The Fallen Formation", sups: ["Dread Banner", "Defiance Banner", "War Banner", "Expanse"], note: "Keeps all three banners up by itself." };
 const SQ_YOU: GemLink[] = [{ skill: "War Banner", on: "You, on tougher packs", sups: ["Prolonged Duration II", "Magnified Area II"] }, { skill: "Resonating Shield", on: "You, in trouble or on bosses", sups: ["Rapid Attacks II", "Rage III", "Steadfast II"] },
   { skill: "Blasphemy", on: "You, always on", sups: ["Elemental Weakness", "Magnified Area II"] }];
+const SQ_BLADE: GemLink = { skill: "Honourbound Blade", on: "You, by itself", sups: ["Magnified Area II", "Armour Implosion", "Maim"] };
 const SQ_SAFE: GemLink[] = [{ skill: "Barkskin", sups: ["Prolonged Duration II"] }, { skill: "Magma Barrier", sups: ["Charge Profusion II"] }, { skill: "Charge Regulation", sups: [] }];
 const SQ_AGNAR: GemLink[] = [{ skill: "Summon Squire", on: "Your Squire, with Quecholli", sups: ["Earthshatter", "Infernal Cry", "Skittering Stone II"] },
   { skill: "Engage", on: "You, weapon set 2", sups: ["Rapid Attacks II", "Ancestral Advantage", "Ancestral Call II", "Charge Profusion II"] }, { skill: "Eviscerate", on: "You, weapon set 1", sups: ["Elemental Armament II", "Ice Bite II", "Close Combat II", "Heightened Charges"] },
@@ -3328,7 +3329,7 @@ const SQUIRE_KNIGHT: Guide = {
           what: "Sceptre, gloves, belt, rings: Strength, life or flat energy shield, and capped resistances. Astramentis stays." },
       ] }] },
     { id: "sq-whirl", title: "Whirling Assault", sub: "Zero buttons. The Fallen Formation is the big buy",
-      gems: [SQ_STAFF, SQ_LINK, SQ_LEGACY, { skill: "Blasphemy", sups: ["Enfeeble", "Magnified Area II", "Ritualistic Curse"] }, { skill: "Resonating Shield", sups: ["Steadfast II", "Break Posture", "Efficiency II", "Break Endurance"], note: "Hold it when you're in trouble: it blocks every hit." }, ...SQ_SAFE],
+      gems: [SQ_STAFF, SQ_LINK, SQ_LEGACY, SQ_BLADE, { skill: "Blasphemy", on: "You, always on", sups: ["Elemental Weakness", "Magnified Area II", "Ritualistic Curse", "Heightened Curse"] }, { skill: "Resonating Shield", sups: ["Steadfast II", "Break Posture", "Efficiency II", "Break Endurance"], note: "Hold it when you're in trouble: it blocks every hit." }, ...SQ_SAFE],
       groups: [{ name: "Your gear for Whirling Assault", items: [
         { id: "sq-m-fallen", icon: "", art: SQ_ART.fallen, name: "The Fallen Formation (body armour): permanent banners", kind: "unique", cost: "~27 div", div: 26.9,
           what: "Comes with Enduring Legacy, which keeps all three banners up without placing them, plus 60 Spirit. This is what makes it zero buttons. Save for it once you like the build.", find: "The Fallen Formation",
@@ -3349,7 +3350,7 @@ const SQUIRE_KNIGHT: Guide = {
           warn: "A commenter on Ruetoo's guide says Ancestral Call II in Summon Squire has crashed the game since the latest hotfix. BigWingz runs it now, but take it out if you crash." },
       ] }] },
     { id: "sq-end", title: "Immortal", sub: "BigWingz's version, the end goal",
-      gems: [SQ_STAFF, SQ_LINK, SQ_LEGACY, { skill: "Blasphemy", sups: ["Enfeeble", "Magnified Area II", "Ritualistic Curse", "Kalisa's Crescendo"] }, { skill: "Resonating Shield", sups: ["Steadfast II", "Break Posture", "Efficiency II", "Uruk's Smelting", "Break Endurance"], note: "Hold it when you're in trouble: it blocks every hit." }, ...SQ_SAFE],
+      gems: [SQ_STAFF, SQ_LINK, { ...SQ_LEGACY, sups: ["Dread Banner", "Defiance Banner", "War Banner", "Uhtred's Omen", "Expanse"] }, SQ_BLADE, { skill: "Blasphemy", on: "You, always on", sups: ["Elemental Weakness", "Magnified Area II", "Ritualistic Curse", "Her Declaration", "Heightened Curse"] }, { skill: "Resonating Shield", sups: ["Steadfast II", "Break Posture", "Efficiency II", "Uruk's Smelting", "Break Endurance"], note: "Hold it when you're in trouble: it blocks every hit." }, ...SQ_SAFE],
       note: "\"Don't spend too much currency on your gear. You can get much cheaper gear without really noticing any difference.\" So match what each piece does, not his exact rolls.",
       groups: [{ name: "How it works", items: [
         { id: "sq-x-how", icon: "", name: "**Strength → energy shield → block → full again**", kind: "normal", md: true, cost: "", div: 0,
@@ -3391,7 +3392,7 @@ const SQUIRE_KNIGHT: Guide = {
         { id: "sq-x-runes", icon: "Perfect Robust Rune", name: "Perfect Robust Runes: Strength in the spare sockets", kind: "currency", n: 4, cost: "~1.5 div each", div: 1.55, what: "30 Strength each. Greater ones cost about 6 ex, so upgrade these last.", buy: inGame("Perfect Robust Rune") },
       ] }, { name: "Gems", items: [
         { id: "sq-x-gems", icon: "", name: "**His other gems**", kind: "gem", md: true, cost: "", div: 0, what: "All of these run by themselves except Resonating Shield, which he almost never presses.",
-          gems: [{ skill: "Blasphemy", sups: ["Enfeeble", "Magnified Area II", "Ritualistic Curse", "Kalisa's Crescendo"] }, { skill: "Barkskin", sups: ["Prolonged Duration II"], note: "armour when you're hit" }, { skill: "Magma Barrier", sups: ["Charge Profusion II"], note: "block chance" },
+          gems: [{ skill: "Blasphemy", sups: ["Elemental Weakness", "Magnified Area II", "Ritualistic Curse", "Her Declaration", "Heightened Curse"] }, { skill: "Barkskin", sups: ["Prolonged Duration II"], note: "armour when you're hit" }, { skill: "Magma Barrier", sups: ["Charge Profusion II"], note: "block chance" },
             { skill: "Resonating Shield", sups: ["Steadfast II", "Break Posture", "Efficiency II", "Uruk's Smelting", "Break Endurance"] }, { skill: "Charge Regulation", sups: [] }] },
       ] }, { name: "The expensive pieces", items: [
         { id: "sq-x-lav", icon: "", art: SQ_ART.lavianga, name: "Lavianga's Spirits (mana flask): always on", kind: "unique", cost: "~290 ex", div: 0.93, what: "Constant mana, which should also help keep Holyflame Link up.", find: "Lavianga's Spirits",

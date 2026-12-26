@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { CURS, resellKey, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
-import { PRICE_AGE, pricesKey, rollPrice, type LivePrice, type RollAnswer } from "./wishPrices";
+import { PRICE_AGE, askRolls, pricesKey, type LivePrice } from "./wishPrices";
 
 /** What the shop key (Alt+S, PoE 2, 23 Dec 2026) lists something for. A little under typical (`askChaos`). In this order: your last Ctrl+D
  *  on it, its Resell price by your rolls, else the trade site is asked, by its rolls. */
@@ -11,7 +11,7 @@ type Asked = { n: number; cur: string; chaos: number | null };
 /** A price check's: `n` and `cur` are Sell now, `ask` (chaos) what to ask. */
 type Kept = Asked & { ask?: number; divine?: number | null; exalted?: number | null };
 type Checked = Kept & { text: string; name: string; at: number };
-const CHECKED = "shop.checked";
+export const CHECKED = "shop.checked";
 /** A price check counts for this long. */
 const CHECK_AGE = 60 * 60_000;
 
@@ -83,11 +83,10 @@ export async function shopPrice(a: ShopAsk): Promise<ShopAnswer> {
   const item = a.text || (mine.length === 1 ? mine[0].item! : "");
   if (!item) return { error: "The game won't say what's in the box. Close it, hover the item in your bag and press the key there" };
   try {
-    const r = await invoke<RollAnswer>("roll_price", { text: item, league: a.league, poe2: a.poe2 });
-    const p = rollPrice(r);
+    const { p, all } = await askRolls(item, a.league, a.poe2);
     if (!p?.rolls) return { error: "Nobody is selling one like it: price it by hand" };
     const n = p.rolls.sellers;
-    return say({ ...p.rolls.list, chaos: p.typical ?? null }, p.rolls.ask, p, `${p.rolls.ask! > p.typical! * 1.001 ? "a bit under typical," : "cheapest of"} ${n} ${n === 1 ? "seller" : "sellers"}${p.rolls.loose ? ", rolls near yours" : ""}${p.rolls.by.length < r.rolls.length ? `, for ${p.rolls.by.length} of its ${r.rolls.length} mods` : ""}`);
+    return say({ ...p.rolls.list, chaos: p.typical ?? null }, p.rolls.ask, p, `${p.rolls.ask! > p.typical! * 1.001 ? "a bit under typical," : "cheapest of"} ${n} ${n === 1 ? "seller" : "sellers"}${p.rolls.loose ? ", rolls near yours" : ""}${p.rolls.by.length < all ? `, for ${p.rolls.by.length} of its ${all} mods` : ""}`);
   } catch (e) {
     return { error: String(e) === "busy" ? "The trade site needs a short rest: try again in half a minute" : String(e) };
   }

@@ -55,8 +55,13 @@ fn find_box(lines: &[Line], s: f32, known: Option<f32>) -> Option<PriceBox> {
     names.sort_by(|a, b| a.1[1].total_cmp(&b.1[1]));
     // An orb's name starts at the same place in the box and the list, so half a name ("Chaos Orb" of "Greater Chaos
     // Orb") never counts as the whole.
-    let orbs: Vec<(String, f32)> = lines.iter().filter(|(_, b)| ((b[0] - at.0) / s - ORB_LEFT).abs() < 14.0)
-        .map(|(t, b)| (t.trim().to_string(), mid(b).1)).collect();
+    let orbs: Vec<(String, f32)> = lines.iter().filter_map(|(t, b)| {
+        let left = (b[0] - at.0) / s;
+        if (left - ORB_LEFT).abs() < 14.0 { return Some((t.trim().to_string(), mid(b).1)); }
+        // Read as one with the number before it, from inside the number's own box (26 Dec 2026, his Agnar: "IO Divine Orb"
+        // for a 10 next to Divine Orb. It was picked each time, but not known, so it went on picking it).
+        ((left - NUMBER.0).abs() < 58.0).then(|| Some((after_number(t)?, mid(b).1))).flatten()
+    }).collect();
     // Down where List Item is; else where the first orb's name is (the closed box is above its list).
     let deep = |b: &[f32; 4]| Some(below(b)).filter(|d| (400.0..900.0).contains(d));
     let row = lines.iter().filter(|(t, b)| same_orb(t, "LIST ITEM") && ((mid(b).0 - at.0) / s - LIST_ITEM.0).abs() < 60.0).find_map(|(_, b)| deep(b))
@@ -65,6 +70,14 @@ fn find_box(lines: &[Line], s: f32, known: Option<f32>) -> Option<PriceBox> {
     let orb = orbs.iter().find(|(_, y)| ((y - at.1) / s - row).abs() < 24.0).map(|o| o.0.clone()).unwrap_or_default();
     let list = orbs.into_iter().filter(|(_, y)| (y - at.1) / s > row + 34.0).collect();
     Some(PriceBox { at, name: names.iter().map(|l| l.0.trim()).collect::<Vec<_>>().join(" "), orb, list, row })
+}
+
+/// "IO Divine Orb" -> "Divine Orb": what's after the number in a line that starts with one. None when it doesn't.
+fn after_number(t: &str) -> Option<String> {
+    let num = |w: &&str| w.chars().all(|c| c.is_ascii_digit() || "OoIilSBZ|.,[]".contains(c));
+    let words: Vec<&str> = t.split_whitespace().collect();
+    let n = words.iter().take_while(|w| num(w)).count();
+    (n > 0 && n < words.len()).then(|| words[n..].join(" "))
 }
 
 /// "divine" -> the name in the game's list.
@@ -77,6 +90,19 @@ fn same_orb(read: &str, orb: &str) -> bool {
     let p = |t: &str| t.to_lowercase().replace('0', "o").chars().filter(|c| c.is_alphanumeric()).collect::<Vec<_>>();
     let (a, b) = (p(read), p(orb));
     a.len() == b.len() && a.iter().zip(&b).filter(|(x, y)| x != y).count() <= 1
+}
+
+/// His Agnar's box, as it was read three times on 26 Dec 2026: the number and the orb as one line.
+#[test]
+fn an_orb_read_together_with_its_number() {
+    let l = |t: &str, x: f32, y: f32, w: f32| (t.to_string(), [x, y, w, 30.0]);
+    let with = |row: Line| find_box(&[l("SET ITEM PRICE", 330.0, 60.0, 298.0), l("Agnar Vampiric Longsword", 247.0, 257.0, 466.0), row, l("LIST ITEM", 722.0, 744.0, 150.0)], 1.0, None).unwrap().orb;
+    assert_eq!(with(l("IO Divine Orb", 37.0, 744.0, 350.0)), "Divine Orb");
+    assert_eq!(with(l("88 Greater Chaos Orb", 37.0, 744.0, 420.0)), "Greater Chaos Orb");
+    assert_eq!(with(l("Divine Orb", 206.0, 744.0, 180.0)), "Divine Orb");
+    // Half a name, or something else over there, still isn't an orb.
+    assert_eq!(with(l("Greater Chaos Orb", 37.0, 744.0, 420.0)), "");
+    assert_eq!(with(l("10", 37.0, 744.0, 30.0)), "");
 }
 
 /// The orbs at the top of the list, in its order; a row is 52.6 high.

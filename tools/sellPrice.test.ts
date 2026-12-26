@@ -1,7 +1,7 @@
 // node --test tools/sellPrice.test.ts (Sell now / Can wait, src/sellPrice.ts)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askChaos, bestSet, sellPrices } from "../src/sellPrice.ts";
+import { askChaos, bestSet, pairText, sellPrices } from "../src/sellPrice.ts";
 
 const AT = Date.parse("2026-12-23T00:00:00Z");
 const ls = (...c: number[]) => c.map((chaos, i) => ({ chaos, account: `s${i}`, indexed: "2026-12-22T00:00:00Z" }));
@@ -82,4 +82,15 @@ test("a jewel is worth its best set of mods, not its rarest", () => {
   const all = [...rows, ...Array.from({ length: 9 }, (): [number, string] => [220, "1111"])];
   assert.equal(bestSet(all.map(([c], i) => mk(c, i)), all.map(([, h]) => [...h].map((x) => x === "1")), at)!.without, null);
   assert.equal(bestSet([mk(5, 1)], [[true, true, true]], at), null);
+});
+
+const JEWEL = (...mods: string[]) => ["Item Class: Jewels", "Rarity: Rare", "Vivid Delirium", "Emerald", "Item Level: 81", ...mods.flatMap((m) => ['{ Prefix Modifier "X" (Tier: 1) — Damage }', m]), "Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket."].join("\r\n");
+test("a jewel nobody sells whole is looked up by the two mods buyers want (his Vivid and Viper Delirium)", () => {
+  const vivid = pairText(JEWEL("10(9-12)% increased Damage with Spears", "8(8-12)% increased Attack Damage", "6(6-9)% increased Poison Duration", "4(2-4)% increased Attack Speed"))!;
+  assert.deepEqual(vivid.mods, ["8% increased Attack Damage", "4% increased Attack Speed"]);
+  assert.ok(!/Spears|Poison/.test(vivid.text) && /8\(8-12\)% increased Attack Damage/.test(vivid.text) && vivid.text.match(/\{/g)!.length === 2);
+  assert.deepEqual(pairText(JEWEL("12(8-12)% increased Attack Damage", "10(9-12)% increased Damage with Spears", "10(10-15)% increased Shade duration", "3(2-4)% increased Attack Speed"))!.mods, ["12% increased Attack Damage", "3% increased Attack Speed"]);
+  assert.equal(pairText(JEWEL("8% increased Attack Damage", "4% increased Attack Speed", "10% increased Critical Hit Chance")), null, "three good ones: a pair sells it short");
+  assert.equal(pairText(JEWEL("8% increased Attack Damage", "4% increased Attack Speed")), null, "two mods: searched as it is");
+  assert.equal(pairText(JEWEL("6% increased Poison Duration", "5% increased Light Radius", "4% increased Attack Speed")), null);
 });

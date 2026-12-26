@@ -65,6 +65,9 @@ const SETS = [
 const link = gem("Holyflame Link", "Efficiency II", "Rapid Casting II", "Fire Mastery");
 const legacy = gem("Enduring Legacy", "Dread Banner", "Defiance Banner", "War Banner", "Expanse");
 
+/** BigWingz's own supports, read from his character on 26 Dec 2026. */
+const BLADE = gem("Honourbound Blade", "Magnified Area II", "Armour Implosion", "Maim");
+
 export function makeSquireGuide(): Guide {
   return {
     source: "own", url: SQUIRE_URL, title: "Immortal Squire Knight (ours)", author: "You", updated: new Date().toISOString(), game: "Poe2",
@@ -155,7 +158,7 @@ export function makeSquireGuide(): Guide {
           said("BigWingz", "if the Squire suddenly does no damage, the link has dropped: cast it again."),
         ]),
       stage("Whirling Assault", 75, 89, tree("whirl"),
-        [gem("Summon Squire", "Whirling Assault", "Tempest Bell", "Feeding Frenzy II", "Ancestral Call II", "Vorana's Siege"), legacy, link, gem("Blasphemy", "Enfeeble", "Magnified Area II", "Ritualistic Curse"), gem("Resonating Shield", "Steadfast II", "Break Posture", "Efficiency II", "Break Endurance"), gem("Barkskin", "Prolonged Duration II"), gem("Magma Barrier", "Charge Profusion II"), gem("Charge Regulation")],
+        [gem("Summon Squire", "Whirling Assault", "Tempest Bell", "Feeding Frenzy II", "Ancestral Call II", "Vorana's Siege"), legacy, link, BLADE, gem("Blasphemy", "Elemental Weakness", "Magnified Area II", "Ritualistic Curse", "Heightened Curse"), gem("Resonating Shield", "Steadfast II", "Break Posture", "Efficiency II", "Break Endurance"), gem("Barkskin", "Prolonged Duration II"), gem("Magma Barrier", "Charge Profusion II"), gem("Charge Regulation"), gem("Transience")],
         [rare("Weapon", "Chronal Sceptre", "Allies in your Presence deal 70% increased Damage", "Allies in your Presence have 12% increased Attack Speed"), uni("Off hand", "Aegis Aurora", A.aegis), uni("Helmet", "The Hallowed Monarch", A.monarch), uni("Body armour", "The Fallen Formation", A.fallen),
           rare("Gloves", "Titan Mitts", "+25 to Strength", "+100 to maximum Life"), rare("Boots", "Tasalian Greaves", "Immune to Chill", "30% increased Movement Speed"), rare("Belt", "Heavy Belt", "+30 to Strength", "+120 to maximum Life"), ASTRA, rare("Ring", "Prismatic Ring", "+30 to Strength", "+100 to maximum Life"), rare("Ring", "Prismatic Ring", "+30 to Strength", "+100 to maximum Life"), uni("Charm", "For Utopia", A.utopia)],
         [uni("Weapon", "Duality", A.duality), uni("Helmet", "Crown of Eyes", A.crown), uni("Body armour", "Irongrasp", A.irongrasp), rare("Gloves", "Massive Mitts", "+2 to Level of all Melee Skills"), uni("Boots", "Kaom's Roots", A.roots, "For Expedition; Trampletoe clears better")], [
@@ -167,7 +170,7 @@ export function makeSquireGuide(): Guide {
           said("Careful", "a commenter on Ruetoo's guide says Ancestral Call II in Summon Squire crashes the game. If yours does, take it out."),
         ]),
       stage("Immortal (BigWingz)", 90, null, tree("immortal"),
-        [gem("Summon Squire", "Whirling Assault", "Tempest Bell", "Feeding Frenzy II", "Ancestral Call II", "Vorana's Siege"), legacy, link, gem("Blasphemy", "Enfeeble", "Magnified Area II", "Ritualistic Curse", "Kalisa's Crescendo"), gem("Resonating Shield", "Steadfast II", "Break Posture", "Efficiency II", "Uruk's Smelting", "Break Endurance"), gem("Barkskin", "Prolonged Duration II"), gem("Magma Barrier", "Charge Profusion II"), gem("Charge Regulation")],
+        [gem("Summon Squire", "Whirling Assault", "Tempest Bell", "Feeding Frenzy II", "Ancestral Call II", "Vorana's Siege"), gem("Enduring Legacy", "Dread Banner", "Defiance Banner", "War Banner", "Uhtred's Omen", "Expanse"), link, BLADE, gem("Blasphemy", "Elemental Weakness", "Magnified Area II", "Ritualistic Curse", "Her Declaration", "Heightened Curse"), gem("Resonating Shield", "Steadfast II", "Break Posture", "Efficiency II", "Uruk's Smelting", "Break Endurance"), gem("Barkskin", "Prolonged Duration II"), gem("Magma Barrier", "Charge Profusion II"), gem("Charge Regulation"), gem("Transience")],
         [rare("Weapon", "Chronal Sceptre", "Allies in your Presence deal 70% increased Damage", "Allies in your Presence have 14% increased Attack Speed", "Aura Skills have 17% increased Magnitudes"), uni("Off hand", "Aegis Aurora", A.aegis), uni("Helmet", "The Hallowed Monarch", A.monarch, "Gigantic Following from a Raven-Touched Shard: put it in before you corrupt"), uni("Body armour", "The Fallen Formation", A.fallen),
           rare("Gloves", "Massive Mitts", "+30 to Strength", "17% increased Rarity of Items found"), rare("Boots", "Sekhema Sandals", "Immune to Chill", "35% increased Movement Speed", "+55 to maximum Energy Shield"), uni("Belt", "Mageblood", A.mageblood, "Gold, Quicksilver, Basalt, Bismuth"), rare("Amulet", "Gold Amulet", "+87 to maximum Energy Shield", "+38 to Strength", "17% increased Rarity of Items found"),
           rare("Ring", "Gold Ring", "15% increased Rarity of Items found", "+36 to Strength"), uni("Ring", "Kalandra's Touch", A.kalandra), uni("Flask", "Lavianga's Spirits", A.lavianga), uni("Charm", "For Utopia", A.utopia), uni("Charm", "Rite of Passage", A.rite, "Spirit of the Ox"),
@@ -184,7 +187,7 @@ export function makeSquireGuide(): Guide {
 }
 
 /** Raise this when the guide's stages change: a copy he already has is then swapped for the new one, once. */
-const SQUIRE_VERSION = "7";
+const SQUIRE_VERSION = "8";
 
 /** Puts the guide at the end of your guides once, by itself (you're not moved off the one you're on), and brings an older
  *  copy up to date. Null when there's nothing to do, or no guides read (never write over a store that didn't load). */

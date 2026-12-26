@@ -1757,6 +1757,8 @@ struct RollPrice {
     rolls: Vec<String>,
     /// A rare jewel: which of `rolls` each listing has, as good as yours (see `all_but_one`). Empty otherwise.
     has: Vec<Vec<bool>>,
+    /// Which listings have every one of `rolls`, as good as yours: with `loose`, worse ones are among them.
+    good: Vec<bool>,
     divine: Option<f64>,
     exalted: Option<f64>,
 }
@@ -1794,7 +1796,7 @@ fn loosened(s: &filter_core::trade::TradeSetup, step: u8) -> Option<filter_core:
 }
 
 #[tauri::command(async)]
-fn roll_price(app: AppHandle, text: String, league: String, poe2: bool, sold: Option<bool>) -> Result<RollPrice, String> {
+fn roll_price(app: AppHandle, text: String, league: String, poe2: bool, sold: Option<bool>, once: Option<bool>) -> Result<RollPrice, String> {
     let room = || trade_api::has_half("search") && trade_api::has_half("fetch");
     if !room() { return Err("busy".into()); }
     let index = trade_api::stats(&app.state::<AppState>().data_dir, poe2)?;
@@ -1806,7 +1808,8 @@ fn roll_price(app: AppHandle, text: String, league: String, poe2: bool, sold: Op
     let mut used = mine.clone();
     let (mut best, mut loose) = (trade_api::search(poe2, &league, &asked(&mine))?, 0);
     for step in [1, 2] {
-        if best.2 >= 4 { break; }
+        // `once`: the page has a better second question than looser rolls (a jewel's two good mods).
+        if best.2 >= 4 || once == Some(true) { break; }
         let Some(s) = loosened(&mine, step) else { break };
         // One after another they fill the few-seconds limit: wait for it. (23 Dec: it gave up instead, so his first sale got
         // no price, and it would have been the same every time.) Longer for a sale, which nobody is waiting for.
@@ -1830,7 +1833,8 @@ fn roll_price(app: AppHandle, text: String, league: String, poe2: bool, sold: Op
     // Yours, already listed, isn't competition.
     listings.retain(|l| me.is_empty() || l.seller.to_lowercase() != me);
     let has = if sets { listings.iter().map(|l| has_rolls(&used, l)).collect() } else { vec![] };
-    Ok(RollPrice { listings, total, loose, rolls, has, divine: rates.get("divine").copied(), exalted: rates.get("exalted").copied() })
+    let good = listings.iter().map(|l| has_rolls(&mine, l).iter().all(|h| *h)).collect();
+    Ok(RollPrice { listings, total, loose, rolls, has, good, divine: rates.get("divine").copied(), exalted: rates.get("exalted").copied() })
 }
 /// Which of the ticked rolls a listing has, at least as good.
 fn has_rolls(s: &filter_core::trade::TradeSetup, l: &filter_core::trade::Listing) -> Vec<bool> {

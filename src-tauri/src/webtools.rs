@@ -247,20 +247,20 @@ pub fn place(app: &AppHandle) {
 
 /// The main window moved or changed size: follow it straight away (the watcher catches the rest).
 pub fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
-    if window.label() != "main" || DOCK.lock().unwrap().is_none() { return; }
+    if window.label() != "main" { return; }
     if matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
         place(window.app_handle());
     }
 }
 
-/// While a site is shown: checks five times a second that it still sits on the page (the main window going to the
-/// tray or coming back sends no event).
+/// Checks five times a second that the site shown still sits on the page (the main window going to the tray or coming back
+/// sends no event). With none shown it goes on, once a second: Windows brings a site's window back by itself when Lodestone
+/// is restored, and a late show can cross with a hide; either left the trade page over Home for good (26 Dec 2026).
 fn watch(app: &AppHandle) {
     if WATCHING.swap(true, Ordering::Relaxed) { return; }
     let app = app.clone();
     thread::spawn(move || loop {
-        thread::sleep(Duration::from_millis(200));
-        if DOCK.lock().unwrap().is_none() { WATCHING.store(false, Ordering::Relaxed); place(&app); return; }
+        thread::sleep(Duration::from_millis(if DOCK.lock().unwrap().is_some() { 200 } else { 1000 }));
         place(&app);
     });
 }

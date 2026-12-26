@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { dropPrice } from "./dropPrice";
 import { CURS, chaosOf, type Cur, type Paid, type Rates } from "./resellStore";
 import { reloadPersisted } from "./usePersist";
-import { rollPrice, type RollAnswer } from "./wishPrices";
+import { askRolls } from "./wishPrices";
 
 /** Listings that sit in your shop for six hours or more (24 Dec, he asked: two days was too long; dear ones still get that), with a price that should sell (PoE 2, 23 Dec 2026, he asked by voice).
  *  The shop is read twice a day; then two of them a go are held to what others ask for one with rolls like it. */
@@ -67,8 +67,8 @@ export async function lookUnsold(league: string, rest = 15_000): Promise<string 
   for (const [n, i] of todo.slice(0, 2).entries()) {
     if (n || read) await new Promise((r) => setTimeout(r, rest));
     try {
-      const a = await invoke<RollAnswer>("roll_price", { text: i.text, league, poe2: true }), p = rollPrice(a);
-      had[i.id] = { chaos: p?.typical ?? null, sellers: p?.rolls?.sellers ?? 0, loose: a.loose, at: Date.now() };
+      const { p } = await askRolls(i.text ?? "", league, true);
+      had[i.id] = { chaos: p?.typical ?? null, sellers: p?.rolls?.sellers ?? 0, loose: p?.rolls?.loose ?? 0, at: Date.now() };
     } catch (e) {
       if (!/look like an item/.test(String(e))) break; // busy: next time
       had[i.id] = { chaos: null, sellers: 0, loose: 0, at: Date.now() };
