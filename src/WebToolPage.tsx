@@ -18,11 +18,21 @@ import { usePersist } from "./usePersist";
 import "./web-tools.css";
 
 /** Each call to the window gets a newer number, so a late "hide" can't undo a newer "show". */
-let seq = Date.now();
-const next = () => ++seq;
-// The main window just (re)loaded, so no site page is open yet: a site left showing from before would sit over every page
-// with nothing to hide it (25 Dec 2026).
-try { if (getCurrentWindow().label === "main") invoke("webtool_hide", { seq: next() }).catch(() => {}); } catch { /* the preview has no window */ }
+let seq = 0;
+const next = () => (seq = Math.max(seq + 1, Date.now()));
+// No site page is open: a site's window still showing would sit over every page with nothing to hide it. As the main window
+// (re)loads (25 Dec 2026), and each time you come back to it or click in it: minimised with the trade page open, Windows
+// puts that window back by itself, also when the page behind it had gone to Home meanwhile, and clicking Home again did
+// nothing (26 Dec 2026).
+const clear = () => { if (!document.querySelector(".webtool-area")) invoke("webtool_hide", { seq: next() }).catch(() => {}); };
+try {
+  const W = window as unknown as { __webtoolClear?: boolean };
+  if (getCurrentWindow().label === "main") {
+    clear();
+    if (!W.__webtoolClear) { window.addEventListener("focus", clear); window.addEventListener("pointerdown", clear); document.addEventListener("visibilitychange", clear); }
+    W.__webtoolClear = true;
+  }
+} catch { /* the preview has no window */ }
 
 /** The trade page's tabs (19 Dec 2026, his pick A of mockups/buy-tabs.html: "tabs like a browser, then we can open and
  *  close as many as we like"). Every Buy link opens one; each tab is its own window of the trade site's browser
