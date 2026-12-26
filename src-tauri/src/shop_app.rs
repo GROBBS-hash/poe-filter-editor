@@ -119,7 +119,8 @@ fn row_of(b: &PriceBox, orb: &str, s: f32, guess: bool) -> Option<f32> {
     let at: Vec<f32> = b.list.iter().filter_map(|o| Some(o.1 + (want - nth(&o.0)? as f32) * 52.6 * s)).collect();
     // Two rows have to agree.
     let y = *at.first()?;
-    (at.len() >= 2 && at.iter().all(|a| (a - y).abs() < 16.0 * s)).then_some(y)
+    // And it has to be in the list, not scrolled out above it.
+    (at.len() >= 2 && at.iter().all(|a| (a - y).abs() < 16.0 * s) && y > b.at.1 + (b.row + 34.0) * s).then_some(y)
 }
 
 /// The number at the start of a read line. The reader takes a lone 0 or 1 for a letter.
@@ -870,6 +871,8 @@ trait World {
     fn held(&self, vk: i32) -> bool;
     /// One click where the mouse is.
     fn tap(&self, b: enigo::Button) -> Result<(), String>;
+    /// The mouse wheel, this many notches up.
+    fn wheel_up(&self, notches: u32) -> Result<(), String>;
     fn ctrl(&self, down: bool) -> Result<(), String>;
     /// Empties the box he would be typing in.
     fn clear(&self) -> Result<(), String>;
@@ -930,6 +933,12 @@ impl World for Game<'_> {
         e.button(b, Direction::Press).map_err(err)?;
         self.sleep(20);
         e.button(b, Direction::Release).map_err(err)
+    }
+    fn wheel_up(&self, notches: u32) -> Result<(), String> {
+        use enigo::Mouse;
+        let mut e = fingers()?;
+        for _ in 0..notches { e.scroll(-1, enigo::Axis::Vertical).map_err(err)?; self.sleep(12); }
+        Ok(())
     }
     fn ctrl(&self, down: bool) -> Result<(), String> {
         use enigo::{Direction, Key, Keyboard};
@@ -1264,7 +1273,7 @@ impl<'a> Hand<'a> {
     /// stays shut, and what it saw is logged and kept.
     fn pick_orb(&mut self, b: &PriceBox, n: u32, orb: &str) -> Result<(), String> {
         let mut saw = String::new();
-        for go in 1..=3 {
+        for go in 1..=4 {
             self.wait_game(120 * go)?;
             self.click(self.spot(b, ORB))?;
             let mut row = None;
@@ -1275,6 +1284,7 @@ impl<'a> Hand<'a> {
                 row = row_of(&x, orb, self.s, k >= 3);
                 if row.is_some() { break; }
             }
+            if row.is_none() { row = self.scroll_list(b, orb)?; }
             let Some(y) = row else {
                 self.w.log(&format!("orb list, try {go}: no {orb}. {saw}"));
                 self.keep_picture(&format!("Orb list, try {go}: looking for {orb}. {saw}"));
@@ -1291,6 +1301,34 @@ impl<'a> Hand<'a> {
             self.keep_picture(&format!("Orb list, try {go}: clicked {orb}"));
         }
         Err(format!("The price is {n} {orb}, but it couldn't be filled in: set it yourself"))
+    }
+    /// The list opens at the orb the box is set to, so the ones we use can be above it (26 Dec 2026, his Damnation Prism: on
+    /// Orb of Chance, it began at Regal Orb and Divine Orb was never found). Scrolls up to it. When the wheel does nothing,
+    /// the top orb in sight is picked instead: the list opens further up next time. Nothing is listed by that.
+    fn scroll_list(&mut self, b: &PriceBox, orb: &str) -> Result<Option<f32>, String> {
+        let Some(mut x) = self.look()? else { return Ok(None) };
+        if x.list.len() < 3 || x.list.iter().any(|o| same_orb(&o.0, ROWS[0])) { return Ok(None); }
+        let top = |x: &PriceBox| x.list.iter().min_by(|a, b| a.1.total_cmp(&b.1)).cloned().unwrap_or_default();
+        let mid = x.list.iter().map(|o| o.1).sum::<f32>() / x.list.len() as f32;
+        self.go((self.spot(b, ORB).0, mid.round() as i32))?;
+        for turn in 0..5 {
+            let was = top(&x);
+            self.check()?;
+            self.w.wheel_up(5)?;
+            self.wait_game(160)?;
+            let Some(now) = self.look()? else { return Ok(None) };
+            if let Some(y) = row_of(&now, orb, self.s, true) { self.w.log(&format!("orb list: scrolled up to {orb}")); return Ok(Some(y)); }
+            if now.list.len() < 3 { return Ok(None); }
+            if same_orb(&top(&now).0, &was.0) {
+                if turn == 0 {
+                    self.w.log(&format!("orb list: the wheel did nothing, picking {} to get further up", was.0));
+                    self.click((self.spot(b, ORB).0, was.1.round() as i32))?;
+                }
+                return Ok(None);
+            }
+            x = now;
+        }
+        Ok(None)
     }
     /// Sets the orb, then the number. What the number reads as afterwards (None = couldn't be read).
     fn set_price(&mut self, b: &PriceBox, n: u32, orb: &str) -> Result<Option<u32>, String> {

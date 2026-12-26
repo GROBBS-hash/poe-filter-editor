@@ -21,6 +21,10 @@ fn pic(file: &str) -> Pic {
 }
 static CLOSED: LazyLock<Pic> = LazyLock::new(|| pic("price-box.png"));
 static OPEN: LazyLock<Pic> = LazyLock::new(|| pic("price-box-list.png"));
+/// The list as it opens on Orb of Chance (his, 26 Dec 2026): from Regal Orb, the eighth, on.
+static LOW: LazyLock<Pic> = LazyLock::new(|| pic("price-box-list-low.png"));
+const REGAL: usize = 7;
+const CHANCE: usize = 16;
 static BAG_PIC: LazyLock<Pic> = LazyLock::new(|| pic("bag.png"));
 static TAB_PIC: LazyLock<Pic> = LazyLock::new(|| pic("merchant-tab.png"));
 
@@ -75,7 +79,7 @@ const ROW: i32 = 653;
 const FIRST: i32 = 710;
 
 #[derive(Clone, PartialEq, Eq, Hash, Default)]
-struct Scene { shown: Option<(String, usize, String, bool, bool, bool)>, light: u32, tall: bool }
+struct Scene { shown: Option<(String, usize, String, bool, bool, bool)>, light: u32, tall: bool, low: bool }
 /// A tall item's box is higher at the top and lower at the bottom, by this much each (his pictures: 589 against 475).
 const TALLER: i32 = 57;
 /// Where a small item's box is pulled apart for it: under the item.
@@ -94,8 +98,9 @@ fn paint(s: &Scene) -> Pic {
     // The floor under the box, over it.
     let bare = |p: &mut Pic| p.put(&CLOSED, (0, 740, 960, 600), (0, 130));
     let Some((name, orb, number, selected, cursor, list)) = &s.shown else { bare(&mut out); return out };
-    if *list { out.px.copy_from_slice(&OPEN.px); }
-    if *orb > 0 { out.put(&OPEN, (146, FIRST + (*orb as f32 * 52.6) as i32 - 24, 420, 48), (146, ROW - 24)); }
+    if *list { out.px.copy_from_slice(if s.low { &LOW.px } else { &OPEN.px }); }
+    if *orb >= REGAL { out.put(&LOW, (146, FIRST + ((*orb - REGAL) as f32 * 52.6) as i32 - 24, 420, 48), (146, ROW - 24)); }
+    else if *orb > 0 { out.put(&OPEN, (146, FIRST + (*orb as f32 * 52.6) as i32 - 24, 420, 48), (146, ROW - 24)); }
     if name != "Prospero's Coin" {
         out.fill((200, 385, 560, 62), [42, 47, 50]);
         let lines: Vec<&str> = name.split('\n').collect();
@@ -148,7 +153,7 @@ const DIV: usize = 3;
 const CHAOS: usize = 4;
 fn cur(orb: usize) -> &'static str { match orb { EX => "exalted", DIV => "divine", _ => "chaos" } }
 
-struct PriceWin { id: usize, bag: bool, open: u64, orb: usize, number: String, selected: bool, focus: bool, list: Option<u64>, gone: Option<u64>, orb_clicks: u32 }
+struct PriceWin { id: usize, bag: bool, open: u64, orb: usize, number: String, selected: bool, focus: bool, list: Option<u64>, gone: Option<u64>, orb_clicks: u32, low: bool }
 
 /// He takes over at this moment.
 #[derive(Clone, Copy, Debug)]
@@ -156,8 +161,8 @@ enum Hey { Mouse, Escape, OtherWindow, Nudge }
 
 /// How the game behaves this time (milliseconds).
 #[derive(Clone, Debug)]
-struct Ways { box_after: u64, fade: u64, list_after: u64, close_after: u64, deaf_orb_clicks: u32, lose_digit: bool, full: bool, locked_stay: bool, ordinary_tab: bool, list_stuck: bool, lag: u64, miss: usize, hover: u64, shaky: u64, stop: Option<(u64, Hey)> }
-impl Default for Ways { fn default() -> Self { Self { box_after: 120, fade: 150, list_after: 80, close_after: 120, deaf_orb_clicks: 0, lose_digit: false, full: false, locked_stay: true, ordinary_tab: false, list_stuck: false, lag: 0, miss: 0, hover: 0, shaky: 0, stop: None } } }
+struct Ways { dead_wheel: bool, box_after: u64, fade: u64, list_after: u64, close_after: u64, deaf_orb_clicks: u32, lose_digit: bool, full: bool, locked_stay: bool, ordinary_tab: bool, list_stuck: bool, lag: u64, miss: usize, hover: u64, shaky: u64, stop: Option<(u64, Hey)> }
+impl Default for Ways { fn default() -> Self { Self { dead_wheel: false, box_after: 120, fade: 150, list_after: 80, close_after: 120, deaf_orb_clicks: 0, lose_digit: false, full: false, locked_stay: true, ordinary_tab: false, list_stuck: false, lag: 0, miss: 0, hover: 0, shaky: 0, stop: None } } }
 
 struct State { bag: Vec<Thing>, shop: Vec<Thing>, win: Option<PriceWin>, last: Option<(u32, usize)>, sold_at: Vec<(usize, u32, usize)>, acts: Vec<(u64, String)>, log: Vec<String>, steps: Vec<(String, &'static str, String)>, ctrl: bool, ctrl_downs: u32,
     /// Ctrl+clicks the server still has to answer (`lag`): when, which, out of the shop or into it.
@@ -223,7 +228,7 @@ impl Pretend {
         let all = if w.bag { &s.bag } else { &s.shop };
         let name = all.iter().find(|x| x.id == w.id).map(|x| x.name.to_string()).unwrap_or_default();
         let light = if t >= w.open + self.ways.fade { 100 } else { 25 * (1 + 3 * (t - w.open) / self.ways.fade) as u32 };
-        Scene { shown: Some((name, w.orb, w.number.clone(), w.selected, w.focus && t / 530 % 2 == 0, w.list.is_some_and(|l| t >= l))), light, tall: self.tall(w) }
+        Scene { shown: Some((name, w.orb, w.number.clone(), w.selected, w.focus && t / 530 % 2 == 0, w.list.is_some_and(|l| t >= l))), light, tall: self.tall(w), low: w.low }
     }
     fn tall(&self, w: &PriceWin) -> bool { let s = self.s.borrow(); s.bag.iter().chain(&s.shop).any(|i| i.id == w.id && i.h >= 3) }
     /// Free squares for this size, row by row. GUESS for the bag: the real one fills columns first.
@@ -248,7 +253,7 @@ impl Pretend {
     }
     fn open(&self, id: usize, bag: bool, n: Option<u32>, orb: usize) {
         let t = self.t.get() + self.ways.box_after;
-        self.s.borrow_mut().win = Some(PriceWin { id, bag, open: t, orb, number: n.map(|n| n.to_string()).unwrap_or_default(), selected: n.is_some(), focus: true, list: None, gone: None, orb_clicks: 0 });
+        self.s.borrow_mut().win = Some(PriceWin { id, bag, open: t, orb, number: n.map(|n| n.to_string()).unwrap_or_default(), selected: n.is_some(), focus: true, list: None, gone: None, orb_clicks: 0, low: false });
     }
     fn click(&self, right: bool) {
         let (p, t, ctrl) = (self.at.get(), self.t.get(), self.s.borrow().ctrl);
@@ -265,10 +270,11 @@ impl Pretend {
                 if tall { q.1 += if q.1 < SPLIT { TALLER } else { -TALLER }; }
                 let on = |x0: i32, x1: i32, y0: i32, y1: i32| (x0..x1).contains(&q.0) && (y0..y1).contains(&q.1);
                 if w.list.is_some_and(|l| t >= l) && on(141, 630, FIRST - 26, FIRST - 26 + 13 * 53) {
-                    w.orb = ((q.1 - (FIRST - 26)) as f32 / 52.6) as usize;
+                    w.orb = ((q.1 - (FIRST - 26)) as f32 / 52.6) as usize + if w.low { REGAL } else { 0 };
                     w.list = None;
                 } else if on(141, 652, 620, 686) {
                     w.orb_clicks += 1;
+                    w.low = w.orb > 12;
                     if w.orb_clicks > self.ways.deaf_orb_clicks { w.list = if w.list.is_some() { None } else { Some(t + self.ways.list_after) }; }
                 } else if w.list.is_some() { w.list = None; }
                 else if on(27, 129, 620, 686) { (w.focus, w.selected) = (true, false); }
@@ -310,6 +316,12 @@ impl World for Pretend {
         self.act(format!("{}{} click at {:?}", if self.s.borrow().ctrl { "ctrl+" } else { "" }, if right { "right" } else { "left" }, self.at.get()));
         self.click(right);
         self.pass(35);
+        Ok(())
+    }
+    fn wheel_up(&self, _: u32) -> Result<(), String> {
+        self.act("wheel up".into());
+        let (p, t) = (self.at.get(), self.t.get());
+        if let Some(w) = self.s.borrow_mut().win.as_mut().filter(|w| !self.ways.dead_wheel && w.list.is_some_and(|l| t >= l) && (AT.0 + 141..AT.0 + 630).contains(&p.0) && p.1 > AT.1 + FIRST) { w.low = false; }
         Ok(())
     }
     fn ctrl(&self, down: bool) -> Result<(), String> { let mut s = self.s.borrow_mut(); s.ctrl = down; s.ctrl_downs += down as u32; Ok(()) }
@@ -554,6 +566,22 @@ fn the_shop_key_in_a_tall_box() {
     }
 }
 
+/// The last price was in Orbs of Chance, so the list opens below the orbs we use (26 Dec, his Damnation Prism).
+#[test]
+fn the_shop_key_when_the_list_opens_further_down() {
+    for dead_wheel in [false, true] { for list_after in [80, 500] { for (n, cur, orb) in [(5, "exalted", EX), (3, "chaos", CHAOS), (2, "divine", DIV)] {
+        let mut w = Pretend::new(vec![thing(1, RING, 0, 0)], vec![], Ways { dead_wheel, list_after, ..Default::default() });
+        w.s.borrow_mut().last = Some((1, CHANCE));
+        w.price = Some((n, cur));
+        w.at.set(bag_at(SCREEN, 0.5, 0.5));
+        let said = fill_box(&w, "L".into());
+        let s = w.s.borrow();
+        assert!(said.is_ok(), "{dead_wheel} {list_after} {cur}: {said:?} {:#?}", s.log);
+        let b = s.win.as_ref().unwrap();
+        assert_eq!((b.number.parse(), b.orb, s.sold_at.len()), (Ok(n), orb, 0), "{:#?}", s.log);
+    } } }
+}
+
 /// His way of repricing: everything ends up back in the shop, at its new price.
 #[test]
 fn out_and_back_in() {
@@ -728,7 +756,7 @@ fn saved_pictures() {
 #[ignore]
 fn pretend_pictures() {
     let Ok(dir) = std::env::var("PRETEND_PICS") else { return };
-    let one = |n: &str, o: usize, num: &str, sel, list, light| Scene { shown: Some((n.into(), o, num.into(), sel, true, list)), light, tall: false };
+    let one = |n: &str, o: usize, num: &str, sel, list, light| Scene { shown: Some((n.into(), o, num.into(), sel, true, list)), light, tall: false, low: false };
     for (i, s) in [Scene::default(), one(COIN, CHAOS, "15", true, false, 100), one(RING, DIV, "120", false, true, 100), one(COIN, EX, "7", false, false, 50)].iter().enumerate() {
         let p = paint(s);
         let px: Vec<u8> = p.px.chunks(4).flat_map(|c| [c[2], c[1], c[0], 255]).collect();
