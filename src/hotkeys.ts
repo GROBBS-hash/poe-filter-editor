@@ -37,7 +37,7 @@ export const HOTKEYS: Hotkey[] = [
   { setting: "key_live_hit", def: "Alt+L", group: "lookup", name: "Open the newest live hit", short: "Live hit", extra: true,
     how: "When a live search on Lodestone's trade page finds something, a box pops up over the game. Press this to jump to that listing on the trade page." },
   { setting: "key_shop", def: "Alt+S", group: "lookup", name: "Price it in my shop (PoE 2)", short: "Price in shop", extra: true,
-    how: "Open your shop tab, hover an item in your bag and press it: it goes into the shop, the number and the orb are filled in and the mouse waits on List Item for you to click. Escape or moving the mouse stops it." },
+    how: "Open your shop tab, hover an item in your bag and press it: it goes into the shop, the number and the orb are filled in and the mouse waits on List Item for you to click. Escape or a big mouse move stops it; a nudge doesn't." },
   { setting: "key_shoptab", def: "Alt+P", group: "windows", name: "My shop (PoE 2)", short: "My shop", extra: true,
     how: "Drops every price in the open shop tab by a percentage you set. You see each new price first and can untick any. Its other half puts what's on Resell from your bag into the shop." },
   { setting: "key_voice", def: "Alt+V", group: "filter", name: "Talk to Lodestone", short: "Talk", extra: true,

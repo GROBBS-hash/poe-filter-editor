@@ -208,7 +208,7 @@ export function ShopTabWindow() {
           <button disabled={!on.length || !!busy} onClick={() => go(true)} title="Fills in the first ticked item and leaves the last click to you">Try the first one</button>
           <button className="primary" disabled={!on.length || !!busy} onClick={() => go(false)}>{o.lowerFix ? "Change" : "Lower"} {on.length} {on.length === 1 ? "price" : "prices"}</button>
         </div>}
-        <p className="st-note">{o.putBack ? "Keep that shop tab and your inventory open in the game, with some room in your bag. If it stops halfway, the rest are in your bag, not for sale." : "Keep that shop tab open in the game."} Escape or moving the mouse stops it.</p>
+        <p className="st-note">{o.putBack ? "Keep that shop tab and your inventory open in the game, with some room in your bag. If it stops halfway, the rest are in your bag, not for sale." : "Keep that shop tab open in the game."} Escape or a big mouse move stops it; a nudge doesn't.</p>
         </>}
       </div>
     </div>

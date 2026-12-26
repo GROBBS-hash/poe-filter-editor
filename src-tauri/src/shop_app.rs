@@ -171,8 +171,7 @@ fn fill_box(w: &dyn World, league: String) -> Result<String, String> {
     let mut text = String::new();
     if open.is_none() {
         // Hovering it in the bag: the game copies it there (it doesn't in the price box: 0 letters, 23 Dec).
-        text = w.copy();
-        hand.check()?;
+        text = hand.copy_here()?;
         if text.is_empty() {
             // The box may be open under the item's own tooltip (his picture of 12:17): look again from beside it.
             hand.go((hand.rect.0 + hand.rect.2 / 2, hand.rect.1 + (905.0 * hand.s) as i32))?;
@@ -378,7 +377,7 @@ fn reprice(w: &dyn World, jobs: &[Job], big: bool, one: bool) -> Result<String, 
             }
             Err(why) => { step(j, "stop", &why); return Err(count(format!("{why}."))); }
         }
-        if i % 3 == 0 { w.note(format!("Repricing: {} of {}. Escape or the mouse stops it.", i + 1, jobs.len()), 20); }
+        if i % 3 == 0 { w.note(format!("Repricing: {} of {}. Escape or a big mouse move stops it.", i + 1, jobs.len()), 20); }
     }
     Ok(format!("Finished: {done} changed{}.", if skipped > 0 { format!(", {skipped} skipped") } else { String::new() }))
 }
@@ -444,7 +443,7 @@ fn relist(w: &dyn World, jobs: &[Job], big: bool, one: bool) -> Result<String, S
             if round.is_empty() {
                 match todo.front() { Some(&(j, _)) if (j.n, &j.cur) == (first.n, &first.cur) => return Err(format!("No room in your bag for {}", j.name)), _ => continue }
             }
-            w.note(format!("Taking out {}: {} to go. Escape or the mouse stops it.", round.len(), todo.len()), 30);
+            w.note(format!("Taking out {}: {} to go. Escape or a big mouse move stops it.", round.len(), todo.len()), 30);
             (out, sure) = (round.iter().map(|r| r.0).collect(), false);
             let (now, cells) = take_out(&mut hand, &out, side, &before)?;
             full = now;
@@ -456,7 +455,7 @@ fn relist(w: &dyn World, jobs: &[Job], big: bool, one: bool) -> Result<String, S
             out.retain(|j| !full[sq(j)]);
             sure = true;
             if out.is_empty() { continue; }
-            w.note(format!("Putting back {} at {} {}. Escape or the mouse stops it.", out.len(), first.n, first.cur), 30);
+            w.note(format!("Putting back {} at {} {}. Escape or a big mouse move stops it.", out.len(), first.n, first.cur), 30);
             if let Some(m) = put_back(&mut hand, &out, cells, one, last.as_ref() == Some(&(first.n, first.cur.clone())))? { step(first, "wait", ""); return Ok(Some(m)); }
             last = Some((first.n, first.cur.clone()));
             done += out.len();
@@ -715,7 +714,7 @@ fn read_bag(w: &dyn World) -> Result<Vec<BagItem>, String> {
     hand.go((hand.rect.0 + hand.rect.2 / 2, hand.rect.1 + (560.0 * hand.s) as i32))?;
     hand.wait_game(200)?;
     let full = full_squares(&w.colours(&bag_corners(hand.rect))?);
-    w.note("Looking in your bag. Escape or the mouse stops it.".into(), 30);
+    w.note("Looking in your bag. Escape or a big mouse move stops it.".into(), 30);
     let mut squares = vec![String::new(); 60];
     let mut nothing = 0;
     // Down and up the columns: the shortest way round.
@@ -758,7 +757,7 @@ fn sell(w: &dyn World, jobs: &[Sell], one: bool, quick: bool) -> Result<String, 
     let mut i = 0;
     while let Some(j) = todo.pop_front() {
         let (j, all) = (&j, i + todo.len() + 1);
-        if i % 3 == 0 { w.note(format!("Selling: {} of {}. Escape or the mouse stops it.", i + 1, all), 30); }
+        if i % 3 == 0 { w.note(format!("Selling: {} of {}. Escape or a big mouse move stops it.", i + 1, all), 30); }
         i += 1;
         let again = quick && last.as_ref().is_some_and(|l| l.0 == j.n && l.1 == j.cur);
         match sell_one(&mut hand, j, one, again) {
@@ -794,7 +793,7 @@ fn sell_one(hand: &mut Hand, j: &Sell, one: bool, again: bool) -> Result<Done, S
         hand.press_with_ctrl(enigo::Button::Right)?;
         for _ in 0..15 {
             hand.wait_game(80)?;
-            if hand.w.copy().is_empty() { return Ok(Done::Changed); }
+            if hand.copy_here()?.is_empty() { return Ok(Done::Changed); }
         }
         return Err("It didn't go into the shop (is the tab full?)".into());
     }
@@ -823,7 +822,9 @@ struct Hand<'a> { w: &'a dyn World, rect: (i32, i32, i32, i32), s: f32, last: (i
     /// How far our own settle/move pauses are scaled, from his Shop speed slider (lower = faster).
     pace: f32,
     /// The price box seen last: its title's height on screen, and its row.
-    seen: std::cell::Cell<Option<(f32, f32)>> }
+    seen: std::cell::Cell<Option<(f32, f32)>>,
+    /// Nudges of the mouse waited out so far, and the time that took (see `check`).
+    nudges: std::cell::Cell<u32>, waited: std::cell::Cell<Duration> }
 
 /// What the hand sees and touches: the real game (`Game`), or the pretend shop the tests use (shop_pretend.rs).
 #[cfg(windows)]
@@ -956,6 +957,10 @@ const BASE_PACE: f32 = 0.5;
 #[cfg(windows)]
 const STILL: u64 = 250;
 
+/// This far from where we put the mouse (at 2160 high), he has taken it.
+#[cfg(windows)]
+const TAKEN: f32 = 400.0;
+
 /// Orders grid squares into one of three human sweeps, picked at random each time so the path isn't the
 /// same every run: across each row (snaking down), down each column (snaking across), or an outside-in
 /// spiral. Each square given is visited once; a safety pass appends any a pattern somehow missed, so
@@ -998,7 +1003,7 @@ impl<'a> Hand<'a> {
         w.escape(); // forget an Escape from before
         // Faster slider = smaller pace = shorter pauses. Clamped so a stray setting can't make it reckless or glacial.
         let pace = (BASE_PACE / w.shop_speed().clamp(0.5, 2.0)).clamp(0.1, 1.2);
-        Ok(Self { w, rect, s: rect.3 as f32 / 2160.0, last: w.mouse(), pace, seen: Default::default() })
+        Ok(Self { w, rect, s: rect.3 as f32 / 2160.0, last: w.mouse(), pace, seen: Default::default(), nudges: Default::default(), waited: Default::default() })
     }
     /// With the game brought to the front and his keys up.
     fn in_game(w: &'a dyn World) -> Result<Self, String> {
@@ -1017,8 +1022,9 @@ impl<'a> Hand<'a> {
         while self.w.now() < end {
             if self.w.escape() { return Err("Stopped: you pressed Escape".into()); }
             let m = self.w.mouse();
-            if m != self.last { (self.last, since) = (m, self.w.now()); }
-            if self.w.now() - since >= Duration::from_millis(STILL) { return Ok(()); }
+            // A hand resting on it isn't moving it.
+            if self.off_by(m) > (4.0 * self.s).max(2.0) as i32 { (self.last, since) = (m, self.w.now()); }
+            if self.w.now() - since >= Duration::from_millis(STILL) { self.last = m; return Ok(()); }
             self.w.sleep(15);
         }
         Err("The mouse kept moving, so it didn't start. Let go of it and try again".into())
@@ -1029,8 +1035,7 @@ impl<'a> Hand<'a> {
         let mut text = String::new();
         for ms in [60, 120, 250] {
             self.wait_game(ms)?;
-            text = self.w.copy();
-            self.check()?;
+            text = self.copy_here()?;
             if good(&text) { break; }
         }
         Ok(text)
@@ -1039,16 +1044,48 @@ impl<'a> Hand<'a> {
         let y = if d.1 == ORB.1 { b.row } else { d.1 };
         ((b.at.0 + d.0 * self.s).round() as i32, (b.at.1 + y * self.s).round() as i32)
     } }
-    /// Err = stop now.
+    /// What the game copies for the item under the mouse; asked again when the mouse was nudged meanwhile (another item's).
+    fn copy_here(&self) -> Result<String, String> {
+        loop {
+            let before = self.nudges.get();
+            let text = self.w.copy();
+            self.check()?;
+            if self.nudges.get() == before { return Ok(text); }
+            self.wait_game(80)?;
+        }
+    }
+    /// How far this is from where we put the mouse.
+    fn off_by(&self, m: (i32, i32)) -> i32 { (m.0 - self.last.0).abs().max((m.1 - self.last.1).abs()) }
+    /// Err = stop now. A nudge isn't taking over (26 Dec 2026: "it's saying you stopped your mouse every single time. You need
+    /// to make it so that it has a bit of leniency"): the least touch lands in the middle of one of our moves, and Windows
+    /// puts the mouse back where it was a step ago, over 100 px away. Waited out, put back, and on we go.
     fn check(&self) -> Result<(), String> {
         if self.w.escape() { return Err("Stopped: you pressed Escape".into()); }
-        let m = self.w.mouse();
-        let far = (10.0 * self.s).max(6.0) as i32;
-        if (m.0 - self.last.0).abs() > far || (m.1 - self.last.1).abs() > far {
-            self.w.log(&format!("the mouse was at {m:?}, not {:?}", self.last));
-            return Err("Stopped: you moved the mouse".into());
-        }
+        if self.off_by(self.w.mouse()) > (10.0 * self.s).max(6.0) as i32 { self.wait_out()?; }
         if !self.w.in_front() { return Err("Stopped: the game isn't in front".into()); }
+        Ok(())
+    }
+    /// The mouse isn't where we put it: nothing is clicked until it lies still, then it goes back. A big move, or one that
+    /// goes on, is him taking over.
+    fn wait_out(&self) -> Result<(), String> {
+        let start = self.w.now();
+        let (mut at, mut since) = (self.w.mouse(), start);
+        loop {
+            if self.off_by(at) > (TAKEN * self.s) as i32 || self.w.now() - start > Duration::from_millis(2500) {
+                self.w.log(&format!("the mouse was at {at:?}, not {:?}", self.last));
+                return Err("Stopped: you moved the mouse".into());
+            }
+            if self.w.now() - since >= Duration::from_millis(60) { break; }
+            self.w.sleep(12);
+            if self.w.escape() { return Err("Stopped: you pressed Escape".into()); }
+            if !self.w.in_front() { return Err("Stopped: the game isn't in front".into()); }
+            let m = self.w.mouse();
+            if m != at { (at, since) = (m, self.w.now()); }
+        }
+        self.w.put_mouse(self.last)?;
+        self.nudges.set(self.nudges.get() + 1);
+        self.waited.set(self.waited.get() + (self.w.now() - start));
+        if self.nudges.get() <= 5 { self.w.log(&format!("a nudge to {at:?}, back to {:?}", self.last)); }
         Ok(())
     }
     /// A pause of our own between moves and clicks: shorter the faster his Shop speed is (see `Hand::pace`).
@@ -1165,11 +1202,12 @@ impl<'a> Hand<'a> {
         r
     }
     fn wait_box(&self, ms: u64) -> Result<Option<PriceBox>, String> {
-        let end = self.w.now() + Duration::from_millis(ms);
+        let (end, waited) = (self.w.now() + Duration::from_millis(ms), self.waited.get());
         loop {
             self.wait(90)?;
             if let Some(b) = self.look()? { return Ok(Some(b)); }
-            if self.w.now() > end { return Ok(None); }
+            // A nudge waited out doesn't count against the game.
+            if self.w.now() > end + (self.waited.get() - waited) { return Ok(None); }
         }
     }
     /// The box once it is as expected: while it fades in, half its words read wrong (the pretend shop, 23 Dec). After a

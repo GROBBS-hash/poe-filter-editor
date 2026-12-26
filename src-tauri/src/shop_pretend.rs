@@ -152,12 +152,12 @@ struct PriceWin { id: usize, bag: bool, open: u64, orb: usize, number: String, s
 
 /// He takes over at this moment.
 #[derive(Clone, Copy, Debug)]
-enum Hey { Mouse, Escape, OtherWindow }
+enum Hey { Mouse, Escape, OtherWindow, Nudge }
 
 /// How the game behaves this time (milliseconds).
 #[derive(Clone, Debug)]
-struct Ways { box_after: u64, fade: u64, list_after: u64, close_after: u64, deaf_orb_clicks: u32, lose_digit: bool, full: bool, locked_stay: bool, ordinary_tab: bool, list_stuck: bool, lag: u64, miss: usize, hover: u64, stop: Option<(u64, Hey)> }
-impl Default for Ways { fn default() -> Self { Self { box_after: 120, fade: 150, list_after: 80, close_after: 120, deaf_orb_clicks: 0, lose_digit: false, full: false, locked_stay: true, ordinary_tab: false, list_stuck: false, lag: 0, miss: 0, hover: 0, stop: None } } }
+struct Ways { box_after: u64, fade: u64, list_after: u64, close_after: u64, deaf_orb_clicks: u32, lose_digit: bool, full: bool, locked_stay: bool, ordinary_tab: bool, list_stuck: bool, lag: u64, miss: usize, hover: u64, shaky: u64, stop: Option<(u64, Hey)> }
+impl Default for Ways { fn default() -> Self { Self { box_after: 120, fade: 150, list_after: 80, close_after: 120, deaf_orb_clicks: 0, lose_digit: false, full: false, locked_stay: true, ordinary_tab: false, list_stuck: false, lag: 0, miss: 0, hover: 0, shaky: 0, stop: None } } }
 
 struct State { bag: Vec<Thing>, shop: Vec<Thing>, win: Option<PriceWin>, last: Option<(u32, usize)>, sold_at: Vec<(usize, u32, usize)>, acts: Vec<(u64, String)>, log: Vec<String>, steps: Vec<(String, &'static str, String)>, ctrl: bool, ctrl_downs: u32,
     /// Ctrl+clicks the server still has to answer (`lag`): when, which, out of the shop or into it.
@@ -173,10 +173,12 @@ impl Pretend {
             s: RefCell::new(State { bag, shop, win: None, last: None, sold_at: vec![], acts: vec![], log: vec![], steps: vec![], ctrl: false, ctrl_downs: 0, moving: vec![], ctrl_clicks: 0 }) }
     }
     fn pass(&self, ms: u64) {
+        // A hand that never quite lies still: a touch every so often.
+        if self.ways.shaky > 0 && self.t.get() / self.ways.shaky != (self.t.get() + ms) / self.ways.shaky { let p = self.at.get(); self.at.set((p.0 - 70, p.1 + 40)); }
         self.t.set(self.t.get() + ms);
         if let Some((at, hey)) = self.ways.stop {
             if self.t.get() >= at && !self.hit.replace(true) {
-                match hey { Hey::Mouse => { let p = self.at.get(); self.at.set((p.0 + 160, p.1 - 90)); } Hey::Escape => self.esc.set(true), Hey::OtherWindow => self.away.set(true) }
+                match hey { Hey::Mouse => { let p = self.at.get(); self.at.set((p.0 + 700, p.1 - 90)); } Hey::Nudge => { let p = self.at.get(); self.at.set((p.0 + 160, p.1 - 90)); } Hey::Escape => self.esc.set(true), Hey::OtherWindow => self.away.set(true) }
             }
         }
         let mut s = self.s.borrow_mut();
@@ -644,6 +646,27 @@ fn a_game_slow_to_see_the_mouse_and_a_hand_still_moving() {
     let w = Pretend::new(vec![], shop_of(), Ways { stop: Some((100, Hey::Mouse)), ..Default::default() });
     assert_eq!(relist(&w, &jobs(&w, &[(2, CHAOS); 5]), false, false), Ok("Finished: 5 changed.".into()));
 }
+
+/// 26 Dec: "it's saying you stopped your mouse every single time". A nudge, whenever it comes, only holds it up, and so does
+/// a hand that keeps touching the mouse: everything still goes in, at the right prices.
+fn nudged(ways: &Ways, what: &str) {
+    {
+        let w = Pretend::new(four(), vec![], ways.clone());
+        assert_eq!(read_bag(&w).map(|b| b.len()), Ok(4), "{what}: reading");
+        let w = Pretend::new(four(), vec![], ways.clone());
+        assert_eq!(sell(&w, &sells(&w, &FOUR), false, false), Ok("Finished: 4 listed.".into()), "{what}: {:#?}", w.s.borrow().log);
+        only_right_prices(&w, &wanted(&FOUR), what);
+        let w = Pretend::new(vec![], shop_of(), ways.clone());
+        assert_eq!(reprice(&w, &jobs(&w, &LOWER), false, false), Ok("Finished: 5 changed.".into()), "{what}: {:#?}", w.s.borrow().log);
+        only_right_prices(&w, &wanted(&LOWER), what);
+    }
+}
+#[test]
+fn an_early_nudge_only_holds_it_up() { for at in (20..3500).step_by(173) { nudged(&Ways { stop: Some((at, Hey::Nudge)), ..Default::default() }, &format!("nudge at {at}")); } }
+#[test]
+fn a_late_nudge_only_holds_it_up() { for at in (3500..7000).step_by(181) { nudged(&Ways { stop: Some((at, Hey::Nudge)), ..Default::default() }, &format!("nudge at {at}")); } }
+#[test]
+fn a_shaky_hand_only_holds_it_up() { for shaky in [330, 470, 900, 2100] { nudged(&Ways { shaky, ..Default::default() }, &format!("shaky {shaky}")); } }
 
 /// Stopped while taking them out: only what left the shop is said to be in the bag.
 #[test]

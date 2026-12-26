@@ -143,7 +143,7 @@ export function SellBag({ o, set, did, setDid, said, setSaid }: { o: Opt; set: (
         <button disabled={!on.length} onClick={() => go(true)} title="Puts the first ticked item in the shop with its price, and leaves the last click to you">Try the first one</button>
         <button className="primary" disabled={!on.length} onClick={() => go(false)}>List {on.length} {on.length === 1 ? "item" : "items"}</button>
       </div>}
-      <p className="st-note">Open a shop tab with room in it, and your inventory. Escape or moving the mouse stops it.</p>
+      <p className="st-note">Open a shop tab with room in it, and your inventory. Escape or a big mouse move stops it; a nudge doesn't.</p>
     </>
   );
 }
