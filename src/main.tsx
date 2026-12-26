@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import QuickMenu from "./QuickMenu";
 import App from "./App";
@@ -34,6 +35,20 @@ const PLAY: Record<string, () => React.ReactElement> = { stashbox: StashBox, alt
 document.body.classList.add(label === "overlay" || label === "build" || label === "trade" || label === "trades" || label === "earnings" || label === "atlas" || label === "batch" || label === "pricesearch" || label === "gamenote" || label === "tradepin" || label in PLAY ? "overlay" : "main");
 if (label === "trade") document.body.classList.add("scroll");
 startFonts();
+// A window over the game with nothing drawn in it can't be seen and still takes the mouse (26 Dec 2026: "I can't mouse over any
+// item in the left side of my screen"). Empty for a few looks in a row: put away, and noted in overlays.log. Not the ones the mouse
+// goes through.
+if (document.body.classList.contains("overlay") && !["stashbox", "altar", "runeshape", "warspoils", "exchange", "gamenote", "voice"].includes(label)) {
+  const looks = ["trade", "build", "overlay", "atlas", "pricesearch", "choice"].includes(label) ? 8 : 2; // these may still be fetching
+  let blank = 0;
+  setInterval(async () => {
+    const drawn = Array.from(document.getElementById("root")!.children).some((x) => { const b = x.getBoundingClientRect(); return b.width > 2 && b.height > 2; });
+    if (drawn || !(await getCurrentWindow().isVisible().catch(() => false))) { blank = 0; return; }
+    if (++blank < looks) return;
+    blank = 0;
+    getCurrentWindow().hide().then(() => invoke("overlay_note", { text: `${label} was open with nothing in it: put away` })).catch(() => {});
+  }, 1500);
+}
 
 // Windows that come up by themselves over the game fade in, so they don't startle. The ones he opens with a key (F2, Ctrl+D,
 // F6...) are there at once: an opening animation on something pressed hundreds of times a day only feels slow (DESIGN.md, Motion).
