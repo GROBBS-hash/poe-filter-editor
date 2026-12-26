@@ -1,0 +1,302 @@
+{
+ "poe1:exchange": {
+  "core_keys": [
+   "items",
+   "rates",
+   "primary",
+   "secondary"
+  ],
+  "core_primary": "chaos",
+  "core_secondary": "divine",
+  "core_rates": {
+   "divine": 0.004707
+  },
+  "core_items_sample": [
+   {
+    "id": "chaos",
+    "name": "Chaos Orb",
+    "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjF9XQ/46a2347805/CurrencyRerollRare.png",
+    "category": "Currency",
+    "detailsId": "chaos-orb"
+   },
+   {
+    "id": "divine",
+    "name": "Divine Orb",
+    "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MX1d/ec48896769/CurrencyModValues.png",
+    "category": "Currency",
+    "detailsId": "divine-orb"
+   }
+  ],
+  "line_sample": [
+   {
+    "id": "accelerating-catalyst",
+    "primaryValue": 1.52,
+    "volumePrimaryValue": 55.0,
+    "maxVolumeCurrency": "chaos",
+    "maxVolumeRate": 0.6576,
+    "sparkline": {
+     "totalChange": 294.3,
+     "data": [
+      179.6,
+      440.4,
+      440.4,
+      89.81,
+      231.0,
+      204.4,
+      294.3
+     ]
+    }
+   },
+   {
+    "id": "chaos",
+    "primaryValue": 1,
+    "volumePrimaryValue": 688369,
+    "maxVolumeCurrency": "divine",
+    "maxVolumeRate": 212.5,
+    "sparkline": {
+     "totalChange": 11.61,
+     "data": [
+      1.82,
+      1.46,
+      3.38,
+      3.52,
+      7.98,
+      12.13,
+      11.61
+     ]
+    }
+   },
+   {
+    "id": "blessed",
+    "primaryValue": 0.08724,
+    "volumePrimaryValue": 126.0,
+    "maxVolumeCurrency": "chaos",
+    "maxVolumeRate": 11.46,
+    "sparkline": {
+     "totalChange": -21.72,
+     "data": [
+      -3.59,
+      -10.54,
+      -7.29,
+      -8.28,
+      -10.45,
+      -2.35,
+      -21.72
+     ]
+    }
+   }
+  ],
+  "top_keys": [
+   "core",
+   "lines",
+   "items"
+  ]
+ },
+ "poe1:stash": {
+  "line_sample": [
+   {
+    "id": 1913,
+    "name": "Kingmaker",
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Ud29IYW5kQXhlcy9BbGV4YXhlYW5kaGVhcnRicmVha2VyIiwidyI6MiwiaCI6NCwic2NhbGUiOjF9XQ/fb47351eee/Alexaxeandheartbreaker.png",
+    "levelRequired": 66,
+    "baseType": "Despot Axe",
+    "links": 6,
+    "itemClass": 3,
+    "statIds": [
+     "local_critical_strike_chance_+%",
+     "local_physical_damage_+%"
+    ],
+    "itemType": "Two Handed Axe",
+    "chaosValue": 29750,
+    "exaltedValue": 24187,
+    "divineValue": 140.0,
+    "count": 1,
+    "detailsId": "kingmaker-despot-axe-6l",
+    "listingCount": 2
+   },
+   {
+    "id": 129648,
+    "name": "The Golden Charlatan",
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9Ud29IYW5kU3dvcmRzL0ZhaXRoc3RlYWxlciIsInciOjIsImgiOjQsInNjYWxlIjoxfV0/18f49b0446/Faithstealer.png",
+    "levelRequired": 65,
+    "baseType": "Lion Sword",
+    "links": 6,
+    "itemClass": 3,
+    "statIds": [
+     "local_critical_strike_chance_+%",
+     "local_physical_damage_+%"
+    ],
+    "itemType": "Two Handed Sword",
+    "chaosValue": 17744,
+    "exaltedValue": 14426,
+    "divineValue": 83.5,
+    "count": 10,
+    "detailsId": "the-golden-charlatan-lion-sword-6l",
+    "listingCount": 28
+   }
+  ]
+ },
+ "poe2:exchange": {
+  "core_keys": [
+   "items",
+   "rates",
+   "primary",
+   "secondary"
+  ],
+  "core_primary": "divine",
+  "core_secondary": "chaos",
+  "core_rates": {
+   "exalted": 372.5,
+   "chaos": 25.01
+  },
+  "core_items_sample": [
+   {
+    "id": "divine",
+    "name": "Divine Orb",
+    "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencymodvalues.webp",
+    "category": "Currency",
+    "detailsId": "divine-orb"
+   },
+   {
+    "id": "exalted",
+    "name": "Exalted Orb",
+    "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyaddmodtorare.webp",
+    "category": "Currency",
+    "detailsId": "exalted-orb"
+   },
+   {
+    "id": "chaos",
+    "name": "Chaos Orb",
+    "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyrerollrare.webp",
+    "category": "Currency",
+    "detailsId": "chaos-orb"
+   }
+  ],
+  "line_sample": [
+   {
+    "id": "alch",
+    "primaryValue": 0.003621,
+    "volumePrimaryValue": 508.9,
+    "maxVolumeCurrency": "chaos",
+    "maxVolumeRate": 11.05,
+    "sparkline": {
+     "totalChange": 34.69,
+     "data": [
+      35.99,
+      45.16,
+      63.35,
+      46.98,
+      31.33,
+      25.68,
+      34.69
+     ]
+    }
+   },
+   {
+    "id": "exalted",
+    "primaryValue": 0.002684,
+    "volumePrimaryValue": 16460,
+    "maxVolumeCurrency": "divine",
+    "maxVolumeRate": 372.5,
+    "sparkline": {
+     "totalChange": -17.01,
+     "data": [
+      -1.65,
+      2.91,
+      1.61,
+      0.82,
+      2.15,
+      -8.74,
+      -17.01
+     ]
+    }
+   },
+   {
+    "id": "ancient-infuser",
+    "primaryValue": 0.07619,
+    "volumePrimaryValue": 84.19,
+    "maxVolumeCurrency": "chaos",
+    "maxVolumeRate": 0.5249,
+    "sparkline": {
+     "totalChange": 25.75,
+     "data": [
+      30.5,
+      66.46,
+      84.49,
+      94.03,
+      67.93,
+      40.4,
+      25.75
+     ]
+    }
+   }
+  ],
+  "top_keys": [
+   "core",
+   "lines",
+   "items"
+  ]
+ },
+ "poe2:stash": {
+  "line_sample": [
+   {
+    "id": 730,
+    "itemId": "Runeseeker's Call Runic Fork",
+    "detailsId": "runeseekers-call-runic-fork",
+    "name": "Runeseeker's Call",
+    "baseType": "Runic Fork",
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9XYW5kcy9VbmlxdWVzL1J1bmljRGl2aW5lciIsInciOjIsImgiOjMsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/df89e6455f/RunicDiviner.png",
+    "levelRequired": 90,
+    "category": "[Wand]",
+    "primaryValue": 300.0,
+    "listingCount": 75,
+    "corrupted": false,
+    "requirementModifiers": [
+     {
+      "text": "Level: 65",
+      "optional": false
+     },
+     {
+      "text": "[Intelligence|Int]: 114",
+      "optional": false
+     }
+    ],
+    "grantedSkillModifiers": [
+     {
+      "text": "Level (18-20) The Stars Answer",
+      "optional": false
+     }
+    ]
+   },
+   {
+    "id": 729,
+    "itemId": "Runeseeker's Call Runemastered Runic Fork",
+    "detailsId": "runeseekers-call-runemastered-runic-fork",
+    "name": "Runeseeker's Call",
+    "baseType": "Runemastered Runic Fork",
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9XYW5kcy9VbmlxdWVzL1J1bmljRGl2aW5lciIsInciOjIsImgiOjMsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/df89e6455f/RunicDiviner.png",
+    "levelRequired": 84,
+    "category": "[Wand]",
+    "primaryValue": 298.6,
+    "listingCount": 39,
+    "corrupted": false,
+    "requirementModifiers": [
+     {
+      "text": "Level: 65",
+      "optional": false
+     },
+     {
+      "text": "[Intelligence|Int]: 114",
+      "optional": false
+     }
+    ],
+    "grantedSkillModifiers": [
+     {
+      "text": "Level (19-20) The Stars Answer",
+      "optional": false
+     }
+    ]
+   }
+  ]
+ }
+}
