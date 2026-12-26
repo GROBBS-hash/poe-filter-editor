@@ -385,13 +385,18 @@ fn copy_login(app: &AppHandle, w: &tauri::WebviewWindow, force: bool) -> bool {
     // Any there go first: given two, the site reads only the first, and a signed-out one there means signed out
     // (checked with my-account, 26 Dec 2026).
     let had = old.len();
-    for c in old { let _ = w.delete_cookie(c); }
     // Only pathofexile.com. PoE 2's trade site moved to pathofexile2.com (19 Dec 2026), which has a sign-in of its own
     // (a code hand-off that ends in the page's own storage) and a POESESSID of its own: copying ours there overwrote
     // the one its sign-in had just made, and he was sent back to "Sign in" every time.
-    let c = tauri::webview::Cookie::build(("POESESSID", sess.clone())).domain(".pathofexile.com").path("/").secure(true).http_only(true)
-        .same_site(tauri::webview::cookie::SameSite::Lax).build();
-    if w.set_cookie(c).is_err() { return false; }
+    #[cfg(windows)]
+    {
+        let sess = sess.clone();
+        let put = w.with_webview(move |wv| {
+            let done = unsafe { wv.controller().CoreWebView2().and_then(|c| put_login(&c, &sess)) };
+            if let Err(e) = done { eprintln!("[trade-login] {e}"); }
+        });
+        if put.is_err() { return false; }
+    }
     // Setting one isn't answered: read it back, so a page isn't opened before it's in.
     let mut now = 0;
     let mut ours = false;
@@ -405,6 +410,41 @@ fn copy_login(app: &AppHandle, w: &tauri::WebviewWindow, force: bool) -> bool {
     login_note(app, &format!("copied: had {had}, now {now}, ours in: {ours}"));
     if ours { if let Ok(m) = mark { let _ = std::fs::write(m, print); } }
     ours
+}
+
+/// The login into a browser's storage, the way the site itself sets it: for pathofexile.com and everything under it.
+/// Straight to WebView2, because the window's own `set_cookie` drops the dot before the name (`Cookie::domain` strips
+/// it) and WebView2 then keeps the login for the bare pathofexile.com only: www.pathofexile.com never got it, which is
+/// why "Sign in with your saved login" had never worked (found 26 Dec 2026 from `trade_login.log`). `delete_cookie` has
+/// the same fault.
+#[cfg(windows)]
+unsafe fn put_login(core: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2, sess: &str) -> windows_core::Result<()> {
+    use webview2_com::{GetCookiesCompletedHandler, Microsoft::Web::WebView2::Win32::{ICoreWebView2_2, COREWEBVIEW2_COOKIE_SAME_SITE_KIND_LAX}};
+    use windows_core::{Interface, HSTRING};
+    let all = core.cast::<ICoreWebView2_2>()?.CookieManager()?;
+    let ours = all.CreateCookie(&HSTRING::from("POESESSID"), &HSTRING::from(sess), &HSTRING::from(".pathofexile.com"), &HSTRING::from("/"))?;
+    ours.SetIsSecure(true)?;
+    ours.SetIsHttpOnly(true)?;
+    ours.SetSameSite(COREWEBVIEW2_COOKIE_SAME_SITE_KIND_LAX)?;
+    let all2 = all.clone();
+    // The ones there are taken out as the browser hands them over: asked for by name, one can be missed.
+    all.GetCookies(&HSTRING::from("https://www.pathofexile.com/"), &GetCookiesCompletedHandler::create(Box::new(move |_, list| {
+        if let Some(list) = list {
+            let mut n = 0;
+            list.Count(&mut n)?;
+            for i in 0..n {
+                let c = list.GetValueAtIndex(i)?;
+                let mut name = windows_core::PWSTR::null();
+                c.Name(&mut name)?;
+                if webview2_com::take_pwstr(name) != "POESESSID" { continue; }
+                all2.DeleteCookie(&c)?;
+                // DeleteCookie leaves one kept for www.pathofexile.com alone; running it out takes that too.
+                c.SetExpires(1.0)?;
+                all2.AddOrUpdateCookie(&c)?;
+            }
+        }
+        all2.AddOrUpdateCookie(&ours)
+    })))
 }
 
 /// `trade_login.log` in the data folder: what happened at each sign-in, never the login itself.
@@ -1000,6 +1040,64 @@ mod tests {
         assert!(!copy_needed(Some("1"), "1", true), "a sign-in done on the trade page stays");
         assert!(copy_needed(Some("1"), "2", true), "a new login goes in");
         assert!(copy_needed(None, "2", true));
+    }
+
+    /// A made-up login into a real WebView2 with an empty folder and no window at all (its parent is Windows' "messages
+    /// only" one, so nothing shows and nothing can take the keyboard):
+    /// `cargo test -p poe-filter-editor the_login_reaches_www -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    #[cfg(windows)]
+    fn the_login_reaches_www() {
+        use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
+        use windows_core::{Interface, HSTRING, PCWSTR, PWSTR};
+        #[link(name = "ole32")]
+        extern "system" { fn CoInitializeEx(p: *const std::ffi::c_void, how: u32) -> i32; }
+        let dir = std::env::temp_dir().join(format!("lodestone-login-test-{}", std::process::id()));
+        unsafe {
+            CoInitializeEx(std::ptr::null(), 2);
+            let (tx, rx) = std::sync::mpsc::channel();
+            CreateCoreWebView2EnvironmentWithOptions(PCWSTR::null(), &HSTRING::from(dir.to_str().unwrap()), None,
+                &CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(move |_, e| { let _ = tx.send(e); Ok(()) }))).unwrap();
+            let env = wait_with_pump(rx).unwrap().expect("no WebView2");
+            let (tx, rx) = std::sync::mpsc::channel();
+            env.CreateCoreWebView2Controller(std::mem::transmute(-3isize), // HWND_MESSAGE
+                &CreateCoreWebView2ControllerCompletedHandler::create(Box::new(move |_, c| { let _ = tx.send(c); Ok(()) }))).unwrap();
+            let ctl = wait_with_pump(rx).unwrap().expect("no controller");
+            let core = ctl.CoreWebView2().unwrap();
+            let all = core.cast::<ICoreWebView2_2>().unwrap().CookieManager().unwrap();
+            let at_www = || {
+                let (tx, rx) = std::sync::mpsc::channel();
+                all.GetCookies(&HSTRING::from("https://www.pathofexile.com/login"), &GetCookiesCompletedHandler::create(Box::new(move |_, l| {
+                    let l = l.unwrap();
+                    let mut n = 0;
+                    l.Count(&mut n)?;
+                    let mut out = vec![];
+                    for i in 0..n { let mut v = PWSTR::null(); l.GetValueAtIndex(i)?.Value(&mut v)?; out.push(take_pwstr(v)); }
+                    let _ = tx.send(out);
+                    Ok(())
+                }))).unwrap();
+                wait_with_pump(rx).unwrap()
+            };
+            let set = |domain: &str, v: &str| {
+                let c = all.CreateCookie(&HSTRING::from("POESESSID"), &HSTRING::from(v), &HSTRING::from(domain), &HSTRING::from("/")).unwrap();
+                c.SetIsSecure(true).unwrap();
+                all.AddOrUpdateCookie(&c).unwrap();
+            };
+            // The old way: what the window's `set_cookie` hands on.
+            let old = tauri::webview::Cookie::build(("POESESSID", "x")).domain(".pathofexile.com").build();
+            set(old.domain().unwrap(), "old-way");
+            assert_eq!(at_www(), Vec::<String>::new(), "the old way never reached www");
+            // The signed-out ones the site gives every visitor, then ours over them.
+            set(".pathofexile.com", "signed-out");
+            set("www.pathofexile.com", "signed-out-too");
+            assert_eq!(at_www().len(), 2);
+            put_login(&core, "his").unwrap();
+            let _ = at_www(); // the answer after ours: put_login has run by then
+            assert_eq!(at_www(), vec!["his".to_string()]);
+            ctl.Close().unwrap();
+        }
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
