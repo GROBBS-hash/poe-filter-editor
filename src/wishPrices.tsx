@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { CurrencyIcon } from "./icons";
 import { tradeQuery, type Buy } from "./wishlistGuides";
-import { askChaos, bestSet, pairText, sellPrices } from "./sellPrice";
+import { askChaos, bestSet, dearer, pairText, sellPrices } from "./sellPrice";
 
 /** Live trade prices for wishlist searches, shared by the Wishlist and the Resell page (17 Dec 2026). */
 
@@ -72,19 +72,18 @@ export function rollPrice(r: RollAnswer): Omit<LivePrice, "at"> | null {
 
 /** First answers waiting for their second search, when the site was busy in between. */
 const half = new Map<string, RollAnswer>();
-/** What an item goes for by its rolls. A rare jewel nobody sells close to is looked up again by just the two mods buyers want
- *  (`pairText`). `all`: how many rolls yours has. Throws "busy" like `roll_price`; asking again picks up where it was. */
+/** What an item goes for by its rolls. A rare jewel is looked up twice, whole and by just its best mods (`pairText`), and goes
+ *  by the dearer. `all`: how many rolls yours has. Throws "busy" like `roll_price`, rather than go by half an answer; asking
+ *  again picks up where it was. */
 export async function askRolls(text: string, league: string, poe2: boolean): Promise<{ p: Omit<LivePrice, "at"> | null; all: number }> {
-  const two = poe2 ? pairText(text) : null, key = `${league}|${text}`, r = half.get(key) ?? await invoke<RollAnswer>("roll_price", { text, league, poe2, once: !!two });
-  const p = rollPrice(r), set = r.has?.length ? bestSet(r.listings, r.has) : null, pair = set?.sure ? null : two;
+  const pair = poe2 ? pairText(text) : null, key = `${league}|${text}`, first = half.get(key);
+  const r = first ?? await invoke<RollAnswer>("roll_price", { text, league, poe2, once: !!pair }), p = rollPrice(r);
   if (!pair) return { p, all: r.rolls.length };
-  const fresh = !half.has(key);
   half.set(key, r);
-  if (fresh) await sleep(2500);
+  if (!first) await sleep(2500);
   const b = await invoke<RollAnswer>("roll_price", { text: pair.text, league, poe2 });
   half.delete(key);
-  const q = rollPrice(b);
-  return { p: q && (!p || q.rolls!.sellers >= 3) ? q : p, all: r.rolls.length };
+  return { p: dearer(p, rollPrice(b)), all: r.rolls.length };
 }
 
 /** Asks the trade site for each search in turn, one every ~3.5 s, only while `live()` says the page is still open, and

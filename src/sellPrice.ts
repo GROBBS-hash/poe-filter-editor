@@ -74,9 +74,9 @@ function cheapestOf<L extends Ask>(list: L[], at: number): L | null {
  *  of mods, and a dead one beside it only makes it look rare. So each "all but one" is priced on its own, and the dearest set
  *  that enough people sell is what it's worth. All the mods together count only when plenty sell that too.
  *  `without`: the mod left out, null when all count. Null: too few to tell. */
-export function bestSet<L extends Ask>(listings: L[], has: boolean[][], at = Date.now()): { list: L[]; without: number | null; now: L; /** Enough sellers of that set to go by. */ sure: boolean } | null {
+export function bestSet<L extends Ask>(listings: L[], has: boolean[][], at = Date.now()): { list: L[]; without: number | null; now: L } | null {
   const s = setsOf(listings, has, at).find((x) => x.best);
-  return s?.now ? { ...s, now: s.now, sure: s.many >= (s.without === null ? 10 : 5) } : null;
+  return s?.now ? { ...s, now: s.now } : null;
 }
 /** Every set with its price in chaos and how many sell it, all the mods together first. Sets nobody (or only one or two) sells
  *  have no price. */
@@ -94,14 +94,21 @@ export function setsOf<L extends Ask>(listings: L[], has: boolean[][], at = Date
   return all.map((s) => ({ ...s, best: s === pick }));
 }
 
-/** Mods buyers of any build look for on a jewel, whatever weapon they use. */
-const WANTED = [/^\d[\d.]*% increased (Attack|Cast|Skill) Speed$/i, /^\d[\d.]*% increased (Attack |Spell |Elemental |Physical |Chaos |Fire |Cold |Lightning |Projectile |Melee )?Damage$/i, /Critical (Hit Chance|Damage Bonus|Strike Chance|Strike Multiplier)$/i,
-  /^\d[\d.]*% increased (Critical .* for (Attacks|Spells))$/i, /increased maximum (Life|Energy Shield|Mana)$/i, /^Minions deal /i, /increased Area of Effect$/i, /Penetrates? .*Resistances?$/i];
+/** How sought after a jewel mod is, best first: from every mod PoE 2 jewels roll (158, RePoE, 26 Dec 2026). What isn't here
+ *  only suits some builds, and doesn't set the price by itself. */
+const N = "[+]?\\d[\\d.]*%";
+const WANTED = [
+  [`${N} increased Movement Speed`, `${N} to Maximum \\w+ Resistance`],
+  [`${N} increased (Attack|Cast|Skill) Speed`, `Minions have ${N} increased Attack and Cast Speed`, `${N} increased maximum (Energy Shield|Life)`, `${N} increased Critical .*`, `${N} increased Area of Effect`, `${N} of Damage is taken from Mana before Life`, ".* to Maximum Rage"],
+  [`${N} increased Magnitude of .*`, `Damaging Ailments deal damage ${N} faster`, `${N} increased (Curse|Withered|Ignite|Impale) Magnitudes?`, `${N} increased Cooldown Recovery Rate`, `Damage Penetrates .*`, `Recover ${N} of maximum .*`, `${N} of Damage taken Recouped as Life`,
+    `Projectiles have .*`, `${N} reduced Slowing Potency .*`, `${N} increased Block chance`, `${N} increased Effect of your Mark Skills`, `Add ${N} of maximum Energy Shield .*`, `${N} increased Presence Area of Effect`],
+  [`${N} increased ((Attack|Spell|Elemental|Global Physical|Physical|Chaos|Fire|Cold|Lightning|Projectile|Melee) )?Damage`, `Minions deal .*`, `${N} increased Damage with Hits against Rare and Unique Enemies`],
+].map((g) => new RegExp(`^(${g.join("|")})$`, "i"));
 
-/** A rare jewel with only the two mods buyers want left in its text, for a search on just those (26 Dec 2026, his Vivid
- *  Delirium: spear damage, attack damage, poison duration, attack speed. Nobody sells three of those four, so it came out at
- *  5 exalted or nothing; attack damage with attack speed alone sells from 3 chaos). Null unless exactly two stand out: with
- *  three good ones, a pair would sell it short. Needs the long copy, with a line in brackets above each mod. */
+/** A rare jewel with only its one or two most sought-after mods left in its text, for a search on just those: buyers pay for
+ *  them whatever else is on it. 26 Dec 2026: his Vivid Delirium (attack damage, attack speed: 3 chaos) came out at 5 exalted,
+ *  and his Eagle Prism (attack and movement speed: 21 chaos) at 1 chaos, as plenty of cheap ones have three of its four mods.
+ *  Null when none stands out or nothing is left to take off. Needs the long copy, with a line in brackets above each mod. */
 export function pairText(raw: string): { text: string; mods: string[] } | null {
   if (!/^Item Class: Jewels\s*$/m.test(raw) || !/^Rarity: Rare\s*$/m.test(raw)) return null;
   const lines = raw.split(/\r?\n/), blocks: { at: number; end: number; mod: string }[] = [];
@@ -111,8 +118,16 @@ export function pairText(raw: string): { text: string; mods: string[] } | null {
     while (end < lines.length && lines[end].trim() && !/^(\{|-{4,}|Place into)/.test(lines[end])) end++;
     blocks.push({ at: i, end, mod: lines.slice(i + 1, end).join(" ").replace(/\([\d.]+[-\u2013][\d.]+\)/g, "").replace(/ \([a-z ]+\)$/i, "").trim() });
   });
-  const good = blocks.filter((b) => WANTED.some((w) => w.test(b.mod)));
-  if (blocks.length < 3 || good.length !== 2) return null;
+  const rank = (b: { mod: string }) => WANTED.findIndex((w) => w.test(b.mod));
+  const good = blocks.filter((b) => rank(b) >= 0).sort((a, b) => rank(a) - rank(b) || a.at - b.at).slice(0, 2);
+  if (!good.length || good.length === blocks.length) return null;
   const drop = blocks.filter((b) => !good.includes(b));
   return { text: lines.filter((_, i) => !drop.some((b) => i >= b.at && i < b.end)).join("\n"), mods: good.map((b) => b.mod) };
+}
+
+/** Which of the two answers to go by, the whole jewel's or its best mods': the dearer one, as either is what a buyer pays for
+ *  one as good. The whole jewel's only counts with three sellers: one or two asking a lot for the very same mods proves little. */
+export function dearer<T extends { rolls?: { ask?: number; sellers: number } }>(whole: T | null, best: T | null): T | null {
+  if (!whole || !best) return best ?? whole;
+  return (whole.rolls?.sellers ?? 0) >= 3 && (whole.rolls?.ask ?? 0) > (best.rolls?.ask ?? 0) ? whole : best;
 }

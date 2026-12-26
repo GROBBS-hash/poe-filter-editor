@@ -1,7 +1,7 @@
 // node --test tools/sellPrice.test.ts (Sell now / Can wait, src/sellPrice.ts)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askChaos, bestSet, pairText, sellPrices } from "../src/sellPrice.ts";
+import { askChaos, bestSet, dearer, pairText, sellPrices } from "../src/sellPrice.ts";
 
 const AT = Date.parse("2026-12-23T00:00:00Z");
 const ls = (...c: number[]) => c.map((chaos, i) => ({ chaos, account: `s${i}`, indexed: "2026-12-22T00:00:00Z" }));
@@ -87,10 +87,24 @@ test("a jewel is worth its best set of mods, not its rarest", () => {
 const JEWEL = (...mods: string[]) => ["Item Class: Jewels", "Rarity: Rare", "Vivid Delirium", "Emerald", "Item Level: 81", ...mods.flatMap((m) => ['{ Prefix Modifier "X" (Tier: 1) — Damage }', m]), "Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket."].join("\r\n");
 test("a jewel nobody sells whole is looked up by the two mods buyers want (his Vivid and Viper Delirium)", () => {
   const vivid = pairText(JEWEL("10(9-12)% increased Damage with Spears", "8(8-12)% increased Attack Damage", "6(6-9)% increased Poison Duration", "4(2-4)% increased Attack Speed"))!;
-  assert.deepEqual(vivid.mods, ["8% increased Attack Damage", "4% increased Attack Speed"]);
+  assert.deepEqual(vivid.mods, ["4% increased Attack Speed", "8% increased Attack Damage"]);
   assert.ok(!/Spears|Poison/.test(vivid.text) && /8\(8-12\)% increased Attack Damage/.test(vivid.text) && vivid.text.match(/\{/g)!.length === 2);
-  assert.deepEqual(pairText(JEWEL("12(8-12)% increased Attack Damage", "10(9-12)% increased Damage with Spears", "10(10-15)% increased Shade duration", "3(2-4)% increased Attack Speed"))!.mods, ["12% increased Attack Damage", "3% increased Attack Speed"]);
-  assert.equal(pairText(JEWEL("8% increased Attack Damage", "4% increased Attack Speed", "10% increased Critical Hit Chance")), null, "three good ones: a pair sells it short");
-  assert.equal(pairText(JEWEL("8% increased Attack Damage", "4% increased Attack Speed")), null, "two mods: searched as it is");
-  assert.equal(pairText(JEWEL("6% increased Poison Duration", "5% increased Light Radius", "4% increased Attack Speed")), null);
+  assert.deepEqual(pairText(JEWEL("12(8-12)% increased Attack Damage", "10(9-12)% increased Damage with Spears", "10(10-15)% increased Shade duration", "3(2-4)% increased Attack Speed"))!.mods, ["3% increased Attack Speed", "12% increased Attack Damage"]);
+  // His Eagle Prism: 1 chaos by three of its four, 21 by the two that matter.
+  const mods = (...m: string[]) => pairText(JEWEL(...m))?.mods ?? null;
+  assert.deepEqual(mods("19(16-24)% increased Parry Damage", "10(8-12)% increased Elemental Damage", "2(2-4)% increased Attack Speed", "2(1-2)% increased Movement Speed"), ["2% increased Movement Speed", "2% increased Attack Speed"]);
+  assert.deepEqual(mods("8% increased Attack Damage", "4% increased Attack Speed", "10% increased Critical Damage Bonus"), ["4% increased Attack Speed", "10% increased Critical Damage Bonus"]);
+  assert.deepEqual(mods("+1% to Maximum Fire Resistance", "10% increased Damage with Spears", "6% increased Poison Duration"), ["+1% to Maximum Fire Resistance"]);
+  assert.equal(mods("8% increased Attack Damage", "4% increased Attack Speed"), null, "both good: searched as it is");
+  assert.equal(mods("6% increased Poison Duration", "5% increased Light Radius", "10% increased Damage with Spears"), null);
+});
+test("a jewel goes by the dearer of its two searches", () => {
+  const x = (ask: number, sellers: number) => ({ rolls: { ask, sellers } });
+  assert.equal(dearer(x(1, 40), x(22, 9))!.rolls.ask, 22);
+  assert.equal(dearer(x(30, 6), x(3, 9))!.rolls.ask, 30);
+  assert.equal(dearer(x(0.35, 2), x(3, 9))!.rolls.ask, 3);
+  assert.equal(dearer(x(1, 40), x(60, 1))!.rolls.ask, 60, "hardly anyone has them: rare, not cheap");
+  assert.equal(dearer(x(90, 1), x(3, 9))!.rolls.ask, 3);
+  assert.equal(dearer(null, x(9, 1))!.rolls.ask, 9);
+  assert.equal(dearer(null, null), null);
 });
