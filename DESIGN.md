@@ -159,6 +159,7 @@ From Emil Kowalski's skills (`.claude/skills`). The question is never "could thi
 ## Words
 
 - **Plain words everywhere.** *(his)* The game's own terms are fine; ours aren't. No "sync", "parse", "payload", "cache".
+- **A wishlist row with its trade tab open is lit** (26 Dec: "if we have a tab open, we should know that we already have a tab open for that item"): soft for any open tab, stronger for the one you're on.
 - **The short version is on the page, the long one in a tip.**
 - **Say what's uncertain.** "About 8 div, from 3 listings" beats "8 div".
 

@@ -81,6 +81,9 @@
 .item-pic img.item-icon { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .item-pic.long img.item-icon { inset: auto; left: 50%; top: 50%; width: auto; height: 135%; max-width: none; transform: translate(-50%, -50%) rotate(26deg); }
 .twish-item { border-radius: var(--r-md); }
+/* A row whose trade tab is open is lit; the tab you're on is lit stronger (26 Dec 2026: "if we have a tab open, we
+   should know that we already have a tab open for that item"). */
+.twish-item.tabbed { background: color-mix(in srgb, var(--gold-bg) 55%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 26%, transparent); }
 .twish-item.on { background: var(--gold-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 55%, transparent); }
 /* What you have is one slim line with a green tick, no price, no Buy (25 Dec 2026: "it still kind of doesn't distinguish
    itself from the stuff I don't have"). */

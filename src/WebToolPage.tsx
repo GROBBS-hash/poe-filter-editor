@@ -195,12 +195,16 @@ export default function WebToolPage({ tool, covered, game, pin }: { tool: WebToo
   // the bar offers Lodestone's own login window, which does; its login is then copied in (11 Dec 2026).
   const [loginPage, setLoginPage] = useState<"poe1" | "poe2" | "refused" | null>(null);
   const [signing, setSigning] = useState(false);
+  const loginFailed = useRef(false);
   useEffect(() => {
     if (tool.id !== "trade") return;
-    const a = listen<"poe1" | "poe2" | "refused" | null>("webtool-trade-login", (e) => setLoginPage(e.payload));
+    const a = listen<"poe1" | "poe2" | "refused" | null>("webtool-trade-login", (e) => {
+      setLoginPage(e.payload);
+      if (!e.payload && loginFailed.current) { loginFailed.current = false; setError(""); } // signed in after all
+    });
     const b = listen<{ ok: boolean; error: string | null }>("poe-login", (e) => {
       setSigning(false);
-      if (e.payload.ok) invoke("webtool_relogin").then(() => setLoginPage(null)).catch((x) => setError(friendly(x)));
+      if (e.payload.ok) invoke("webtool_relogin").then(() => setLoginPage(null)).catch((x) => { loginFailed.current = true; setError(friendly(x)); });
       else if (e.payload.error) setError(e.payload.error);
     });
     return () => { a.then((f) => f()); b.then((f) => f()); };

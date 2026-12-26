@@ -351,7 +351,7 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
       setAsking(had?.k ?? autoKey!);
     };
     return (
-      <div key={it.id} className={`twish-item ${got === n ? "done" : ""} ${t && t.key === tabs?.active ? "on" : ""}`}>
+      <div key={it.id} className={`twish-item ${got === n ? "done" : ""} ${t ? (t.key === tabs?.active ? "on" : "tabbed") : ""}`}>
         <div className={`twish-row ${buys.length || extra ? "can" : ""}`} onClick={(e) => { if ((e.target as HTMLElement).closest("button, input")) return; if (done && !t && extra) flip(); else if (buys.length) go(it); else if (extra) flip(); }} title={tip}>
           {boxes}
           <ItemPic src={it.art} name={it.icon} base={it.icon} size={done ? 24 : 40} />
