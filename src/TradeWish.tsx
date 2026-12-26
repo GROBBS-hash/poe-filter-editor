@@ -17,7 +17,7 @@ import { fmt, priceKeyOf, pricesKey, runPriceQueue, type LivePrice } from "./wis
 import { bestCur, chaosOf, claimBought, isFor, plainName, splitName, untickBought, ratesOf, resellKey, tidy, type Bought, type Cur, type Paid, type Rates } from "./resellStore";
 import type { WealthView } from "./Wealth";
 import { levelLine, tickLevelRow, type LogChar } from "./forLevel";
-import { HOW, liveBuys, liveKey, pruneLive, type useWishLive, type WishLive } from "./wishLive";
+import { ASKED, HOW, liveBuys, liveKey, pruneLive, type useWishLive, type WishLive } from "./wishLive";
 import { KIND_CLASS, Line, Md, OWN_PHASE, PaidAsk, Price, START_POE1, START_POE2, allItems, buysOf, guideOf, hasLevelRows, keys, levelPhases,
   resellable, leagueKnown, useNewLists, useTidyLists, stashFound, worth, type SavedList } from "./Wishlist";
 import { buyGear } from "./GuideSteps";
@@ -428,6 +428,13 @@ export default function TradeWish({ game, tabs, hidden, live }: { game: "Poe1" |
           if (max && b) goLive(it, b, max).catch(() => {});
         }} />}
         {error && !setting && <div className="error small">{error}</div>}
+        {live.lives.filter((l) => l.key.startsWith(ASKED)).map((l) => (
+          <div key={l.key} className="twish-item">
+            <div className="twish-row"><ItemIcon name={l.name} size={24} /><span className="twish-text"><span className="twish-nm">{l.name}</span>
+              <span className="twish-what">Asked for in a chat with Claude</span></span></div>
+            <span className="twish-on" title={HOW[l.how]}>● Watching, up to {l.n}<CurrencyIcon id={l.cur} />
+              <button className="twish-b" aria-label={`Stop watching ${l.name}`} onClick={() => live.off([l.key])}>Stop</button></span>
+          </div>))}
         {guide && (guide.intro || guide.introLines) && <Notes k={`${list.id}:intro`} title="About this list" folds={folds}>
           {guide.intro && <p>{guide.intro}</p>}
           {guide.introLines?.map((l, i) => <Line key={i} text={l} />)}

@@ -170,6 +170,14 @@ pub fn trade_title(url: &str) -> String {
 
 /// A buy link opened in a new tab of the trade page, and Lodestone brought up on it.
 pub fn open_trade_tab(app: &AppHandle, url: String, title: Option<String>, icon: Option<String>) -> Result<(), String> {
+    let key = add_trade_tab(app, url, title, icon)?;
+    open_editor(app.clone(), Some("trade".into()));
+    crate::freeze_watch::note(format!("open_trade_tab t{key}: editor up"));
+    Ok(())
+}
+
+/// The new tab only: Lodestone stays where it is, also behind the game (ask_app.rs needs that).
+pub fn add_trade_tab(app: &AppHandle, url: String, title: Option<String>, icon: Option<String>) -> Result<u32, String> {
     let to: tauri::Url = url.parse().map_err(err)?;
     let title = title.map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).unwrap_or_else(|| trade_title(&url));
     let key = NEXT_TAB.fetch_add(1, Ordering::Relaxed);
@@ -183,9 +191,7 @@ pub fn open_trade_tab(app: &AppHandle, url: String, title: Option<String>, icon:
         place(&app2);
         crate::freeze_watch::note(format!("open_trade_tab t{key}: placed"));
     });
-    open_editor(app.clone(), Some("trade".into()));
-    crate::freeze_watch::note(format!("open_trade_tab t{key}: editor up"));
-    Ok(())
+    Ok(key)
 }
 
 /// The trade page's side wishlist (19 Dec 2026): its item in a new tab, whatever "Buy links open" says (you're on the

@@ -42,6 +42,7 @@ mod voice_app;
 mod flip_app;
 mod live_feed;
 mod wish_live;
+mod ask_app;
 mod exchange_app;
 mod planner_app;
 mod swap_app;
@@ -5393,6 +5394,7 @@ pub fn run() {
             price_tick::start(app.handle().clone());
             agents_app::start(app.handle().clone());
             voice_app::start(app.handle().clone());
+            ask_app::start(app.handle().clone());
             freeze_watch::start(app.handle().clone());
             trade_api::keep_in(&app.state::<AppState>().data_dir); // before anything asks the trade site
             trade_buy::keep_in(&app.state::<AppState>().data_dir); // before the log watcher starts

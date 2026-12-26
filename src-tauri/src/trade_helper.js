@@ -1515,6 +1515,11 @@ html:not(.ls-mine) .ls-vs{display:none}
     ['Elemental res', 'At least this much fire, cold and lightning resistance added up', 'pseudo.pseudo_total_elemental_resistance'],
     ['Chaos res', 'At least this much chaos resistance', 'pseudo.pseudo_total_chaos_resistance'],
     ['Move speed', 'At least this much movement speed (boots)', 'pseudo.pseudo_increased_movement_speed'],
+    // 26 Dec 2026: "in our little filter box, there's no attribute intelligence, dex, or strength lines".
+    ['Strength', 'At least this much Strength, with "all attributes" and mixed lines counted in', 'pseudo.pseudo_total_strength'],
+    ['Dexterity', 'At least this much Dexterity, with "all attributes" and mixed lines counted in', 'pseudo.pseudo_total_dexterity'],
+    ['Intelligence', 'At least this much Intelligence, with "all attributes" and mixed lines counted in', 'pseudo.pseudo_total_intelligence'],
+    ['All attributes', 'At least this much to all three attributes', 'pseudo.pseudo_total_all_attributes'],
     ['Armour', 'At least this much armour on the item', POE2 ? 'equipment_filters' : 'armour_filters', 'ar'],
     ['Evasion', 'At least this much evasion on the item', POE2 ? 'equipment_filters' : 'armour_filters', 'ev'],
     ['Energy shield', 'At least this much energy shield on the item', POE2 ? 'equipment_filters' : 'armour_filters', 'es'],

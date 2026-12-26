@@ -298,6 +298,26 @@ fn ask_claude(text: &str, names: &Names, poe2: bool) -> Result<Ask, String> {
     serde_json::from_value(j["structured_output"].clone()).map_err(|_| "I couldn't make sense of that".into())
 }
 
+/// The same request from a Claude chat (ask_app.rs): no box, so nothing comes over the game. A wide change is only
+/// described until it's asked again with `yes`.
+pub(crate) fn quietly(app: &AppHandle, text: &str, yes: bool) -> Result<serde_json::Value, String> {
+    let (names, poe2) = names(app)?;
+    let ask = match voice::quick(text, &names) { Some(a) => a, None => ask_claude(text, &names, poe2)? };
+    match ask.kind.as_str() {
+        "undo" => {
+            let last = LAST.lock().unwrap().clone().or_else(|| running(app).pop()).ok_or("There's no voice change to undo")?;
+            if !back(app, &last)? { return Err("That edit was changed since, so I left it".into()); }
+            return Ok(serde_json::json!({ "did": format!("Put back: {}", lower(&last.words)) }));
+        }
+        "change" => {}
+        _ => return Err(if ask.say.trim().is_empty() { "I couldn't tell what to change".into() } else { ask.say.chars().take(200).collect() }),
+    }
+    let made = voice::make(&ask, &names)?;
+    if made.ask_first && !yes { return Ok(serde_json::json!({ "asks": made.words })); }
+    do_it(app, &made, ask.minutes)?;
+    Ok(serde_json::json!({ "did": made.words, "minutes": ask.minutes }))
+}
+
 fn heard(app: &AppHandle, text: &str) {
     show(app, "thinking", |v| v.heard = text.into());
     if let Err(e) = work(app, text) { note(app, e); }

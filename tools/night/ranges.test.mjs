@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert";
 import fs from "node:fs";
 const code = fs.readFileSync(new URL("../../src-tauri/src/trade_helper.js", import.meta.url), "utf8");
-const part = code.split("// range:start")[1].split("// range:end")[0].replace(/^.*\n/, "");
+const part = code.split("// range:start")[1].split("// range:end")[0].replace(/^.*\r?\n/, "");
 const { summed, rangeText } = new Function(part + "; return { summed, rangeText };")();
 const say = (...mods) => rangeText(summed(mods.map((m) => ({ magnitudes: m.map(([min, max]) => ({ min: String(min), max: String(max) })) }))));
 test("a unique's mod", () => assert.equal(say([[20, 30]]), "20–30"));

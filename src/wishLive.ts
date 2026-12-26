@@ -32,8 +32,8 @@ export function useWishLive(p2: boolean) {
     load();
     const h = (e: Event) => setLives((e as CustomEvent<WishLive[]>).detail);
     window.addEventListener(KEY, h);
-    const un = listen("game-changed", load);
-    return () => { window.removeEventListener(KEY, h); un.then((f) => f()).catch(() => {}); };
+    const un = [listen("game-changed", load), listen("wish-live-changed", load)];
+    return () => { window.removeEventListener(KEY, h); un.forEach((u) => u.then((f) => f()).catch(() => {})); };
   }, [load, p2]);
   // Whether each is watched all the time changes as its line to the trade site opens or drops.
   const some = lives.length > 0;
@@ -48,6 +48,9 @@ export function useWishLive(p2: boolean) {
   return { lives, set, off };
 }
 
+/** A live search asked for in a Claude chat, not a wishlist row's. */
+export const ASKED = "ask|";
+
 /** The live searches nobody needs any more: every box of the item is ticked, or the item or its list is gone. */
 export function doneWith(lives: Pick<WishLive, "key">[], lists: SavedList[]): string[] {
   const want = new Set<string>();
@@ -57,7 +60,8 @@ export function doneWith(lives: Pick<WishLive, "key">[], lists: SavedList[]): st
       if (it.id.includes("@") || !keys(it).every((k) => l.ticks[k])) want.add(liveKey(l.id, it));
     }
   }
-  return lives.map((x) => x.key).filter((k) => !want.has(k));
+  // Asked for in a Claude chat (ask_app.rs): on no list, so only you stop them.
+  return lives.map((x) => x.key).filter((k) => !want.has(k) && !k.startsWith(ASKED));
 }
 
 /** Run when a wishlist changes, from the side list or from "Bought it?" over the game. */
