@@ -77,7 +77,9 @@ export type Listing = { amount: number; currency: string; chaos: number | null; 
   seller?: string; rolls?: (number | null)[] };
 export type Result = { same?: [number, number] | null; listings: Listing[];
   /** Ten more, spread over the dearer ones, when most of the cheapest were only just listed. */
-  further?: Listing[]; summary: [number, number] | null; total: number; url: string; divine: number | null; widened?: boolean;
+  further?: Listing[];
+  /** The cheapest asked odd orbs (alchemy, chance) and go fast, so these are the exalted and divine ones: the cheapest left out. */
+  odd?: Listing | null; summary: [number, number] | null; total: number; url: string; divine: number | null; widened?: boolean;
   /** The same search ran this many seconds ago: its prices, no search used. */
   cached?: number | null };
 
@@ -411,6 +413,7 @@ function SellRow({ res, known, divine }: { res: Result; known: Known | null; div
       {(p.days >= 3 || p.bait > 0 || p.fresh > 0 || !p.wait) && <div className="tw-sell-note muted small">
         {[p.fresh ? `${p.fresh} cheaper, but only just listed: they usually go fast, so don't match them` : "", p.days >= 3 ? `The cheapest has sat for ${p.days} days: go a bit lower to sell now` : "", !p.wait ? "Everyone asks about the same: no gain in waiting" : "",
           p.bait ? `${p.bait} very cheap one${p.bait > 1 ? "s" : ""} left out: likely bait` : ""].filter(Boolean).join(" · ")}</div>}
+      {res.odd && <div className="tw-sell-note muted small">Only prices in exalted and divine. There are cheaper ones from <Price n={res.odd.amount} cur={res.odd.currency} real />, but you can only buy those with that orb, and they go fast.</div>}
     </div>
   );
 }

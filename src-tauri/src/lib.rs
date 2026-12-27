@@ -1631,6 +1631,8 @@ struct TradeResult {
     listings: Vec<filter_core::trade::Listing>,
     /// Ten more, spread over the dearer ones, when most of the cheapest were listed minutes ago (`just_listed`).
     further: Vec<filter_core::trade::Listing>,
+    /// The cheapest were priced in odd orbs, so these are the exalted and divine ones (`main_money`): the cheapest left out.
+    odd: Option<filter_core::trade::Listing>,
     /// Vessels: (how many of the listings have all of yours' unique monsters, how many were looked at).
     same: Option<(usize, usize)>,
     /// (lowest, typical) in chaos.
@@ -1736,17 +1738,65 @@ fn trade_search(app: AppHandle, setup: filter_core::trade::TradeSetup, fresh: Op
     Ok(r)
 }
 
-/// Listed in the last quarter of an hour: no one has had time to buy it, so its price isn't proven yet.
-fn just_listed(l: &filter_core::trade::Listing) -> bool {
+/// How long ago it was listed, in seconds.
+fn listed_ago(l: &filter_core::trade::Listing) -> Option<i64> {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
-    trade_helper::iso_secs(&l.indexed).is_some_and(|t| now - t < 15 * 60)
+    trade_helper::iso_secs(&l.indexed).map(|t| now - t)
 }
+
+/// Listed in the last quarter of an hour: no one has had time to buy it, so its price isn't proven yet.
+fn just_listed(l: &filter_core::trade::Listing) -> bool { listed_ago(l).is_some_and(|s| s < 15 * 60) }
 
 /// Ten dearer listings, spread out, when half of the cheapest were only just listed (see `search_trade`).
 fn further_up(poe2: bool, ids: &[String], id: &str, listings: &[filter_core::trade::Listing], rates: &std::collections::HashMap<String, f64>) -> Vec<filter_core::trade::Listing> {
-    if ids.len() < 30 || listings.iter().filter(|l| just_listed(l)).count() * 2 < listings.len() { return vec![]; }
+    if listings.iter().filter(|l| just_listed(l)).count() * 2 < listings.len() { return vec![]; }
+    ten_dearer(poe2, ids, id, rates)
+}
+fn ten_dearer(poe2: bool, ids: &[String], id: &str, rates: &std::collections::HashMap<String, f64>) -> Vec<filter_core::trade::Listing> {
+    if ids.len() < 30 { return vec![]; }
     let pick: Vec<String> = (0..10).map(|i| ids[12 + i * (ids.len() - 13) / 9].clone()).collect();
     trade_api::fetch(poe2, &pick, id).map(|v| filter_core::trade::listings(&v, rates)).unwrap_or_default()
+}
+
+/// Priced in an orb few people pay with (PoE 2: anything but exalted, chaos and divine).
+fn odd_money(l: &filter_core::trade::Listing) -> bool { !matches!(l.currency.as_str(), "exalted" | "chaos" | "divine") }
+
+/// Most of these ask odd orbs and are gone within hours: a pile at the bottom that says little about the price. One that
+/// just stays there (a unique nobody wants at 1 alchemy, for days) is the price.
+fn odd_and_quick(ls: &[filter_core::trade::Listing]) -> bool {
+    let ages: Vec<i64> = ls.iter().filter(|l| odd_money(l)).filter_map(listed_ago).collect();
+    ages.len() >= 5 && ages.len() * 2 >= ls.len()
+        && ages.iter().filter(|s| **s < 3 * 3600).count() * 5 >= ages.len() * 4
+}
+
+/// What sellers ask in exalted and divine, when the cheapest ask odd orbs and those go fast (27 Dec 2026, his white belts:
+/// "I put them up for 25 exalt ... they instantly sold"). Over a hundred Utility Belts asked 6 to 10 alchemy (7 to 12 ex), all
+/// under an hour old, so that's all a search saw; the cheapest in exalted asked 24. An instant buyout takes the very orb it
+/// asks, and he lists in exalted, so those are who he's up against. One more search, only for such an item.
+///
+/// Also when the site finds over 10,000: it sorts only 10,000 of them, any, so its cheapest isn't the cheapest (that day: white
+/// Utility Belts "from 33 ex", while the same search for item level 76-81 had them from 6 alchemy). Only exalted and divine
+/// is few enough again.
+struct MainMoney { id: String, ids: Vec<String>, total: u64, listings: Vec<filter_core::trade::Listing>, odd: Option<filter_core::trade::Listing> }
+const TOO_MANY: u64 = 10_000;
+#[allow(clippy::too_many_arguments)]
+fn main_money(poe2: bool, league: &str, q: &serde_json::Value, id: &str, ids: &[String], total: u64, listings: &[filter_core::trade::Listing],
+    further: &[filter_core::trade::Listing], rates: &std::collections::HashMap<String, f64>) -> Result<Option<MainMoney>, String> {
+    // Fewer than thirty listed: too few to call a pile, and the ones in odd orbs are part of a thin market.
+    if !poe2 || ids.len() < 30 { return Ok(None); }
+    if total < TOO_MANY {
+        if !odd_and_quick(listings) { return Ok(None); }
+        // Up the pile too: ones that stood for days show up there.
+        let up = if further.is_empty() { ten_dearer(poe2, ids, id, rates) } else { further.to_vec() };
+        if up.is_empty() || !odd_and_quick(&listings.iter().chain(&up).cloned().collect::<Vec<_>>()) { return Ok(None); }
+    }
+    let mut q = q.clone();
+    q["query"]["filters"]["trade_filters"]["filters"]["price"] = serde_json::json!({ "option": "exalted_divine" });
+    let (id, ids, total) = trade_api::search(poe2, league, &q)?;
+    let found = filter_core::trade::listings(&trade_api::fetch(poe2, &ids, &id)?, rates);
+    let sellers: std::collections::HashSet<&str> = found.iter().filter(|l| l.chaos.is_some()).map(|l| l.account.as_str()).collect();
+    let odd = listings.iter().filter(|l| odd_money(l) && l.chaos.is_some()).min_by(|a, b| a.chaos.partial_cmp(&b.chaos).unwrap()).cloned();
+    Ok((sellers.len() >= 3).then_some(MainMoney { id, ids, total, listings: found, odd }))
 }
 
 /// Resell: what your own copy goes for, by its rolls (23 Dec 2026, he asked: "there's roll ranges on every piece of gear I
@@ -1824,7 +1874,7 @@ fn roll_price(app: AppHandle, text: String, league: String, poe2: bool, sold: Op
         let r = trade_api::search(poe2, &league, &asked(&s))?;
         if r.2 > best.2 { (best, loose, used) = (r, step, s); }
     }
-    let (id, ids, total) = best;
+    let (id, ids, mut total) = best;
     let (rates, me) = { let st = app.state::<AppState>(); let me = st.store.lock().unwrap().settings.poe_account.trim().to_lowercase(); (gains_app::rates_for(&app, poe2), me) };
     let mut listings = if ids.is_empty() { vec![] } else { filter_core::trade::listings(&trade_api::fetch(poe2, &ids, &id)?, &rates) };
     if sets {
@@ -1834,7 +1884,17 @@ fn roll_price(app: AppHandle, text: String, league: String, poe2: bool, sold: Op
         }
     } else {
         let more = further_up(poe2, &ids, &id, &listings, &rates);
-        listings.extend(more);
+        // Going by the pile in odd orbs would list it far too cheap, so without room to look again: "busy", asked later.
+        if poe2 && (total >= TOO_MANY || odd_and_quick(&listings)) {
+            for _ in 0..if sold == Some(true) { 45 } else { 12 } { if room() { break; } std::thread::sleep(std::time::Duration::from_secs(1)); }
+            if !room() { return Err("busy".into()); }
+        }
+        if let Some(m) = main_money(poe2, &league, &asked(&used), &id, &ids, total, &listings, &more, &rates)? {
+            total = m.total;
+            listings = m.listings;
+            let more = further_up(poe2, &m.ids, &m.id, &listings, &rates);
+            listings.extend(more);
+        } else { listings.extend(more); }
     }
     // Yours, already listed, isn't competition.
     listings.retain(|l| me.is_empty() || l.seller.to_lowercase() != me);
@@ -1845,6 +1905,54 @@ fn roll_price(app: AppHandle, text: String, league: String, poe2: bool, sold: Op
 /// Which of the ticked rolls a listing has, at least as good.
 fn has_rolls(s: &filter_core::trade::TradeSetup, l: &filter_core::trade::Listing) -> Vec<bool> {
     s.filters.iter().filter(|f| f.enabled).map(|f| filter_core::trade_rules::roll_of(f, l).is_some_and(|v| v >= f.min.unwrap_or(v) - 1e-6)).collect()
+}
+
+#[test]
+fn a_quick_pile_in_odd_orbs_isnt_the_price() {
+    // Minutes since it was listed, by when the test runs.
+    let l = |n: f64, cur: &str, ago: i64| {
+        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64 - ago * 60;
+        let (d, s) = (t.div_euclid(86400), t.rem_euclid(86400));
+        // Days to a date (Howard Hinnant's).
+        let z = d + 719468; let era = z.div_euclid(146097); let doe = z.rem_euclid(146097);
+        let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365; let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153; let m = if mp < 10 { mp + 3 } else { mp - 9 }; let y = yoe + era * 400 + i64::from(m <= 2);
+        let at = format!("{y:04}-{m:02}-{:02}T{:02}:{:02}:{:02}Z", doy - (153 * mp + 2) / 5 + 1, s / 3600, s / 60 % 60, s % 60);
+        filter_core::trade::listings(&serde_json::json!({ "result": [{ "listing": { "price": { "amount": n, "currency": cur }, "account": { "name": "a" }, "indexed": at }, "item": {} }] }), &Default::default()).remove(0)
+    };
+    let all = |v: &[(f64, &str, i64)]| v.iter().map(|x| l(x.0, x.1, x.2)).collect::<Vec<_>>();
+    assert!((listed_ago(&l(1.0, "alch", 30)).unwrap() - 1800).abs() < 5);
+    // His Utility Belts, 27 Dec.
+    let belts = [(6., "alch", 1), (7., "alch", 4), (7., "alch", 10), (8., "alch", 5), (8., "alch", 49), (9., "alch", 27), (9., "alch", 45), (9., "alch", 24), (9., "alch", 0), (10., "alch", 44)];
+    assert!(odd_and_quick(&all(&belts)));
+    // The same pile in exalted is just the price.
+    assert!(!odd_and_quick(&all(&belts.map(|b| (b.0, "exalted", b.2)))));
+    // Nobody wants it at 1 alchemy: some new, most there for days.
+    assert!(!odd_and_quick(&all(&[(1., "alch", 1), (1., "alch", 5), (1., "alch", 3000), (1., "alch", 9000), (1., "alch", 700), (1., "alch", 2)])));
+    // A few odd ones among exalted.
+    assert!(!odd_and_quick(&all(&[(1., "alch", 1), (1., "alch", 5), (5., "exalted", 5), (5., "exalted", 9), (5., "exalted", 9), (1., "alch", 2)])));
+}
+
+/// Live (few requests): cargo test -p poe-filter-editor --lib odd_orbs_live -- --ignored --nocapture
+#[test]
+#[ignore]
+fn odd_orbs_live() {
+    let league = "Conquerors of Wraeclast";
+    let rates: std::collections::HashMap<String, f64> = [("exalted", 1.0), ("divine", 359.0), ("chaos", 14.4), ("alch", 1.23), ("chance", 13.0), ("vaal", 4.85), ("regal", 1.0), ("aug", 0.1), ("transmute", 0.1)].into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+    // Item levels as a white belt's own search has them (0: any).
+    for (name, base, low, high) in [("", "Utility Belt", 76, 81), ("", "Heavy Belt", 76, 81), ("", "Utility Belt", 0, 0), ("Ingenuity", "Utility Belt", 0, 0)] {
+        let mut q = serde_json::json!({ "query": { "status": { "option": "securable" }, "type": base, "stats": [{ "type": "and", "filters": [] }], "filters": { "type_filters": { "filters": {} } } }, "sort": { "price": "asc" } });
+        if name.is_empty() { q["query"]["filters"]["type_filters"]["filters"]["rarity"] = serde_json::json!({ "option": "normal" }); if low > 0 { q["query"]["filters"]["type_filters"]["filters"]["ilvl"] = serde_json::json!({ "min": low, "max": high }); } } else { q["query"]["name"] = name.into(); }
+        let (id, ids, total) = trade_api::search(true, league, &q).unwrap();
+        let ls = filter_core::trade::listings(&trade_api::fetch(true, &ids, &id).unwrap(), &rates);
+        let say = |v: &[filter_core::trade::Listing]| v.iter().map(|l| format!("{} {} {}m", l.amount, l.currency, listed_ago(l).unwrap_or(0) / 60)).collect::<Vec<_>>().join(", ");
+        println!("{name} {base}: {total} listed, {:?} | {}", filter_core::trade::summary(&ls), say(&ls));
+        match main_money(true, league, &q, &id, &ids, total, &ls, &[], &rates).unwrap() {
+            Some(m) => println!("   -> exalted and divine: {} listed, {:?} | {}", m.total, filter_core::trade::summary(&m.listings), say(&m.listings)),
+            None => println!("   -> as it is"),
+        }
+        std::thread::sleep(std::time::Duration::from_secs(6));
+    }
 }
 
 #[test]
@@ -1920,14 +2028,22 @@ fn search_trade(app: &AppHandle, poe2: bool, league: &str, setup: &filter_core::
     // 23 Dec, his Greentusk: seven of the ten cheapest asked 1 chaos (11 ex) and all were minutes old, while hundreds had
     // stood at 20 ex for hours. He listed at 1 chaos and it went at once. Cheap ones that new are mostly sellers who
     // asked too little and will be gone in a minute, so look further up too (one more fetch, no search).
-    let further = if same.is_none() { further_up(poe2, &ids, &id, &listings, &rates) } else { vec![] };
+    let mut further = if same.is_none() { further_up(poe2, &ids, &id, &listings, &rates) } else { vec![] };
+    let mut odd = None;
+    if same.is_none() {
+        // No answer to the second question: the first one's prices still show.
+        if let Ok(Some(m)) = main_money(poe2, league, &q, &id, &ids, total, &listings, &further, &rates) {
+            further = further_up(poe2, &m.ids, &m.id, &m.listings, &rates);
+            (id, total, listings, odd) = (m.id, m.total, m.listings, m.odd);
+        }
+    }
     // Three or more like yours decide the price; fewer and it's every one found.
     let like: Vec<_> = if same.is_some_and(|s| s.0 >= 3) { listings.iter().filter(|l| l.same).cloned().collect() } else { listings.clone() };
     // The ones that have stood a while, when three sellers have.
     let stood: Vec<_> = listings.iter().chain(&further).filter(|l| !just_listed(l)).cloned().collect();
     let sellers: std::collections::HashSet<&str> = stood.iter().filter(|l| l.chaos.is_some()).map(|l| l.account.as_str()).collect();
     let summary = filter_core::trade::summary(if same.is_none() && sellers.len() >= 3 { &stood } else { &like });
-    Ok(TradeResult { same, further, summary, total, url: trade_api::site_url(poe2, league, &id),
+    Ok(TradeResult { same, further, odd, summary, total, url: trade_api::site_url(poe2, league, &id),
         divine: rates.get("divine").copied(), listings, widened, cached: None })
 }
 
@@ -2296,7 +2412,7 @@ async fn map_tool_trade(app: AppHandle, bad: Vec<i64>, wants: filter_core::mapre
         let fetched = trade_api::fetch(poe2, &ids, &id)?;
         let rates = currency_rates(&app);
         let listings = filter_core::trade::listings(&fetched, &rates);
-        Ok(TradeResult { same: None, further: vec![], widened: false, cached: None, summary: filter_core::trade::summary(&listings), total, url: trade_api::site_url(poe2, &league, &id),
+        Ok(TradeResult { same: None, further: vec![], odd: None, widened: false, cached: None, summary: filter_core::trade::summary(&listings), total, url: trade_api::site_url(poe2, &league, &id),
             divine: rates.get("divine").copied(), listings })
     }).await.map_err(err)?
 }
