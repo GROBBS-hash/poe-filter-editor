@@ -306,13 +306,18 @@ pub async fn poe2_listed_read(app: AppHandle) -> Result<Listed, String> {
         // Read from nothing once a day, in case the site ever changes one without a new time.
         let mut kept = filter_core::keep::load::<Kept>(&raw).filter(|k| k.league == league && k.account == account && now().saturating_sub(k.since) < 86_400)
             .unwrap_or_else(|| Kept { league: league.clone(), account: account.clone(), since: now(), ..Default::default() });
+        let t = std::time::Instant::now();
         let got = read_all(&Live { poe2, league: &league, say: &say, last: Default::default() }, &account, &mut kept, &tell);
         // Kept when it had to stop halfway too: the next read goes on from there.
         let _ = filter_core::keep::save(&raw, &kept, false);
-        let total = got?;
+        let total = got.inspect_err(|e| { crate::health::trouble("shop-read", "Your shop wasn't read to the end", e); })?;
+        // 27 Dec: 50 of 148 for weeks, and nothing said so. One or two can sell while it reads.
+        let read = kept.items.len() as u64;
+        if read + 2 < total { crate::health::trouble("shop-short", "Not all your listings were read", &format!("{read} of {total}")); }
         let mut items: Vec<ListedItem> = crate::wealth_app::with_lookup(&app, |look| kept.items.values().filter_map(|r| to_item(r, &rates, look)).collect()).unwrap_or_default();
         let _ = app.emit("wealth-progress", (items.len(), items.len(), String::new()));
         items.sort_by(|a, b| b.market.or(b.asking).unwrap_or(0.0).total_cmp(&a.market.or(a.asking).unwrap_or(0.0)));
+        if t.elapsed().as_secs() > 180 { crate::health::trouble("shop-slow", "Reading your shop took long", &format!("{} seconds for {total} listings", t.elapsed().as_secs())); }
         let out = Listed { time: now(), league, account, total, items };
         let _ = filter_core::keep::save(&path(&app), &out, false);
         Ok(out)

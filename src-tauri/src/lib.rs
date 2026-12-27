@@ -38,6 +38,7 @@ mod shop_app;
 #[cfg(windows)]
 mod jitter;
 mod agents_app;
+mod health;
 mod voice_app;
 mod flip_app;
 mod live_feed;
@@ -367,6 +368,10 @@ fn fetch_prices(app: &AppHandle) -> Vec<Game> {
         let new_prices = prices.get(&g).map(|p| p.updated != file.updated || p.league != file.league).unwrap_or(true);
         if new_prices || no_icons {
             let _ = std::fs::write(state.data_dir.join(format!("prices_{}.json", game_key(g))), &body);
+            if let Some(old) = prices.get(&g) {
+                let odd = health::silly(old, &file);
+                if !odd.is_empty() { health::trouble("price-jump", "A price jumped ten times over", &odd.join("; ")); }
+            }
             prices.insert(g, file);
             if new_prices { changed.push(g); }
             // Item pictures come with each price update.
@@ -5444,6 +5449,7 @@ pub fn run() {
             voice_app::start(app.handle().clone());
             ask_app::start(app.handle().clone());
             freeze_watch::start(app.handle().clone());
+            health::start(app.handle().clone());
             trade_api::keep_in(&app.state::<AppState>().data_dir); // before anything asks the trade site
             trade_buy::keep_in(&app.state::<AppState>().data_dir); // before the log watcher starts
             start_rebuild_old(app.handle().clone());
@@ -5543,6 +5549,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             voice_app::voice_view, voice_app::voice_key, voice_app::voice_say, voice_app::voice_answer, voice_app::voice_undo, voice_app::voice_put_back, voice_app::voice_close,
+            health::health_view, health::health_times, health::health_note, health::health_fixed, health::health_picture,
             agents_app::agents_view, agents_app::agent_may, agents_app::agent_ran, agents_app::agent_pause, agents_app::agents_with_game, flip_app::flip_view,
             price_build_item, buy_build_item, buy_guide_gear, unique_steps_safe, buy_base_item, buy_build_merc, buy_merc_from, buy_wicker_part, price_build_merc, trade_untick_one, trade_close_enough, poe2_waystone_trade, live_feed::trade_travel, exchange_app::exchange_items, exchange_app::exchange_convert, swap_app::swap_view, planner_app::planner_save, craft2_bases, craft2_start, craft2_pool, craft2_ways, trade_dear_count, trade_hidden, overview,
             craft_bases, craft_start, craft_pool, craft_ways, craft_plan, craft_routes, craft_now, craft_buy, craft_search, craft_buy_plan, jewel_mods,

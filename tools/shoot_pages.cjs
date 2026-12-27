@@ -6,7 +6,7 @@ const {chromium}=require('playwright');const fs=require('fs');
 const [,,out,filter]=process.argv;fs.mkdirSync(out,{recursive:true});
 const A='http://localhost:5199/preview-app.html?',L=[];
 const p1='home profiles presets themes tiers prices edits batch compare build wishlist tests gear craft atlas maps searches runs challenges play pricecheck wealth bulk resell agents settings help'.split(' ');
-const p2='home tiers prices edits build wishlist tests craft searches runs challenges play pricecheck wealth bulk resell unsold flip agents settings'.split(' ');
+const p2='home tiers prices edits build wishlist tests craft searches runs challenges play pricecheck wealth bulk resell unsold flip agents health settings'.split(' ');
 for(const [g,ps] of [['poe1',p1],['poe2',p2]])for(const p of ps)L.push([g+'-'+p,A+`game=${g}&guides&gold=on&page=${p=='build'?'guide':p}`,1240,1100]);
 L.push(['poe2-gold',A+'game=poe2&gold=on&page=tiers',1700,1500,async p=>{await p.locator('.tiers-sec',{hasText:/^Gold$/}).click()}]);
 L.push(['poe2-gold-s',A+'game=poe2&gold=on&page=tiers',1000,1500,async p=>{await p.locator('.tiers-sec',{hasText:/^Gold$/}).click()}]);

@@ -1,0 +1,11 @@
+/* Health (27 Dec 2026). The rows are the Agents page's. */
+.ag-row.hp { grid-template-columns: minmax(200px, 1fr) 130px auto; }
+.ag-dot.hp-bad { background: var(--red); }
+.hp-top { display: grid; gap: var(--s-1); }
+.hp-top b { font-size: var(--fs-xl); font-weight: 600; color: var(--text); } .hp-top b.hp-ok { color: var(--green); }
+.hp-more { padding: 0 var(--s-4) var(--s-3) 30px; font-size: var(--fs-sm); color: var(--text-2); }
+.hp-more ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-1); overflow-wrap: anywhere; }
+.hp-speed { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.hp-speed th { text-align: right; font-weight: 400; font-size: var(--fs-xs); color: var(--muted); padding: var(--s-1) var(--s-2); }
+.hp-speed td { text-align: right; padding: var(--s-2); border-top: 1px solid var(--line); white-space: nowrap; }
+.hp-speed th:first-child, .hp-speed td:first-child { text-align: left; padding-left: 0; white-space: normal; }

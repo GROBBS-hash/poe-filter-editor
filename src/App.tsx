@@ -53,6 +53,7 @@ import { SALES_EVERY } from "./sales";
 import { runHelpers } from "./agents";
 import { livePricesOn } from "./livePrices";
 import Agents from "./AgentsPage";
+import Health from "./HealthPage";
 import Flip from "./Flip";
 import Unsold from "./UnsoldPage";
 import { ratesOf, sitting, type Shop } from "./unsold";
@@ -60,7 +61,7 @@ import { ratesOf, sitting, type Shop } from "./unsold";
 /** Where the main window's look is kept (Settings writes it too). */
 export const APP_LOOK_KEY = "app.look";
 
-type Tab = "compare" | "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "wishlist" | "tests" | "maps" | "searches" | "atlas" | "wealth" | "bulk" | "resell" | "unsold" | "flip" | "agents" | "pricecheck" | "craft" | "play" | "runs" | "challenges" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings" | WebToolId;
+type Tab = "compare" | "home" | "help" | "find" | "presets" | "tiers" | "gear" | "build" | "wishlist" | "tests" | "maps" | "searches" | "atlas" | "wealth" | "bulk" | "resell" | "unsold" | "flip" | "agents" | "health" | "pricecheck" | "craft" | "play" | "runs" | "challenges" | "edits" | "prices" | "themes" | "batch" | "profiles" | "settings" | WebToolId;
 
 /** Small line icons for the side menu. */
 /** Each page's colour: a tinted tile behind its menu icon (and page title) so the menu is easy to scan. */
@@ -68,7 +69,7 @@ const COLOURS: Record<Tab, string> = {
   compare: "#eab975", find: "#6aa8ff", tiers: "#ff8a65", presets: "#b48cff", themes: "#ff7eb6", prices: "#5fd38a",
   edits: "#4fd1c5", batch: "#ffa95a",
   build: "#7ad0ff", wishlist: "#7ad0ff", tests: "#7ad0ff", gear: "#f0b45a",
-  maps: "#8bd67a", searches: "#8bd67a", atlas: "#a78bfa", wealth: "#f5c542", bulk: "#f5c542", resell: "#f5c542", unsold: "#f5c542", flip: "#f5c542", agents: "#9fb0c8", pricecheck: "#f5c542", craft: "#ff9f6b", play: "#6fd0a6", runs: "#8bd67a", challenges: "#e9b46a",
+  maps: "#8bd67a", searches: "#8bd67a", atlas: "#a78bfa", wealth: "#f5c542", bulk: "#f5c542", resell: "#f5c542", unsold: "#f5c542", flip: "#f5c542", agents: "#9fb0c8", health: "#9fb0c8", pricecheck: "#f5c542", craft: "#ff9f6b", play: "#6fd0a6", runs: "#8bd67a", challenges: "#e9b46a",
   profiles: "#9fb0c8", settings: "#9fb0c8", help: "#6aa8ff", home: "#e2b96f",
   solvedexile: "#6fc6d8",
   mobalytics: "#6fc6d8", trade: "#6fc6d8",
@@ -99,6 +100,7 @@ const ICONS: Record<Tab, string> = {
   // A shop bag with an arrow going out: selling back what you bought.
   unsold: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7.5V12l3 2",
   flip: "M4 16l5-5 4 4 7-8M15 7h5v5",
+  health: "M3 12h4l2.5-6 4 12 2.5-6H21",
   agents: "M6 9h12v10H6zM12 9V5M10 5h4M9.5 13v1.5M14.5 13v1.5M3.5 13v3M20.5 13v3",
   resell: "M5 8h14l-1.2 12H6.2zM9 8V6a3 3 0 0 1 6 0v2M12 17.5v-5.5M9.8 14.2L12 12l2.2 2.2",
   play: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
@@ -168,6 +170,7 @@ const MENU: { group: string; sub?: string; colour?: string; items: MenuItem[] }[
 const tabColour = (t: Tab) => MENU.find((g) => g.items.some((i) => i.id === t))?.colour ?? COLOURS[t];
 const BOTTOM: MenuItem[] = [
   { id: "agents", name: "Agents", hint: "What runs by itself, how often, what it found last, and a pause button for each" },
+  { id: "health", name: "Health", hint: "What went wrong by itself, what got slower, and what Lodestone takes of your PC" },
   { id: "settings", name: "Settings", hint: "Hotkeys, league, price check, trading, maps, looks and AI" },
   { id: "help", name: "Help", hint: "Quick answers, and what each hotkey does" },
 ];
@@ -730,6 +733,7 @@ export default function App() {
       {tab === "unsold" && <Unsold game={game ?? ""} />}
       {tab === "flip" && <Flip game={game ?? ""} />}
       {tab === "agents" && <Agents />}
+      {tab === "health" && <Health />}
       {tab === "pricecheck" && <PriceCheck keys={keys} />}
       {tab === "play" && <PlayTools />}
       {tab === "runs" && <PlayTools view="maps" />}

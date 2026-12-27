@@ -140,6 +140,10 @@ fn log_limit(l: &mut Limiter, who: &str, kind: &'static str, secs: u64, said: &s
     if lines.len() > 199 { lines.drain(..lines.len() - 199); }
     lines.push(format!("{:02}:{:02}:{:02} {who} {kind}: wait {secs}s. Sent by the app itself: {}. The site: {said}", t / 3600 % 24, t / 60 % 60, t % 60, ours.join(", ")));
     let _ = std::fs::write(&path, lines.join("\n") + "\n");
+    let (mins, what) = (secs.div_ceil(60), match kind { "search" => "searches", "fetch" => "reading listings", "exchange" => "the currency exchange", k => k });
+    let at = format!("{:02}:{:02}", t / 3600 % 24, t / 60 % 60);
+    // On its own: the limiter is locked here.
+    std::thread::spawn(move || crate::health::trouble("trade-pause", "The trade site made Lodestone wait", &format!("{mins} min for {what}, at {at}")));
 }
 
 impl Limiter {

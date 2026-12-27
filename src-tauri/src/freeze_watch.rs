@@ -44,13 +44,18 @@ pub fn start(app: AppHandle) {
     std::thread::Builder::new().name("freeze-watch".into()).spawn(move || {
         let mut stuck_at: Option<u64> = None;
         loop {
+            let slept = now_ms();
             std::thread::sleep(Duration::from_secs(2));
+            // The PC was asleep, not Lodestone stuck.
+            if now_ms().saturating_sub(slept) > 8_000 { TICK.store(now_ms(), Ordering::Relaxed); continue; }
             let _ = app.run_on_main_thread(|| TICK.store(now_ms(), Ordering::Relaxed));
             let last = TICK.load(Ordering::Relaxed);
             let quiet = now_ms().saturating_sub(last);
             match stuck_at {
                 None if quiet > STUCK_MS => {
                     stuck_at = Some(last);
+                    // Said now: it may never answer again.
+                    crate::health::trouble("freeze", "Lodestone froze", "No answer for over 10 seconds (freeze.txt says where)");
                     let notes = NOTES.lock().map(|n| n.iter().cloned().collect::<Vec<_>>().join("\n")).unwrap_or_default();
                     write(&file, &format!("\n=== {} the main thread hasn't answered since {last} ({} s)\nLast steps:\n{notes}\n", now_ms(), quiet / 1000));
                     write(&file, &format!("Where each thread is:\n{}\n", stacks::all(MAIN_THREAD.load(Ordering::Relaxed))));

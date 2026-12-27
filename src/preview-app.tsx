@@ -475,6 +475,11 @@ mockIPC((cmd, args) => {
   // ?voice=listening | thinking | ask | done | note (with ?play=voice).
   if (cmd === "voice_view") return voiceMock(new URLSearchParams(location.search).get("voice") ?? "done");
   if (cmd.startsWith("voice_")) return null;
+  if (cmd === "health_view") { const t = Math.floor(Date.now() / 1000), d = Math.floor(t / 86400), days = (n: number, was: number, now: number) => [2, 1, 0].map((b) => ({ day: d - b, n, ms: n * (b ? was : now), max: (b ? was : now) * 2, bad: 0 })); return { since: t - 200000,
+    problems: [{ id: "ritual-flicker", title: "Ritual prices flickered", count: 3, first: t - 9000, last: t - 700, seen: [[t - 700, "Greentusk"], [t - 8000, "Omen of Resurgence"]], picture: "C:/x/read-1.bmp", fixed: null, back: true }, { id: "trade-pause", title: "The trade site made Lodestone wait", count: 1, first: t - 5000, last: t - 5000, seen: [[t - 5000, "10 min for reading listings, at 12:40"]], picture: null, fixed: null, back: false },
+      { id: "shop-short", title: "Not all your listings were read", count: 12, first: t - 90000, last: t - 60000, seen: [[t - 60000, "50 of 148"]], picture: null, fixed: t - 40000, back: false }],
+    times: { poe2_listed_read: days(3, 21000, 62000), trade_search: days(20, 900, 950), get_settings: days(60, 12, 14), flip_view: days(4, 300, 320), shop_view: [{ day: d, n: 2, ms: 80, max: 60, bad: 0 }] },
+    used: [{ day: d, game: true, n: 90, cpu: 0.8, cpu_max: 3.1, mb: 2600, mb_max: 3100 }, { day: d, game: false, n: 40, cpu: 0.3, cpu_max: 6, mb: 2300, mb_max: 2900 }] }; }
   if (cmd === "agents_view") return { paused: ["unsold"], with_game: false, playing: false, nightly: true, now: "flip", runs: { sales: { at: Date.now() / 1000 - 600, ms: 700, said: "2 new sales", bad: [], times: 9 }, worth: { at: Date.now() / 1000 - 590, ms: 21000, said: "2 priced, 5 to go", bad: [], times: 9 },
     nightly: { at: Date.now() / 1000 - 30000, ms: 61000, said: "2 things need a look", bad: ["Pages: tiers-poe2-1000 sticks out sideways by 12 px", "Sold too cheap: Goldrim sold for 5 exalted, others with rolls like yours asked from 15"], times: 3 } } };
   if (cmd === "agent_may") return false;

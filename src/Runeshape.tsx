@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { note } from "./timedCore";
+import { Flicker } from "./healthRules";
 import { invoke } from "@tauri-apps/api/core";
 import { emptyMemory, remember, settle, type Glance } from "./favourMemory";
 import { bestMatch, filled, fromBytes, preload, type Candidate } from "./iconMatch";
@@ -101,6 +103,15 @@ export function WarSpoilsWindow({ start, look }: { start?: SpoilsView; look?: Gl
   // Prices already found, by the item's look (26 Dec, he asked: "is there any way we can cache pricing?").
   const memory = useRef(emptyMemory());
   const [glance, setGlance] = useState<Glance | null>(null);
+  // The problem spotter (27 Dec): the Ritual prices really on show, so one that keeps coming and going by itself is written
+  // down. War Spoils doesn't say where the mouse is, and hovering hides prices there too, so it isn't watched.
+  const flicker = useRef(new Flicker()), onShow = useRef<{ tags: string[]; hovering: boolean } | null>(null);
+  useEffect(() => {
+    const o = onShow.current;
+    onShow.current = null;
+    const bad = o && flicker.current.look(Date.now() / 1000, o.tags, o.hovering);
+    if (bad) note("ritual-flicker", "Ritual prices flickered", bad.replace(/ at \d+,\d+$/, ""), { shot: true });
+  });
   useEffect(() => { if (look) setGlance(look); }, [look]);
   useEffect(() => {
     const un = [listen<SpoilsView>("warspoils-cells", (e) => setV(e.payload)), listen<Glance>("warspoils-glance", (e) => setGlance(e.payload))];
@@ -124,7 +135,10 @@ export function WarSpoilsWindow({ start, look }: { start?: SpoilsView; look?: Gl
         const sure = m.d < 0.03 || m.margin > 0.02;
         const was = before.current.get(`${c.row},${c.col}`);
         const held = !!was && m.names.includes(was) && m.d < 0.08;
-        if (v.favours && !held && (!sure || m.d > 0.06)) continue;
+        if (v.favours && !held && (!sure || m.d > 0.06)) {
+          if (m.d < 0.08) note("ritual-missed", "A Ritual item got no price", `Looks like ${m.names[0]} (row ${c.row + 1}, column ${c.col + 1})`, { times: 3, shot: true });
+          continue;
+        }
         // Looks most like something with no price (a waystone, an uncut gem): no price rather than a wrong one.
         if (m.names.some((n) => (value.get(n) ?? 0) < 0)) continue;
         // Same picture: the cheapest (the plain orb) is what it most likely is.
@@ -176,6 +190,10 @@ export function WarSpoilsWindow({ start, look }: { start?: SpoilsView; look?: Gl
   const badge = (wide: boolean) => <span className="ws-defer" style={{ fontSize: Math.max(10, font * 0.8) }} title="Deferred: defer it again each time and it gets cheaper until you can take it">{wide ? "↻ Deferred" : "↻"}</span>;
   // The Ritual window: what is on show now, with the remembered ones put back and the covered ones gone.
   const now = v.favours && glance?.looks.length ? settle(memory.current, priced, v.looks ?? [], glance, v.cols ?? 12) : { tags: priced, loose };
+  if (v.favours && glance?.looks.length) {
+    const m = glance.mouse, cols = v.cols ?? 12, c = m ? Math.floor(m[0] / v.pitch) : -1, r = m ? Math.floor(m[1] / v.pitch) : -1;
+    onShow.current = { tags: now.tags.filter((p) => !p.deferred).map((p) => `${p.name} at ${p.row},${p.col}`), hovering: c >= 0 && c < cols && r >= 0 && !!glance.looks[r * cols + c] };
+  }
   // The price sits at the bottom of its item: gone while the mouse is on it (26 Dec: "I don't want our overlay to be over my mouse").
   const under = (p: Priced) => {
     const m = v.favours ? glance?.mouse : null;

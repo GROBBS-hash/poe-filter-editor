@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, normalizePath, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import fs from "node:fs";
 import path from "node:path";
@@ -32,8 +32,21 @@ function previewData(): Plugin {
   };
 }
 
+/** What src asks Lodestone for goes through src/timedCore.ts, which times it (the problem spotter, 27 Dec 2026). */
+function timedCalls(): Plugin {
+  const timed = normalizePath(path.resolve("src/timedCore.ts")), same = (p: string) => normalizePath(path.resolve(p.split("?")[0]));
+  return {
+    name: "timed-calls",
+    enforce: "pre",
+    resolveId(source, importer) {
+      if (source !== "@tauri-apps/api/core" || !importer || importer.includes("node_modules")) return null;
+      return same(importer) === timed ? null : timed;
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), previewData()],
+  plugins: [timedCalls(), react(), previewData()],
   clearScreen: false,
   server: {
     port: 1420,

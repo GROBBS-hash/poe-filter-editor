@@ -732,6 +732,23 @@ fn find_on_square(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, pitch: f32, siz
     hits
 }
 
+/// An item with both its corners, no price, and a unique's picture that nearly fits it (row, col, which candidate): for the
+/// problem spotter. A rare's picture fits none of them.
+#[allow(clippy::too_many_arguments)]
+fn nearly(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, pitch: f32, size: f32, cols: u32, taken: &[bool], marked: &[bool], edges: &Edges, cands: &[&UniquePic]) -> Option<(u32, u32, usize)> {
+    for i in (0..taken.len() as u32).filter(|&i| !taken[i as usize]) {
+        let (row, col) = (i / cols, i % cols);
+        let Some((w, h)) = edges.size_at(row, col) else { continue };
+        let last = ((row + h - 1) * cols + col + w - 1) as usize;
+        let empty = empty_box(w, h, (pitch - size) / pitch);
+        let b = shrink_box(px, pw, ph, ox + col as f32 * pitch, oy + row as f32 * pitch, w as f32 * pitch - (pitch - size), h as f32 * pitch - (pitch - size), w as usize * UN, h as usize * UN);
+        let best = cands.iter().enumerate().filter(|(_, p)| (p.w, p.h) == (w, h))
+            .map(|(k, p)| (k, left_over(&b, &p.px, &empty, w as usize * UN, h as usize * UN, marked[last]))).min_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((k, _)) = best.filter(|x| x.1 < 0.25) { return Some((row, col, k)); }
+    }
+    None
+}
+
 /// Uniques found in the grid: column by column (the game fills it that way), each filled square no item has taken
 /// yet is the top left of an item; every unique picture whose size fits there (only filled, untaken squares) is laid
 /// over that box and the closest wins, when it is close enough and clearly closer than any other picture its size.
@@ -1149,6 +1166,15 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
                     if d < 1.5 * limit && closest {
                         for r in row..row + p.h { for c in col..col + p.w { t[(r * cols + c) as usize] = true; } }
                         h.push((row, col, nk, d0, same, sure));
+                    }
+                }
+            }
+            // An item here that is nearly one of the uniques and still got no price (27 Dec: Blueflame Bracers, the Brass Dome).
+            if let Some(e) = &edges {
+                if let Some(near) = nearly(&g.px, g.w, g.h, ox, oy, pitch, size, cols, &t, &marked, e, &refs) {
+                    let name = uniq.iter().find(|u| u.0 == n[near.2]).and_then(|u| u.1.first()).map(|x| x.0.clone()).unwrap_or_default();
+                    if crate::health::steady("ritual-missed", "A Ritual item got no price", &format!("Looks like {name} (row {}, column {})", near.0 + 1, near.1 + 1), 3) {
+                        thread::spawn(|| crate::health::picture("ritual-missed"));
                     }
                 }
             }
@@ -1691,6 +1717,14 @@ mod tests {
         let (hits, taken) = super::find_uniques(&px, gw, gh, ox, oy, pitch, size, cols, rows, &filled, &marked, Some(&mut edges), &refs);
         println!("matched in {} ms", t2.elapsed().as_millis());
         let gear = edges.gear(&taken);
+        // Everything told: the problem spotter has nothing to say. With one thing not told, it names it.
+        assert!(super::nearly(&px, gw, gh, ox, oy, pitch, size, cols, &taken, &marked, &edges, &refs).is_none());
+        if path.contains("1798338804") {
+            let mut t = taken.clone();
+            for r in 4..7 { for c in 1..3 { t[r * 12 + c] = false; } }
+            let near = super::nearly(&px, gw, gh, ox, oy, pitch, size, cols, &t, &marked, &edges, &refs).expect("the Brass Dome");
+            assert_eq!(((near.0, near.1), uniq.iter().find(|u| u.0 == pics[near.2].0).unwrap().1[0].0.as_str()), ((4, 1), "The Brass Dome"));
+        }
         let mut found = vec![];
         for (r, c, k, d, same, sure) in &hits {
             let names = &uniq.iter().find(|u| u.0 == pics[*k].0).unwrap().1;

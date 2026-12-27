@@ -83,3 +83,12 @@ test("sold too cheap", async () => {
   assert.deepEqual([on.bad, asked.length], [["Goldrim Felt Cap sold for 1 chaos (10 exalted), the cheapest real seller now asks 58 exalted"], 2]);
   assert.deepEqual((await sold({ playing: false, gap: 0, now, ask })).bad, []);
 });
+
+test("the problem spotter's list is read", async () => {
+  const { health } = await import("./logs.mjs");
+  const day = (d, ms) => ({ day: d, n: 6, ms: 6 * ms, max: ms, bad: 0 });
+  const kept = { problems: [{ title: "Ritual prices flickered", count: 3, last: 200, seen: [[200, "Greentusk"]], picture: null, fixed: null, back: true }, { title: "Old", count: 1, last: 50, seen: [[50, "x"]] }, { title: "Done", count: 1, last: 300, seen: [[300, "x"]], fixed: 301 }],
+    times: { shop: [day(1, 1000), day(2, 1000), day(3, 5000)], fine: [day(1, 1000), day(3, 1100)] } };
+  assert.deepEqual(health(kept, 100), ["Ritual prices flickered (it was marked as fixed): Greentusk (3 times so far)", "Slower than usual: shop takes 5.0 s, usually 1.0 s"]);
+  assert.deepEqual(health(null, 0), []);
+});
