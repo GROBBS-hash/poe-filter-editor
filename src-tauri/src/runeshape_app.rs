@@ -558,7 +558,8 @@ fn ornament(px: &[u8], pw: i32, ph: i32, x: f32, y: f32, s: f32, end: bool) -> f
 
 /// Where the Ritual window's items start and end, square by square.
 /// `half`: something like a start, maybe with the item's own picture over it.
-struct Edges { start: Vec<bool>, half: Vec<bool>, end: Vec<bool>, cols: u32, rows: u32 }
+/// `s`, `e`: how much each square looks like a start and an end.
+struct Edges { start: Vec<bool>, half: Vec<bool>, end: Vec<bool>, s: Vec<f32>, e: Vec<f32>, cols: u32, rows: u32 }
 
 impl Edges {
     /// `marked`: squares with the ritual mark, which sits where the end ornament would be.
@@ -567,8 +568,24 @@ impl Edges {
         let look = |i: usize, end: bool| ornament(px, pw, ph, ox + (i as u32 % cols) as f32 * pitch, oy + (i as u32 / cols) as f32 * pitch, size, end);
         let n = (cols * rows) as usize;
         let starts: Vec<f32> = (0..n).map(|i| if filled[i] { look(i, false) } else { 0.0 }).collect();
+        let ends: Vec<f32> = (0..n).map(|i| if filled[i] { look(i, true) } else { 0.0 }).collect();
         Edges { start: starts.iter().map(|&s| s > 0.80).collect(), half: starts.iter().map(|&s| s > 0.55).collect(),
-            end: (0..n).map(|i| marked[i] || filled[i] && look(i, true) > 0.57).collect(), cols, rows }
+            end: (0..n).map(|i| marked[i] || ends[i] > 0.57).collect(), s: starts, e: ends, cols, rows }
+    }
+    /// Could an item of this size sit here at all? Its own picture can cover most of its corner marks (27 Dec: Blueflame
+    /// Bracers' end 0.54, Arakaali's Gift's start 0.71, Blistering Bond's end 0.39), so this only rules out boxes with
+    /// nothing like a corner, or with another item's in them; the picture decides (`find_on_square`).
+    fn could_fit(&self, row: u32, col: u32, w: u32, h: u32, marked: &[bool]) -> bool {
+        let at = |r: u32, c: u32| (r * self.cols + c) as usize;
+        let (first, last) = (at(row, col), at(row + h - 1, col + w - 1));
+        (marked[last] || self.e[last] > 0.33 && self.s[first] > 0.5)
+            && (row..row + h).all(|r| (col..col + w).all(|c| { let i = at(r, c); (i == first || !self.start[i]) && (i == last || !marked[i] && self.e[i] < 0.75) }))
+    }
+    /// An item found here by its picture: its corners are where they are, however they looked.
+    fn found(&mut self, row: u32, col: u32, w: u32, h: u32) {
+        for r in row..row + h { for c in col..col + w { let i = (r * self.cols + c) as usize; self.start[i] = false; self.end[i] = false; } }
+        self.start[(row * self.cols + col) as usize] = true;
+        self.end[((row + h - 1) * self.cols + col + w - 1) as usize] = true;
     }
     /// Can an item of this size sit here? It ends on an end; it starts on a start, or (deferred: a frame can cover that
     /// corner) has the ritual mark; and no other item starts or ends inside it.
@@ -632,16 +649,109 @@ fn spoil_filled(c: &[u8]) -> bool {
     sat as f32 / n as f32 > 30.0 || bright * 100 > n * 8 || br as f32 / n as f32 > 51.0
 }
 
+/// The empty square the Ritual window draws under an item, at 105 px (one square at 4K): learnt from his read-1798338766
+/// (`favours_shot` with SQUARE_PNG).
+const ITEM_SQUARE: &[u8] = include_bytes!("../assets/ritual_square.png");
+
+/// Empty squares for a box of w x h, shrunk the way `shrink_box` shrinks the box on screen.
+fn empty_box(w: u32, h: u32, gap: f32) -> Vec<f32> {
+    static SQUARE: std::sync::OnceLock<image::RgbImage> = std::sync::OnceLock::new();
+    let sq = SQUARE.get_or_init(|| image::load_from_memory(ITEM_SQUARE).map(|i| i.to_rgb8()).unwrap_or_else(|_| image::RgbImage::new(105, 105)));
+    let n = sq.width();
+    let (bw, bh) = (w * n, h * n);
+    let mut px = vec![0u8; (bw * bh * 4) as usize];
+    for (i, p) in px.chunks_mut(4).enumerate() {
+        let c = sq.get_pixel(i as u32 % bw % n, i as u32 / bw % n);
+        (p[0], p[1], p[2]) = (c[2], c[1], c[0]);
+    }
+    shrink_box(&px, bw as i32, bh as i32, 0.0, 0.0, bw as f32 - gap * n as f32, bh as f32 - gap * n as f32, w as usize * UN, h as usize * UN)
+}
+
+/// How much of what is in the box this picture leaves unexplained, 0 (it is this picture) to 1 (nothing like it): the
+/// box less the empty squares under it, against the picture laid over them, as bright and as see-through as fits best.
+/// In colour or in grey, since the window drains an item's colour too (27 Dec: The Brass Dome). `pic_distance` counts the
+/// empty squares' own pattern against the picture, so on faint items every picture came as close; here, on his two
+/// windows of 27 Dec: the right picture 0.01-0.10 (a faint thin wand 0.29), the next of its size 0.20-0.89 and always
+/// over twice as much, and boxes that aren't one whole item at least 0.51.
+fn left_over(cell: &[f32], pic: &[f32], empty: &[f32], w: usize, h: usize, mark: bool) -> f32 {
+    const CORNER: usize = UN * 2 / 5;
+    let skip = |i: usize| { let (x, y) = (i % w, i / w); (x < CORNER && y < CORNER) || (x + CORNER >= w && y + CORNER >= h)
+        || mark && (x == 0 || y == 0 || x + 1 == w || y + 1 == h || (x + UN / 2 >= w && y + UN / 2 >= h)) };
+    let fit = |grey: bool| -> f32 {
+        let col = |i: usize, k: usize| if grey { (pic[i * 4] + pic[i * 4 + 1] + pic[i * 4 + 2]) / 3.0 } else { pic[i * 4 + k] };
+        // box - empty = a x (t x picture - s x empty), t (how bright) and s (how much is covered) by least squares.
+        let (mut pp, mut pe, mut ee, mut py, mut ey, mut all) = (0f32, 0f32, 0f32, 0f32, 0f32, 0f32);
+        for i in (0..w * h).filter(|&i| !skip(i)) {
+            let a = pic[i * 4 + 3];
+            for k in 0..3 {
+                let (y, p, e) = (cell[i * 3 + k] - empty[i * 3 + k], a * col(i, k), -a * empty[i * 3 + k]);
+                pp += p * p; pe += p * e; ee += e * e; py += p * y; ey += e * y; all += y * y;
+            }
+        }
+        let det = pp * ee - pe * pe;
+        if det <= 1e-6 || all <= 1e-6 { return 1.0; }
+        let (t, s) = (((py * ee - ey * pe) / det).clamp(0.02, 2.0), ((ey * pp - py * pe) / det).clamp(0.0, 1.0));
+        let mut left = 0f32;
+        for i in (0..w * h).filter(|&i| !skip(i)) {
+            let a = pic[i * 4 + 3];
+            for k in 0..3 { left += (cell[i * 3 + k] - empty[i * 3 + k] - a * (t * col(i, k) - s * empty[i * 3 + k])).powi(2); }
+        }
+        left / all
+    };
+    fit(false).min(fit(true))
+}
+
+/// The Ritual window's uniques told by `left_over`, the clearest first: (row, col, which candidate, left over, the next
+/// of its size's). What this can't tell (a red square: an item he can't use) is left for `find_uniques`' own way.
+#[allow(clippy::too_many_arguments)]
+fn find_on_square(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, pitch: f32, size: f32, cols: u32, rows: u32, filled: &[bool],
+    marked: &[bool], edges: &Edges, cands: &[&UniquePic]) -> Vec<(u32, u32, usize, f32, f32)> {
+    let mut sizes: Vec<(u32, u32)> = cands.iter().map(|p| (p.w, p.h)).collect();
+    sizes.sort_unstable();
+    sizes.dedup();
+    let mut all = vec![];
+    for (w, h) in sizes {
+        let empty = empty_box(w, h, (pitch - size) / pitch);
+        for (row, col) in (0..(rows + 1).saturating_sub(h)).flat_map(|r| (0..(cols + 1).saturating_sub(w)).map(move |c| (r, c))) {
+            if !(row..row + h).all(|r| (col..col + w).all(|c| filled[(r * cols + c) as usize])) || !edges.could_fit(row, col, w, h, marked) { continue; }
+            let b = shrink_box(px, pw, ph, ox + col as f32 * pitch, oy + row as f32 * pitch, w as f32 * pitch - (pitch - size), h as f32 * pitch - (pitch - size), w as usize * UN, h as usize * UN);
+            let mark = marked[((row + h - 1) * cols + col + w - 1) as usize];
+            let mut ds: Vec<(usize, f32)> = cands.iter().enumerate().filter(|(_, p)| (p.w, p.h) == (w, h))
+                .map(|(k, p)| (k, left_over(&b, &p.px, &empty, w as usize * UN, h as usize * UN, mark))).collect();
+            ds.sort_by(|a, b| a.1.total_cmp(&b.1));
+            let next = ds.get(1).map_or(1.0, |x| x.1);
+            if let Some(&(k, d)) = ds.first() { if d < 0.35 && next > 1.9 * d && next - d > 0.08 { all.push((row, col, k, d, next)); } }
+        }
+    }
+    all.sort_by(|a, b| a.3.total_cmp(&b.3));
+    let mut hits: Vec<(u32, u32, usize, f32, f32)> = vec![];
+    for x in all {
+        let p = cands[x.2];
+        if !hits.iter().any(|y| { let q = cands[y.2]; x.0 < y.0 + q.h && y.0 < x.0 + p.h && x.1 < y.1 + q.w && y.1 < x.1 + p.w }) { hits.push(x); }
+    }
+    hits
+}
+
 /// Uniques found in the grid: column by column (the game fills it that way), each filled square no item has taken
 /// yet is the top left of an item; every unique picture whose size fits there (only filled, untaken squares) is laid
 /// over that box and the closest wins, when it is close enough and clearly closer than any other picture its size.
 /// `edges` (Ritual window): only boxes that start and end where the window draws an item's corners.
-/// Returns (row, col, which candidate, distance, the next picture of its size's distance) for each, and the squares taken.
+/// Returns each, and the squares taken.
 #[allow(clippy::too_many_arguments)]
 fn find_uniques(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, pitch: f32, size: f32, cols: u32, rows: u32, filled: &[bool],
-    marked: &[bool], edges: Option<&Edges>, cands: &[&UniquePic]) -> (Vec<(u32, u32, usize, f32, f32)>, Vec<bool>) {
+    marked: &[bool], mut edges: Option<&mut Edges>, cands: &[&UniquePic]) -> (Vec<Hit>, Vec<bool>) {
     let mut taken = vec![false; (cols * rows) as usize];
-    let mut hits = vec![];
+    let mut hits: Vec<Hit> = vec![];
+    // The Ritual window: first by what is on the empty square, which leaves far less doubt (27 Dec).
+    if let Some(e) = edges.as_deref_mut() {
+        for (row, col, k, d, next) in find_on_square(px, pw, ph, ox, oy, pitch, size, cols, rows, filled, marked, e, cands) {
+            let p = cands[k];
+            e.found(row, col, p.w, p.h);
+            for r in row..row + p.h { for c in col..col + p.w { taken[(r * cols + c) as usize] = true; } }
+            hits.push((row, col, k, d, next, d < 0.35 && next > 2.0 * d));
+        }
+    }
+    let edges = edges.as_deref();
     let free = |taken: &[bool], r: u32, c: u32| filled[(r * cols + c) as usize] && !taken[(r * cols + c) as usize];
     for col in 0..cols {
         for row in 0..rows {
@@ -678,7 +788,7 @@ fn find_uniques(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, pitch: f32, size:
             if edges.is_some_and(|e| !e.fits(row, col, p.w, p.h, marked)) && !(best_d < 0.02 && same > 3.0 * best_d) { continue; }
             if best_d < limit && (same - best_d > lead || same > 2.5 * best_d || faint) && other > 1.2 * best_d {
                 for r in row..row + p.h { for c in col..col + p.w { taken[(r * cols + c) as usize] = true; } }
-                hits.push((row, col, best, best_d, same));
+                hits.push((row, col, best, best_d, same, best_d < 0.035 && (same - best_d > 0.05 || same > 2.5 * best_d)));
             }
         }
     }
@@ -858,6 +968,12 @@ fn start_spoils(app: AppHandle) {
                 continue;
             };
             misses = 0;
+            // The reader sometimes puts a title's top too low (up to 18 px in the Ritual window, 27 Dec), never too high: the
+            // same panel keeps the highest one read, so its grid doesn't slide.
+            let (tcx, ty) = match layout.as_mut() {
+                Some(l) if (l.0 - tcx).abs() < 6.0 && (l.1 - ty).abs() < 0.012 * u => { l.1 = l.1.min(ty); (l.0, l.1) }
+                _ => (tcx, ty),
+            };
             if shown && last_full.elapsed() < Duration::from_millis(2000) { continue; }
             last_full = Instant::now();
             // Squares of 103 px every 106.3 px at 4K; the grid is centred under the title, its top 77 px under the title's top.
@@ -888,8 +1004,10 @@ fn start_spoils(app: AppHandle) {
 /// window should match stacks in it (`stacks`) and only show the sure ones (`favours`: the Ritual window, 19 Dec).
 struct Grid { gx: f32, gy: f32, pitch: f32, size: f32, cols: u32, rows: u32, stacks: bool, favours: bool }
 
+/// A unique found: row, col, which candidate, distance, the next picture of its size's distance, and whether it's sure.
+type Hit = (u32, u32, usize, f32, f32, bool);
 /// The last grid read and the uniques found in it, so an unchanged grid isn't compared again.
-type GridSeen = (u64, Vec<(u32, u32, usize, f32, f32)>, Vec<bool>, Vec<String>);
+type GridSeen = (u64, Vec<Hit>, Vec<bool>, Vec<String>);
 
 /// The grid as last priced: where it is and its squares (20 x 20 each), to tell a title the reader missed from a window
 /// that closed.
@@ -1007,13 +1125,13 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
         _ => {
             let refs: Vec<&UniquePic> = have.iter().map(|&i| &pics[&uniq[i].0]).collect();
             let marked: Vec<bool> = cells.iter().map(|c| c.deferred).collect();
-            let edges = favours.then(|| Edges::read(&g.px, g.w, g.h, ox, oy, pitch, size, cols, rows, &filled, &marked));
-            let (mut h, mut t) = find_uniques(&g.px, g.w, g.h, ox, oy, pitch, size, cols, rows, &filled, &marked, edges.as_ref(), &refs);
+            let mut edges = favours.then(|| Edges::read(&g.px, g.w, g.h, ox, oy, pitch, size, cols, rows, &filled, &marked));
+            let (mut h, mut t) = find_uniques(&g.px, g.w, g.h, ox, oy, pitch, size, cols, rows, &filled, &marked, edges.as_mut(), &refs);
             let n: Vec<String> = have.iter().map(|&i| uniq[i].0.clone()).collect();
             // A unique found last time and missed now stays while its box still looks like it, by a looser measure (19 Dec:
             // he saw tags come and go; the light changes, and the mouse over an item lights its box).
             if let Some((_, ph, _, pn)) = last.as_ref() {
-                for &(row, col, k, d0, same) in ph {
+                for &(row, col, k, d0, same, sure) in ph {
                     let Some(nk) = n.iter().position(|x| *x == pn[k]) else { continue };
                     let p = refs[nk];
                     if h.iter().any(|x| x.0 == row && x.1 == col) || col + p.w > cols || row + p.h > rows { continue; }
@@ -1030,7 +1148,7 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
                     let closest = !favours || refs.iter().filter(|x| x.w == p.w && x.h == p.h).all(|x| far(x) >= d * 0.9);
                     if d < 1.5 * limit && closest {
                         for r in row..row + p.h { for c in col..col + p.w { t[(r * cols + c) as usize] = true; } }
-                        h.push((row, col, nk, d0, same));
+                        h.push((row, col, nk, d0, same, sure));
                     }
                 }
             }
@@ -1040,13 +1158,13 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
             (h, t, n)
         }
     };
-    let uniques: Vec<SpoilUnique> = hits.iter().filter_map(|&(row, col, k, d, same)| {
+    let uniques: Vec<SpoilUnique> = hits.iter().filter_map(|&(row, col, k, _, _, sure)| {
         let (_, entries) = uniq.iter().find(|u| u.0 == names[k])?;
         let p = &pics[&names[k]];
         let main = entries.iter().max_by_key(|e| e.2)?;
         let more = entries.iter().map(|e| e.1).fold(0.0f64, f64::max);
         Some(SpoilUnique { row, col, w: p.w, h: p.h, name: main.0.clone(), value: main.1,
-            more: (more > main.1 * 1.5).then_some(more), sure: d < 0.035 && (same - d > 0.05 || same > 2.5 * d),
+            more: (more > main.1 * 1.5).then_some(more), sure,
             fell: main.3.filter(|c| *c <= FELL), deferred: cells[((row + p.h - 1) * cols + col + p.w - 1) as usize].deferred })
     }).collect();
     let deferred: Vec<(u32, u32)> = cells.iter().filter(|c| c.deferred).map(|c| (c.row, c.col)).collect();
@@ -1114,12 +1232,66 @@ fn favours_lines(tcx: f32, ty: f32, u: f32, sample: impl Fn(&[(i32, i32)]) -> Op
             for dy in -2..=2 { pts.extend([(x, y + dy), (x, y + dy - off), (x, y + dy + off)]); }
         }
     }
+    // And the lines between columns: when the inventory opens or closes the window moves sideways only, and the lines
+    // between rows are still at the same heights (27 Dec, the title isn't read each round any more).
+    let rows_spots = pts.len() / 15;
+    for c in 1..FAV_COLS {
+        for r in 0..FAV_ROWS {
+            let (x, y) = ((lx + c as f32 * pitch) as i32, (ly + (r as f32 + 0.5) * pitch) as i32);
+            for dx in -2..=2 { pts.extend([(x + dx, y), (x + dx - off, y), (x + dx + off, y)]); }
+        }
+    }
     let Some(px) = sample(&pts) else { return false };
     let br = |p: &[u8; 3]| p[0] as i32 + p[1] as i32 + p[2] as i32;
     let line = |t: &[[u8; 3]]| t[0][0] as i32 - t[0][2] as i32 > 30 && br(&t[0]) > br(&t[1]) + 40 && br(&t[0]) > br(&t[2]) + 40;
-    let spots = px.len() / 15;
-    let seen = px.chunks(15).filter(|spot| spot.chunks(3).any(line)).count();
-    spots > 0 && seen * 100 >= spots * 40
+    let seen: Vec<bool> = px.chunks(15).map(|spot| spot.chunks(3).any(line)).collect();
+    seen.len() > rows_spots && [&seen[..rows_spots], &seen[rows_spots..]].iter().all(|v| v.iter().filter(|&&s| s).count() * 100 >= v.len() * 40)
+}
+
+/// The title's place, moved so the grid sits on the window's own gold lines. 27 Dec, he saw the prices "still
+/// flickering" and missing: on four pictures of one window that didn't move, Windows read the top of "FAVOURS" at 288,
+/// 299 and 306. The grid hung from it, so it slid by up to 18 of a square's 105 px, and other items matched each time.
+/// None when the lines aren't there to go by (too much of the grid covered).
+fn favours_snap(tcx: f32, ty: f32, u: f32) -> Option<(f32, f32)> {
+    let (lx, ly, m) = (tcx - FAV_LINE_LEFT * u, ty + FAV_LINE_TOP * u, 0.02 * u);
+    let (w, h) = (FAV_PITCH * u * FAV_COLS as f32 + 2.0 * m, FAV_PITCH * u * FAV_ROWS as f32 + 2.0 * m);
+    let g = screen::grab((lx - m) as i32, (ly - m) as i32, w as i32, h as i32).ok()?;
+    let (dx, dy) = grid_shift(&g.px, g.w, g.h, lx - g.x as f32, ly - g.y as f32, u)?;
+    Some((tcx + dx, ty + dy))
+}
+
+/// How far the gold lines are from where they should be: the first one's corner at (lx, ly) in this picture. Every shift
+/// up to 0.018 of the height each way is tried (39 px at 4K; squares are 105), and the one with a gold line at the most
+/// spots wins: the lines between rows for up and down, the ones between columns for left and right.
+fn grid_shift(px: &[u8], pw: i32, ph: i32, lx: f32, ly: f32, u: f32) -> Option<(f32, f32)> {
+    let (pitch, off, reach) = (FAV_PITCH * u, (0.0028 * u).round().max(2.0) as i32, (0.018 * u) as i32);
+    let at = |x: i32, y: i32| -> [i32; 3] {
+        if x < 0 || y < 0 || x >= pw || y >= ph { return [0; 3]; }
+        let k = ((y * pw + x) * 4) as usize;
+        [px[k + 2] as i32, px[k + 1] as i32, px[k] as i32]
+    };
+    let br = |c: [i32; 3]| c[0] + c[1] + c[2];
+    // How gold and how much brighter than both sides a spot is, 0 when it isn't a line.
+    let line = |x: i32, y: i32, up: bool| -> i32 {
+        let (c, (a, b)) = (at(x, y), if up { (at(x, y - off), at(x, y + off)) } else { (at(x - off, y), at(x + off, y)) });
+        let lead = br(c) - br(a).max(br(b));
+        if c[0] - c[2] > 30 && lead > 40 { lead.min(150) } else { 0 }
+    };
+    let best = |up: bool, other: i32| -> Option<i32> {
+        let (lines, across) = if up { (FAV_ROWS, FAV_COLS) } else { (FAV_COLS, FAV_ROWS) };
+        let spots: Vec<(f32, f32)> = (1..lines).flat_map(|l| (0..across).flat_map(move |c| [0.35f32, 0.5, 0.65].map(|f| (l as f32, c as f32 + f)))).collect();
+        let score = |d: i32| -> (usize, i32) {
+            let v: Vec<i32> = spots.iter().map(|&(l, c)| if up { line((lx + c * pitch) as i32 + other, (ly + l * pitch).round() as i32 + d, true) }
+                else { line((lx + l * pitch).round() as i32 + d, (ly + c * pitch) as i32 + other, false) }).collect();
+            (v.iter().filter(|&&x| x > 0).count(), v.iter().sum())
+        };
+        let (d, (n, _)) = (-reach..=reach).map(|d| (d, score(d))).max_by_key(|&(d, (_, sum))| (sum, -d.abs()))?;
+        // A line is a few pixels thick, and rounding puts some spots a pixel off: a third of them is plenty.
+        (n * 100 >= spots.len() * 30).then_some(d)
+    };
+    let dy = best(true, 0)?;
+    let dx = best(false, dy)?;
+    Some((dx as f32, dy as f32))
 }
 
 fn start_favours(app: AppHandle) {
@@ -1152,9 +1324,13 @@ fn start_favours(app: AppHandle) {
             // The window sits in the middle, or in the middle of what the inventory leaves: the map tracker's box for it
             // (journey::ritual_boxes), cut down to a strip round the title (288 at 4K) so the reader sees little else.
             let [(bx, _, bw, _), _] = filter_core::journey::ritual_boxes((x, y, cw, ch));
-            let found = screen::grab_and_read(bx, y + (0.10 * u) as i32, bw, (0.08 * u) as i32).ok()
-                .and_then(|g| g.lines.iter().find(|(t, _)| is_favours_title(t)).map(|(_, b)| (g.x as f32 + b[0] + b[2] / 2.0, g.y as f32 + b[1])));
-            let title = found.or_else(|| at.filter(|&(tcx, ty)| favours_lines(tcx, ty, u, |p| screen::sample_points(p).ok())));
+            // Once the grid is found it stays where it is for as long as its lines are there: the title is only read to find it.
+            let title = at.filter(|&(tcx, ty)| favours_lines(tcx, ty, u, |p| screen::sample_points(p).ok())).or_else(|| {
+                let (tcx, ty) = screen::grab_and_read(bx, y + (0.10 * u) as i32, bw, (0.08 * u) as i32).ok()
+                    .and_then(|g| g.lines.iter().find(|(t, _)| is_favours_title(t)).map(|(_, b)| (g.x as f32 + b[0] + b[2] / 2.0, g.y as f32 + b[1])))?;
+                // Mostly covered (an item's box): where it was, or else the title as read.
+                favours_snap(tcx, ty, u).or_else(|| at.filter(|p| (p.0 - tcx).abs() < 0.03 * u)).or(Some((tcx, ty)))
+            });
             let Some((tcx, ty)) = title else {
                 misses += 1;
                 if misses >= 2 && shown {
@@ -1372,9 +1548,9 @@ mod tests {
         let t0 = std::time::Instant::now();
         let (hits, _) = super::find_uniques(&px, gw, gh, 0.0, 0.0, pitch, size, cols, rows, &filled, &vec![false; filled.len()], None, &refs);
         println!("compared in {:?}", t0.elapsed());
-        for (r, c, k, d, same) in &hits {
+        for (r, c, k, d, same, sure) in &hits {
             let names = &uniq.iter().find(|u| u.0 == pics[*k].0).unwrap().1;
-            println!("row {r} col {c} {}x{}: {:?}  d {d:.4} next of its size {same:.4}", pics[*k].1.w, pics[*k].1.h, names);
+            println!("row {r} col {c} {}x{}: {:?}  d {d:.4} next of its size {same:.4} sure {sure}", pics[*k].1.w, pics[*k].1.h, names);
         }
         if cols == 12 { assert_eq!(hits.len(), 5, "five uniques"); }
     }
@@ -1457,11 +1633,27 @@ mod tests {
         println!("strip: {:?}", strip.iter().map(|l| &l.0).collect::<Vec<_>>());
         let (_, t) = strip.iter().find(|(t, _)| super::is_favours_title(t)).expect("title");
         let (tcx, ty) = (bx as f32 + t[0] + t[2] / 2.0, sy as f32 + t[1]);
+        // The title is read up to 18 px too low (27 Dec): the gold lines put the grid right, from anywhere near.
+        let all = crop(0, 0, w, hh);
+        let snap = |tcx: f32, ty: f32| super::grid_shift(&all, w, hh, tcx - super::FAV_LINE_LEFT * u, ty + super::FAV_LINE_TOP * u, u).map(|(dx, dy)| (tcx + dx, ty + dy)).expect("gold lines");
+        println!("title read at {tcx:.0},{ty:.0}");
+        let (tcx, ty) = snap(tcx, ty);
+        for (dx, dy) in [(0.0, 18.0), (0.0, -18.0), (20.0, 11.0), (-30.0, -30.0), (30.0, 30.0)] {
+            let (x, y) = snap(tcx + dx, ty + dy);
+            assert!((x - tcx).abs() <= 1.0 && (y - ty).abs() <= 1.0, "{dx},{dy}: {x},{y} is not {tcx},{ty}");
+        }
         let (gx, gy, pitch, size) = (tcx - super::FAV_LEFT * u, ty + super::FAV_TOP * u, super::FAV_PITCH * u, super::FAV_SIZE * u);
         println!("title {tcx:.0},{ty:.0}; first square {gx:.1},{gy:.1} (measured 615,534.5)");
         assert!((gx - 615.0).abs() < 4.0 && (gy - 534.5).abs() < 4.0);
         let sample = |p: &[(i32, i32)]| Some(p.iter().map(|&(x, y)| px_at(x, y)).collect::<Vec<_>>());
         assert!(super::favours_lines(tcx, ty, u, sample), "gold lines");
+        // As the app samples the screen: each spot averaged over 3 x 3. And the window moved sideways (the inventory opened or
+        // closed: 6.4 squares at 4K) must not pass for it, though the lines between rows are still at the same heights.
+        let soft = |p: &[(i32, i32)]| Some(p.iter().map(|&(x, y)| { let mut t = [0u32; 3];
+            for (dx, dy) in (-1..=1).flat_map(|a| (-1..=1).map(move |b| (a, b))) { for (t, v) in t.iter_mut().zip(px_at(x + dx, y + dy)) { *t += v as u32; } }
+            t.map(|v| (v / 9) as u8) }).collect::<Vec<_>>());
+        assert!(super::favours_lines(tcx, ty, u, soft), "gold lines, averaged");
+        for d in [-0.312 * u, 0.312 * u, -3.4 * super::FAV_PITCH * u, 2.6 * super::FAV_PITCH * u] { assert!(!super::favours_lines(tcx + d, ty, u, soft), "moved {d:.0} sideways"); }
         // Spots with no lines there (half a square off, or game ground and the inventory) must not count.
         let pitch_half = super::FAV_PITCH * u / 2.0;
         for (dx, dy) in [(0.0, pitch_half), (pitch_half, pitch_half), (0.3 * u, 0.5 * u), (0.0, 0.3 * u)] {
@@ -1492,20 +1684,54 @@ mod tests {
         let t1 = std::time::Instant::now();
         assert_eq!(first, look(&mut seen, &dimmer));
         println!("glance {} ms (dimming {} ms)", t1.elapsed().as_millis(), (t1 - t0).as_millis());
-        let edges = super::Edges::read(&px, gw, gh, ox, oy, pitch, size, cols, rows, &filled, &marked);
+        let mut edges = super::Edges::read(&px, gw, gh, ox, oy, pitch, size, cols, rows, &filled, &marked);
         let was = super::find_uniques(&px, gw, gh, ox, oy, pitch, size, cols, rows, &filled, &marked, None, &refs).0;
         println!("without corners: {:?}", was.iter().map(|&(r, c, k, ..)| (r, c, uniq.iter().find(|u| u.0 == pics[k].0).unwrap().1[0].0.clone())).collect::<Vec<_>>());
-        let (hits, taken) = super::find_uniques(&px, gw, gh, ox, oy, pitch, size, cols, rows, &filled, &marked, Some(&edges), &refs);
+        let t2 = std::time::Instant::now();
+        let (hits, taken) = super::find_uniques(&px, gw, gh, ox, oy, pitch, size, cols, rows, &filled, &marked, Some(&mut edges), &refs);
+        println!("matched in {} ms", t2.elapsed().as_millis());
         let gear = edges.gear(&taken);
         let mut found = vec![];
-        for (r, c, k, d, same) in &hits {
+        for (r, c, k, d, same, sure) in &hits {
             let names = &uniq.iter().find(|u| u.0 == pics[*k].0).unwrap().1;
-            println!("row {r} col {c} {}x{}: {:?}  d {d:.4} next of its size {same:.4}", pics[*k].1.w, pics[*k].1.h, names);
+            println!("row {r} col {c} {}x{}: {:?}  d {d:.4} next of its size {same:.4} sure {sure}", pics[*k].1.w, pics[*k].1.h, names);
             found.push((*r, *c, names[0].0.clone()));
+        }
+        // SQUARE_PNG=<file>: save the empty blue square (`ITEM_SQUARE`), the middle value of every dim blue square, point by point.
+        if let Ok(file) = std::env::var("SQUARE_PNG") {
+        let pn = 105usize;
+        let sq = |i: u32| -> Vec<f32> { super::shrink_box(&px, gw, gh, ox + (i % cols) as f32 * pitch, oy + (i / cols) as f32 * pitch, pitch, pitch, pn, pn) };
+        let dim: Vec<Vec<f32>> = (0..rows * cols).filter(|&i| filled[i as usize]).map(sq).filter(|v| { let m = v.iter().sum::<f32>() / v.len() as f32; m < 0.20 }).collect();
+        let tile: Vec<f32> = (0..pn * pn * 3).map(|k| { let mut q: Vec<f32> = dim.iter().map(|v| v[k]).collect(); q.sort_by(f32::total_cmp); q[q.len() * 2 / 5] }).collect();
+        image::RgbImage::from_raw(pn as u32, pn as u32, tile.iter().map(|v| (v * 255.0).round() as u8).collect()).unwrap().save(file).unwrap();
+        }
+        for i in 0..rows * cols {
+            let (r, c) = (i / cols, i % cols);
+            let Some((iw, ih)) = edges.size_at(r, c) else { continue };
+            if taken[i as usize] { continue; }
+            let b = super::shrink_box(&px, gw, gh, ox + c as f32 * pitch, oy + r as f32 * pitch, iw as f32 * pitch - (pitch - size), ih as f32 * pitch - (pitch - size), iw as usize * super::UN, ih as usize * super::UN);
+            let mark = marked[((r + ih - 1) * cols + c + iw - 1) as usize];
+            let mut ds: Vec<(f32, String)> = pics.iter().filter(|p| p.1.w == iw && p.1.h == ih)
+                .map(|p| (super::pic_distance(&b, &p.1.px, iw as usize * super::UN, ih as usize * super::UN, mark), uniq.iter().find(|u| u.0 == p.0).unwrap().1[0].0.clone())).collect();
+            ds.sort_by(|a, b| a.0.total_cmp(&b.0));
+            println!("NOT FOUND row {r} col {c} {iw}x{ih} mark {mark}: {:?}", ds.iter().take(4).collect::<Vec<_>>());
         }
         let left: Vec<(u32, u32)> = (0..rows * cols).filter(|&i| filled[i as usize] && !taken[i as usize] && !gear[i as usize]).map(|i| (i / cols, i % cols)).collect();
         println!("left for stacks: {left:?}");
         let deferred: Vec<(u32, u32)> = (0..rows * cols).filter(|&i| marked[i as usize]).map(|i| (i / cols, i % cols)).collect();
+        // 27 Dec, "still flickering ... not showing prices on all the items still": four pictures of one window whose title was
+        // read at three heights, and the next window. Every item is told, the faint and the grey ones too.
+        let sorted = |v: &[(u32, u32, String)]| { let mut v = v.to_vec(); v.sort(); v };
+        if ["1798338766", "1798338767", "1798338769", "1798338770"].iter().any(|n| path.contains(n)) {
+            assert_eq!(sorted(&found), [(0, 0, "Greentusk"), (0, 2, "Gatecrasher"), (3, 1, "Sanguis Heroum"), (4, 1, "Arakaali's Gift"), (5, 1, "Blistering Bond"),
+                (7, 0, "Sanguine Diviner"), (7, 1, "Pariah's Embrace")].map(|(r, c, n)| (r, c, n.to_string())));
+            assert_eq!(left, vec![(3, 0), (4, 0), (4, 2), (5, 0), (6, 0), (6, 1)]);
+        }
+        if path.contains("1798338804") {
+            assert_eq!(sorted(&found), [(0, 1, "Ming's Heart"), (0, 2, "Fairgraves' Curse"), (1, 0, "Greentusk"), (4, 1, "The Brass Dome"), (7, 1, "Arakaali's Gift"),
+                (7, 2, "Bushwhack"), (8, 0, "Blueflame Bracers")].map(|(r, c, n)| (r, c, n.to_string())));
+            assert_eq!(left, vec![(0, 0), (4, 0), (4, 3), (5, 0), (5, 3), (6, 0), (7, 0), (9, 2)]);
+        }
         if path.contains("1797666594") {
             assert_eq!(found, vec![(0, 0, "Atziri's Disdain".to_string()), (2, 0, "Midnight Braid".to_string()), (3, 0, "Oaksworn".to_string())]);
             // The two omens are left for the window to match as stacks.
