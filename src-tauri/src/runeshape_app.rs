@@ -824,7 +824,9 @@ fn find_uniques(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, pitch: f32, size:
 
 /// The grid's width: the panel's round red close button sits just right of its top right corner (his 4K pictures:
 /// 8 columns, button 462 px right of the title's middle; 12 columns, 670), so each width from 4 to 16 is tried and the
-/// one with the button where it should be wins. `sample` gives the colour at screen points.
+/// one with the button where it should be wins. `sample` gives the colour at screen points. The button has a dark metal
+/// rim: red ground is red there too (28 Dec 2026, his torch-lit red floor passed for a button at 11 columns, so a chest of
+/// currency counted as one of gear and got no prices).
 fn spoils_cols(tcx: f32, ty: f32, u: f32, sample: impl Fn(&[(i32, i32)]) -> Option<Vec<[u8; 3]>>) -> Option<u32> {
     let (pitch, r) = (0.0492 * u, 0.008 * u);
     let step = (r / 4.0).max(1.0);
@@ -838,12 +840,16 @@ fn spoils_cols(tcx: f32, ty: f32, u: f32, sample: impl Fn(&[(i32, i32)]) -> Opti
             while dx <= r { if dx * dx + dy * dy <= r * r { pts.push(((xc + dx) as i32, (yc + dy) as i32)); } dx += step; }
             dy += step;
         }
-        spans.push((c, start, pts.len()));
+        let rim = pts.len();
+        for i in 0..32 { let a = i as f32 * std::f32::consts::TAU / 32.0; pts.push(((xc + 1.75 * r * a.cos()) as i32, (yc + 1.75 * r * a.sin()) as i32)); }
+        spans.push((c, start, rim, pts.len()));
     }
     let px = sample(&pts)?;
     let red = |p: &[u8; 3]| p[0] > 140 && p[0] as i32 - p[1] as i32 > 60 && p[0] as i32 - p[2] as i32 > 80;
-    spans.iter().map(|&(c, a, b)| (c, px[a..b].iter().filter(|p| red(p)).count() as f32 / (b - a).max(1) as f32))
-        .filter(|&(_, f)| f > 0.4).max_by(|a, b| a.1.total_cmp(&b.1)).map(|(c, _)| c)
+    let part = |a: usize, b: usize| px[a..b].iter().filter(|p| red(p)).count() as f32 / (b - a).max(1) as f32;
+    spans.iter().map(|&(c, a, b, e)| (c, part(a, b), part(b, e)))
+        .inspect(|_s| { #[cfg(test)] println!("  button at {} columns: {:.2} red, rim {:.2}", _s.0, _s.1, _s.2); })
+        .filter(|&(_, f, rim)| f > 0.4 && rim < 0.35).map(|(c, f, rim)| (c, f - rim)).max_by(|a, b| a.1.total_cmp(&b.1)).map(|(c, _)| c)
 }
 
 /// The grid's height from where "Take 1 item" is written under it (44 px under the last row at 4K): `take_top` is
@@ -961,6 +967,10 @@ fn shrink(px: &[u8], pw: i32, ph: i32, x: f32, y: f32, s: f32) -> Vec<u8> {
     out
 }
 
+/// Tops of the shorter strips "WAR SPOILS" is looked for in when the whole one reads nothing of it (28 Dec 2026: bright
+/// ground and gold labels behind the chest, only "49 GOO" came back; any strip of this height read it).
+const SPOIL_STRIPS: [f32; 3] = [0.26, 0.15, 0.04];
+
 fn start_spoils(app: AppHandle) {
     thread::spawn(move || {
         let mut misses = 0u32;
@@ -971,6 +981,8 @@ fn start_spoils(app: AppHandle) {
         // The last grid read and the uniques found in it, so an unchanged grid isn't compared again.
         let mut last: Option<GridSeen> = None;
         let mut pic: Option<GridPic> = None;
+        // Which of the shorter strips is looked at next (`SPOIL_STRIPS`).
+        let mut slice = 0usize;
         loop {
             thread::sleep(Duration::from_millis(600));
             let Some(w) = app.get_webview_window("warspoils") else { continue };
@@ -984,8 +996,14 @@ fn start_spoils(app: AppHandle) {
             // kept narrow: a wide, tall one of game ground made Windows' reader read nothing on his 8 x 5 picture.
             let (sx, sy) = (x + (0.4 * u) as i32, y + (0.04 * u) as i32);
             let sw = ((0.4 * u) as i32).min(cw - (0.4 * u) as i32);
-            let found = screen::grab_and_read(sx, sy, sw, (0.36 * u) as i32).ok()
+            let look = |top: i32, h: i32| screen::grab_and_read(sx, top, sw, h).ok()
                 .and_then(|g| g.lines.iter().find(|(t, _)| is_spoils_title(t)).map(|(_, b)| (g.x as f32 + b[0] + b[2] / 2.0, g.y as f32 + b[1])));
+            // Nothing in the whole strip: a shorter one, another each time, and the one that finds it is kept.
+            let found = look(sy, (0.36 * u) as i32).or_else(|| {
+                let f = look(y + (SPOIL_STRIPS[slice] * u) as i32, (0.14 * u) as i32);
+                if f.is_none() { slice = (slice + 1) % SPOIL_STRIPS.len(); }
+                f
+            });
             let Some((tcx, ty)) = found else {
                 misses += 1;
                 if misses >= 2 && shown {
@@ -1238,7 +1256,7 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
         looks: looks.clone(), shapes, window: eyes.as_ref().map_or(0, |e| e.window), empty: if favours { empty_cell() } else { vec![] } });
     if let Some(e) = eyes { e.full = looks; }
     if !w.is_visible().unwrap_or(false) {
-        overlay_log(app, &format!("{} prices shown", if favours { "Ritual" } else { "War Spoils" }));
+        overlay_log(app, &if favours { "Ritual prices shown".to_string() } else { format!("War Spoils prices shown ({cols} x {rows}, {} filled)", filled.iter().filter(|f| **f).count()) });
         play_app::quiet_show(w);
         play_app::keep_out_of_pictures(w);
     }
@@ -1588,6 +1606,10 @@ mod tests {
         let (sx, sy, sw, sh) = ((0.4 * u) as i32, (0.04 * u) as i32, (0.4 * u) as i32, (0.36 * u) as i32);
         let strip = super::screen::imp::read_bgra(crop(sx, sy, sw, sh), sw, sh).unwrap();
         println!("strip: {:?}", strip.iter().map(|l| &l.0).collect::<Vec<_>>());
+        let (sy, strip) = if strip.iter().any(|l| super::is_spoils_title(&l.0)) { (sy, strip) } else {
+            super::SPOIL_STRIPS.iter().map(|t| { let (y2, h2) = ((t * u) as i32, (0.14 * u) as i32); (y2, super::screen::imp::read_bgra(crop(sx, y2, sw, h2), sw, h2).unwrap()) })
+                .find(|s| s.1.iter().any(|l| super::is_spoils_title(&l.0))).expect("title in a shorter strip")
+        };
         let (_, t) = strip.iter().find(|(t, _)| super::is_spoils_title(t)).expect("title");
         let (tcx, ty) = (sx as f32 + t[0] + t[2] / 2.0, sy as f32 + t[1]);
         let (pitch, size) = (0.0492 * u, 0.0477 * u);
@@ -1604,6 +1626,10 @@ mod tests {
         let filled: Vec<bool> = (0..rows).flat_map(|r| (0..cols).map(move |c| (r, c)))
             .map(|(r, c)| super::spoil_filled(&super::shrink(&px, gw, gh, c as f32 * pitch, r as f32 * pitch, size))).collect();
         for r in 0..rows { println!("{}", (0..cols).map(|c| if filled[(r * cols + c) as usize] { '#' } else { '.' }).collect::<String>()); }
+        if let Ok(out) = std::env::var("SPOILS_OUT") {
+            let cells: Vec<_> = (0..rows * cols).filter(|i| filled[*i as usize]).map(|i| serde_json::json!({ "row": i / cols, "col": i % cols, "px": super::shrink(&px, gw, gh, (i % cols) as f32 * pitch, (i / cols) as f32 * pitch, size) })).collect();
+            std::fs::write(out, serde_json::to_string(&cells).unwrap()).unwrap();
+        }
         let dir = std::path::PathBuf::from(std::env::var("APPDATA").unwrap()).join("com.grobbs.poefiltereditor");
         let file: filter_core::prices::PriceFile = serde_json::from_str(&std::fs::read_to_string(dir.join("prices_poe2.json")).unwrap()).unwrap();
         let icons: std::collections::HashMap<String, String> = serde_json::from_str(&std::fs::read_to_string(dir.join("icons_poe2.json")).unwrap()).unwrap();
@@ -1620,6 +1646,24 @@ mod tests {
             println!("row {r} col {c} {}x{}: {:?}  d {d:.4} next of its size {same:.4} sure {sure}", pics[*k].1.w, pics[*k].1.h, names);
         }
         if cols == 12 { assert_eq!(hits.len(), 5, "five uniques"); }
+    }
+
+    /// The close button with its dark rim sets the width, on red ground too (28 Dec 2026: 8 columns read as 11).
+    #[test]
+    fn spoils_width_on_red_ground() {
+        let (u, tcx, ty) = (2160.0f32, 1255.0f32, 600.0f32);
+        for cols in [8u32, 12] {
+            for ground in [[200u8, 90, 60], [40, 40, 45]] {
+                let (bx, by) = (tcx + cols as f32 * 0.0492 * u / 2.0 + 0.0148 * u, ty + 0.02 * u);
+                let at = |p: &[(i32, i32)]| Some(p.iter().map(|&(x, y)| {
+                    let d = ((x as f32 - bx).powi(2) + (y as f32 - by).powi(2)).sqrt();
+                    if d < 22.0 { [210, 50, 20] } else if d < 36.0 { [90, 88, 85] } else { ground }
+                }).collect());
+                assert_eq!(super::spoils_cols(tcx, ty, u, at), Some(cols));
+            }
+        }
+        // No button at all, only red ground: not known, never a wrong width.
+        assert_eq!(super::spoils_cols(tcx, ty, u, |p| Some(vec![[200, 90, 60]; p.len()])), None);
     }
 
     /// His 15 Dec War Spoils picture: the title found in the strip the watcher reads, and the stack sizes in the grid.

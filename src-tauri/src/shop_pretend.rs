@@ -161,8 +161,8 @@ enum Hey { Mouse, Escape, OtherWindow, Nudge }
 
 /// How the game behaves this time (milliseconds).
 #[derive(Clone, Debug)]
-struct Ways { dead_wheel: bool, box_after: u64, fade: u64, list_after: u64, close_after: u64, deaf_orb_clicks: u32, lose_digit: bool, full: bool, locked_stay: bool, ordinary_tab: bool, list_stuck: bool, lag: u64, miss: usize, hover: u64, shaky: u64, stop: Option<(u64, Hey)> }
-impl Default for Ways { fn default() -> Self { Self { dead_wheel: false, box_after: 120, fade: 150, list_after: 80, close_after: 120, deaf_orb_clicks: 0, lose_digit: false, full: false, locked_stay: true, ordinary_tab: false, list_stuck: false, lag: 0, miss: 0, hover: 0, shaky: 0, stop: None } } }
+struct Ways { dead_wheel: bool, box_after: u64, fade: u64, list_after: u64, close_after: u64, deaf_orb_clicks: u32, lose_digit: bool, full: bool, locked_stay: bool, ordinary_tab: bool, list_stuck: bool, lag: u64, miss: usize, hover: u64, shaky: u64, tip: bool, blind: bool, stop: Option<(u64, Hey)> }
+impl Default for Ways { fn default() -> Self { Self { dead_wheel: false, box_after: 120, fade: 150, list_after: 80, close_after: 120, deaf_orb_clicks: 0, lose_digit: false, full: false, locked_stay: true, ordinary_tab: false, list_stuck: false, lag: 0, miss: 0, hover: 0, shaky: 0, tip: false, blind: false, stop: None } } }
 
 struct State { bag: Vec<Thing>, shop: Vec<Thing>, win: Option<PriceWin>, last: Option<(u32, usize)>, sold_at: Vec<(usize, u32, usize)>, acts: Vec<(u64, String)>, log: Vec<String>, steps: Vec<(String, &'static str, String)>, ctrl: bool, ctrl_downs: u32,
     /// Ctrl+clicks the server still has to answer (`lag`): when, which, out of the shop or into it.
@@ -227,6 +227,8 @@ impl Pretend {
         let Some(w) = s.win.as_ref().filter(|w| t >= w.open) else { return Scene::default() };
         let all = if w.bag { &s.bag } else { &s.shop };
         let name = all.iter().find(|x| x.id == w.id).map(|x| x.name.to_string()).unwrap_or_default();
+        // The tooltip of the item under the mouse, over the name.
+        let name = if self.ways.tip && Self::bag_square(self.at.get()).is_some() { String::new() } else { name };
         let light = if t >= w.open + self.ways.fade { 100 } else { 25 * (1 + 3 * (t - w.open) / self.ways.fade) as u32 };
         Scene { shown: Some((name, w.orb, w.number.clone(), w.selected, w.focus && t / 530 % 2 == 0, w.list.is_some_and(|l| t >= l))), light, tall: self.tall(w), low: w.low }
     }
@@ -358,8 +360,17 @@ impl World for Pretend {
         Ok(g((0..h).flat_map(|r| row.px[row.row(l, t + r, w)].to_vec()).collect()))
     }
     fn read(&self, x: i32, y: i32, w: i32, h: i32) -> Result<screen::Grab, String> {
+        if h < 200 {
+            // Only the name's part of it.
+            let p = paint(&self.scene());
+            let px = (0..h).flat_map(|r| p.px[p.row(x - AT.0, y - AT.1 + r, w)].to_vec()).collect();
+            self.pass(30);
+            return Ok(screen::Grab { px: vec![], w, h, x, y, lines: screen::read_bgra(px, w, h).unwrap(), mouse: (0, 0) });
+        }
         assert_eq!((x, y, w, h), (AT.0, AT.1, 960, 1500));
-        let lines = read(&self.scene()).0;
+        let mut lines = read(&self.scene()).0;
+        // The name lost in the whole picture.
+        if self.ways.blind { lines.retain(|l| !(330.0..450.0).contains(&l.1[1])); }
         self.pass(70);
         Ok(screen::Grab { px: vec![], w, h, x, y, lines, mouse: (0, 0) })
     }
@@ -417,6 +428,24 @@ fn sells_at_the_prices_asked() {
     let said = sell(&w, &sells(&w, &FOUR), false, false);
     assert_eq!(said, Ok("Finished: 4 listed.".into()), "{:#?}", w.s.borrow().log);
     assert_eq!(w.s.borrow().sold_at, wanted(&FOUR));
+}
+
+/// His Thunderstep boots (28 Dec 2026): the box's name read as nothing. Under the tooltip the mouse moves aside; lost by
+/// the reader, that part is read alone. And another item's name still stops it.
+#[test]
+fn sells_when_the_name_reads_as_nothing() {
+    let bag = || vec![thing(1, "Thunderstep Studded Boots", 1, 2), thing(2, RING, 4, 0), thing(3, COIN, 0, 3)];
+    let p = [(9, CHAOS), (15, EX), (7, CHAOS)];
+    for (what, ways) in [("tooltip", Ways { tip: true, ..Default::default() }), ("reader", Ways { blind: true, ..Default::default() })] {
+        let w = Pretend::new(bag(), vec![], ways.clone());
+        assert_eq!(sell(&w, &sells(&w, &p), false, false), Ok("Finished: 3 listed.".into()), "{what}: {:#?}", w.s.borrow().log);
+        assert_eq!(w.s.borrow().sold_at, wanted(&p), "{what}");
+        let w = Pretend::new(bag(), vec![], ways);
+        let mut j = sells(&w, &p[..1]);
+        j[0].name = "Storm Whorl Ruby Ring".into();
+        assert!(sell(&w, &j, false, false).unwrap_err().contains("not Storm Whorl"), "{what}");
+        assert!(w.s.borrow().sold_at.is_empty(), "{what}");
+    }
 }
 
 #[test]

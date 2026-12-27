@@ -828,8 +828,20 @@ fn sell_one(hand: &mut Hand, j: &Sell, one: bool, again: bool) -> Result<Done, S
     }
     hand.press_with_ctrl(enigo::Button::Left)?;
     let b = hand.wait_box(1600)?.ok_or("No price box opened, so it stopped. Open a shop tab with room in it (it may have gone into an ordinary tab)")?;
-    let b = hand.settled(b, |b, _| same_name(&j.name, &b.name))?;
-    if !same_name(&j.name, &b.name) { return Err(format!("The price box shows \"{}\", not {}: check it yourself", b.name, j.name)); }
+    let mut b = hand.settled(b, |b, _| b.name.is_empty() || same_name(&j.name, &b.name))?;
+    if b.name.is_empty() {
+        // The mouse is still on the item, so its tooltip can lie over the name (28 Dec 2026, his Thunderstep boots).
+        hand.go((hand.rect.0 + hand.rect.2 / 2, hand.rect.1 + (905.0 * hand.s) as i32))?;
+        hand.wait_game(150)?;
+        b = hand.look()?.ok_or("The price box closed, so it stopped")?;
+        b = hand.settled(b, |b, _| same_name(&j.name, &b.name))?;
+        if b.name.is_empty() { b.name = hand.name_alone(&b)?; }
+    }
+    if !same_name(&j.name, &b.name) {
+        hand.keep_picture(&format!("Sell: the box should say {}, read \"{}\"", j.name, b.name));
+        if b.name.is_empty() { return Err(format!("Couldn't read the name in the price box ({}), so nothing was listed. Close the box and try again", j.name)); }
+        return Err(format!("The price box shows \"{}\", not {}: check it yourself", b.name, j.name));
+    }
     let seen = hand.set_price(&b, j.n, orb)?;
     hand.keep_picture(&format!("Sell: {} {orb}, read back {seen:?}", j.n));
     if seen != Some(j.n) { return Err(format!("The price didn't read back right, so it wasn't listed: it should be {} {orb}", j.n)); }
@@ -1367,6 +1379,12 @@ impl<'a> Hand<'a> {
         };
         if let Some(b) = &b { self.seen.set(Some((title(b), b.row))); }
         Ok(b)
+    }
+    /// The name in the box, from that part of the screen alone: the reader can lose a line in the whole picture that it
+    /// reads on its own (28 Dec 2026, the same day as his War Spoils title).
+    fn name_alone(&self, b: &PriceBox) -> Result<String, String> {
+        let g = self.w.read((b.at.0 - 330.0 * self.s) as i32, (b.at.1 + 160.0 * self.s) as i32, (660.0 * self.s) as i32, (115.0 * self.s) as i32)?;
+        Ok(g.lines.iter().map(|l| l.0.trim()).collect::<Vec<_>>().join(" "))
     }
     /// The number in the box now (None = couldn't be read).
     fn number(&self, b: &PriceBox) -> Option<u32> {
