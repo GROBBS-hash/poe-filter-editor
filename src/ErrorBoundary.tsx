@@ -1,7 +1,7 @@
 import { Component, type ReactNode } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
-import { note } from "./timedCore";
+import { pageError } from "./timedCore";
 
 const ISSUES = "https://github.com/GROBBS-hash/poe-filter-editor/issues/new";
 
@@ -14,7 +14,7 @@ const ISSUES = "https://github.com/GROBBS-hash/poe-filter-editor/issues/new";
 export default class ErrorBoundary extends Component<{ children: ReactNode; where?: string; onError?: () => void }, { error: Error | null; copied: boolean }> {
   state = { error: null as Error | null, copied: false };
   static getDerivedStateFromError(error: Error) { return { error }; }
-  componentDidCatch(error: Error) { console.error("Page crashed:", error); note(`page:${error.message.slice(0, 60)}`, "A page went wrong", `${this.props.where ?? "a page"}: ${error.message}`); this.props.onError?.(); }
+  componentDidCatch(error: Error) { console.error("Page crashed:", error); pageError(error); this.props.onError?.(); }
 
   private async details() {
     const e = this.state.error;

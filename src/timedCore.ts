@@ -2,7 +2,8 @@
  *  `import ... from "@tauri-apps/api/core"` in src comes here instead (`timedCalls` in vite.config.ts), so nothing has to
  *  remember to time itself. Once a minute each window sends how many, how long and how many failed; never what was asked. */
 import { invoke as ask, type InvokeArgs, type InvokeOptions } from "@tauri-apps/api/core";
-import { expected, humanWait } from "./healthRules";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { expected, humanWait, where } from "./healthRules";
 export * from "@tauri-apps/api/core";
 
 type Sum = { n: number; ms: number; max: number; bad: number };
@@ -28,6 +29,14 @@ export async function invoke<T>(cmd: string, args?: InvokeArgs, options?: Invoke
 /** Tells the problem spotter. `times`: only once it has been so that often in a row. `shot`: with a picture of the game. */
 export const note = (id: string, title: string, what: string, more: { times?: number; shot?: boolean } = {}) => { ask("health_note", { id, title, what, ...more }).catch(() => {}); };
 
+/** A page's own mistake: which window, what, and where in the code. */
+export function pageError(e: unknown, at = "") {
+  const said = String((e as Error)?.message ?? e).split("\n")[0].slice(0, 100);
+  let label = "?";
+  try { label = getCurrentWindow().label; } catch { /* preview */ }
+  note(`page:${said.slice(0, 60)}`, "A page went wrong", `${label}: ${said} (${where((e as Error)?.stack) || at})`);
+}
+
 if (typeof window !== "undefined") {
   window.setInterval(() => {
     if (!sums.size) return;
@@ -36,6 +45,6 @@ if (typeof window !== "undefined") {
     ask("health_times", { calls }).catch(() => {});
   }, 60_000);
   // A page's own mistakes. Refused questions are counted above.
-  window.addEventListener("error", (e) => { if (e.message && !/ResizeObserver/.test(e.message)) note(`page:${e.message.slice(0, 60)}`, "A page went wrong", `${e.message} (${(e.filename ?? "").split(/[/?]/).slice(-2)[0]}:${e.lineno})`); });
-  window.addEventListener("unhandledrejection", (e) => { if (e.reason instanceof Error) note(`page:${e.reason.message.slice(0, 60)}`, "A page went wrong", e.reason.message); });
+  window.addEventListener("error", (e) => { if (e.message && !/ResizeObserver/.test(e.message)) pageError(e.error ?? e.message, `${(e.filename ?? "").split(/[/?]/).slice(-2)[0]}:${e.lineno}`); });
+  window.addEventListener("unhandledrejection", (e) => { if (e.reason instanceof Error) pageError(e.reason); });
 }

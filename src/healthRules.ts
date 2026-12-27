@@ -7,6 +7,13 @@ export const expected = (said: string) => /log ?in|try again|slow down|busy|noth
 const LONG = /read|scan|wealth|stash|listed|import|update|voice|transcri|build|price|sales|check|search|download|guide|report|craft/;
 export const humanWait = (cmd: string) => (LONG.test(cmd) ? 240_000 : 20_000);
 
+/** Where an error came from: the first few places of its stack, our own files before the libraries' ("Play.tsx:107 < main.tsx:75"). */
+export function where(stack?: string): string {
+  const at = [...(stack ?? "").matchAll(/at (?:(\S+) )?\(?\S*?([\w.-]+\.(?:tsx?|m?js))(?:\?[^:\s)]*)?:(\d+):\d+/g)].map((m) => ({ s: `${m[1] ? `${m[1]} ` : ""}${m[2]}:${m[3]}`, own: /\.tsx?$/.test(m[2]) }));
+  const own = at.filter((x) => x.own);
+  return (own.length ? own : at).slice(0, 4).map((x) => x.s).join(" < ");
+}
+
 export type Day = { day: number; n: number; ms: number; max: number; bad: number };
 /** The usual time and the last day's, in ms, and whether it got clearly slower: twice as long and half a second more, over
  *  enough goes (a handful, or two when each takes seconds). */

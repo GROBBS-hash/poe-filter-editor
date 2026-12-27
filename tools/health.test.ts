@@ -1,7 +1,7 @@
 // The problem spotter's rules (27 Dec 2026). Run: node --test tools/*.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { expected, Flicker, pace } from "../src/healthRules.ts";
+import { expected, Flicker, pace, where } from "../src/healthRules.ts";
 
 /** His overlays.log of 27 Dec, "still flickering": the grid slid, so these swapped every few seconds. */
 const HIS = `12:32:34 + Sanguis Heroum, Gatecrasher, Omen of Resurgence, Omen of Sinistral Exaltation
@@ -42,4 +42,10 @@ test("slower than usual", () => {
 test("what Lodestone says when it's fine", () => {
   for (const s of ["Log in with pathofexile.com first", "The trade site asked us to slow down: try again in 600s", "Nothing is ticked"]) assert.ok(expected(s), s);
   for (const s of ["Trade site error 400: Invalid query", "missing field `x` at line 1", "Profile not found"]) assert.ok(!expected(s), s);
+});
+test("where a page error came from", () => {
+  const st = "TypeError: x\n    at exports.useState (http://localhost:1420/node_modules/.vite/deps/chunk-VBIGIHIR.js?v=2d14281b:984:20)\n    at useKeys (http://localhost:1420/src/Play.tsx?t=17:116:31)\n    at http://localhost:1420/src/main.tsx:75:3";
+  assert.equal(where(st), "useKeys Play.tsx:116 < main.tsx:75");
+  assert.equal(where("Error: y\n    at f (http://x/deps/chunk-A.js?v=1:9:2)"), "f chunk-A.js:9");
+  assert.equal(where(undefined), "");
 });
