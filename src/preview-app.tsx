@@ -842,6 +842,9 @@ function FavoursPreview() {
       for (let i = 0; i < 400; i++) px.push(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
       cells.push({ row, col, px, count: null, deferred: deferred.some(([r, cc]) => r === row && cc === col) });
     }
+    const sq = new Image(); sq.src = "/src-tauri/assets/ritual_square.png"; await sq.decode();
+    ctx.drawImage(sq, 0, 0, sq.width * size / pitch, sq.width * size / pitch, 0, 0, 20, 20);
+    const empty = Array.from(ctx.getImageData(0, 0, 20, 20).data).filter((_, i) => i % 4 !== 3);
     const full = new Set(["0,2", "1,2", "3,0", "3,1", "7,0", "9,0", ...taken]);
     const looks = Array.from({ length: 120 }, (_, i) => (full.has(`${Math.floor(i / 12)},${i % 12}`) ? i + 1 : 0));
     if (mem) window.addEventListener("favours-look", (e) => {
@@ -849,7 +852,7 @@ function FavoursPreview() {
       for (const [r, cc] of d.cover ?? []) l[r * 12 + cc] = 900 + r * 12 + cc;
       setLook({ looks: l, deferred: [...deferred, ...(d.defer ?? [])], mouse: d.mouse ?? null });
     });
-    setV({ cells, pitch, size, cands, divine, cols: 12, rows: 10, ...orbs, favours: true, uniques, deferred, looks: mem ? looks : undefined,
+    setV({ cells, pitch, size, cands, divine, cols: 12, rows: 10, ...orbs, favours: true, empty, uniques, deferred, looks: mem ? looks : undefined,
       checked: demo ? [{ row: 2, col: 1, name: "Midnight Braid", value: 14 }] : [] });
   })(); }, []);
   return <div style={{ width: 1400, height: 1500, position: "relative", background: `url(${shot})` }}>

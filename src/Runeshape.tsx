@@ -4,7 +4,7 @@ import { note } from "./timedCore";
 import { Flicker } from "./healthRules";
 import { invoke } from "@tauri-apps/api/core";
 import { emptyMemory, remember, settle, type Glance } from "./favourMemory";
-import { bestMatch, filled, fromBytes, preload, type Candidate } from "./iconMatch";
+import { bestMatch, filled, fromBytes, matchOnSquare, onSquareSure, preload, type Candidate } from "./iconMatch";
 
 /** `gem`: a "Skill: …" / "Support: …" row, priced from the trade site (16 Dec); `pending`: still asking it. */
 export type RuneRow = { y: number; h: number; text: string; value: number | null; high: number | null; thin: boolean; best: boolean; icon: string | null; gem?: boolean; pending?: boolean };
@@ -73,9 +73,11 @@ export type SpoilsView = { cells: SpoilCell[]; pitch: number; size: number; cand
   /** Squares with the ritual mark (an item he deferred: the mark sits on its bottom right square). */
   deferred?: [number, number][];
   /** What each square looks like, row by row: the same number for the same look, 0 for empty (Ritual window). */
-  looks?: number[] };
+  looks?: number[];
+  /** The same by shape alone, grey or in colour; which Ritual window this is; and its empty square (20 x 20 RGB). */
+  shapes?: number[]; window?: number; empty?: number[] };
 export type Priced = { row: number; col: number; w: number; h: number; name: string; tiers: boolean; more: number | null; count: number | null; value: number; best: boolean; sure: boolean;
-  fell: number | null; checked: boolean; deferred: boolean };
+  fell: number | null; checked: boolean; deferred: boolean; /** An omen the game has drained of colour. */ grey?: boolean };
 
 /** What hovering a tag would say (the window lets clicks through, so it's for the preview and the record). */
 function spoilTip(p: Priced): string {
@@ -95,11 +97,13 @@ export function WarSpoilsWindow({ start, look }: { start?: SpoilsView; look?: Gl
   const [v, setV] = useState<SpoilsView | null>(start ?? null);
   const [priced, setPriced] = useState<Priced[]>([]);
   const [loose, setLoose] = useState<[number, number][]>([]);
-  // What each square was matched as last time ("row,col" → name), so a tag doesn't come and go (19 Dec, he saw them
-  // flicker): a square seen as something before keeps it while its best match is still that, by a looser measure.
-  const before = useRef(new Map<string, string>());
   // The tags last shown, to note in overlays.log the ones that came or went (19 Dec: still "flickering around").
   const shownTags = useRef(new Set<string>());
+  const noteTags = (tags: string[]) => {
+    const now = new Set(tags), came = [...now].filter((t) => !shownTags.current.has(t)), went = [...shownTags.current].filter((t) => !now.has(t));
+    if (came.length || went.length) invoke("overlay_note", { text: `tags${came.length ? ` + ${came.join(", ")}` : ""}${went.length ? ` - ${went.join(", ")}` : ""}` }).catch(() => {});
+    shownTags.current = now;
+  };
   // Prices already found, by the item's look (26 Dec, he asked: "is there any way we can cache pricing?").
   const memory = useRef(emptyMemory());
   const [glance, setGlance] = useState<Glance | null>(null);
@@ -110,6 +114,7 @@ export function WarSpoilsWindow({ start, look }: { start?: SpoilsView; look?: Gl
     const o = onShow.current;
     onShow.current = null;
     const bad = o && flicker.current.look(Date.now() / 1000, o.tags, o.hovering);
+    if (o && !o.hovering) noteTags(o.tags);
     if (bad) note("ritual-flicker", "Ritual prices flickered", bad.replace(/ at \d+,\d+$/, ""), { shot: true });
   });
   useEffect(() => { if (look) setGlance(look); }, [look]);
@@ -125,20 +130,28 @@ export function WarSpoilsWindow({ start, look }: { start?: SpoilsView; look?: Gl
       const value = new Map(v.cands.map((c) => [c.name, c.value]));
       const out: Priced[] = (v.uniques ?? []).map((u) => ({ row: u.row, col: u.col, w: u.w, h: u.h, name: u.name, tiers: false, more: u.more,
         count: 1, value: u.value, best: false, sure: u.sure, fell: u.fell ?? null, checked: false, deferred: !!u.deferred }));
+      // The Ritual window mixes gear with stacks: a rare's square must not pass for currency, so only sure matches.
+      const empty = v.favours ? fromBytes(v.empty ?? []) : null;
       for (const c of v.cells) {
         const f = fromBytes(c.px);
         if (!filled(f)) continue;
-        const m = await bestMatch(f, v.cands, !!c.deferred);
-        if (!m) continue;
-        // The Ritual window mixes gear with stacks: a rare's square must not pass for currency, so only sure matches
-        // (19 Dec, his picture: Omen of Resurgence d 0.042 and 0.025 ahead, Omen of Gambling d 0.025).
-        const sure = m.d < 0.03 || m.margin > 0.02;
-        const was = before.current.get(`${c.row},${c.col}`);
-        const held = !!was && m.names.includes(was) && m.d < 0.08;
-        if (v.favours && !held && (!sure || m.d > 0.06)) {
-          if (m.d < 0.08) note("ritual-missed", "A Ritual item got no price", `Looks like ${m.names[0]} (row ${c.row + 1}, column ${c.col + 1})`, { times: 3, shot: true });
+        if (empty) {
+          const m = await matchOnSquare(f, v.cands, empty, !!c.deferred);
+          if (!m) continue;
+          if (!onSquareSure(m)) {
+            // A deferred one shows no price anyway.
+            if (m.d < 0.3 && !c.deferred) note("ritual-missed", "A Ritual item got no price", `Looks like ${m.names[0]} (row ${c.row + 1}, column ${c.col + 1})`, { times: 3, shot: true });
+            continue;
+          }
+          if (m.names.some((n) => (value.get(n) ?? 0) < 0)) continue;
+          const name = m.names.reduce((a, b) => ((value.get(a) ?? 0) <= (value.get(b) ?? 0) ? a : b));
+          out.push({ row: c.row, col: c.col, w: 1, h: 1, name, tiers: m.names.length > 1, more: null, count: c.count, value: (value.get(name) ?? 0) * (c.count ?? 1), best: false, sure: true,
+            fell: null, checked: false, deferred: !!c.deferred, grey: m.grey });
           continue;
         }
+        const m = await bestMatch(f, v.cands, !!c.deferred);
+        if (!m) continue;
+        const sure = m.d < 0.03 || m.margin > 0.02;
         // Looks most like something with no price (a waystone, an uncut gem): no price rather than a wrong one.
         if (m.names.some((n) => (value.get(n) ?? 0) < 0)) continue;
         // Same picture: the cheapest (the plain orb) is what it most likely is.
@@ -158,21 +171,18 @@ export function WarSpoilsWindow({ start, look }: { start?: SpoilsView; look?: Gl
         else out.push({ row: c.row, col: c.col, w: 1, h: 1, name: c.name, tiers: false, more: null, count: 1, value: c.value, best: false, sure: true, fell: null, checked: true,
           deferred: (v.deferred ?? []).some(([r, cc]) => r === c.row && cc === c.col) });
       }
-      if (v.looks?.length) remember(memory.current, out, v.looks, v.cols ?? 12);
+      if (v.looks?.length) remember(memory.current, out, v.looks, v.cols ?? 12, v.shapes?.length ? v.shapes : v.looks, v.window);
       // No star on a deferred item: it shows no price (below).
       const top = out.filter((p) => !p.deferred).reduce<Priced | null>((a, b) => (!a || b.value > a.value ? b : a), null);
       if (top && out.length > 1) top.best = true;
       // Deferred items with no price (rares, or one the app didn't know): the badge alone, on the square with the mark.
       const loose = (v.deferred ?? []).filter(([r, c]) => !out.some((p) => r >= p.row && r < p.row + p.h && c >= p.col && c < p.col + p.w));
       if (!gone) {
-        before.current = new Map(out.filter((p) => p.w * p.h === 1 && !p.checked).map((p) => [`${p.row},${p.col}`, p.name]));
-        const now = new Set(out.filter((p) => !p.deferred).map((p) => `${p.name} at ${p.row},${p.col}`));
-        const came = [...now].filter((t) => !shownTags.current.has(t)), went = [...shownTags.current].filter((t) => !now.has(t));
-        if (came.length || went.length) invoke("overlay_note", { text: `tags${came.length ? ` + ${came.join(", ")}` : ""}${went.length ? ` - ${went.join(", ")}` : ""}` }).catch(() => {});
-        shownTags.current = now;
+        // The Ritual window's are noted as shown (below), not as read.
+        if (!v.favours) noteTags(out.map((p) => `${p.name} at ${p.row},${p.col}`));
         setPriced(out); setLoose(loose);
         // The first look only: a glance is always newer than the picture that was just matched.
-        if (v.looks?.length) { const first = { looks: v.looks, deferred: v.deferred ?? [], mouse: null }; setGlance((g) => g ?? first); }
+        if (v.looks?.length) { const first = { looks: v.looks, shapes: v.shapes, window: v.window, deferred: v.deferred ?? [], mouse: null }; setGlance((g) => g ?? first); }
       }
     })();
     return () => { gone = true; };
@@ -189,7 +199,7 @@ export function WarSpoilsWindow({ start, look }: { start?: SpoilsView; look?: Gl
   // deferred them" the price matters less): just the frame and the badge.
   const badge = (wide: boolean) => <span className="ws-defer" style={{ fontSize: Math.max(10, font * 0.8) }} title="Deferred: defer it again each time and it gets cheaper until you can take it">{wide ? "↻ Deferred" : "↻"}</span>;
   // The Ritual window: what is on show now, with the remembered ones put back and the covered ones gone.
-  const now = v.favours && glance?.looks.length ? settle(memory.current, priced, v.looks ?? [], glance, v.cols ?? 12) : { tags: priced, loose };
+  const now = v.favours && glance?.looks.length ? settle(memory.current, priced, (v.shapes?.length ? v.shapes : v.looks) ?? [], glance, v.cols ?? 12) : { tags: priced, loose };
   if (v.favours && glance?.looks.length) {
     const m = glance.mouse, cols = v.cols ?? 12, c = m ? Math.floor(m[0] / v.pitch) : -1, r = m ? Math.floor(m[1] / v.pitch) : -1;
     onShow.current = { tags: now.tags.filter((p) => !p.deferred).map((p) => `${p.name} at ${p.row},${p.col}`), hovering: c >= 0 && c < cols && r >= 0 && !!glance.looks[r * cols + c] };

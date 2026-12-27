@@ -80,3 +80,41 @@ test("one wrong read doesn't replace a price read twice", () => {
 test("deferred with no price: the badge alone", () => {
   assert.deepEqual(settle(emptyMemory(), [], HIS, at(HIS, [[7, 0]]), COLS).loose, [[7, 0]]);
 });
+
+// 27 Dec: the window turns all he can't pay for grey at nearly every click; every price went until the next full read.
+const GREY = HIS.map((n) => (n ? n + 500 : 0));
+const glance = (looks: number[], window = 1): Glance => ({ looks, shapes: HIS, window, deferred: [], mouse: null });
+
+test("drained of colour, and back: every price stays", () => {
+  const m = emptyMemory(); remember(m, TAGS, HIS, COLS, HIS, 1);
+  assert.deepEqual(names(settle(m, TAGS, HIS, glance(GREY), COLS).tags), names(TAGS));
+  // Read while grey: the unclear ones missed, one taken for another omen of its shape. Both keep what they were.
+  const read = [TAGS[0], tag(7, 0, 1, 1, "Omen of Dextral Erasure", 1798, { grey: true })];
+  remember(m, read, GREY, COLS, HIS, 1);
+  assert.deepEqual(names(settle(m, read, HIS, glance(GREY), COLS).tags), names(TAGS));
+  assert.deepEqual(names(settle(m, read, HIS, glance(HIS), COLS).tags), names(TAGS));
+  // Read as that twice running: then it is that.
+  remember(m, read, GREY, COLS, HIS, 1);
+  assert.ok(names(settle(m, read, HIS, glance(GREY), COLS).tags).includes("Omen of Dextral Erasure"));
+});
+
+test("a grey omen's price isn't given to another that looks the same", () => {
+  const m = emptyMemory(); remember(m, [tag(7, 0, 1, 1, "Omen of Dextral Exaltation", 10, { grey: true })], HIS, COLS, HIS, 1);
+  const next = grid([[2, 5, 1, 1, 20]]);
+  assert.deepEqual(settle(m, [], [], { looks: next, shapes: next, window: 1, deferred: [], mouse: null }, COLS).tags, []);
+});
+
+test("in the next window an omen of the same shape on the same square has no price until it is read", () => {
+  const m = emptyMemory(); remember(m, TAGS, HIS, COLS, HIS, 1);
+  assert.deepEqual(settle(m, [], [], glance(GREY, 2), COLS).tags, []);
+  // A read of the window before that finishes late changes nothing here.
+  remember(m, TAGS, GREY.map((n) => n && n + 1), COLS, HIS, 1);
+  assert.deepEqual(settle(m, [], [], glance(GREY, 2), COLS).tags, []);
+});
+
+test("covered while grey: gone, and back when it isn't", () => {
+  const m = emptyMemory(); remember(m, TAGS, HIS, COLS, HIS, 1);
+  const over = [...HIS]; over[7 * COLS] = 900;
+  assert.deepEqual(names(settle(m, [], [], { ...glance(GREY), shapes: over }, COLS).tags), ["Omen of Bartering", "The Black Doubt"]);
+  assert.deepEqual(names(settle(m, [], [], glance(GREY), COLS).tags), names(TAGS));
+});

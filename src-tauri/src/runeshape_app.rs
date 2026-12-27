@@ -223,13 +223,16 @@ struct SpoilCell { row: u32, col: u32, px: Vec<u8>, count: Option<u32>, deferred
 #[derive(Serialize, Clone)]
 struct SpoilsView { cells: Vec<SpoilCell>, pitch: f32, size: f32, cands: Vec<SpoilCand>, divine: Option<f64>, cols: u32, rows: u32,
     uniques: Vec<SpoilUnique>, ex_icon: Option<String>, div_icon: Option<String>, favours: bool, checked: Vec<Checked>, deferred: Vec<(u32, u32)>,
-    looks: Vec<u32> }
+    looks: Vec<u32>, shapes: Vec<u32>, window: u32,
+    /// The empty square under a Ritual item, 20 x 20 RGB (`ITEM_SQUARE`), to tell omens by (src/iconMatch.ts, `matchOnSquare`).
+    empty: Vec<u8> }
 
 /// Between two full reads (Ritual window): what each square looks like now (`looks`, row by row; 0 is empty), which have
 /// the ritual mark, and where the mouse is in the grid. The window hides a tag whose item is covered and puts back the
-/// ones it remembers (src/favourMemory.ts).
+/// ones it remembers (src/favourMemory.ts). `shapes`: the same by shape alone, so an item the game turns grey is still
+/// known. `window`: goes up with each Ritual window opened.
 #[derive(Serialize, Clone)]
-struct SpoilsGlance { looks: Vec<u32>, deferred: Vec<(u32, u32)>, mouse: Option<(f32, f32)> }
+struct SpoilsGlance { looks: Vec<u32>, shapes: Vec<u32>, window: u32, deferred: Vec<(u32, u32)>, mouse: Option<(f32, f32)> }
 
 #[derive(Serialize, Clone)]
 struct SpoilCand { name: String, icon: String, value: f64 }
@@ -653,6 +656,13 @@ fn spoil_filled(c: &[u8]) -> bool {
 /// (`favours_shot` with SQUARE_PNG).
 const ITEM_SQUARE: &[u8] = include_bytes!("../assets/ritual_square.png");
 
+/// The empty square the way `shrink` cuts a square out of the screen.
+fn empty_cell() -> Vec<u8> {
+    let Ok(sq) = image::load_from_memory(ITEM_SQUARE).map(|i| i.to_rgb8()) else { return vec![] };
+    let px: Vec<u8> = sq.pixels().flat_map(|p| [p[2], p[1], p[0], 255]).collect();
+    shrink(&px, sq.width() as i32, sq.height() as i32, 0.0, 0.0, sq.width() as f32 * FAV_SIZE / FAV_PITCH)
+}
+
 /// Empty squares for a box of w x h, shrunk the way `shrink_box` shrinks the box on screen.
 fn empty_box(w: u32, h: u32, gap: f32) -> Vec<f32> {
     static SQUARE: std::sync::OnceLock<image::RgbImage> = std::sync::OnceLock::new();
@@ -1064,7 +1074,7 @@ fn same_grid(px: &[u8], pw: i32, ph: i32, ox: f32, oy: f32, p: &GridPic) -> bool
 
 /// A quick look at the grid already priced, for the window (`SpoilsGlance`): no pictures are matched, so it can come a
 /// few times a second.
-fn glance(w: &tauri::WebviewWindow, p: &GridPic, seen: &mut Looks) {
+fn glance(w: &tauri::WebviewWindow, p: &GridPic, eyes: &mut Eyes) {
     let (gw, gh) = ((p.pitch * p.cols as f32) as i32, (p.pitch * p.rows as f32) as i32);
     let Ok(g) = screen::grab(p.gx as i32, p.gy as i32, gw, gh) else { return };
     let (ox, oy) = (p.gx - g.x as f32, p.gy - g.y as f32);
@@ -1074,7 +1084,20 @@ fn glance(w: &tauri::WebviewWindow, p: &GridPic, seen: &mut Looks) {
     let deferred = (0..p.cols * p.rows).filter(|&i| filled[i as usize] && { let (x, y) = at(i); deferred_mark(&g.px, g.w, g.h, x, y, p.size) })
         .map(|i| (i / p.cols, i % p.cols)).collect();
     let mouse = cursor().map(|(x, y)| (x as f32 - p.gx, y as f32 - p.gy));
-    let _ = w.emit("warspoils-glance", SpoilsGlance { looks: seen.read(&cells, &filled), deferred, mouse });
+    let (looks, shapes) = (eyes.looks.read(&cells, &filled), eyes.shapes.read(&cells, &filled));
+    eyes.steady = looks == eyes.now;
+    eyes.now.clone_from(&looks);
+    let _ = w.emit("warspoils-glance", SpoilsGlance { looks, shapes, window: eyes.window, deferred, mouse });
+}
+
+/// What the Ritual window's squares looked like: in colour, and by shape alone. `full`: at the last full read; `now`: at
+/// the last glance; `window`: how many windows were opened.
+struct Eyes { looks: Looks, shapes: Looks, full: Vec<u32>, now: Vec<u32>, steady: bool, window: u32 }
+
+impl Eyes {
+    fn new() -> Eyes { Eyes { looks: Looks::default(), shapes: Looks::shapes(), full: vec![], now: vec![], steady: false, window: 0 } }
+    /// Something changed since the last full read, and has stayed so for two glances: worth reading right away.
+    fn changed(&self) -> bool { self.steady && self.now != self.full }
 }
 
 /// The tag window's note of tags that came or went (src/Runeshape.tsx), for overlays.log.
@@ -1096,7 +1119,7 @@ fn overlay_log(app: &AppHandle, what: &str) {
 /// Cuts the grid into squares, finds the uniques in it by picture, puts the window over it and sends both (the window
 /// matches the other filled squares against stackables, src/Runeshape.tsx). War Spoils and the Ritual window both
 /// come here. False when the screen couldn't be read or there are no prices yet.
-fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Option<GridSeen>, pic: &mut Option<GridPic>, mut seen: Option<&mut Looks>) -> bool {
+fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Option<GridSeen>, pic: &mut Option<GridPic>, mut eyes: Option<&mut Eyes>) -> bool {
     let Grid { gx, gy, pitch, size, cols, rows, stacks, favours } = gr;
     let (gw, gh) = ((pitch * cols as f32) as i32, (pitch * rows as f32) as i32);
     let Ok(g) = screen::grab(gx as i32, gy as i32, gw, gh) else { return false };
@@ -1125,7 +1148,10 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
     let pics = unique_pics(&state.data_dir, &urls);
     let have: Vec<usize> = (0..uniq.len()).filter(|&i| pics.contains_key(&uniq[i].0)).collect();
     let filled: Vec<bool> = cells.iter().map(|c| spoil_filled(&c.px)).collect();
-    let looks = seen.as_mut().map(|l| l.read(&cells.iter().map(|c| c.px.clone()).collect::<Vec<_>>(), &filled)).unwrap_or_default();
+    let (looks, shapes) = eyes.as_mut().map(|e| {
+        let px: Vec<Vec<u8>> = cells.iter().map(|c| c.px.clone()).collect();
+        (e.looks.read(&px, &filled), e.shapes.read(&px, &filled))
+    }).unwrap_or_default();
     let key = {
         use std::hash::{Hash, Hasher};
         let mut hs = std::collections::hash_map::DefaultHasher::new();
@@ -1138,7 +1164,7 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
     };
     let (hits, taken, names) = match last.as_ref() {
         // The same window is still matched three times: one that was missed for a flicker of light gets another go.
-        Some((k, h, t, n)) if *k == key && seen.as_mut().is_none_or(|l| l.again(key) >= 3) => (h.clone(), t.clone(), n.clone()),
+        Some((k, h, t, n)) if *k == key && eyes.as_mut().is_none_or(|e| e.looks.again(key) >= 3) => (h.clone(), t.clone(), n.clone()),
         _ => {
             let refs: Vec<&UniquePic> = have.iter().map(|&i| &pics[&uniq[i].0]).collect();
             let marked: Vec<bool> = cells.iter().map(|c| c.deferred).collect();
@@ -1208,7 +1234,9 @@ fn price_grid(app: &AppHandle, w: &tauri::WebviewWindow, gr: Grid, last: &mut Op
     }
     let _ = w.set_ignore_cursor_events(true);
     let _ = w.emit("warspoils-cells", SpoilsView { cells, pitch, size, cands, divine, cols, rows, uniques,
-        ex_icon: icons.get("Exalted Orb").cloned(), div_icon: icons.get("Divine Orb").cloned(), favours, checked, deferred, looks });
+        ex_icon: icons.get("Exalted Orb").cloned(), div_icon: icons.get("Divine Orb").cloned(), favours, checked, deferred,
+        looks: looks.clone(), shapes, window: eyes.as_ref().map_or(0, |e| e.window), empty: if favours { empty_cell() } else { vec![] } });
+    if let Some(e) = eyes { e.full = looks; }
     if !w.is_visible().unwrap_or(false) {
         overlay_log(app, &format!("{} prices shown", if favours { "Ritual" } else { "War Spoils" }));
         play_app::quiet_show(w);
@@ -1320,8 +1348,19 @@ fn grid_shift(px: &[u8], pw: i32, ph: i32, lx: f32, ly: f32, u: f32) -> Option<(
     Some((dx as f32, dy as f32))
 }
 
+/// Starts loading the uniques' pictures. False while the prices or the pictures' addresses aren't there yet.
+fn load_pics_early(app: &AppHandle) -> bool {
+    let state = app.state::<AppState>();
+    let icons = state.icons.lock().unwrap().get(&Game::Poe2).cloned().unwrap_or_default();
+    let uniq = { let prices = state.prices.lock().unwrap(); prices.get(&Game::Poe2).map(|f| unique_entries(f, &icons)).unwrap_or_default() };
+    if uniq.is_empty() { return false; }
+    let _ = unique_pics(&state.data_dir, &uniq.into_iter().map(|u| u.0).collect::<Vec<_>>());
+    true
+}
+
 fn start_favours(app: AppHandle) {
     thread::spawn(move || {
+        let mut loaded = false;
         let mut misses = 0u32;
         let mut shown = false;
         let mut last_full = Instant::now() - Duration::from_secs(10);
@@ -1329,16 +1368,18 @@ fn start_favours(app: AppHandle) {
         let mut at: Option<(f32, f32)> = None;
         let mut last: Option<GridSeen> = None;
         let mut pic: Option<GridPic> = None;
-        let mut seen = Looks::default();
+        let mut eyes = Eyes::new();
         loop {
             // While the prices are up the grid is glanced at in between, so a price goes when the game's item box covers it
             // and is back as soon as the mouse moves on (26 Dec, he asked for them to be remembered).
             for _ in 0..3 {
                 thread::sleep(Duration::from_millis(200));
-                if shown && keys_zone(&app) { if let (Some(w), Some(p)) = (app.get_webview_window("warspoils"), pic.as_ref()) { glance(&w, p, &mut seen); } }
+                if shown && keys_zone(&app) { if let (Some(w), Some(p)) = (app.get_webview_window("warspoils"), pic.as_ref()) { glance(&w, p, &mut eyes); } }
             }
             let Some(w) = app.get_webview_window("warspoils") else { continue };
             let hide = |w: &tauri::WebviewWindow| play_app::quiet_hide(w);
+            // The uniques' pictures, before the first window needs them (27 Dec: its uniques came two seconds after its omens).
+            if !loaded && IN_POE2.load(Ordering::Relaxed) { loaded = load_pics_early(&app); }
             if !IN_POE2.load(Ordering::Relaxed) || !keys_zone(&app) || !play_app::runeshape_on(&app) {
                 if shown { overlay_log(&app, "Ritual prices hidden: the game isn't in front"); hide(&w); shown = false; }
                 at = None;
@@ -1361,7 +1402,7 @@ fn start_favours(app: AppHandle) {
                 misses += 1;
                 if misses >= 2 && shown {
                     if hold(&app, "Ritual", misses, pic.as_ref()) { continue; }
-                    hide(&w); shown = false; at = None;
+                    hide(&w); shown = false; at = None; eyes.window += 1;
                 }
                 // Gone for about 4 s with the game in front (not just hidden for a moment under an item's box or the
                 // price window): the Ctrl+D prices were for that window's items.
@@ -1370,14 +1411,14 @@ fn start_favours(app: AppHandle) {
             };
             misses = 0;
             at = Some((tcx, ty));
-            if shown && last_full.elapsed() < Duration::from_millis(1500) { continue; }
+            if shown && last_full.elapsed() < Duration::from_millis(1500) && !eyes.changed() { continue; }
             last_full = Instant::now();
             let gr = Grid { gx: tcx - FAV_LEFT * u, gy: ty + FAV_TOP * u, pitch: FAV_PITCH * u, size: FAV_SIZE * u,
                 cols: FAV_COLS, rows: FAV_ROWS, stacks: true, favours: true };
             let grid = (gr.gx, gr.gy, gr.pitch);
-            if !price_grid(&app, &w, gr, &mut last, &mut pic, Some(&mut seen)) { continue; }
+            if !price_grid(&app, &w, gr, &mut last, &mut pic, Some(&mut eyes)) { continue; }
             // What it looks like by now: matching took a moment, and the mouse may have moved on.
-            if let Some(p) = pic.as_ref() { glance(&w, p, &mut seen); }
+            if let Some(p) = pic.as_ref() { glance(&w, p, &mut eyes); }
             *FAV_GRID.lock().unwrap() = Some(grid);
             shown = true;
         }
@@ -1766,6 +1807,15 @@ mod tests {
                 (7, 2, "Bushwhack"), (8, 0, "Blueflame Bracers")].map(|(r, c, n)| (r, c, n.to_string())));
             assert_eq!(left, vec![(0, 0), (4, 0), (4, 3), (5, 0), (5, 3), (6, 0), (7, 0), (9, 2)]);
         }
+        // 27 Dec, 15:26: the next window in colour, and one drained to grey after he spent his tribute.
+        if path.contains("1798349172") {
+            assert_eq!(sorted(&found), [(0, 2, "Bitterbloom"), (1, 0, "Greentusk"), (3, 2, "Calgyra's Arc"), (4, 1, "Grasp of Undeath"), (7, 1, "Arakaali's Gift"),
+                (8, 0, "Valako's Vice")].map(|(r, c, n)| (r, c, n.to_string())));
+        }
+        if path.contains("1798349218") {
+            assert_eq!(sorted(&found), [(0, 1, "The Prisoner's Manacles"), (0, 3, "Birth of Fury"), (2, 1, "Demon Stitcher"), (4, 1, "Font of Power"), (5, 0, "Saitha's Spear"),
+                (7, 1, "Corona of the Red Sun"), (9, 0, "Rondel of Fragility"), (9, 2, "Polcirkeln")].map(|(r, c, n)| (r, c, n.to_string())));
+        }
         if path.contains("1797666594") {
             assert_eq!(found, vec![(0, 0, "Atziri's Disdain".to_string()), (2, 0, "Midnight Braid".to_string()), (3, 0, "Oaksworn".to_string())]);
             // The two omens are left for the window to match as stacks.
@@ -1805,6 +1855,26 @@ mod tests {
             assert_eq!(deferred, vec![(2, 1), (3, 0), (6, 1)]);
             assert!(found.contains(&(0, 0, "Greentusk".to_string())) && found.contains(&(4, 0, "Greentusk".to_string())), "{found:?}");
         }
+    }
+
+    /// Pictures of the Ritual window one after another, as the app numbers their squares (`Looks`), for replaying what the
+    /// window shows. `FAVOURS_BMPS=<a.bmp>;<b.bmp> FAVOURS_AT=614,534.5 FAVOURS_OUT=<file.json>`
+    #[test]
+    #[ignore]
+    fn favours_looks() {
+        let (Ok(paths), Ok(at), Ok(out)) = (std::env::var("FAVOURS_BMPS"), std::env::var("FAVOURS_AT"), std::env::var("FAVOURS_OUT")) else { return };
+        let (gx, gy) = at.split_once(',').map(|(x, y)| (x.parse::<f32>().unwrap(), y.parse::<f32>().unwrap())).unwrap();
+        let mut eyes = super::Eyes::new();
+        let all: Vec<serde_json::Value> = paths.split(';').map(|path| {
+            let im = image::open(path).unwrap().to_rgb8();
+            let px: Vec<u8> = im.pixels().flat_map(|p| [p[2], p[1], p[0], 255]).collect();
+            let (w, h, u) = (im.width() as i32, im.height() as i32, im.height() as f32);
+            let cells: Vec<Vec<u8>> = (0..super::FAV_COLS * super::FAV_ROWS).map(|i| super::shrink(&px, w, h, gx + (i % super::FAV_COLS) as f32 * super::FAV_PITCH * u,
+                gy + (i / super::FAV_COLS) as f32 * super::FAV_PITCH * u, super::FAV_SIZE * u)).collect();
+            let filled: Vec<bool> = cells.iter().map(|c| super::spoil_filled(c)).collect();
+            serde_json::json!({ "looks": eyes.looks.read(&cells, &filled), "shapes": eyes.shapes.read(&cells, &filled), "cells": cells })
+        }).collect();
+        std::fs::write(out, serde_json::json!({ "shots": all, "empty": super::empty_cell() }).to_string()).unwrap();
     }
 
     /// The grid check that keeps the tags up through a missed title (19 Dec), on his pictures: the same Ritual window

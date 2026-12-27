@@ -98,5 +98,44 @@ export async function bestMatch(cell: Rgb, cands: Candidate[], mark = false): Pr
   return best && { names: byIcon.get(best.icon)!, d: best.d, margin: next - best.d };
 }
 
+/** How much of the square a picture leaves unexplained, 0 (it is this picture) to 1: the app's own way with the Ritual
+ *  window's uniques (`left_over` in runeshape_app.rs), for its omens. The square less the empty one under it, against the
+ *  picture laid over that, as bright and as see-through as fits best; `grey`: the picture without its colour. */
+function leftOver(cell: Rgb, pic: Float32Array, empty: Rgb, mark: boolean, grey: boolean): number {
+  let pp = 0, pe = 0, ee = 0, py = 0, ey = 0, all = 0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    // Deferred: the ritual mark, and the thick gold frame round the edge.
+    if ((x < 8 && y < 8) || (mark && (x < 3 || y < 3 || x >= N - 3 || y >= N - 3 || (x >= 11 && y >= 11)))) continue;
+    const i = y * N + x, a = pic[i * 4 + 3], m = (pic[i * 4] + pic[i * 4 + 1] + pic[i * 4 + 2]) / 3;
+    for (let k = 0; k < 3; k++) {
+      const e0 = empty[i * 3 + k], v = cell[i * 3 + k] - e0, p = a * (grey ? m : pic[i * 4 + k]), e = -a * e0;
+      pp += p * p; pe += p * e; ee += e * e; py += p * v; ey += e * v; all += v * v;
+    }
+  }
+  const det = pp * ee - pe * pe;
+  if (det < 1e-6 || all < 1e-6) return 1;
+  const t = Math.min(2, Math.max(0.02, (py * ee - ey * pe) / det)), s = Math.min(1, Math.max(0, (ey * pp - py * pe) / det));
+  // The sum of (v - t p - s e) squared, multiplied out.
+  return Math.max(0, all - 2 * (t * py + s * ey) + t * t * pp + 2 * t * s * pe + s * s * ee) / all;
+}
+
+/** An omen or other stack in the Ritual window. `d`: 0.02 to 0.17 on his windows of 27 Dec, in colour and grey; the next
+ *  picture is always at least 1.3 times that, and things that aren't stacks are over 0.33. (`bestMatch` put the same omens
+ *  at 0.040 to 0.055 with the line at 0.06, so a flicker of light lost them.) `grey`: the game has drained its colour. */
+export async function matchOnSquare(cell: Rgb, cands: Candidate[], empty: Rgb, mark = false): Promise<(Match & { grey: boolean; next: number }) | null> {
+  const byIcon = new Map<string, string[]>();
+  for (const c of cands) byIcon.set(c.icon, [...(byIcon.get(c.icon) ?? []), c.name]);
+  let best: { icon: string; d: number; grey: boolean } | null = null, next = 1;
+  for (const icon of byIcon.keys()) {
+    const p = await picture(icon);
+    if (!p) continue;
+    const c = leftOver(cell, p, empty, mark, false), g = leftOver(cell, p, empty, mark, true), d = Math.min(c, g);
+    if (!best || d < best.d) { if (best) next = best.d; best = { icon, d, grey: g < c }; } else if (d < next) next = d;
+  }
+  return best && { names: byIcon.get(best.icon)!, d: best.d, margin: next - best.d, next, grey: best.grey };
+}
+/** Is it that picture beyond doubt? */
+export const onSquareSure = (m: { d: number; next: number }) => m.d < 0.25 && m.next > 1.2 * m.d && m.next - m.d > 0.02;
+
 /** Starts loading every picture (call once the candidates are known, so the first match is quick). */
 export function preload(cands: Candidate[]) { for (const c of new Set(cands.map((c) => c.icon))) void picture(c); }
