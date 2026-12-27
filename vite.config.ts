@@ -34,13 +34,20 @@ function previewData(): Plugin {
 
 /** What src asks Lodestone for goes through src/timedCore.ts, which times it (the problem spotter, 27 Dec 2026). */
 function timedCalls(): Plugin {
-  const timed = normalizePath(path.resolve("src/timedCore.ts")), same = (p: string) => normalizePath(path.resolve(p.split("?")[0]));
+  const timed = normalizePath(path.resolve("src/timedCore.ts")), rules = normalizePath(path.resolve("src/healthRules.ts")), same = (p: string) => normalizePath(path.resolve(p.split("?")[0]));
   return {
     name: "timed-calls",
     enforce: "pre",
     resolveId(source, importer) {
       if (source !== "@tauri-apps/api/core" || !importer || importer.includes("node_modules")) return null;
       return same(importer) === timed ? null : timed;
+    },
+    // Nearly every file imports these two, so Vite told every window to reload again and again, faster than they could load (27 Dec
+    // 2026, all 25 windows: 17 processor cores, 22 GB, then the dev server died). Each window reloads once instead.
+    handleHotUpdate({ file, server }) {
+      if (same(file) !== timed && same(file) !== rules) return;
+      server.ws.send({ type: "full-reload" });
+      return [];
     },
   };
 }
