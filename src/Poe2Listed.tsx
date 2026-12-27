@@ -54,7 +54,7 @@ export default function Poe2Listed({ account, divine }: { account: string; divin
         {!account ? <PoeLogin big onDone={() => window.location.reload()} onError={setErr} /> : (
           <div className="row">
             <button className="primary" disabled={busy} onClick={read}>{busy ? "Reading…" : l ? "Read again" : "Read my listings"}</button>
-            {busy && progress && progress[1] > 1 && <span className="muted small">{progress[0]} of {progress[1]}</span>}
+            {busy && progress && progress[1] > 1 && <span className="muted small">{progress[0]} of {progress[1]}{progress[2].startsWith("The trade site") ? `. ${progress[2]}` : ""}</span>}
             {busy && progress && progress[1] <= 1 && progress[2] && <span className="muted small">{progress[2]}</span>}
             {!busy && l && <span className="muted small">{account} · {l.league} · read {new Date(l.time * 1000).toLocaleString()}</span>}
           </div>

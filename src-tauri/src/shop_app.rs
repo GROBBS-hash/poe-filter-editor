@@ -355,6 +355,7 @@ fn same_name(listed: &str, shown: &str) -> bool {
 #[tauri::command]
 pub fn shop_reprice(app: AppHandle, jobs: Vec<Job>, big: bool, one: bool) -> Result<(), String> {
     if jobs.is_empty() { return Err("Nothing is ticked".into()); }
+    poe2_listed::forget(&app, &jobs.iter().map(|j| j.id.as_str()).collect::<Vec<_>>());
     away(app, "reprice", one, move |app| reprice(&Game::new(app), &jobs, big, one))
 }
 
@@ -431,6 +432,7 @@ fn tab_squares(hand: &mut Hand, jobs: &[Job], side: u32) -> Result<Vec<bool>, St
 pub fn shop_relist(app: AppHandle, mut jobs: Vec<Job>, big: bool, one: bool) -> Result<(), String> {
     if jobs.is_empty() { return Err("Nothing is ticked".into()); }
     jobs.sort_by(|a, b| (&a.cur, a.n).cmp(&(&b.cur, b.n)));
+    poe2_listed::forget(&app, &jobs.iter().map(|j| j.id.as_str()).collect::<Vec<_>>());
     away(app, "relist", one, move |app| relist(&Game::new(app), &jobs, big, one))
 }
 

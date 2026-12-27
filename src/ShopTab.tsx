@@ -101,6 +101,8 @@ export function ShopTabWindow() {
   const [did, setDid] = useState<Record<string, State>>({});
   const [busy, setBusy] = useState("");
   const [said, setSaid] = useState("");
+  // The trade site makes it wait: until when.
+  const [wait, setWait] = useState("");
   const [key, setKey] = useState("Alt+P");
   const [speed, setSpeed] = useState(1);
   useFitHeight(430, 200);
@@ -116,7 +118,7 @@ export function ShopTabWindow() {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") hide(); };
     window.addEventListener("keydown", onKey);
     const un = [listen("play-shown", () => { load(); }),
-      listen<[number, number, string]>("wealth-progress", (e) => setBusy((b) => (b ? (e.payload[1] > 1 ? `Reading ${e.payload[0]} of ${e.payload[1]}…` : "Reading…") : b))),
+      listen<[number, number, string]>("wealth-progress", (e) => { setWait(e.payload[2].startsWith("The trade site") ? e.payload[2] : ""); setBusy((b) => (b ? (e.payload[1] > 1 ? `Reading ${e.payload[0]} of ${e.payload[1]}…` : "Reading…") : b)); }),
       listen<State & { id: string }>("shop-step", (e) => setDid((d) => ({ ...d, [e.payload.id]: e.payload }))),
       listen<string>("shop-done", (e) => setSaid(e.payload))];
     return () => { window.removeEventListener("keydown", onKey); for (const u of un) u.then((f) => f()).catch(() => {}); };
@@ -134,7 +136,7 @@ export function ShopTabWindow() {
   const on = rows.filter(isOn);
   const read = () => {
     setBusy("Reading…"); setSaid("");
-    invoke("poe2_listed_read").then(() => { setDid({}); setFlip({}); return load(); }).catch((e) => setSaid(friendly(e))).finally(() => setBusy(""));
+    invoke("poe2_listed_read").then(() => { setDid({}); setFlip({}); return load(); }).catch((e) => setSaid(friendly(e))).finally(() => { setBusy(""); setWait(""); });
   };
   const go = (one: boolean) => {
     setSaid("");
@@ -180,6 +182,7 @@ export function ShopTabWindow() {
           </select>
           <button disabled={!!busy} onClick={read} title="Reads what you have for sale from the trade site. Do this after things sell or change.">{busy || (v?.listed ? "Read again" : "Read my shop")}</button>
         </div>
+        {busy && wait && <p className="st-note" role="status">{wait}</p>}
         {v?.listed && !busy && <p className="st-note">Read {new Date(v.listed.time * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}. {old ? "Too old to use: read it again." : v.listed.total > v.listed.items.length ? `Got ${v.listed.items.length} of your ${v.listed.total} listed items, so some may be missing here.` : ""}</p>}
         <button className="link small st-more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "▾" : "▸"} Limits</button>
         {more && <div className="st-opts">

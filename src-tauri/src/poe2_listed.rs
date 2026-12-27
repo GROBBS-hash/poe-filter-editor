@@ -48,6 +48,17 @@ pub struct Listed {
     pub items: Vec<ListedItem>,
 }
 
+fn raw_path(app: &AppHandle) -> PathBuf { path(app).with_file_name("listed_raw.json") }
+
+/// The shop tool is about to change these: the next read fetches them again.
+pub fn forget(app: &AppHandle, ids: &[&str]) {
+    let raw = raw_path(app);
+    let Some(mut k) = filter_core::keep::load::<Kept>(&raw) else { return };
+    k.items.retain(|id, _| !ids.contains(&id.as_str()));
+    k.whole = false;
+    let _ = filter_core::keep::save(&raw, &k, false);
+}
+
 fn path(app: &AppHandle) -> PathBuf { crate::game_dir(&app.state::<AppState>()).join("listed.json") }
 
 fn now() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
@@ -70,8 +81,11 @@ pub fn query(account: &str, price: Option<(&str, f64, Option<f64>)>, kind: Optio
 }
 
 /// Runs a trade-site request, waiting out its limit instead of failing (a read is many requests), and letting your
-/// own Ctrl+D checks go first. Gives up after about two minutes on one request.
-fn patient<T>(mut f: impl FnMut() -> Result<T, String>) -> Result<T, String> {
+/// own Ctrl+D checks go first. Gives up after about two minutes on one request, or when the site's own ten-minute stop is
+/// over and it still says no. `say`: told of a long wait (27 Dec: "stuck on reading 124 of 153 for ages", ten minutes of it
+/// with nothing said).
+fn patient<T>(say: &dyn Fn(String), mut f: impl FnMut() -> Result<T, String>) -> Result<T, String> {
+    let mut long = 0;
     for _ in 0..12 {
         let manual = crate::LAST_MANUAL.lock().unwrap().map(|t| t.elapsed() < Duration::from_secs(20)).unwrap_or(false);
         if manual { thread::sleep(Duration::from_secs(5)); continue; }
@@ -80,14 +94,20 @@ fn patient<T>(mut f: impl FnMut() -> Result<T, String>) -> Result<T, String> {
                 #[cfg(test)]
                 println!("waiting: {e}");
                 let secs: u64 = e.rsplit("try again in ").next().and_then(|x| x.trim_end_matches('s').parse().ok()).unwrap_or(10);
-                thread::sleep(Duration::from_secs(secs.clamp(1, 60) + 1));
+                if secs > 20 {
+                    long += 1;
+                    if long > 3 { break; }
+                    let t = (now() + secs + 59) as i64 + crate::play_app::utc_offset();
+                    say(format!("The trade site makes Lodestone wait until {}:{:02}. It goes on by itself then.", (t / 3600 % 24 + 11) % 12 + 1, t / 60 % 60));
+                }
+                thread::sleep(Duration::from_secs(secs.clamp(1, 1800) + 1));
             }
             #[cfg(test)]
             Err(e) => { println!("gave up: {e}"); return Err(e); }
             r => return r,
         }
     }
-    Err("The trade site is busy: try again in a few minutes".into())
+    Err("The trade site is busy: try again in a few minutes. What was read is kept, so it only reads the rest.".into())
 }
 
 fn round(x: f64) -> f64 { (x * 100.0).round() / 100.0 }
@@ -95,19 +115,80 @@ fn round(x: f64) -> f64 { (x * 100.0).round() / 100.0 }
 /// The orbs shops ask for, dearest first.
 const ORBS: [&str; 3] = ["divine", "chaos", "exalted"];
 
-/// What `read_ids` asks: a search (its id, the ids it gave, how many there are), and a listing's price.
+/// What a read asks: a search (its id, the ids it gave, how many there are), and up to ten listings.
 trait Site {
     fn search(&self, q: &Value) -> Result<(String, Vec<String>, u64), String>;
-    fn price(&self, search: &str, id: &str) -> Result<Option<f64>, String>;
+    fn fetch(&self, search: &str, ids: &[String]) -> Result<Vec<Value>, String>;
 }
 
-struct Live<'a> { poe2: bool, league: &'a str }
-impl Site for Live<'_> {
-    fn search(&self, q: &Value) -> Result<(String, Vec<String>, u64), String> { patient(|| trade_api::search(self.poe2, self.league, q)) }
-    fn price(&self, search: &str, id: &str) -> Result<Option<f64>, String> {
-        let v = patient(|| trade_api::fetch(self.poe2, &[id.to_string()], search))?;
-        Ok(v["result"][0]["listing"]["price"]["amount"].as_f64())
+struct Live<'a> { poe2: bool, league: &'a str, say: &'a dyn Fn(String), last: std::cell::Cell<Option<std::time::Instant>> }
+impl Live<'_> {
+    /// Two seconds between requests: 30 in 46 seconds, inside every limit the site states, shut him out for ten minutes
+    /// (27 Dec), as five in a second did on 23 Dec.
+    fn breathe(&self) {
+        if let Some(t) = self.last.get() { thread::sleep(Duration::from_secs(2).saturating_sub(t.elapsed())); }
+        self.last.set(Some(std::time::Instant::now()));
     }
+}
+impl Site for Live<'_> {
+    fn search(&self, q: &Value) -> Result<(String, Vec<String>, u64), String> { self.breathe(); patient(self.say, || trade_api::search(self.poe2, self.league, q)) }
+    fn fetch(&self, search: &str, ids: &[String]) -> Result<Vec<Value>, String> {
+        self.breathe();
+        let v = patient(self.say, || trade_api::fetch(self.poe2, ids, search))?;
+        Ok(v["result"].as_array().into_iter().flatten().filter(|r| r["id"].is_string()).cloned().collect())
+    }
+}
+
+/// The listings as the site gave them, by id, kept between reads (listed_raw.json), so a read only fetches what is new or
+/// has changed. `whole`: the last read got every one. `since`: when it was last read from nothing.
+#[derive(Serialize, serde::Deserialize, Clone, Default)]
+#[serde(default)]
+struct Kept { league: String, account: String, since: u64, whole: bool, items: std::collections::HashMap<String, Value> }
+impl Kept {
+    fn fetch(&mut self, site: &dyn Site, search: &str, ids: &[String]) -> Result<Vec<Value>, String> {
+        let got = site.fetch(search, ids)?;
+        for r in &got { if let Some(id) = r["id"].as_str() { self.items.insert(id.to_string(), r.clone()); } }
+        Ok(got)
+    }
+}
+
+/// Reads all you list into `kept`; how many the site has. Newest first: a listing's time changes when it's listed or priced
+/// again, so from the first one that hasn't changed the rest are as they were. If the number is right too, that's all.
+/// Else the ids are read again (some sold), and only the listings not kept are fetched.
+/// `progress`: how many of how many, and what it's doing.
+fn read_all(site: &dyn Site, account: &str, kept: &mut Kept, progress: &dyn Fn(usize, usize, String)) -> Result<u64, String> {
+    if !kept.items.is_empty() {
+        let mut q = query(account, None, None);
+        q["sort"] = json!({ "indexed": "desc" });
+        let (sid, ids, total) = site.search(&q)?;
+        let whole = std::mem::take(&mut kept.whole);
+        let before = std::mem::take(&mut kept.items);
+        let mut settled = ids.is_empty();
+        for chunk in ids.chunks(10) {
+            progress(kept.items.len(), ids.len().max(2), "Reading what changed".into());
+            // Stopped here: back to what was kept, or the changed ones not reached yet would pass for unchanged next time.
+            let got = match kept.fetch(site, &sid, chunk) { Ok(g) => g, Err(e) => { kept.items = before; return Err(e); } };
+            settled = got.iter().any(|r| r["id"].as_str().and_then(|i| before.get(i)).is_some_and(|o| o["listing"]["indexed"] == r["listing"]["indexed"]));
+            if settled { break; }
+        }
+        settled |= ids.len() as u64 >= total;
+        if settled {
+            for (id, r) in before { kept.items.entry(id).or_insert(r); }
+            if whole && kept.items.len() as u64 == total && ids.iter().all(|i| kept.items.contains_key(i)) { kept.whole = true; return Ok(total); }
+        }
+    }
+    let (total, pages) = read_ids(site, account, kept, &|s| progress(0, 1, s))?;
+    let all: std::collections::HashSet<&String> = pages.iter().flat_map(|p| &p.1).collect();
+    kept.items.retain(|id, _| all.contains(id));
+    for (sid, ids) in &pages {
+        let need: Vec<String> = ids.iter().filter(|i| !kept.items.contains_key(*i)).cloned().collect();
+        for chunk in need.chunks(10) {
+            progress(kept.items.len(), all.len().max(2), "Reading your listings".into());
+            kept.fetch(site, sid, chunk)?;
+        }
+    }
+    kept.whole = kept.items.len() as u64 == total;
+    Ok(total)
 }
 
 /// The searches so far, and every id once.
@@ -130,7 +211,7 @@ impl Pages {
 /// last one's price. Within one orb no rate is needed; with all of them together it had to turn chaos into exalted, and
 /// the site's rate was over 5% off poe.ninja's, which skipped 39 at 2 chaos. When a whole page shares one price, that
 /// price is read by itself, newest and oldest, then split by rarity and kind.
-fn read_ids(site: &dyn Site, account: &str, progress: &dyn Fn(String)) -> Result<(u64, Vec<(String, Vec<String>)>), String> {
+fn read_ids(site: &dyn Site, account: &str, kept: &mut Kept, progress: &dyn Fn(String)) -> Result<(u64, Vec<(String, Vec<String>)>), String> {
     let mut p = Pages::default();
     let (_, _, all) = p.ask(site, &query(account, None, None), progress)?;
     // The last search is kept for the dearest ones, below.
@@ -141,7 +222,12 @@ fn read_ids(site: &dyn Site, account: &str, progress: &dyn Fn(String)) -> Result
             let (id, ids, here) = p.ask(site, &query(account, Some((orb, from, None)), None), progress)?;
             if ids.len() as u64 >= here || !left(&p) { break; }
             let Some(last) = ids.last() else { break };
-            let Some(amount) = site.price(&id, last)? else { break };
+            // Its page of ten comes with it: they are needed anyway.
+            if !kept.items.contains_key(last) {
+                let ten: Vec<String> = ids.iter().rev().filter(|i| !kept.items.contains_key(*i)).take(10).cloned().collect();
+                kept.fetch(site, &id, &ten)?;
+            }
+            let Some(amount) = kept.items.get(last).and_then(|r| r["listing"]["price"]["amount"].as_f64()) else { break };
             if amount > from { from = amount; continue; }
             // It starts and ends at one price: read those by themselves, then go on above.
             let mut pile: std::collections::HashSet<String> = Default::default();
@@ -211,23 +297,21 @@ pub async fn poe2_listed_read(app: AppHandle) -> Result<Listed, String> {
         }
         let account = state.store.lock().unwrap().settings.poe_account.trim().to_string();
         if account.is_empty() { return Err("Log in with pathofexile.com first (your account name says whose listings to read)".into()); }
-        let tell = |s: String| { let _ = app.emit("wealth-progress", (0usize, 1usize, s)); };
+        // How far it is, for when it has to say it's waiting.
+        let at = std::cell::Cell::new((0usize, 1usize));
+        let tell = |done: usize, of: usize, s: String| { at.set((done, of)); let _ = app.emit("wealth-progress", (done, of, s)); };
+        let say = |s: String| { let (done, of) = at.get(); let _ = app.emit("wealth-progress", (done, of, s)); };
         let rates = currency_rates(&app);
-        let (total, pages) = read_ids(&Live { poe2, league: &league }, &account, &tell)?;
-        let n: usize = pages.iter().map(|p| p.1.len()).sum();
-        let mut items = Vec::new();
-        let mut done = 0;
-        for (id, ids) in &pages {
-            for chunk in ids.chunks(10) {
-                let _ = app.emit("wealth-progress", (done, n, "Reading your listings".to_string()));
-                let v = patient(|| trade_api::fetch(poe2, chunk, id))?;
-                let got: Vec<ListedItem> = crate::wealth_app::with_lookup(&app, |look|
-                    v["result"].as_array().into_iter().flatten().filter_map(|r| to_item(r, &rates, look)).collect()).unwrap_or_default();
-                items.extend(got);
-                done += chunk.len();
-            }
-        }
-        let _ = app.emit("wealth-progress", (n, n, String::new()));
+        let raw = raw_path(&app);
+        // Read from nothing once a day, in case the site ever changes one without a new time.
+        let mut kept = filter_core::keep::load::<Kept>(&raw).filter(|k| k.league == league && k.account == account && now().saturating_sub(k.since) < 86_400)
+            .unwrap_or_else(|| Kept { league: league.clone(), account: account.clone(), since: now(), ..Default::default() });
+        let got = read_all(&Live { poe2, league: &league, say: &say, last: Default::default() }, &account, &mut kept, &tell);
+        // Kept when it had to stop halfway too: the next read goes on from there.
+        let _ = filter_core::keep::save(&raw, &kept, false);
+        let total = got?;
+        let mut items: Vec<ListedItem> = crate::wealth_app::with_lookup(&app, |look| kept.items.values().filter_map(|r| to_item(r, &rates, look)).collect()).unwrap_or_default();
+        let _ = app.emit("wealth-progress", (items.len(), items.len(), String::new()));
         items.sort_by(|a, b| b.market.or(b.asking).unwrap_or(0.0).total_cmp(&a.market.or(a.asking).unwrap_or(0.0)));
         let out = Listed { time: now(), league, account, total, items };
         let _ = filter_core::keep::save(&path(&app), &out, false);
@@ -259,10 +343,11 @@ mod tests {
     }
 
     /// A made-up trade site: `page` results a search.
-    struct Shop { page: usize, items: Vec<(f64, &'static str, &'static str)>, asked: std::cell::Cell<usize> }
+    struct Shop { page: usize, items: Vec<(f64, &'static str, &'static str)>, time: Vec<u64>, gone: Vec<usize>, asked: std::cell::Cell<usize>, fetched: std::cell::Cell<usize>, stop: usize }
     impl Shop {
         fn new(page: usize, piles: &[(usize, f64, &'static str, &'static str)]) -> Shop {
-            Shop { page, items: piles.iter().flat_map(|p| vec![(p.1, p.2, p.3); p.0]).collect(), asked: Default::default() }
+            let items: Vec<_> = piles.iter().flat_map(|p| vec![(p.1, p.2, p.3); p.0]).collect();
+            Shop { page, time: vec![0; items.len()], items, gone: vec![], asked: Default::default(), fetched: Default::default(), stop: usize::MAX }
         }
         fn worth(&self, i: usize) -> f64 { let (a, c, _) = self.items[i]; a * match c { "exalted" => 1.0, "chaos" => 13.0, "divine" => 500.0, _ => 1e6 } }
     }
@@ -271,23 +356,28 @@ mod tests {
             self.asked.set(self.asked.get() + 1);
             let f = &q["query"]["filters"];
             let (pr, kind) = (&f["trade_filters"]["filters"]["price"], f["type_filters"]["filters"]["rarity"]["option"].as_str());
-            let mut hit: Vec<usize> = (0..self.items.len()).filter(|&i| {
+            let mut hit: Vec<usize> = (0..self.items.len()).filter(|i| !self.gone.contains(i)).filter(|&i| {
                 let (a, c, k) = self.items[i];
                 let v = if pr["option"].is_string() { if pr["option"] != c { return false; } a } else { self.worth(i) };
                 pr["min"].as_f64().is_none_or(|m| v >= m) && pr["max"].as_f64().is_none_or(|m| v <= m)
                     && f["type_filters"]["filters"]["category"].is_null() && kind.is_none_or(|x| x == k)
             }).collect();
             if q["sort"]["price"].is_string() { hit.sort_by(|a, b| self.worth(*a).total_cmp(&self.worth(*b))); }
+            if q["sort"]["indexed"].is_string() { hit.sort_by_key(|i| self.time[*i]); }
             if q["sort"]["price"] == "desc" || q["sort"]["indexed"] == "desc" { hit.reverse(); }
             let n = hit.len() as u64;
             Ok((format!("s{}", self.asked.get()), hit.into_iter().take(self.page).map(|i| i.to_string()).collect(), n))
         }
-        fn price(&self, _: &str, id: &str) -> Result<Option<f64>, String> {
-            Ok(Some(self.items[id.parse::<usize>().unwrap()].0))
+        fn fetch(&self, _: &str, ids: &[String]) -> Result<Vec<Value>, String> {
+            assert!(!ids.is_empty() && ids.len() <= 10);
+            if self.fetched.get() >= self.stop { return Err("shut out".into()); }
+            self.fetched.set(self.fetched.get() + 1);
+            Ok(ids.iter().map(|id| { let i = id.parse::<usize>().unwrap();
+                json!({ "id": id, "listing": { "indexed": self.time[i], "price": { "amount": self.items[i].0, "currency": self.items[i].1 } } }) }).collect())
         }
     }
     fn read(s: &Shop) -> Vec<usize> {
-        let (total, pages) = read_ids(s, "A#1", &|_| ()).unwrap();
+        let (total, pages) = read_ids(s, "A#1", &mut Kept::default(), &|_| ()).unwrap();
         assert_eq!(total as usize, s.items.len());
         assert!(s.asked.get() <= MAX_SEARCHES, "{} searches", s.asked.get());
         let ids: Vec<usize> = pages.iter().flat_map(|p| p.1.iter().map(|i| i.parse().unwrap())).collect();
@@ -308,6 +398,66 @@ mod tests {
         }
         assert_eq!({ let s = Shop::new(200, &HIS); read(&s); s.asked.get() }, 1, "all in one: nothing more is asked");
         assert!(read(&Shop::new(50, &[])).is_empty());
+    }
+
+    /// 27 Dec, "it's also very slow": reading again only fetches what changed.
+    #[test]
+    fn reading_again_fetches_only_what_changed() {
+        let used = |s: &Shop| { let n = (s.asked.get(), s.fetched.get()); s.asked.set(0); s.fetched.set(0); n };
+        let same = |s: &Shop, k: &Kept| { for i in 0..s.items.len() { assert_eq!(k.items.get(&i.to_string()).map(|r| r["listing"]["price"]["amount"].as_f64().unwrap()), (!s.gone.contains(&i)).then_some(s.items[i].0), "{i}"); } };
+        let mut s = Shop::new(50, &HIS);
+        let mut k = Kept::default();
+        let go = |s: &Shop, k: &mut Kept| read_all(s, "A#1", k, &|_, _, _| ());
+        go(&s, &mut k).unwrap();
+        same(&s, &k);
+        let n = used(&s);
+        println!("first read {n:?}");
+        assert!(n.1 <= 19, "{n:?}");
+        // Nothing changed.
+        go(&s, &mut k).unwrap();
+        assert_eq!(used(&s), (1, 1));
+        // Twelve priced again and one new.
+        for i in 0..12 { s.items[i].0 = 2.0; s.time[i] = 5; }
+        s.items.push((7.0, "chaos", "rare")); s.time.push(6);
+        go(&s, &mut k).unwrap();
+        same(&s, &k);
+        assert_eq!(used(&s), (1, 2));
+        // Two sold: searches to find which, one fetch.
+        s.gone = vec![3, 140];
+        go(&s, &mut k).unwrap();
+        same(&s, &k);
+        assert_eq!(used(&s).1, 1);
+        // One sold and one new: the number alone looks right, the ids don't add up.
+        s.gone.push(20); s.items.push((9.0, "exalted", "rare")); s.time.push(8);
+        go(&s, &mut k).unwrap();
+        same(&s, &k);
+        used(&s);
+        // More changed than one search shows: read from nothing.
+        for i in 30..120 { s.items[i].0 += 1.0; s.time[i] = 9; }
+        go(&s, &mut k).unwrap();
+        same(&s, &k);
+    }
+
+    #[test]
+    fn shut_out_halfway_goes_on_from_there() {
+        let mut s = Shop::new(50, &HIS);
+        s.stop = 12;
+        let mut k = Kept::default();
+        assert!(read_all(&s, "A#1", &mut k, &|_, _, _| ()).is_err());
+        assert!(k.items.len() >= 100 && !k.whole, "{}", k.items.len());
+        let had = k.items.len();
+        s.stop = usize::MAX; s.fetched.set(0);
+        read_all(&s, "A#1", &mut k, &|_, _, _| ()).unwrap();
+        assert_eq!(k.items.len(), 148);
+        println!("had {had}, {} more fetches", s.fetched.get());
+        assert!(s.fetched.get() <= 8);
+        // Shut out while looking for what changed: the ones not reached are still found next time.
+        for i in 0..25 { s.items[i].0 = 1.0; s.time[i] = 5; }
+        s.fetched.set(0); s.stop = 1;
+        assert!(read_all(&s, "A#1", &mut k, &|_, _, _| ()).is_err());
+        s.stop = usize::MAX;
+        read_all(&s, "A#1", &mut k, &|_, _, _| ()).unwrap();
+        assert!((0..25).all(|i| k.items[&i.to_string()]["listing"]["price"]["amount"] == 1.0) && k.items.len() == 148);
     }
 
     #[test]
@@ -332,11 +482,11 @@ mod tests {
     fn live_listed() {
         let account = std::env::var("POE_ACCOUNT").expect("POE_ACCOUNT");
         let league = std::env::var("POE_LEAGUE").unwrap_or_else(|_| "Runes of Aldur".into());
-        let (total, pages) = read_ids(&Live { poe2: true, league: &league }, &account, &|s| println!("{s}")).unwrap();
+        let (total, pages) = read_ids(&Live { poe2: true, league: &league, say: &|s| println!("{s}"), last: Default::default() }, &account, &mut Kept::default(), &|s| println!("{s}")).unwrap();
         let ids: Vec<(String, String)> = pages.iter().flat_map(|(id, ids)| ids.iter().map(move |i| (id.clone(), i.clone()))).collect();
         println!("total {total}, searches with something new {}, ids read {}", pages.len(), ids.len());
         let (qid, first) = (&ids[0].0, ids.iter().take(10).map(|x| x.1.clone()).collect::<Vec<_>>());
-        let v = patient(|| trade_api::fetch(true, &first, qid)).unwrap();
+        let v = patient(&|s| println!("{s}"), || trade_api::fetch(true, &first, qid)).unwrap();
         let rates = std::collections::HashMap::from([("exalted".to_string(), 1.0 / 92.7), ("divine".to_string(), 492.0 / 92.7)]);
         let look = |_: Option<&str>, _: &str, _: &str| None;
         let items: Vec<ListedItem> = v["result"].as_array().unwrap().iter().filter_map(|r| to_item(r, &rates, &look)).collect();

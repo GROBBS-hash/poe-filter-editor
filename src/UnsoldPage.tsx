@@ -19,16 +19,19 @@ export default function Unsold({ game }: { game: string }) {
   const [said, setSaid] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState("");
+  const [wait, setWait] = useState("");
   const load = () => invoke<Shop>("shop_view").then((s) => { setV(s); return s; }).catch((e) => { setSaid(friendly(e)); return null; });
   // Opening the page reads the shop again when that's half an hour old (23 Dec: he had repriced them all and they still showed).
-  useEffect(() => { load().then((s) => { if (s?.poe2 && Date.now() - (s.listed?.time ?? 0) * 1000 > 30 * 60_000) read(); }); const un = listen("agents-changed", load); return () => { un.then((f) => f()).catch(() => {}); }; }, []);
+  useEffect(() => { load().then((s) => { if (s?.poe2 && Date.now() - (s.listed?.time ?? 0) * 1000 > 30 * 60_000) read(); }); const un = [listen("agents-changed", load),
+    // The trade site can make it wait ten minutes: say so (27 Dec).
+    listen<[number, number, string]>("wealth-progress", (e) => setWait(e.payload[2].startsWith("The trade site") ? e.payload[2] : ""))]; return () => { for (const u of un) u.then((f) => f()).catch(() => {}); }; }, []);
   if (game !== "Poe2") return <div className="card no-game-filter"><h3>PoE 2 only</h3><p className="muted">This page reads your Path of Exile 2 shop. Switch to PoE 2 at the top to see it.</p></div>;
   const rates = ratesOf(v);
   // By shop tab, the one with the most first: a whole tab is lowered in one go with Reprice.
   const rows = sitting(v?.listed?.items ?? [], rates);
   const tabs = [...rows.reduce((m, i) => m.set(i.tab, [...(m.get(i.tab) ?? []), i]), new Map<string, typeof rows>())].sort((a, b) => b[1].length - a[1].length);
   const [folds, setFolds] = usePersist<string[]>("unsold.folded", []);
-  const read = () => { setBusy(true); setSaid(""); invoke("poe2_listed_read").then(load).catch((e) => setSaid(friendly(e))).finally(() => setBusy(false)); };
+  const read = () => { setBusy(true); setSaid(""); invoke("poe2_listed_read").then(load).catch((e) => setSaid(friendly(e))).finally(() => { setBusy(false); setWait(""); }); };
   const copy = (id: string, p: Paid) => { navigator.clipboard.writeText(priceNote(p)).then(() => setCopied(id)).catch(() => setSaid("That didn't copy. Try again.")); };
   return (
     <div className="ag">
@@ -36,6 +39,7 @@ export default function Unsold({ game }: { game: string }) {
         <span className="muted">{v?.listed ? `${rows.length} of ${inShop(v.listed.items).length} listings · shop read ${long(Date.now() - v.listed.time * 1000)} ago` : "Your shop hasn't been read yet"}</span>
         <button onClick={read} disabled={busy}>{busy ? "Reading…" : "Read my shop again"}</button>
       </div>
+      {busy && wait && <p className="ag-said" role="status">{wait}</p>}
       {said && <p className="ag-said">{said}</p>}
       {v?.listed && !rows.length && <div className="card"><h3>Nothing is stuck</h3><p className="muted">Everything in your shop was listed or repriced in the last 6 hours. Items over your My shop limit get 2 days.</p></div>}
       {rows.length > 0 && <p className="muted ag-tip">To drop a whole tab: open it in your shop in game and press Alt+P.</p>}
