@@ -180,6 +180,8 @@ pub fn sell(markets: &[Market], have: &str, qty: f64, live: &[(String, f64)], va
     let mut rows: Vec<Sell> = names.iter().filter(|c| **c != have).filter_map(|c| {
         let r = seen(c);
         let n = whole(qty * r.or_else(|| rate(have, c, div * 0.5, 2.5))?);
+        // Too little for even one (a Masterwork Rune for divines): no "0 Divine, least gold" line.
+        if n < 1.0 { return None; }
         Some(Sell { name: c.to_string(), n, worth: n * in_div(c)?, live: r.is_some() })
     }).collect();
     rows.sort_by(|a, b| b.worth.total_cmp(&a.worth));

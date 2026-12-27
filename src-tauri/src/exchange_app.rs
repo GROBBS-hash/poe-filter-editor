@@ -263,6 +263,13 @@ fn is_place_order(t: &str) -> bool {
     t.contains("placeorder") || (t.starts_with("place") && t.contains("rder"))
 }
 
+/// Where "PLACE ORDER" can be, from the game's corner. The window sits in the middle, or in the middle of what an open
+/// panel leaves (0.617 heights): to the left with the inventory open, to the right with only the stash open (28 Dec 2026,
+/// his picture: the look stopped short of it, so no panel came up).
+fn strip(cw: i32, u: f32) -> (i32, i32, i32, i32) {
+    (cw / 2 - (0.40 * u) as i32, (0.27 * u) as i32, (0.80 * u) as i32, (0.05 * u) as i32)
+}
+
 /// Rates read off the window count for this long.
 const LIVE_FOR: Duration = Duration::from_secs(15 * 60);
 
@@ -282,9 +289,8 @@ pub fn start_helper(app: AppHandle) {
             if !game_in_front() { continue; }
             let Some((x, y, cw, ch)) = game_client_rect() else { continue };
             let u = ch as f32;
-            // The window sits in the middle, or in the middle of what the inventory leaves (0.617 heights on the right).
-            let bx = x + cw / 2 - (0.40 * u) as i32;
-            let found = screen::grab_and_read(bx, y + (0.27 * u) as i32, (0.55 * u) as i32, (0.05 * u) as i32).ok()
+            let (sx, sy, sw, sh) = strip(cw, u);
+            let found = screen::grab_and_read(x + sx, y + sy, sw, sh).ok()
                 .and_then(|g| g.lines.iter().find(|(t, _)| is_place_order(t)).map(|(_, b)| (g.x as f32 + b[0] + b[2] / 2.0, g.y as f32 + b[1])));
             let Some((cx, py)) = found else {
                 misses += 1;
@@ -349,6 +355,58 @@ pub fn start_helper(app: AppHandle) {
 mod tests {
     use super::*;
 
+    /// "PLACE ORDER" is inside the strip wherever the window sits: his 4K pictures' button edges, and the same on 16:10 and ultrawide.
+    #[test]
+    fn strip_covers_every_place_of_the_window() {
+        for (cw, ch) in [(3840, 2160), (2560, 1440), (1920, 1200), (3440, 1440)] {
+            let u = ch as f32;
+            let (x, _, w, _) = strip(cw, u);
+            // Middle, inventory open, stash open; the button is 0.103 heights wide.
+            for mid in [0.0, -0.3085, 0.3085] {
+                let c = cw as f32 / 2.0 + mid * u;
+                assert!(x as f32 <= c - 0.0515 * u && (x + w) as f32 >= c + 0.0515 * u, "{cw}x{ch} at {mid}");
+            }
+        }
+    }
+
+    /// One Alt+R picture: `EXCH_BMP=<bmp> EXCH_PRICES=<poe2.json> EXCH_HOURS=<a;b;c kept in the data folder> cargo test ... exchange_picture -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    #[cfg(windows)]
+    fn exchange_picture() {
+        let var = |k: &str| std::env::var(k).unwrap_or_default();
+        let hours: Vec<Vec<Market>> = var("EXCH_HOURS").split(';').map(|p| serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()).collect();
+        let markets = exchange::combine(&hours);
+        let p: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(var("EXCH_PRICES")).unwrap()).unwrap();
+        let items = p["items"].as_array().unwrap();
+        let chaos = items.iter().find(|i| i["name"] == "Chaos Orb").unwrap()["value"].as_f64().unwrap();
+        let v: std::collections::HashMap<String, f64> = items.iter().filter(|i| !i["cat"].as_str().unwrap().starts_with("Unique") && i["cat"] != "SkillGem")
+            .map(|i| (i["name"].as_str().unwrap().to_string(), i["value"].as_f64().unwrap() / chaos)).collect();
+        let value = |n: &str| v.get(n).copied();
+        let names: Vec<String> = v.keys().cloned().collect();
+        let b = std::fs::read(var("EXCH_BMP")).unwrap();
+        let le = |i: usize| i32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
+        let (off, w, h) = (le(10) as usize, le(18), le(22));
+        let (hh, flip) = (h.abs(), h > 0);
+        let crop = |x: i32, y: i32, cw: i32, ch: i32| -> Vec<u8> {
+            (y..y + ch).flat_map(|row| { let r = if flip { hh - 1 - row } else { row }; let s = off + ((r * w + x) * 4) as usize; b[s..s + (cw * 4) as usize].to_vec() }).collect()
+        };
+        let u = hh as f32;
+        let (bx, sy, bw, sh) = strip(w, u);
+        let lines = screen::read_bgra(crop(bx, sy, bw, sh), bw, sh).unwrap();
+        let (_, t) = lines.iter().find(|l| is_place_order(&l.0)).expect("PLACE ORDER");
+        let (cx, py) = (bx as f32 + t[0] + t[2] / 2.0, sy as f32 + t[1]);
+        let (l, tp) = ((cx - 0.31 * u) as i32, (py - 0.13 * u) as i32);
+        let (gw, gh) = ((0.66 * u) as i32, (0.16 * u) as i32);
+        let s = read_window(&crop(l, tp, gw, gh), gw, gh, cx - l as f32, py - tp as f32, u, &names, &|b, w, h| screen::read_bgra(b, w, h).unwrap());
+        println!("order at {cx:.0},{py:.0}: {s:?}");
+        let live: Vec<(String, f64)> = live_rate(&s, &value).map(|r| (s.want.clone().unwrap(), r)).into_iter().collect();
+        let fees = FEES.iter().map(|(n, f)| (n.to_string(), *f)).collect();
+        for q in [s.have_n.unwrap_or(1.0), 5.0] {
+            println!("{}", serde_json::to_string(&help_view(&markets, s.have.as_deref().unwrap(), q, &live, &fees, None, s.orders, u, &value, &|_| None)).unwrap());
+        }
+    }
+
     /// His three Alt+R pictures, read the way the helper reads the screen, and what it would show for them.
     /// `EXCH_BMPS=<a;b;c> EXCH_DIGESTS=<a;b;c> EXCH_PRICES=<poe2.json> cargo test -p poe-filter-editor exchange_shots -- --ignored --nocapture`
     #[test]
@@ -376,10 +434,9 @@ mod tests {
                 (y..y + ch).flat_map(|row| { let r = if flip { hh - 1 - row } else { row }; let s = off + ((r * w + x) * 4) as usize; b[s..s + (cw * 4) as usize].to_vec() }).collect()
             };
             let u = hh as f32;
-            let (bx, sy) = (w / 2 - (0.40 * u) as i32, (0.27 * u) as i32);
-            let (bw, sh) = ((0.55 * u) as i32, (0.05 * u) as i32);
-            let strip = screen::read_bgra(crop(bx, sy, bw, sh), bw, sh).unwrap();
-            let (_, t) = strip.iter().find(|l| is_place_order(&l.0)).expect("PLACE ORDER");
+            let (bx, sy, bw, sh) = strip(w, u);
+            let lines = screen::read_bgra(crop(bx, sy, bw, sh), bw, sh).unwrap();
+            let (_, t) = lines.iter().find(|l| is_place_order(&l.0)).expect("PLACE ORDER");
             let (cx, py) = (bx as f32 + t[0] + t[2] / 2.0, sy as f32 + t[1]);
             let (l, tp) = ((cx - 0.31 * u) as i32, (py - 0.13 * u) as i32);
             let (gw, gh) = ((0.66 * u) as i32, (0.16 * u) as i32);
