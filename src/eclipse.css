@@ -313,8 +313,6 @@ body.main .ec-profiles li[data-active=true] { border-color:var(--gold); backgrou
 .ec-profiles li>.row { margin:0 0 0 auto; flex-wrap:wrap; }
 .ec-active { color:var(--green); font-weight:600; font-size:var(--fs-xs); margin-left:6px; }
 .ec-active::before { content:"●"; margin-right:5px; font-size:var(--fs-xs); }
-.tws-eclipse .ec-trade { display:flex; align-items:center; flex-wrap:wrap; gap:7px; padding:10px 0; border-block:1px solid var(--line); margin:8px 0; font-size:var(--fs-xs); color:var(--text-2); }
-.tws-eclipse .ec-trade .link { padding:3px; color:var(--gold); font-size:var(--fs-xs); }
 .tws-eclipse .tw-search { background:var(--gold); color:#1c160d; font-size:var(--fs-sm); padding:7px 12px; font-weight:600; }
 .tws-eclipse .tw-search:hover:enabled { background:#ffdb9c; }
 .tws-eclipse .tw-stats { scroll-margin-top:8px; }

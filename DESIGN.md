@@ -103,6 +103,8 @@ Six sizes, no halves:
   difference is what shows which things belong together.
 - **A page longer than about two screens, or with more than four sections, uses the side list.** *(his)*
 - **Lines and space before boxes.** Rows in a list get a line or a gap between them, not a card each.
+- **In a price window the sellers' prices come right under the answer,** before stats, gear and extras, and no number is shown twice. *(his, 27 Dec: "too long now with all the
+  stuff we've added. I have to often scroll down to see the prices of items")*
 - **Keep his place.** Going away and coming back, or data refreshing, never moves the scroll or shuffles what he was reading. *(his)*
 - **Nothing jumps when it arrives.** Prices and pictures get their space reserved.
 - **Windows over the game stay small** and never cover what he's reading there. *(his)*

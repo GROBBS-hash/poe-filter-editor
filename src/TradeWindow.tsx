@@ -3,7 +3,7 @@ import { ErrNote } from "./LoginNeeded";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
-import React, { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useIsPoe2 } from "./WinFrame";
 import { moneyText, inSmall, smallUnit, toChaos, useSmall } from "./money";
 import { CurrencyIcon, ItemIcon } from "./icons";
@@ -397,7 +397,7 @@ const sellOf = (res: Result, known: Known | null) =>
 
 /** What to list yours for: to sell it now, or for more if you can wait (23 Dec, his ask: "sell now, to know what we
  *  could list it for and probably sell it pretty instantly"). From the listings already found, no extra search. */
-function SellRow({ res, known, divine }: { res: Result; known: Known | null; divine: number | null }) {
+function SellRow({ res, known, divine, lead }: { res: Result; known: Known | null; divine: number | null; lead?: ReactNode }) {
   const p = sellOf(res, known);
   if (!p) return null;
   // Both in the sellers' own currency when they ask in the same one, so you can list at exactly that; else converted.
@@ -406,7 +406,8 @@ function SellRow({ res, known, divine }: { res: Result; known: Known | null; div
     : divine && l.chaos! >= divine ? <Price n={l.chaos! / divine} cur="divine" /> : <Price n={l.chaos!} cur="chaos" />;
   return (
     <div className="tw-sell">
-      <div className="tw-tiles3" style={{ gridTemplateColumns: p.wait ? "repeat(2, minmax(0, 1fr))" : "1fr" }}>
+      <div className="tw-tiles3" style={{ gridTemplateColumns: `repeat(${1 + (lead ? 1 : 0) + (p.wait ? 1 : 0)}, minmax(0, 1fr))` }}>
+        {lead}
         <div className="tw-tile3 now" title="The cheapest seller that has stood a while. Match it, or go just under, and yours is the first one buyers see"><div className="tw-tile3-lab">Sell now</div><div className="tw-tile3-val">{show(p.now)}</div></div>
         {p.wait && <div className="tw-tile3" title="The middle of the cheapest sellers: it can take a while, and it's what people ask, not what it sold for"><div className="tw-tile3-lab">Can wait</div><div className="tw-tile3-val">{show(p.wait)}</div></div>}
       </div>
@@ -511,6 +512,8 @@ function PriceHero({ known, res, bulk, busy, err, divine, ninja, ninjaNote, wait
   // Chaos, or divines once it's worth one, always with the orb picture.
   const amount = (c: number) => (divine && c >= divine ? <Price n={c / divine} cur="divine" /> : <Price n={c} cur="chaos" />);
   const perDiv = bulk && main && divine ? divine / main : null;
+  // Nothing to convert: Typical shares one row with Sell now and Can wait (27 Dec, he asked: the window was too long).
+  let lead: React.ReactNode = null;
   return (
     <div className={`tw-hero ${main == null ? "empty" : ""} ${low ? "low" : ""}`}>
       {main != null && big != null && many ? (
@@ -526,15 +529,15 @@ function PriceHero({ known, res, bulk, busy, err, divine, ninja, ninjaNote, wait
         const tiles: [string, React.ReactNode][] = [[asked ? "Listed at" : "Typical", <Price n={asked || showDiv ? first.n : big} cur={asked ? first.cur : showDiv ? "divine" : "chaos"} real={!!asked} />]];
         if (first.cur !== sm.id) tiles.push([`In ${sm.id}`, <Price n={big} cur="chaos" />]);
         if (divine && first.cur !== "divine" && big / divine >= 0.01) tiles.push(["In divine", <Price n={big / divine} cur="divine" />]);
+        const row = tiles.map(([lab, v], i) => <div key={lab} className={`tw-tile3 ${i === 0 ? "hi" : ""}`}><div className="tw-tile3-lab">{lab}</div><div className="tw-tile3-val">{v}</div></div>);
+        if (tiles.length === 1 && res?.summary && sellOf(res, known)) lead = row;
         return (
           <div title={source || undefined}>
             <div className="tw-hero-top">
               <span className={low ? "tw-hero-label tw-low-tag" : "tw-hero-label"}>{label}</span>
               {res?.summary && <span className="tw-hero-count muted">{sub}</span>}
             </div>
-            <div className="tw-tiles3" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
-              {tiles.map(([lab, v], i) => <div key={lab} className={`tw-tile3 ${i === 0 ? "hi" : ""}`}><div className="tw-tile3-lab">{lab}</div><div className="tw-tile3-val">{v}</div></div>)}
-            </div>
+            {!lead && <div className="tw-tiles3" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>{row}</div>}
           </div>
         );
       })() : (
@@ -568,7 +571,7 @@ function PriceHero({ known, res, bulk, busy, err, divine, ninja, ninjaNote, wait
           </div>
         );
       })()}
-      {res?.summary && <SellRow res={res} known={known} divine={divine} />}
+      {res?.summary && <SellRow res={res} known={known} divine={divine} lead={lead} />}
       {res?.summary && sm.id === "exalted" && divine && (
         // PoE 2: today's rates, so a price in chaos or divines can be read in exalted (poe.ninja).
         <div className="tw-ratestrip" title="Today's rates on poe.ninja">
@@ -581,7 +584,7 @@ function PriceHero({ known, res, bulk, busy, err, divine, ninja, ninjaNote, wait
       <div className="tw-hero-foot muted small">
         {!(res?.summary && main != null && !many) && sub}
         {busy && main != null && <span className="tw-hero-busy"> · <Spinner /> checking trade…</span>}
-        {res?.summary && ninjaChaos != null && <span> · poe.ninja {money(ninjaChaos, divine)}{high != null && <> to {money(high, divine)}, by version</>}</span>}
+        {res?.summary && ninjaChaos != null && <span>{main != null && !many ? "" : " · "}poe.ninja {money(ninjaChaos, divine)}{high != null && <> to {money(high, divine)}, by version</>}</span>}
       </div>
     </div>
   );
@@ -721,22 +724,6 @@ function PriceSpread({ res, divine }: { res: Result | null; divine: number | nul
   );
 }
 
-/** The market at a glance, for the Split look's side panel. */
-function MarketStats({ res, divine }: { res: Result; divine: number | null }) {
-  const ps = res.listings.map((l) => l.chaos).filter((x): x is number => x != null);
-  // With the orb pictures: divines once it's worth one, chaos below that.
-  const m = (c: number) => (divine && c >= divine ? <Price n={c / divine} cur="divine" /> : <Price n={c} cur="chaos" />);
-  return (
-    <div className="tw-mstats">
-      {res.summary && <div><span>Cheapest</span><b>{m(res.summary[0])}</b></div>}
-      {res.summary && <div><span>Typical</span><b>{m(res.summary[1])}</b></div>}
-      {ps.length > 0 && <div><span>Dearest shown</span><b>{m(Math.max(...ps))}</b></div>}
-      <div><span>Listed</span><b>{res.total.toLocaleString()}</b></div>
-      <div><span>Online now</span><b>{res.listings.filter((l) => l.instant || l.whisper).length}</b></div>
-    </div>
-  );
-}
-
 /** The Ctrl+D price window. */
 export default function TradeWindow() {
   const poe2 = useIsPoe2(); // crafting and dust are PoE 1's (7 Dec)
@@ -816,6 +803,9 @@ export default function TradeWindow() {
     return () => { a.then((f) => f()); };
   }, []);
   const box = useRef<HTMLDivElement | null>(null);
+  const topBox = useRef<HTMLDivElement | null>(null);
+  const topHeight = useRef(0);
+  useLayoutEffect(() => { if (res && topBox.current) topHeight.current = topBox.current.offsetHeight; });
   const [style, setStyle] = useState<string>(() => { try { return localStorage.getItem(TW_STYLE_KEY) || "eclipse"; } catch { return "eclipse"; } });
   useEffect(() => {
     const on = (e: StorageEvent) => { if (e.key === TW_STYLE_KEY && e.newValue) setStyle(e.newValue); };
@@ -858,7 +848,7 @@ export default function TradeWindow() {
   useEffect(() => {
     const a = listen<Check>("price-check", (e) => {
       const c = e.payload;
-      setCheck(c); setSetup(c.setup); setRes(null); setSearched(null); setBulk(null); setErr(c.error ? friendly(c.error) : ""); setCopied(null); setPay(smallUnit().id); setMinStock(false); setShowFixers(false);
+      topHeight.current = 0; setCheck(c); setSetup(c.setup); setRes(null); setSearched(null); setBulk(null); setErr(c.error ? friendly(c.error) : ""); setCopied(null); setPay(smallUnit().id); setMinStock(false); setShowFixers(false);
       setSaving(null); setShowSaved(!c.setup); setPreset(null); setMapMods(false); setReporting(null); setReported(""); setAsBase(false); setOwnSetup(null); setUntick(null); setNear(null); setShowFixed(false); window.scrollTo(0, 0);
       invoke<Saved[]>("saved_list").then(setSaved).catch(() => {});
       if (c.setup?.raw && !c.from_ground && ["Unique", "Rare", "Magic"].includes(c.setup.item.rarity)) keepForResell(poe2Now.current, c.setup.item, c.setup.raw);
@@ -983,7 +973,6 @@ export default function TradeWindow() {
       stats: setup.filters.filter((f) => f.enabled).map((f) => f.label).slice(0, 5), column: col, setup, res, at: resAt };
     invoke("trade_pin", { data }).catch((e) => setErr(friendly(e)));
   };
-  const selectedStats = setup.filters.filter(f => f.enabled).length;
   const mixes = check.setup && isMix(check.setup, poe2) && !check.from_ground ? <ModSets key={check.setup.raw} setup={check.setup} league={check.league} divine={divine} onPick={(s) => { setPreset(null); setSetup(s); run(s); }} /> : null;
   const hero = (<>
     <PriceHero known={known} res={res} bulk={check.bulk ? bulk : null} busy={busy} err={err} divine={divine}
@@ -998,6 +987,89 @@ export default function TradeWindow() {
   const heroTop = style === "eclipse" || style === "classic" || style === "compare" || style === "awakened-price";
   // The Awakened looks: filter chips under the item, nothing tucked behind "More" or "Also searching for".
   const awk = style.startsWith("awakened");
+  // The sellers sit right under the price (27 Dec, he asked: "I have to often scroll down to see the prices of items").
+  // Below the stats only in the looks that put the price there too, and in Compare, whose list is long by design.
+  const listTop = (heroTop && style !== "compare") || style === "price";
+  // A tick or a new search takes the old prices away: their space stays, so the stats below don't jump under the mouse.
+  const hold = listTop && !res && searched ? topHeight.current : 0;
+  const sellers = (<>
+      {check.bulk && (
+        <div className="tw-res">
+          <div className="tw-sum tw-bulkhead">
+            <span>{bulk?.offers[0] && dead ? <>What sellers ask</> : bulk?.offers[0] && bt ? <>{asking ? "Sellers ask" : ninjaC != null ? "Market price" : "Going rate"} <b><Price n={asking?.each ?? ninjaC ?? bt.typical} cur="chaos" /></b> each
+              {" "}<Other n={asking?.each ?? ninjaC ?? bt.typical} cur="chaos" divine={bulk.divine} /></> : busy ? "checking…" : "no offers"}</span>
+            <span className="tw-pay">
+              {[smallUnit().id, "divine"].map((p) => (
+                <button key={p} className={pay === p ? "on" : ""} onClick={() => { setPay(p); runBulk(check.bulk!, p, minStock ? stack : null); }}>
+                  pay in <CurrencyIcon id={p} /></button>
+              ))}
+            </span>
+          </div>
+          {stack > 1 && (
+            <label className="tw-minstock" title="Like Awakened's stock filter: hides sellers who can't take your whole stack">
+              <input type="checkbox" checked={minStock} onChange={(e) => { setMinStock(e.target.checked); runBulk(check.bulk!, pay, e.target.checked ? stack : null); }} />
+              Only sellers with at least {stack} in stock
+            </label>
+          )}
+          {poe2 && ninjaC != null && !asking && bt && bt.cheapest > ninjaC * 1.15 && (
+            <div className="small muted tw-dear-note">Sellers here ask more than the in-game Currency Exchange (about {money(ninjaC, divine)} each there). For currency, the exchange is the better place to buy or sell.</div>
+          )}
+          <ul className="tw-list">
+            {bulk?.offers.map((o, i) => {
+              // Like Awakened's "fulfill": how many trades of this offer's size the seller can actually fill.
+              const fills = o.get > 0 ? Math.floor(o.stock / o.get) : o.stock;
+              return (
+                <React.Fragment key={i}>
+                  {i === ratioAt && ninjaC != null && <MarketRatio c={ninjaC} divine={bulk.divine} />}
+                  {(!bt?.fixer(o) || showFixers) && <li className={bt?.fixer(o) ? "fixer" : ""} title={bt?.fixer(o) ? "Much cheaper than the market price with very little stock: often a price fixer" : undefined}>
+                    <span className="tw-price"><Price n={o.each} cur={o.pay_currency} real /></span>
+                    <span className="muted small"><Other n={o.each} cur={o.pay_currency} divine={bulk.divine} />{o.get > 1 ? ` · ${o.pay} for ${o.get}` : ""}{bt?.fixer(o) && <span className="tw-fixer">low stock</span>}</span>
+                    <span className="tw-seller muted small" title={`${o.stock} in stock: fills ${fills} trade${fills === 1 ? "" : "s"} of ${o.get}`}>
+                      {o.stock < o.get && <span className="tw-warn-ico">⚠ </span>}{o.stock} in stock{o.get > 1 ? ` · fills ${fills}` : ""} · {o.account}</span>
+                    {o.whisper && <button className="link small" onClick={() => copy(o.whisper, "b" + i)}>{copied === "b" + i ? "Copied" : "Whisper"}</button>}
+                  </li>}
+                </React.Fragment>
+              );
+            })}
+            {bulk && ratioAt === bulk.offers.length && ninjaC != null && <MarketRatio c={ninjaC} divine={bulk.divine} />}
+          </ul>
+          {fixers > 0 && (
+            <button className="link small tw-fixers-toggle" onClick={() => setShowFixers(!showFixers)}
+              title="Offers far below the market price with only a few in stock: usually there to drag the price down">
+              {showFixers ? `Hide the ${fixers} likely price fixer${fixers === 1 ? "" : "s"}` : `${fixers} likely price fixer${fixers === 1 ? "" : "s"} hidden · show`}</button>
+          )}
+          {bulk && <button className="link small" onClick={() => invoke("open_url", { url: bulk.url })}>Open on the trade site</button>}
+        </div>
+      )}
+      {res && res.listings.length > 0 && (
+        <div className="tw-res">
+          <div className="tw-sec tw-res-sec">For sale now <span className="tw-group-hint">{res.same ? "same monsters first" : "cheapest first"}</span></div>
+          {res.widened && <div className="small muted">No one sells this by instant buyout yet, so these include sellers you whisper (new league).</div>}
+          {res.same && <div className="small muted">{res.same[0] > 0 ? <><b className="tw-monsters same">{res.same[0]}</b> of the {res.same[1]} cheapest have the same unique monsters{res.same[0] >= 3 ? ": the price above is theirs" : ", too few to price by"}</> : `None of the ${res.same[1]} cheapest have the same unique monsters (the site only searches how many)`}</div>}
+          {style === "compare" && <PriceSpread res={res} divine={divine} />}
+          {avoided > 0 && <div className="small muted">{avoided} hidden from sellers you avoid.</div>}
+          <div className={`tw-table ${colStat ? "roll" : ""}`}>
+            <div className="tw-th"><span>Price</span>{colStat && <span className="tw-roll-h" title={colStat.label}>{columnName(colStat.label)}</span>}<span>{ilvls ? "ilvl" : ""}</span><span>Listed</span><span>Seller</span><span /></div>
+            {collapsed.map(({ l, n, i }) => (
+              <div key={i} className={`tw-tr ${tagOf(l.seller, known) ?? ""}`}>
+                <span className="tw-price"><span className="tw-price-own"><Price n={l.amount} cur={l.currency} real /></span>
+                  {l.chaos != null && ![smallUnit().id, "divine"].includes(l.currency) && <span className="tw-eq">= <Price n={l.chaos} cur="chaos" /></span>}
+                  {n > 1 && <span className="tw-times" title={`The same seller lists ${n} of these at this price`}>× {n}</span>}</span>
+                {colStat && <span className="tw-roll-v">{rollText(colStat.label, l.rolls?.[col])}</span>}
+                <span className="muted">{ilvls ? l.ilvl || "" : ""}</span>
+                <span className="muted">{ago(l.indexed)}</span>
+                <Seller l={l} known={known} setKnown={setKnown} />
+                {l.instant ? <span />
+                  : l.whisper ? <button className="link small" onClick={() => copy(l.whisper, "l" + i)}>
+                  {copied === "l" + i ? "Copied" : "Whisper"}</button> : <span />}
+                {l.others != null && <span className={`tw-monsters small ${l.same ? "same" : "muted"}`}>{l.same ? "✓ " : ""}{l.monsters?.length ? l.monsters.join(" + ") + " · " : ""}{l.others} others</span>}
+                {style === "compare" && l.mods && <ListingMods mods={l.mods} yours={setup.filters} />}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+  </>);
   const saveBtn = <button className="link small" onClick={() => setSaving(saving == null ? itemTitle(it) : null)} title="Keep this search to run again or watch live">
     {awk && <FootIco k="save" />}Save search</button>;
   return (
@@ -1050,18 +1122,9 @@ export default function TradeWindow() {
           {hidden.slice(1).map((h) => <span key={h} className="tw-chip fixed">{/online/i.test(h) && <span className="tw-online-dot" />}{h}</span>)}
         </div>
       )}
+      <div className={`tw-top ${hold ? "hold" : ""}`} ref={topBox} style={hold ? { minHeight: hold } : undefined}>
       {heroTop && hero}
-      {style === "awakened-price" && res && <MarketStats res={res} divine={divine} />}
       {heroTop && trend}
-      {style === "eclipse" && !check.bulk && <>
-        <div className="ec-trade">
-          <span>{selectedStats} {selectedStats === 1 ? "stat" : "stats"} selected</span>
-          <button className="link small" onClick={() => box.current?.querySelector(".tw-stats")?.scrollIntoView({block:"nearest"})}
-            disabled={!setup.filters.some(shown)}>Review stats</button>
-          <button className="tw-search" disabled={busy || wait > 0} onClick={() => run(setup, again)}>{busy ? "Searching…" : wait ? `Wait ${wait}s` : searched ? "Search again" : "Search trade"}</button>
-        </div>
-        {res && <MarketStats res={res} divine={divine} />}
-      </>}
       {check.sold != null && check.sold < 5 && !dead && (
         <div className="qm-warn tw-thin" title="poe.ninja's price comes from the few that sold. The filter's worth line counts cards like this under 50c as worthless.">
           Hardly traded: {check.sold === 0 ? "none" : `about ${Math.max(1, Math.round(check.sold))}`} sold recently on the exchange, so this price is a guess.</div>
@@ -1095,6 +1158,9 @@ export default function TradeWindow() {
               : { ...setup, filters: setup.filters.map((f) => f.id === key ? { ...f, enabled: false } : f) };
             setUntick(null); setSetup(s); run(s); }} />
       )}
+      {hold > 0 && !err && <div className="tw-hold muted">{busy ? "Checking the sellers…" : "Press Search again to see the sellers"}</div>}
+      {listTop && sellers}
+      </div>
       <BaseWorth item={it} />
       {!poe2 && <UniqueDust item={it} />}
       {it.rarity === "Unique" && !it.name && it.base_type && <BaseUniques base={it.base_type} divine={divine} />}
@@ -1103,11 +1169,6 @@ export default function TradeWindow() {
 
       {check.map && <MapCheck map={check.map} rarity={it.rarity} corrupted={/\nCorrupted/.test(setup?.raw ?? "")} />}
       {check.map && <MapChallenges hits={check.challenges ?? []} />}
-      {setup?.raw && !check.from_ground
-        ? <><WornCompare raw={setup.raw} itemClass={it.item_class} build={check.compare ?? []}>{(list, title, head) => <CompareBlock compact={style === "eclipse"} list={list} title={title} head={head} />}</WornCompare>
-          <PobCheck raw={setup.raw} itemClass={it.item_class} /></>
-        : check.compare && check.compare.length > 0 && <CompareBlock compact={style === "eclipse"} list={check.compare} title="Against your build" />}
-
       {check.map && mapModCount > 0 && (
         <button className="link small tw-mapmods" onClick={() => setMapMods(!mapMods)}>
           {mapMods ? "▾" : "▸"} Search by map mods too ({mapModCount})</button>
@@ -1248,7 +1309,7 @@ export default function TradeWindow() {
           title="Move your mouse onto this button to search (or click)"
           onMouseEnter={(e) => {
             // Hover to search, like Awakened, but only when coming from inside the window (not when it opens under the mouse).
-            const from = e.relatedTarget as Node | null;
+            const from = e.relatedTarget instanceof Node ? e.relatedTarget : null;
             if (!busy && !wait && !res && from && box.current?.contains(from)) run(setup);
           }}>{busy ? <><Spinner /> Searching…</> : wait ? `Wait ${wait}s` : searched ? "Search again" : "Search trade"}</button>
         </span>
@@ -1282,82 +1343,12 @@ export default function TradeWindow() {
       {check.from_ground && it.rarity !== "Unique" && setup.filters.length === 0 && ["Rare", "Magic"].includes(it.rarity) && (
         <div className="muted small">Read off the ground, so no stats: pick it up and press Ctrl+D in your inventory for a proper price.</div>
       )}
-      {check.bulk && (
-        <div className="tw-res">
-          <div className="tw-sum tw-bulkhead">
-            <span>{bulk?.offers[0] && dead ? <>What sellers ask</> : bulk?.offers[0] && bt ? <>{asking ? "Sellers ask" : ninjaC != null ? "Market price" : "Going rate"} <b><Price n={asking?.each ?? ninjaC ?? bt.typical} cur="chaos" /></b> each
-              {" "}<Other n={asking?.each ?? ninjaC ?? bt.typical} cur="chaos" divine={bulk.divine} /></> : busy ? "checking…" : "no offers"}</span>
-            <span className="tw-pay">
-              {[smallUnit().id, "divine"].map((p) => (
-                <button key={p} className={pay === p ? "on" : ""} onClick={() => { setPay(p); runBulk(check.bulk!, p, minStock ? stack : null); }}>
-                  pay in <CurrencyIcon id={p} /></button>
-              ))}
-            </span>
-          </div>
-          {stack > 1 && (
-            <label className="tw-minstock" title="Like Awakened's stock filter: hides sellers who can't take your whole stack">
-              <input type="checkbox" checked={minStock} onChange={(e) => { setMinStock(e.target.checked); runBulk(check.bulk!, pay, e.target.checked ? stack : null); }} />
-              Only sellers with at least {stack} in stock
-            </label>
-          )}
-          {poe2 && ninjaC != null && !asking && bt && bt.cheapest > ninjaC * 1.15 && (
-            <div className="small muted tw-dear-note">Sellers here ask more than the in-game Currency Exchange (about {money(ninjaC, divine)} each there). For currency, the exchange is the better place to buy or sell.</div>
-          )}
-          <ul className="tw-list">
-            {bulk?.offers.map((o, i) => {
-              // Like Awakened's "fulfill": how many trades of this offer's size the seller can actually fill.
-              const fills = o.get > 0 ? Math.floor(o.stock / o.get) : o.stock;
-              return (
-                <React.Fragment key={i}>
-                  {i === ratioAt && ninjaC != null && <MarketRatio c={ninjaC} divine={bulk.divine} />}
-                  {(!bt?.fixer(o) || showFixers) && <li className={bt?.fixer(o) ? "fixer" : ""} title={bt?.fixer(o) ? "Much cheaper than the market price with very little stock: often a price fixer" : undefined}>
-                    <span className="tw-price"><Price n={o.each} cur={o.pay_currency} real /></span>
-                    <span className="muted small"><Other n={o.each} cur={o.pay_currency} divine={bulk.divine} />{o.get > 1 ? ` · ${o.pay} for ${o.get}` : ""}{bt?.fixer(o) && <span className="tw-fixer">low stock</span>}</span>
-                    <span className="tw-seller muted small" title={`${o.stock} in stock: fills ${fills} trade${fills === 1 ? "" : "s"} of ${o.get}`}>
-                      {o.stock < o.get && <span className="tw-warn-ico">⚠ </span>}{o.stock} in stock{o.get > 1 ? ` · fills ${fills}` : ""} · {o.account}</span>
-                    {o.whisper && <button className="link small" onClick={() => copy(o.whisper, "b" + i)}>{copied === "b" + i ? "Copied" : "Whisper"}</button>}
-                  </li>}
-                </React.Fragment>
-              );
-            })}
-            {bulk && ratioAt === bulk.offers.length && ninjaC != null && <MarketRatio c={ninjaC} divine={bulk.divine} />}
-          </ul>
-          {fixers > 0 && (
-            <button className="link small tw-fixers-toggle" onClick={() => setShowFixers(!showFixers)}
-              title="Offers far below the market price with only a few in stock: usually there to drag the price down">
-              {showFixers ? `Hide the ${fixers} likely price fixer${fixers === 1 ? "" : "s"}` : `${fixers} likely price fixer${fixers === 1 ? "" : "s"} hidden · show`}</button>
-          )}
-          {bulk && <button className="link small" onClick={() => invoke("open_url", { url: bulk.url })}>Open on the trade site</button>}
-        </div>
-      )}
-      {res && res.listings.length > 0 && (
-        <div className="tw-res">
-          <div className="tw-sec tw-res-sec">For sale now <span className="tw-group-hint">{res.same ? "same monsters first" : "cheapest first"}</span></div>
-          {res.widened && <div className="small muted">No one sells this by instant buyout yet, so these include sellers you whisper (new league).</div>}
-          {res.same && <div className="small muted">{res.same[0] > 0 ? <><b className="tw-monsters same">{res.same[0]}</b> of the {res.same[1]} cheapest have the same unique monsters{res.same[0] >= 3 ? ": the price above is theirs" : ", too few to price by"}</> : `None of the ${res.same[1]} cheapest have the same unique monsters (the site only searches how many)`}</div>}
-          {style === "compare" && <PriceSpread res={res} divine={divine} />}
-          {avoided > 0 && <div className="small muted">{avoided} hidden from sellers you avoid.</div>}
-          <div className={`tw-table ${colStat ? "roll" : ""}`}>
-            <div className="tw-th"><span>Price</span>{colStat && <span className="tw-roll-h" title={colStat.label}>{columnName(colStat.label)}</span>}<span>{ilvls ? "ilvl" : ""}</span><span>Listed</span><span>Seller</span><span /></div>
-            {collapsed.map(({ l, n, i }) => (
-              <div key={i} className={`tw-tr ${tagOf(l.seller, known) ?? ""}`}>
-                <span className="tw-price"><span className="tw-price-own"><Price n={l.amount} cur={l.currency} real /></span>
-                  {l.chaos != null && ![smallUnit().id, "divine"].includes(l.currency) && <span className="tw-eq">= <Price n={l.chaos} cur="chaos" /></span>}
-                  {n > 1 && <span className="tw-times" title={`The same seller lists ${n} of these at this price`}>× {n}</span>}</span>
-                {colStat && <span className="tw-roll-v">{rollText(colStat.label, l.rolls?.[col])}</span>}
-                <span className="muted">{ilvls ? l.ilvl || "" : ""}</span>
-                <span className="muted">{ago(l.indexed)}</span>
-                <Seller l={l} known={known} setKnown={setKnown} />
-                {l.instant ? <span />
-                  : l.whisper ? <button className="link small" onClick={() => copy(l.whisper, "l" + i)}>
-                  {copied === "l" + i ? "Copied" : "Whisper"}</button> : <span />}
-                {l.others != null && <span className={`tw-monsters small ${l.same ? "same" : "muted"}`}>{l.same ? "✓ " : ""}{l.monsters?.length ? l.monsters.join(" + ") + " · " : ""}{l.others} others</span>}
-                {style === "compare" && l.mods && <ListingMods mods={l.mods} yours={setup.filters} />}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {!listTop && style !== "split" && sellers}
+      {setup?.raw && !check.from_ground
+        ? <><WornCompare raw={setup.raw} itemClass={it.item_class} build={check.compare ?? []}>{(list, title, head) => <CompareBlock compact={style === "eclipse"} list={list} title={title} head={head} />}</WornCompare>
+          <PobCheck raw={setup.raw} itemClass={it.item_class} /></>
+        : check.compare && check.compare.length > 0 && <CompareBlock compact={style === "eclipse"} list={check.compare} title="Against your build" />}
+
       {awk ? (
       <div className="tw-foot tw-awk-foot">
         {(res?.url || bulk?.url) && <button className="link small" onClick={() => invoke("open_url", { url: res?.url || bulk?.url })}><FootIco k="site" />Trade site</button>}
@@ -1417,8 +1408,8 @@ export default function TradeWindow() {
         <div className="tw-sec">Market</div>
         {hero}
         {trend}
-        {res && <MarketStats res={res} divine={divine} />}
         <PriceSpread res={res} divine={divine} />
+        {sellers}
       </aside>
     )}
     {relName && (

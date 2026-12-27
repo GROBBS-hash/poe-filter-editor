@@ -1712,12 +1712,13 @@ main.content .card h2 { font-size: var(--fs-lg); font-weight: 600; letter-spacin
 .tws-tooltip .tw-tt-price { margin-top: 8px; padding-top: 6px; border-top: 1px solid #2a2218; }
 
 /* Split: the market in its own panel beside the item */
-.tw-market { width: 260px; padding: 12px; }
+.tw-market { width: 480px; padding: 12px; } /* the sellers are in here too (27 Dec 2026) */
+/* The price and its sellers. While a new search is needed their space stays, with the message in the middle of it. */
+/* On an item with many mods the Search button stays at the bottom edge instead of off the screen. */
+.tw-opts { position: sticky; bottom: 0; z-index: 2; background: inherit; padding: 4px 0; }
+.tw-top.hold { display: flex; flex-direction: column; }
+.tw-hold { flex: 1; display: grid; place-items: center; font-size: var(--fs-md); }
 .tw-market .tw-hero { margin-top: 4px; }
-.tw-mstats { display: grid; gap: 4px; margin: 8px 0; }
-.tw-mstats div { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-sm); padding: 4px 8px; border-radius: var(--r-md); background: rgba(255,255,255,.03); }
-.tw-mstats span { color: var(--muted); }
-.tw-mstats b { font-weight: 600; color: var(--text); }
 
 /* Compare: listings show their mods against yours */
 .tws-compare .tw-tr { padding-bottom: 2px; }
@@ -2188,15 +2189,14 @@ button.tw-chip:hover { border-color: #59606b; color: var(--text); }
 [class*="tws-awakened"] .tw-save, [class*="tws-awakened"] .tw-report, [class*="tws-awakened"] .tw-saved { margin-bottom: 10px; }
 
 /* Awakened + price: the price bar right under the item, with cheapest / typical / listed beside it */
-.tws-awakened-price .qm.tw > .tw-hero { margin: 0 0 4px; border-radius: 0; margin-left: 0; margin-right: 0; padding: 10px 12px;
+.tws-awakened-price .tw-ratestrip { gap: 6px; padding: 6px 8px; }
+.tws-awakened-price .tw-top { margin-left: 0; margin-right: 0; }
+.tws-awakened-price .tw-top > :not(.tw-hero) { margin-left: 12px; margin-right: 12px; }
+.tws-awakened-price .tw-top > .tw-hero { margin: 0 0 4px; border-radius: 0; margin-left: 0; margin-right: 0; padding: 10px 12px;
   border-width: 0 0 1px; background: linear-gradient(180deg, #2a2418, #1b1d22); }
 .tws-awakened-price .tw-hero .tw-hero-price { font-size: var(--fs-page); }
 .tws-awakened-price .tw-hero .cur-icon { width: 30px; height: 30px; vertical-align: -7px; }
 .tws-awakened-price .tw-hero-side .cur-icon, .tws-awakened-price .tw-hero-foot .cur-icon { width: 16px; height: 16px; vertical-align: -3px; }
-.tws-awakened-price .qm.tw > .tw-mstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 4px; margin-bottom: 6px; }
-.tws-awakened-price .tw-mstats > div { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 4px 8px; border-radius: var(--r-md); background: var(--raised); font-size: var(--fs-xs); }
-.tws-awakened-price .tw-mstats span { color: var(--muted); }
-.tws-awakened-price .tw-mstats .cur-icon { width: 16px; height: 16px; vertical-align: -3px; }
 
 /* Awakened tooltip: the game's item tooltip frame around the same layout */
 .tws-awakened-tooltip .qm.tw { background: #0d0b09; border-color: #5a4126; }
@@ -2217,7 +2217,6 @@ button.tw-chip:hover { border-color: #59606b; color: var(--text); }
 .tws-awakened-tooltip .tw-th { background: #0d0b09; }
 .tws-awakened-tooltip .tw-awk-price .tw-hero-price { font-size: var(--fs-page); }
 .tws-awakened-tooltip .tw-awk-price .tw-hero-price .cur-icon { width: 28px; height: 28px; vertical-align: -6px; }
-.tws-awakened-price .tw-mstats > div { white-space: nowrap; }
 
 /* ── Mod source badges (22 Nov 2026), like Awakened's: eldritch, essence, delve, influence… with the game's icons ── */
 .tw-src { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 0 5px; border-radius: var(--r-sm); font-size: var(--fs-xs); font-weight: 600;
@@ -3231,7 +3230,7 @@ html.see-through-lots .bo-body { text-shadow: 0 0 2px #000, 0 1px 3px #000, 0 0 
 .tw-roombar.same { gap: 8px; }
 .tw-roombar.same .tw-pips { gap: 2px; }
 .tw-roombar.same .tw-pips i { width: 6px; }
-[class*="tws-awakened"] .tw-table.roll .tw-th, [class*="tws-awakened"] .tw-table.roll .tw-tr { grid-template-columns: 104px 50px 26px 36px 1fr auto; gap: 5px; }
+[class*="tws-awakened"] .tw-table.roll .tw-th, [class*="tws-awakened"] .tw-table.roll .tw-tr { grid-template-columns: 92px 48px 30px 50px 1fr auto; gap: 5px; }
 [class*="tws-awakened"] .tw-table.roll .tw-num { display: none; }
 .tw-search:disabled { cursor: default; }
 
@@ -3245,7 +3244,7 @@ html.see-through-lots .bo-body { text-shadow: 0 0 2px #000, 0 1px 3px #000, 0 0 
 .tw-colbtn:hover { border-color: #8f7a3f; color: var(--text); }
 .tw-colbtn.on { background: #3a3120; border-color: #8f7a3f; color: var(--gold); }
 
-.tw-table.roll .tw-th, .tw-table.roll .tw-tr { grid-template-columns: 132px 66px 28px 38px 1fr auto; }
+.tw-table.roll .tw-th, .tw-table.roll .tw-tr { grid-template-columns: 128px 64px 28px 48px 1fr auto; }
 .tw-th .tw-roll-h { color: var(--gold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tw-roll-v { font-weight: 600; color: var(--text); }
 .tw-tr.you { background: #221e15; }
