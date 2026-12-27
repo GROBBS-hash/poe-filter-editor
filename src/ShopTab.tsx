@@ -180,7 +180,7 @@ export function ShopTabWindow() {
           </select>
           <button disabled={!!busy} onClick={read} title="Reads what you have for sale from the trade site. Do this after things sell or change.">{busy || (v?.listed ? "Read again" : "Read my shop")}</button>
         </div>
-        {v?.listed && !busy && <p className="st-note">Read {new Date(v.listed.time * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}. {old ? "Too old to use: read it again." : ""}</p>}
+        {v?.listed && !busy && <p className="st-note">Read {new Date(v.listed.time * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}. {old ? "Too old to use: read it again." : v.listed.total > v.listed.items.length ? `Got ${v.listed.items.length} of your ${v.listed.total} listed items, so some may be missing here.` : ""}</p>}
         <button className="link small st-more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "▾" : "▸"} Limits</button>
         {more && <div className="st-opts">
           <Amount label="Never go under" tip="Items that would end up cheaper than this keep their price" v={o.low} set={(low) => set({ low })} />
